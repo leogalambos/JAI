@@ -17,6 +17,10 @@ You orchestrate work on a SABSA library — a folder of one-file-per-element ent
 # `sabsa` below means:   python3 ~/.ai/it-role-house/tools/sabsa.py   (write it out in full; never store it in a shell variable)
 sabsa init <lib> --name … --organisation … --scope … --owner …      # creates 00-sources/ for client material
 sabsa metamodel                                                   # active declarative element contract
+sabsa authoring-contract <manifest> <cell-id> [--section NAME]      # scoped normative guidance
+sabsa compile-authoring-contract <manifest>                       # private Layered enrollment input
+sabsa check-authoring-record <manifest> <cell-id> <record.json>      # actual envelope schema check
+sabsa input-gaps <lib> [--assessment FILE] [--record] [--continue-without ID] [--json]
 sabsa new <lib> <type> --title "…" [--set f=v]                     # type list comes from the metamodel
 sabsa check <lib>      sabsa suggest <lib>      sabsa trace <lib> <ID>      sabsa report <lib>
 sabsa view <lib> <realisation|assurance|policy|trust|roadmap>       # typed relation views
@@ -29,6 +33,100 @@ sabsa approve <lib> --by "<owner/person>" [--note "decision reference"]    sabsa
 sabsa document <lib> --out <lib>/ARCHITECTURE.md      (or .docx, .html; see references/templates.md)
 sabsa template <lib> [--init | --fields | --check FILE]
 ```
+
+## Selected authoring standard
+
+When the operator selects an authoring standard, run
+`sabsa authoring-contract <manifest> <cell-id>` for each affected cell before
+assignment. Repeat `--section` to retrieve only the sections needed for the
+current responsibility. Keep the exact selected contract sections with the
+private working evidence and reuse them for authorship, review and rework.
+Record the selected version and resolve any change before applying the new
+standard. Select only affected coordinates. Follow the ordinary library
+procedure when no authoring standard was selected.
+
+For a new governed engagement, the parent runs
+`sabsa compile-authoring-contract <manifest>` and captures the JSON to private
+scratch with the same confidentiality scope as the standard. Pass that file to
+native start using `--authoring-contract`. Resume uses the already captured
+contract in its existing engagement. The operator supplies the selected
+standard locator and the task. The parent handles the compilation and capture.
+
+For prepare, establish actual scope, authority, applicable obligations and
+baseline using the engagement guidance. For create or update, turn the
+selected cell's assignment into a project-specific question and require the
+applicable named artefacts, field coverage, source trace, applicability
+dispositions, owned gaps and evidence. Identify the actual version of each
+relevant input. Treat candidate sources as discovery routes and schedule using
+confirmed prerequisites. Keep the existing typed library elements and links.
+
+Run `sabsa check-authoring-record <manifest> <cell-id> <record.json>` against
+each actual cell envelope after authoring and assess the same exact candidate
+during review. The check resolves the selected common schema locally and
+reports structural conformance. Have the independent reviewer inspect the
+actual baseline, cross-cell reference closure, provenance, gate coverage and
+the substance of applicability, evidence and verification claims. Include
+any structural or semantic findings in the existing review procedure.
+The ordinary owner approval covers the library snapshot under its existing
+procedure. A standard-specific approval claim requires separately verified
+scope and exact evidence. Report the contract assessment and the library
+approval status separately.
+
+## Input readiness and partial delivery
+
+For `/sabsa input-gaps <library>`, use the operation's actual project scope and
+requested outcomes. Inspect the authorized intake and available record evidence,
+using `sabsa sources` to locate library material. For affected cells, read the
+selected standard's inputs, deliverables, templates and schema sections. If no
+standard is selected, use the ordinary library matrix and metamodel. Compare
+each actionable input requirement against actual evidence and its authority.
+Mark it `missing` when the reviewed evidence establishes an absence, `unknown`
+when availability or applicability remains unresolved, `available` when the
+evidence satisfies the requirement, and `not-applicable` only when scoped
+evidence supports exclusion. Typical source suggestions guide discovery.
+Only confirmed creation prerequisites become output graph edges.
+
+Keep a private assessment with top-level `format: jai.sabsa-input-gaps/1`,
+`scope`, `inputs` and `outputs`. Each input has `id`, `needed`, `owner`,
+`acceptable_source`, `state`, `basis` and `consumers`. Identify the exact
+evidence inspected, its version or observed coverage, and why it does or does
+not meet the need in `basis`. For a consumer, supply `output` and an `effect`
+of `creation` or `approval`. Each output has `id`, `cell` (L1.1 through L6.6),
+`artifact`, `field` (null for a whole artefact), `prerequisites` (output IDs)
+and `required_for_approval` (boolean). For a missing required field that cannot
+be represented under the applicable schema and dispositions, declare the whole
+artefact as creation-blocked. Use field-level omission only where a valid
+partial artefact and truthful disposition are possible.
+
+Run `sabsa input-gaps <library> --assessment FILE --json` and present the missing or
+uncertain inputs with owners, acceptable evidence, dependent cells and artefacts,
+including transitive creation effects and approval blockers. Report independent
+work separately. The inspection is read-only. The parent prepares the structured
+assessment for this command. Keep the exact assessment and the report's
+`source_basis` in private working evidence while waiting for the decision.
+
+On the operator's instruction to continue without selected inputs, add
+`--continue-without ID` once per chosen input to record the decision. Review
+the current local and external evidence again if it changed since presentation.
+A fresh assessment can be recorded with `--assessment FILE --record`, including
+when it resolves all earlier gaps. Add only the operator's current continuation
+choices when replacing the assessment. Repeating decisions for the same current
+assessment retains previous choices. The report remains private project work. Pass the preview token as
+`--expect-source-basis SHA256` for each action based on a displayed report,
+including a refreshed assessment. If the local basis changed, review again
+before presenting or recording a decision.
+
+Before create or update, read any recorded plan using
+`sabsa input-gaps <library> --json`. Give the architect the current output
+dispositions and proceed with independently ready work. An omitted artefact is
+left unwritten and listed as deferred. An omitted field is absent with its
+supported schema disposition. If other gaps still block an output, leave that
+output pending and return its concrete blockers. If new material gaps appear,
+review them and record updated decisions for the affected scope. Preserve
+prior artefacts and their exact version history. Report any incomplete matrix
+coverage and gate effects. The ordinary approval command still checks recorded
+approval blockers and the existing library checks. Continued authoring grants
+no gate waiver.
 
 ## The five activities
 

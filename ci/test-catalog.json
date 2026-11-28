@@ -658,6 +658,10 @@
       "category": "integration",
       "rationale": "Exercise runtime file ownership in isolated interpreters and temporary fixtures. Conservative integration classification: filesystem, process, runtime or repository resources may participate."
     },
+    "tests/test_sabsa_authoring.py": {
+      "category": "integration",
+      "rationale": "Real CLI and filesystem exercise scoped authoring contract lookup and package rejection."
+    },
     "tests/test_sabsa_ea_profile.py": {
       "category": "integration",
       "rationale": "Check edition-bound SABSA projection through actual local files and CLI routes. Conservative integration classification: filesystem, process, runtime or repository resources may participate."
@@ -665,6 +669,10 @@
     "tests/test_sabsa_exchange.py": {
       "category": "integration",
       "rationale": "CSV exchange and real document integration coverage. Conservative integration classification: filesystem, process, runtime or repository resources may participate."
+    },
+    "tests/test_sabsa_input_gaps.py": {
+      "category": "integration",
+      "rationale": "Verify reviewed input impact, atomic operator choices, stale evidence rejection and the ordinary approval gate through the SABSA CLI."
     },
     "tests/test_sabsa_narrative.py": {
       "category": "integration",
@@ -1138,6 +1146,19 @@
         "tests/test_release_workflow.py"
       ],
       "reason": "The installer and generated role payload feed provider discovery, installed routing, release archives, and public catalogue coverage."
+    },
+    {
+      "paths": [
+        ".ai/commands/sabsa.md",
+        ".ai/skills/sabsa-library/SKILL.md"
+      ],
+      "tests": [
+        "tests/test_gen2_command_integrations.py",
+        "tests/test_installer.py",
+        "tests/test_sabsa_authoring.py",
+        "tests/test_sabsa_input_gaps.py"
+      ],
+      "reason": "The shared SABSA command and skill are projected into both providers and refer to the authoring and input review CLI."
     },
     {
       "paths": [

@@ -61,6 +61,20 @@ def test_change_blocked_row_order_requires_an_instruction_and_current_conflict(t
         lc._row_policy('deterministic', {'1': {'what': ['how']}})
 
 
+@pytest.mark.contract
+def test_generic_authoring_contract_rows_preserve_only_explicit_hard_prerequisites():
+    """A generic profile may declare a graph incompatible with SABSA defaults."""
+    declared = {'1': {'what': ['how']}}
+    policy = lc._row_policy(None, declared, include_sabsa_defaults=False)
+
+    assert policy['mode'] == 'deterministic'
+    assert policy['rows']['1']['what'] == ['how']
+    assert all(not edges for question, edges in policy['rows']['1'].items() if question != 'what')
+    assert lc._row_policy(None, None, include_sabsa_defaults=False) is None
+    with pytest.raises(lc.ERROR, match='Cyclic'):
+        lc._row_policy(None, {'1': {'what': ['how'], 'how': ['what']}}, include_sabsa_defaults=False)
+
+
 def test_layer_gateway_one_step_runs_actual_selection_then_local_work(gateway):
     host, workflow = gateway
     entry = workflow.entry(host.scope, 'service-controls',

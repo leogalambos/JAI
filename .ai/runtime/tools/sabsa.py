@@ -40,9 +40,13 @@ Upward links are required (an attribute cites drivers; a service cites objective
     sabsa.py reuse-add LIB ALIAS PATH             add a namespaced reusable SABSA library dependency
     sabsa.py reuse LIB                           report cross-library reuse and source approvals
     sabsa.py report   LIB                      matrix coverage, traceability and measurement tables
+    sabsa.py authoring-contract MANIFEST CELL  read the selected normative cell contract
+    sabsa.py compile-authoring-contract MANIFEST  compile a private contract for Layered
+    sabsa.py check-authoring-record MANIFEST CELL RECORD  check an actual JSON record envelope
     sabsa.py matrix   LIB [--scaffold]         the 6 x 6 matrix: which cells are answered, open or not applicable
     sabsa.py migrate  LIB                      move elements of an older library to where SABSA places them
     sabsa.py sources  LIB                      intake files in 00-sources/ and which elements cite each
+    sabsa.py input-gaps LIB [--assessment FILE] [--record] [--continue-without ID ...] [--json]
     sabsa.py questions LIB                     assumptions to confirm, written as questions for the client
     sabsa.py approve   LIB --by PERSON [--note TEXT] owner-approve the exact clean architecture snapshot
     sabsa.py approval  LIB                     verify whether the current snapshot still matches the approval
@@ -67,6 +71,10 @@ import sys
 import tempfile
 from collections import defaultdict
 from pathlib import Path
+
+import sabsa_authoring
+import sabsa_input_gaps
+
 for _s in (sys.stdin, sys.stdout, sys.stderr):  # Windows consoles default to a code page, not UTF-8
     if hasattr(_s, "reconfigure"):
         _s.reconfigure(encoding="utf-8", errors="replace")
@@ -152,6 +160,7 @@ BASES = ("stated", "inferred", "assumed")
 ELEMENT_STATUSES = ("draft", "reviewed", "approved")
 SOURCES_DIR = "00-sources"
 APPROVAL_DIR = ".sabsa"
+INPUT_GAPS_FILE = "input-gaps.json"
 APPROVAL_FILE = "approval.json"
 BY_PREFIX = {t["prefix"]: k for k, t in TYPES.items()}
 ID_RE = re.compile(r"^(" + "|".join(re.escape(p) for p in sorted(BY_PREFIX, key=len, reverse=True)) + r")-(\d{3,4})$")
@@ -1238,7 +1247,7 @@ def _frontmatter_set(path, key, value):
 def _snapshot_files(lib):
     """Local architecture inputs covered by owner approval; generated documents/templates are excluded."""
     paths = []
-    for single in ("library.md", REUSE_FILE):
+    for single in ("library.md", REUSE_FILE, os.path.join(APPROVAL_DIR, INPUT_GAPS_FILE)):
         p = os.path.join(lib, single)
         if os.path.isfile(p):
             paths.append(p)
@@ -1307,8 +1316,24 @@ def approval_state(lib, _seen=None):
 
 
 def cmd_approve(a):
-    """Owner approval is a hash-bound decision over the whole architecture snapshot, not a mutable text label."""
+    """Approve the current library snapshot after its ordinary and recorded input gates clear.
+
+    Args:
+        a: Parsed CLI namespace with the library, approving owner and optional note.
+
+    Returns:
+        Zero for a recorded approval or one for an unmet approval gate.
+    Raises:
+        SabsaError: The recorded input assessment cannot be read or has stale local evidence.
+    """
     entries, errors, warnings = check(a.lib)
+    input_review = _load_input_gap_record(a.lib)
+    if input_review is not None:
+        report = _current_input_gap_report(a.lib, input_review)
+        for output in report["outputs"]:
+            blockers = output["approval_blocked_by"]
+            if blockers:
+                errors.append(f"{_input_gap_target(output)} requires input(s): {', '.join(blockers)}")
     if errors or warnings:
         print(f"approval refused: {len(errors)} error(s), {len(warnings)} warning(s)")
         for x in errors:
@@ -1337,7 +1362,7 @@ def cmd_approve(a):
     os.replace(tmp, os.path.join(d, APPROVAL_FILE))
     print(f"approved {meta.get('name', a.lib)} version {meta.get('version', '')} by {a.by}")
     print(f"  snapshot sha256 {snap} ({count} architecture input file(s))")
-    print("Any later change to library.md, sources, matrix cells, overlays, architecture elements or reused-library snapshots invalidates this approval.")
+    print("Any later change to library.md, sources, matrix cells, overlays, architecture elements, recorded input gaps or reused-library snapshots invalidates this approval.")
     return 0
 
 
@@ -1853,6 +1878,59 @@ def cmd_migrate(a):
     print(f"moved {moved} element(s) to their SABSA layer; created {made} missing matrix cell(s); JAI-profiled {profiled} local element(s)")
 
 
+def cmd_authoring_contract(a):
+    """Print one explicitly selected authoring contract as JSON.
+
+    Args:
+        a: Parsed CLI namespace with a package manifest, coordinate and optional sections.
+
+    Raises:
+        SabsaError: The selected contract cannot be read or is malformed.
+    """
+    try:
+        contract = sabsa_authoring.load_cell(Path(a.manifest), a.cell, sections=a.section)
+    except ValueError as exc:
+        raise SabsaError(str(exc)) from exc
+    print(json.dumps(contract, ensure_ascii=False, indent=2))
+
+
+def cmd_compile_authoring_contract(a):
+    """Print a complete Layered authoring contract as JSON for private capture.
+
+    Args:
+        a: Parsed CLI namespace containing the explicitly selected package manifest.
+
+    Raises:
+        SabsaError: The manifest or its normative guidance cannot be read.
+    """
+    try:
+        contract = sabsa_authoring.compile_contract(Path(a.manifest))
+        output = json.dumps(contract, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+    except ValueError as exc:
+        raise SabsaError(str(exc)) from exc
+    print(output)
+
+
+def cmd_check_authoring_record(a):
+    """Validate an actual JSON envelope with the explicitly selected cell schema.
+
+    Args:
+        a: Parsed CLI namespace with a manifest, cell coordinate and record path.
+
+    Raises:
+        SabsaError: The selected contract or actual envelope cannot be validated.
+    """
+    try:
+        contract = sabsa_authoring.load_cell(Path(a.manifest), a.cell, sections=("record_schema", "common_schema"))
+        record = json.loads(Path(a.record).read_text(encoding="utf-8"))
+        sabsa_authoring.validate_record(contract, record)
+    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+        raise SabsaError("Actual record must be readable UTF-8 JSON") from exc
+    except ValueError as exc:
+        raise SabsaError(str(exc)) from exc
+    print(f"{contract['cell_id']}: actual record meets the selected cell schema")
+
+
 def cmd_matrix(a):
     if a.scaffold:
         os.makedirs(os.path.join(a.lib, "matrix"), exist_ok=True)
@@ -1874,6 +1952,174 @@ def cmd_matrix(a):
         print(f"{LAYER_INFO[layer][0]:<20}" + "".join(row))
     done = sum(1 for c in cells.values() if c["status"] in ("answered", "not-applicable"))
     print(f"\n✓ answered  n/a not applicable  · open  ? missing   +N elements placed in the cell   ({done}/36 settled)")
+
+
+def _input_gap_path(lib):
+    return Path(lib, APPROVAL_DIR, INPUT_GAPS_FILE)
+
+
+def _read_input_gap_json(path, label):
+    try:
+        return json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, ValueError) as error:
+        raise SabsaError(f"Cannot read {label} as UTF-8 JSON") from error
+
+
+def _input_gap_source_basis(lib):
+    """Capture local intake and reused evidence independently of output authoring."""
+    library = Path(lib, "library.md")
+    if not library.is_file():
+        raise SabsaError("Input review requires an existing SABSA library")
+    metadata = parse(library)
+    metadata.pop("status", None)
+    cfg, errors = load_reuse_config(lib)
+    if errors:
+        raise SabsaError("Input review cannot identify the reused library evidence: " + "; ".join(errors))
+
+    sources = Path(lib, SOURCES_DIR)
+    try:
+        files = {
+            path.relative_to(sources).as_posix(): hashlib.sha256(path.read_bytes()).hexdigest()
+            for path in sorted(sources.rglob("*"))
+            if path.is_file() and not path.name.startswith(".") and path.name != "README.md"
+        }
+        dependencies = {}
+        for item in cfg.get("libraries", []):
+            if not isinstance(item, dict) or not item.get("alias"):
+                raise SabsaError("Input review requires valid reused library declarations")
+            source = _resolve_reuse_path(lib, item.get("path"))
+            if not Path(source, "library.md").is_file():
+                raise SabsaError("Input review cannot find a declared reused library")
+            dependencies[item["alias"]] = snapshot_sha256(source)[0]
+    except OSError as error:
+        raise SabsaError("Cannot read library input evidence") from error
+    return hashlib.sha256(json.dumps(
+        [metadata, cfg, files, dependencies], sort_keys=True, ensure_ascii=False,
+    ).encode("utf-8")).hexdigest()
+
+
+def _load_input_gap_record(lib):
+    path = _input_gap_path(lib)
+    if not path.exists():
+        return None
+    record = _read_input_gap_json(path, "recorded input review")
+    if (not isinstance(record, dict) or set(record) != {"schema", "source_basis", "assessment", "continue_without"}
+            or type(record["schema"]) is not int or record["schema"] != 1
+            or not isinstance(record["source_basis"], str) or not re.fullmatch(r"[0-9a-f]{64}", record["source_basis"])):
+        raise SabsaError("Invalid recorded input review")
+    return record
+
+
+def _input_gap_report(assessment, decisions):
+    try:
+        return sabsa_input_gaps.assess(assessment, decisions)
+    except ValueError as error:
+        raise SabsaError(str(error)) from error
+
+
+def _current_input_gap_report(lib, record):
+    if record["source_basis"] != _input_gap_source_basis(lib):
+        raise SabsaError("Recorded input review is stale. Reassess the inputs and use --assessment FILE --record.")
+    return _input_gap_report(record["assessment"], record["continue_without"])
+
+
+def _input_gap_target(output):
+    field = f" / {output['field']}" if output["field"] else ""
+    return f"{output['cell']} {output['artifact']}{field}"
+
+
+def _print_input_gap_report(report):
+    print("# SABSA input gaps")
+    print(f"Scope: {report['scope']}")
+    unresolved = [row for row in report["inputs"] if row["state"] in {"missing", "unknown"}]
+    if not unresolved:
+        print("No unresolved inputs in the reviewed scope.")
+    for row in unresolved:
+        identifier = row["id"]
+        decision = "continue without" if identifier in report["continue_without"] else "decision open"
+        print()
+        print(f"- {identifier} [{row['state']}, {decision}]: {row['needed']}")
+        print(f"  Evidence reviewed: {row['basis']}")
+        print(f"  Owner: {row['owner']}. Acceptable source: {row['acceptable_source']}")
+        for output in report["outputs"]:
+            if identifier in output["creation_blocked_by"]:
+                print(f"  - {_input_gap_target(output)}: creation {output['creation']}")
+            if identifier in output["approval_blocked_by"]:
+                print(f"  - {_input_gap_target(output)}: approval blocked")
+    print()
+    print("Outputs ready for creation within this review: "
+          + str(sum(row["creation"] == "ready" for row in report["outputs"])))
+
+
+def _process_input_gaps(a):
+    previous = _load_input_gap_record(a.lib)
+    if a.record and not a.assessment:
+        raise SabsaError("--record requires a reviewed --assessment FILE")
+    if previous is None and not a.assessment:
+        if a.continue_without:
+            raise SabsaError("A reviewed assessment is required before deciding to continue")
+        return {"recorded": False}
+    assessment = _read_input_gap_json(a.assessment, "input assessment") if a.assessment else previous["assessment"]
+    basis = _input_gap_source_basis(a.lib)
+    if a.expect_source_basis is not None and basis != a.expect_source_basis:
+        raise SabsaError("The reviewed source basis changed. Reassess before recording decisions.")
+    same_review = previous is not None and previous["source_basis"] == basis and previous["assessment"] == assessment
+    if previous is not None and not same_review:
+        if not a.assessment:
+            raise SabsaError("Recorded input review is stale. Reassess the inputs and use --assessment FILE --record.")
+        if a.continue_without and not a.record:
+            raise SabsaError("Replacing a recorded review requires --record with the new assessment")
+    decisions = previous["continue_without"] if same_review else []
+    if not isinstance(decisions, list):
+        raise SabsaError("Recorded continuation decisions must be an array")
+    report = _input_gap_report(assessment, decisions + a.continue_without)
+    recorded = a.record or bool(a.continue_without)
+    if recorded:
+        record = {"schema": 1, "source_basis": basis, "assessment": assessment,
+                  "continue_without": report["continue_without"]}
+        if record != previous:
+            _atomic_json(str(_input_gap_path(a.lib)), record)
+    return {**report, "recorded": recorded or same_review, "source_basis": basis}
+
+
+def _record_input_gaps(a):
+    if not Path(a.lib, "library.md").is_file():
+        raise SabsaError("Input review requires an existing SABSA library")
+    path = _input_gap_path(a.lib)
+    try:
+        path.parent.mkdir(exist_ok=True)
+        with path.with_suffix(".lock").open("a+b") as lock:
+            if os.name == "nt":
+                import msvcrt
+
+                msvcrt.locking(lock.fileno(), msvcrt.LK_LOCK, 1)
+            else:
+                import fcntl
+
+                fcntl.flock(lock.fileno(), fcntl.LOCK_EX)
+            # Concurrent decisions for one review must merge before replacing the record.
+            return _process_input_gaps(a)
+    except OSError as error:
+        raise SabsaError("Cannot lock or persist the input review") from error
+
+
+def cmd_input_gaps(a):
+    """Report reviewed source gaps and optionally save an explicit continuation plan.
+
+    Args:
+        a: Parsed CLI namespace with library, optional reviewed assessment JSON,
+            replacement instruction, declined input identifiers and output format.
+
+    Raises:
+        SabsaError: Assessment, persisted decision, or local evidence is invalid.
+    """
+    report = _record_input_gaps(a) if a.record or a.continue_without else _process_input_gaps(a)
+    if a.json:
+        print(json.dumps(report, indent=2, ensure_ascii=False))
+    elif "scope" in report:
+        _print_input_gap_report(report)
+    else:
+        print("No input review recorded for this library.")
 
 
 def cmd_sources(a):
@@ -2496,6 +2742,25 @@ def main():
     p.set_defaults(fn=cmd_reuse_add)
     p = sp.add_parser("reuse"); p.add_argument("lib"); p.set_defaults(fn=cmd_reuse)
     p = sp.add_parser("migrate"); p.add_argument("lib"); p.set_defaults(fn=cmd_migrate)
+    p = sp.add_parser("authoring-contract", help="read the selected normative cell contract")
+    p.add_argument("manifest"); p.add_argument("cell")
+    p.add_argument("--section", choices=sabsa_authoring.CELL_CONTRACT_SECTIONS, action="append")
+    p.set_defaults(fn=cmd_authoring_contract)
+    p = sp.add_parser("compile-authoring-contract", help="compile all 36 cells for private Layered enrollment")
+    p.add_argument("manifest")
+    p.set_defaults(fn=cmd_compile_authoring_contract)
+    p = sp.add_parser("check-authoring-record", help="validate an actual JSON cell record envelope")
+    p.add_argument("manifest"); p.add_argument("cell"); p.add_argument("record")
+    p.set_defaults(fn=cmd_check_authoring_record)
+    p = sp.add_parser("input-gaps", help="report reviewed project input gaps and their SABSA consumers")
+    p.add_argument("lib")
+    p.add_argument("--assessment", metavar="FILE", help="reviewed assessment for the selected project scope")
+    p.add_argument("--record", action="store_true", help="record or replace the reviewed assessment")
+    p.add_argument("--continue-without", metavar="ID", action="append", default=[],
+                   help="record the operator's explicit instruction for an unresolved input")
+    p.add_argument("--expect-source-basis", metavar="SHA256", help="require the source basis observed in the report")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(fn=cmd_input_gaps)
     p = sp.add_parser("matrix"); p.add_argument("lib"); p.add_argument("--scaffold", action="store_true")
     p.set_defaults(fn=cmd_matrix)
     for name, fn in (("sources", cmd_sources), ("questions", cmd_questions), ("approval", cmd_approval)):

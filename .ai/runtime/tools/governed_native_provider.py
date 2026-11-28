@@ -151,7 +151,7 @@ def bootstrap(store, task_bytes, criteria_bytes, provider, work_item, limits,
               deadline_ms, model_config=None, *, human_id='L0-operator',
               destinations=(), tools=(), packet_bytes=2097152, total_bytes=8388608, local_budget=None,
               project=None, execution_profile=None, execution_context_policy=None, sabsa_row_policy=None,
-              workflow_policy=None, workflow_scopes=(), knowledge_scopes=(), project_inputs=None):
+              workflow_policy=None, workflow_scopes=(), knowledge_scopes=(), project_inputs=None, authoring_contract=None):
     """Start a new-format engagement from the actual operator's explicit inputs.
 
     Args:
@@ -167,6 +167,7 @@ def bootstrap(store, task_bytes, criteria_bytes, provider, work_item, limits,
         execution_profile: Explicit new-run profile selection, never a resume override.
         sabsa_row_policy: Validated immutable scheduling mode and exact row prerequisite maps.
         workflow_policy: Exact reviewed policy bytes explicitly supplied for this new enrollment.
+        authoring_contract: Optional exact contract bytes explicitly supplied at new enrollment.
         workflow_scopes: Exact attributable workflow question-scope bytes supplied by the host.
         project_inputs: Optional mapping of exact relative project names to source bytes.
         knowledge_scopes: Exact standalone question-scope input bytes supplied by the host.
@@ -237,7 +238,8 @@ def bootstrap(store, task_bytes, criteria_bytes, provider, work_item, limits,
         'material': routing.capture_policy('host-routing', catalogue, lc.canonical(models),
             instructions, {'provider': provider, 'workload_class': 'light',
                            'model_selector': selector}, capabilities, store.put_blob,
-            workflow_policy=workflow_policy, references=references, context_sections=sections),
+            workflow_policy=workflow_policy, references=references, context_sections=sections,
+            authoring_contract=authoring_contract),
         'criteria': [], 'inherited': []}
     inputs = [('request', task), ('criteria', criteria), ('role-routing', policy)]
     for name, raw in sorted((project_inputs or {}).items()):
@@ -605,7 +607,26 @@ def _delivery_resources(session, run, assignment, profile, response_contract, op
                 'result_contract': _project_schema(owner_result, documents),
                 'ordinary_decisions': [_project_schema(body, documents, 'decision.schema.json') for body in owner_actions],
                 'rule': 'Use only for an actual permitted owner decision. The same exact member may use kind owner_action; core authority checks remain decisive.'}, procedure=True)
-    row_policy = run.execution['snapshot']['models'].get('sabsa_row_policy')
+    snapshot = run.execution['snapshot']
+    owner = assignment['owner']
+    authoring_contract = snapshot.get('authoring_contract')
+    authoring_rule = None
+    if authoring_contract is not None and owner['work_kind'] == 'question' and kind in {'setter', 'author', 'reviewer'}:
+        coordinate = f"L{owner['layer']}.{owner['question']}"
+        policy = next(item['handle'] for item in packet['manifest']
+                      if item['ref'] == assignment['routing']['policy'])
+        authoring_rule = {
+            'setter': 'Derive the exact scoped criteria and author/reviewer tasks from this cell. '
+                      'State the required artefacts and fields, authoritative input records and material gaps, '
+                      'and the verification needed for each claim. Resolve applicability from the actual mandate.',
+            'author': 'Use this cell and the scoped task to produce each applicable artefact with its required fields. '
+                      'Trace statements to exact supplied sources. Explain applicable omissions and identify missing evidence.',
+            'reviewer': 'Independently check the actual returned artefacts for the applicable fields, source trace, '
+                        'justified dispositions and review criteria in this cell. Report exact failed fields or checks.',
+        }[kind]
+        procedure_body['authoring_contract'] = add(
+            'Scoped authoring contract: ' + coordinate, authoring_contract['cells'][coordinate], [policy])
+    row_policy = snapshot['models'].get('sabsa_row_policy')
     if kind == 'setter' and assignment['owner']['work_kind'] != 'question':
         row_mode = 'llm-assisted' if row_policy is None else lc._row_mode(row_policy, assignment['owner']['layer'])
         procedure_body['row_ordering'] = {
@@ -615,6 +636,15 @@ def _delivery_resources(session, run, assignment, profile, response_contract, op
                      if row_mode == 'llm-assisted'
                      else 'Omit question_dependencies. JAI derives execution prerequisites from the enrolled rules.'),
         }
+        if row_mode == 'llm-assisted' and authoring_contract is not None:
+            summaries = {question: authoring_contract['summaries'][coordinate]
+                         for question in QUESTIONS
+                         if (coordinate := f"L{owner['layer']}.{question}") in authoring_contract['summaries']}
+            if summaries:
+                procedure_body['row_ordering']['authoring_summaries'] = summaries
+                procedure_body['row_ordering']['rule'] += (
+                    ' Consult these summaries with the exact project inputs. A candidate route or typical source'
+                    ' is insufficient by itself to establish a hard execution prerequisite.')
     procedure = add('Actual local responsibility and semantic return', procedure_body, procedure=True)
     workforce_body = {'phase': packet['execution']['phase']}
     if kind == 'selection':
@@ -720,6 +750,9 @@ def _delivery_resources(session, run, assignment, profile, response_contract, op
                 'The optional_machine_index contains host controls, not required business reading.',
             ('Read candidate professional instructions before choosing exact catalogue slugs.' if kind == 'selection'
                 else 'Read the selected professional instructions and the actual role semantic contract before work.'),
+            *(['Read the scoped authoring_contract resource in the procedure before work. ' + authoring_rule
+               + ' Use it to derive, document and check decisions without treating its candidate inputs '
+                 'as project facts or hard dispatch prerequisites.'] if authoring_rule else []),
             *_COMMON_INSTRUCTIONS[4:]],
         'resources': {'procedure': procedure, 'member_semantic_contract': declarations,
                       'inputs': inputs, 'constraints': constraints,

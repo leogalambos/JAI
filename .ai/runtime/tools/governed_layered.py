@@ -247,7 +247,7 @@ class LayeredSession(native.NativeSession):
     def create(cls, home, engagement, task, provider_name, work_item, deadline_ms=None,
                limit_ms=None, criteria=None, config=None, model_config=None, local_budget=None, execution_profile=None, execution_context_policy=None,
                *, single_member=False, sabsa_row_mode=None, question_dependencies=None, sabsa_row_modes=None,
-               workflow_policy=None, workflow_scopes=(), knowledge_scopes=(), project_inputs=None):
+               workflow_policy=None, workflow_scopes=(), knowledge_scopes=(), project_inputs=None, authoring_contract=None):
         """Capture an actual request and create the initial L1 structural gateway.
 
         Args:
@@ -269,6 +269,7 @@ class LayeredSession(native.NativeSession):
             question_dependencies: Explicit additional hard prerequisites keyed by layer and question.
             sabsa_row_modes: Optional ordering mode overrides keyed by layer.
             workflow_policy: Exact reviewed workflow policy bytes for initial enrollment only.
+            authoring_contract: Optional exact 36-cell authoring contract bytes for initial enrollment.
             workflow_scopes: Explicitly supplied exact workflow question-scope bytes for initial enrollment.
             knowledge_scopes: Explicitly supplied standalone question-scope bytes for initial enrollment.
             project_inputs: Optional explicit mapping from relative file names to source bytes.
@@ -283,7 +284,9 @@ class LayeredSession(native.NativeSession):
         if (not isinstance(engagement, str) or not engagement or len(engagement) > 128
                 or engagement in {'.', '..'} or any(char in engagement for char in '/\\')):
             raise ValueError('Bounded nontraversing engagement identity required')
-        row_policy = lc._row_policy(sabsa_row_mode, question_dependencies, sabsa_row_modes)
+        row_policy = lc._row_policy(
+            sabsa_row_mode, question_dependencies, sabsa_row_modes,
+            include_sabsa_defaults=(authoring_contract is None or sabsa_row_mode is not None or sabsa_row_modes is not None))
         home = Path(home).resolve()
         store = lc.Store(home / (engagement + '.jsonl'), engagement)
         if store.read().initialized:
@@ -304,7 +307,8 @@ class LayeredSession(native.NativeSession):
             local_budget=local_budget, project=home.parent, execution_profile=execution_profile,
             execution_context_policy=execution_context_policy, sabsa_row_policy=row_policy,
             workflow_policy=workflow_policy, workflow_scopes=workflow_scopes, knowledge_scopes=knowledge_scopes,
-            project_inputs=project_inputs)
+            project_inputs=project_inputs,
+            authoring_contract=authoring_contract)
         session = cls(store, supplied, locator, single_member=single_member)
         entry = session.workflow.entry('default', work_item, limits, deadline_ms)
         return session, {'locator': str(locator), 'inputs': initialized['sources'],
@@ -814,6 +818,7 @@ def main(argv=None):
     start.add_argument('--sabsa-row-mode', choices=lc.ROW_MODES)
     start.add_argument('--sabsa-row-modes', help='JSON object of per-layer ordering modes')
     start.add_argument('--question-dependencies', help='JSON file with additional hard prerequisites by layer')
+    start.add_argument('--authoring-contract', help='Explicit versioned cell authoring contract JSON file')
     start.add_argument('--execution-context-policy', choices=sorted(provider.execution_profiles.CONTEXT_POLICIES))
     resume = commands.add_parser('resume')
     resume.add_argument('--session', required=True)
@@ -873,7 +878,8 @@ def main(argv=None):
             workflow_policy=operator.regular(args.workflow_policy) if args.workflow_policy else None,
             workflow_scopes=tuple(operator.regular(path) for path in args.workflow_scope),
             knowledge_scopes=tuple(operator.regular(path) for path in args.knowledge_scope),
-            project_inputs=capture_project_inputs(args.input))
+            project_inputs=capture_project_inputs(args.input),
+            authoring_contract=operator.regular(args.authoring_contract) if args.authoring_contract else None)
         result = {'created': created, 'next': session.next(), 'checkpoint': session.checkpoint()}
     else:
         session = LayeredSession.open(args.session, config)

@@ -1176,6 +1176,7 @@ def main(argv=None):
     start.add_argument('--sabsa-row-mode', choices=lc.ROW_MODES)
     start.add_argument('--sabsa-row-modes', type=Path)
     start.add_argument('--question-dependencies', type=Path)
+    start.add_argument('--authoring-contract', type=Path, help='Explicit versioned cell authoring contract JSON file')
     resume = actions.add_parser('resume')
     resume.add_argument('--session', required=True, type=Path)
     for command in (start, resume):
@@ -1201,7 +1202,8 @@ def main(argv=None):
             limit_ms=args.limit_ms, single_member=True, sabsa_row_mode=args.sabsa_row_mode,
             sabsa_row_modes=lc.loads(operator.regular(args.sabsa_row_modes)) if args.sabsa_row_modes else None,
             question_dependencies=lc.loads(operator.regular(args.question_dependencies)) if args.question_dependencies else None,
-            project_inputs=layered.capture_project_inputs(args.input))
+            project_inputs=layered.capture_project_inputs(args.input),
+            authoring_contract=operator.regular(args.authoring_contract) if args.authoring_contract else None)
     else:
         session = layered.LayeredSession.open(args.session)
     if not session.single_member:

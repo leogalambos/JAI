@@ -118,7 +118,7 @@ does).
 | `~/.ai/it-role-house/tools/test_check.py` | `<source files or folders>` — tests against the standard |
 | `~/.ai/it-role-house/tools/defect.py` | `repeat` · `bisect` · `changes` · `compare` · `timing` · `analysis validate|render|findings` |
 | `~/.ai/it-role-house/skills/it-roles-quality-and-testing/scripts/repo_survey.py` | `<repository>` |
-| `~/.ai/it-role-house/tools/sabsa.py` | `init` · `new` · `check` · `matrix` · `suggest` · `trace` · `questions` · `sources` · `document` · `template` · `migrate` |
+| `~/.ai/it-role-house/tools/sabsa.py` | `init` · `input-gaps` · `new` · `check` · `matrix` · `suggest` · `trace` · `questions` · `sources` · `document` · `template` · `migrate` |
 | `~/.ai/it-role-house/fabric/fabric.py` | `validate --message` · `submit --message` · `current-basis --query` · `status --query` · `verify --query` · `justify --query` · `report --query` |
 | `~/.ai/it-role-house/demo/demo.py` | `setup` · `reset` · `check` · `list` |
 
@@ -500,19 +500,29 @@ options:
 
 `~/.ai/it-role-house/tools/sabsa.py`
 
-```
-usage: sabsa.py [-h]
-                {init,new,check,suggest,report,trace,view,metamodel,lifecycle,lifecycle-set,overlay-init,overlays,reuse-add,reuse,migrate,matrix,sources,questions,approval,approve,document,narrative-init,catalogues,documents,template,selftest}
-                ...
+Run `sabsa.py --help` for the full command list and
+`sabsa.py COMMAND --help` for invocation details.
 
-SABSA library tool.
+##### Input gaps and authoring contracts
 
-positional arguments:
-  {init,new,check,suggest,report,trace,view,metamodel,lifecycle,lifecycle-set,overlay-init,overlays,reuse-add,reuse,migrate,matrix,sources,questions,approval,approve,document,narrative-init,catalogues,documents,template,selftest}
+| Invocation | Purpose |
+| --- | --- |
+| `sabsa.py input-gaps LIB [--assessment FILE] [--json]` | Report missing inputs and affected outputs from the professionally prepared assessment, or read the recorded plan when no assessment file is supplied. |
+| `sabsa.py authoring-contract MANIFEST CELL` | Retrieve the selected SABSA cell guidance. |
+| `sabsa.py check-authoring-record MANIFEST CELL RECORD` | Apply the selected cell schema to an actual JSON record. |
+| `sabsa.py compile-authoring-contract MANIFEST` | Compile the selected SABSA guidance into the private contract consumed at Layered start. |
 
-options:
-  -h, --help            show this help message and exit
-```
+The operator normally uses the [SABSA conversation command](command-walkthroughs.md#review-inputs-before-creating-artefacts).
+The provider prepares the assessment from available project evidence and cell
+requirements. A read-only report with `--json` returns `source_basis` for the
+reviewed local inputs. When an operator decision follows a displayed report,
+the provider passes that value as `--expect-source-basis SHA256` in the recording
+command. With the operator's instruction, `--record` saves the assessment and
+`--continue-without ID` records the decision to proceed without the identified
+input. The tool rejects a source-basis mismatch. Reassess and show the updated
+consequences before seeking a fresh decision. The source basis covers the
+local intake, library metadata and reused evidence. The provider separately
+rechecks the currency and adequacy of external evidence.
 
 ##### Views and lifecycle operations
 

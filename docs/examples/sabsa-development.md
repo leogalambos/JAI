@@ -35,10 +35,10 @@ following conversation instructions. They are not shell commands.
 
 ## Run this scenario in the provider CLI
 
-Use the direct SABSA workflow for an architecture library. Introduce
-layered delivery when a consequential decision needs the six-layer
-evidence and authority path; the SABSA architectural layers are not the
-JAI L1–L6 execution layers.
+Use the direct SABSA workflow for an architecture library. Introduce layered
+delivery when a consequential decision needs the six-layer evidence and
+authority path. Gen2 uses the SABSA content perspectives as L1–L6. Each
+question has a local setter, author and independent reviewer.
 
 ### 1. Prepare sources before designing controls
 
@@ -62,6 +62,14 @@ and that workshop assumptions are recognisable. Preparation does not
 mean every source has been accepted as current or authoritative.
 
 ### 2. Build from business drivers
+
+Review the inputs before drafting. Ask for `/sabsa input-gaps
+working/security-library` in Claude Code or `$workflow-sabsa input-gaps
+working/security-library` in Codex. If the recovery objective is missing, check
+which fields or artefacts consume it. To proceed before it is available, tell
+JAI which reported gap to continue without. Verify that the resulting scope
+retains the open recovery work and lets unrelated architecture proceed.
+[Input-gap review](../reference/command-walkthroughs.md#review-inputs-before-creating-artefacts)
 
 === "Claude Code"
 

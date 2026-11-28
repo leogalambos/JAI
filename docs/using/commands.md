@@ -17,11 +17,11 @@ The **Claude** column is typed in the Claude Code conversation. The **Codex** co
 | `/develop` | `$workflow-develop` | Controlled implementation or document change work. |
 | `/govern` | `$workflow-govern` | Repository or content governance analysis. |
 | `/research` | `$workflow-research` | Research to a decision with disciplined evidence handling. |
-| `/sabsa` | `$workflow-sabsa` | SABSA library lifecycle. |
+| `/sabsa` | `$workflow-sabsa` | SABSA library lifecycle, including input-gap review and scoped authoring guidance. |
 | `/publish` | `$workflow-publish` | Render reviewed semantics into enterprise deliverables. |
 | `/repository` | `$workflow-repository` | Scoped EA-domain projection repository operations and Open Exchange interoperability. |
 | `/commercial` | `$workflow-commercial` | Opt-in supplier opportunity-to-exit coordination with commercial-delivery/1; strict provider controls require current runtime evidence. |
-| `/layered` | `$workflow-layered` | Consequential Gen2 SABSA delivery: Contextual, Conceptual, Logical, Physical, Component and Management, with local setter/author/independent reviewer responsibilities, bounded rework and L0 escalation. |
+| `/layered` | `$workflow-layered` | Consequential Gen2 delivery through six perspectives, with optional authoring contracts, local setter, author and independent reviewer responsibilities, bounded rework and L0 escalation. |
 | `/fabric-report` | `$workflow-fabric-report` | Independent audit/report view over a Fabric record. |
 | `/jai-profile` | `$workflow-profile` | Inspect and select execution profiles and their scope. |
 | `/jai-stats` | `$workflow-stats` | Inspect recorded project execution statistics. |

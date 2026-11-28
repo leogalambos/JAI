@@ -941,7 +941,8 @@ for the three modes, per-layer overrides and additional prerequisites.
 
     ```
     /sabsa prepare <library>        start from client material
-    /sabsa create <library>         derive the architecture in dependency order; complete all six questions per layer
+    /sabsa input-gaps <library>     review inputs and affected matrix outputs
+    /sabsa create <library>         produce the supported architecture in dependency order
     /sabsa update <element> <library>
     /sabsa review <library>         findings against the SABSA criteria
     /sabsa suggest <library>        ranked gaps, each with the next step
@@ -956,7 +957,8 @@ for the three modes, per-layer overrides and additional prerequisites.
 
     ```
     $workflow-sabsa prepare <library>        start from client material
-    $workflow-sabsa create <library>         derive the architecture in dependency order; complete all six questions per layer
+    $workflow-sabsa input-gaps <library>     review inputs and affected matrix outputs
+    $workflow-sabsa create <library>         produce the supported architecture in dependency order
     $workflow-sabsa update <element> <library>
     $workflow-sabsa review <library>         findings against the SABSA criteria
     $workflow-sabsa suggest <library>        ranked gaps, each with the next step
@@ -978,15 +980,30 @@ on, and says whether it is **stated** by the client, **inferred** from
 what they said, or **assumed**.
 4. Build elements in dependency order: drivers → attributes →
 risks/opportunities → control objectives → domains → services →
-mechanisms → components → operations. Then complete each SABSA layer's
-six questions — what, why, how, who, where, when — or "not applicable"
-with a reason. Every settled cell states its basis; stated/inferred
-cells cite evidence.
+mechanisms → components → operations. Address the six questions in each
+layer. Record any missing evidence and justified exclusions. Every settled
+cell states its basis, and stated or inferred cells cite evidence.
 5. Run the structural and judgement review. A domain must trace through
 a control objective; every operation has a threshold action; all claims
 carry provenance. After review, the owner explicitly approves the exact
 snapshot with `sabsa approve`; any later input change invalidates that
 approval.
+
+**Review inputs before creating artefacts.** Run `input-gaps <library>` to
+review the selected project sources and any selected authoring standard.
+The report identifies missing or unresolved information, its expected
+source or owner, and the cells, artefacts or individual fields that depend
+on it. It distinguishes data needed for creation from evidence needed for
+approval. The review is read-only by default.
+
+If you decide to continue without an input, identify its gap in your
+instruction. JAI records that choice and uses the resulting plan for
+`create` or `update`. It omits the identified blocked outputs, continues
+independent draft work, and retains approval blockers. Run a fresh review
+when the source basis changes. A selected authoring standard supplies the
+question's scope, expected artefacts, fields and review criteria. Checking
+the JSON record establishes structural validity. Professional review and
+library snapshot approval have separate criteria.
 
 **Try it.** In `~/it-role-demo`:
 
@@ -994,6 +1011,7 @@ approval.
 
     ```
     /sabsa prepare acme-pay/sabsa — the client material is in acme-pay/client-material
+    /sabsa input-gaps acme-pay/sabsa
     /sabsa create acme-pay/sabsa
     /sabsa questions acme-pay/sabsa
     /sabsa document acme-pay/sabsa
@@ -1003,6 +1021,7 @@ approval.
 
     ```
     $workflow-sabsa prepare acme-pay/sabsa — the client material is in acme-pay/client-material
+    $workflow-sabsa input-gaps acme-pay/sabsa
     $workflow-sabsa create acme-pay/sabsa
     $workflow-sabsa questions acme-pay/sabsa
     $workflow-sabsa document acme-pay/sabsa
@@ -1247,6 +1266,13 @@ and an inspectable current basis or a bounded explanation of why work is waiting
 No particular verdict or duration is promised. A professional review, human
 acceptance and permission to release are distinct decisions; finishing autonomous
 work grants none of them automatically.
+
+**Optional authoring contract.** Name the applicable standard and version
+when starting an engagement. JAI captures the 36-cell contract and gives the
+setter, author and independent reviewer the matching cell for their question.
+The contract can be SABSA-specific or generic. The independent reviewer assesses
+the proposed artefact against that guidance and the current evidence. Hard
+prerequisites remain part of scheduling.
 
 **Continuation.** Name the existing engagement when asking to continue it. The
 parent resumes its recorded state and reports any expired bounds, unresolved

@@ -101,6 +101,12 @@ independently. Why and How wait for What, and When waits for Where. These are
 local scheduling rules. The required artefacts and evidence remain governed by
 the selected SABSA scope. See [configuration and blocked-row recovery](../operations/gen2-deployment-recovery.md#select-a-sabsa-row-algorithm).
 
+A selected authoring contract provides cell-specific guidance for the professional
+assessment. It can describe candidate evidence and typical dependencies.
+Hard prerequisites are established through the configured scheduling policy
+and, in LLM-assisted mode, the layer setter's task-specific proposals.
+[Layered authoring contracts](../using/layered-engagement.md#select-an-authoring-contract)
+
 ## 3. Required information-unit baseline
 
 The following is the **JAI minimum** for this profile. It does not attribute this
@@ -197,7 +203,15 @@ For each delivered scope, the completeness report records:
 5. Explicit exclusions with authority, rationale, consequences, and expiry/review condition where applicable.
 6. Receiving-use acceptance, required human acceptance, and release permission as separate statuses.
 
-Reject a requested product when required source content, unit, relationship, review, evidence, or publication is missing. Do not replace this assessment with a cell count, filenames, smooth narrative, or agreement between agents. An unverified operating assumption must remain distinguishable from measured service performance.
+Withhold acceptance of the affected requested product when required source
+content, a unit, a relationship, review, evidence or a publication is missing.
+During ordinary SABSA draft work, the operator may record that a missing
+input will remain outstanding and continue with independent outputs. The
+requirement stays open for any approval or release that depends on it. A cell
+count, filename, smooth narrative or agreement between agents does not
+establish completeness. Keep an unverified operating assumption distinct
+from measured service performance.
+[Ordinary input-gap review](../reference/command-walkthroughs.md#review-inputs-before-creating-artefacts)
 
 Review challenges unjustified realization, unrealized obligations, inconsistent
 question answers, unsupported exclusions, absent operational measures, changed

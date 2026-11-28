@@ -15,7 +15,7 @@ class _PacketState:
         self.record = record
 
     def context_execution(self, context, live):
-        return {'policy_use': {'ref': None}}
+        return {'policy_use': {'ref': None}, 'snapshot': {'descriptor': {}}}
 
     def resolve(self, reference):
         return self.record

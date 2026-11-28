@@ -361,14 +361,10 @@ one command, and offers to run that command's demo.
 
 This command may govern creation using a named domain, or assess a new decision using an existing domain model. It does not replace domain methods or automatically reconstruct missing records of prior work. Name `sabsa-library` or `commercial-delivery` explicitly where relevant; see [the decision table and scenarios](../using/methodical-workflows.md).
 
-Run a consequential task through the six-layer justifiable delivery method
-
-`/layered <intent, stated as you would to an accountable team>`
-
 **What it does.** Takes a consequential decision through
-six SABSA perspectives — L1 Contextual, L2 Conceptual, L3 Logical, L4 Physical,
-L5 Component and L6 Management — with requirements going down and reviewed
-results coming back up. Each What, Why, How, Who, Where and When question has
+six perspectives, from L1 Contextual through L2 Conceptual, L3 Logical,
+L4 Physical, L5 Component and L6 Management. Requirements and exact reviewed
+handoffs move between adjacent layers. Each What, Why, How, Who, Where and When question has
 a local setter, author and independent reviewer; integration has its own review.
 Unsupported work is sent back for rework, problems escalate layer by
 layer to you, and every step is recorded so that you can later show why
@@ -397,6 +393,13 @@ decision; not for routine changes.
    must not be assumed equivalent.
 6. Completion does not itself authorise release. Applicable justification,
    review and human-authority gates must be satisfied for the exact result.
+
+When starting a new engagement, you can name a versioned authoring standard
+that defines the questions, expected artefacts, input discovery and review
+criteria for its 36 coordinates. JAI captures the chosen contract and gives
+each question setter, author and reviewer the matching cell. Resuming the
+same engagement uses that captured version. See [selecting an authoring
+contract](../using/layered-engagement.md#select-an-authoring-contract).
 
 **Try it.** In `~/it-role-demo` (expect 20–40
 minutes; it is the most thorough command):
@@ -773,7 +776,7 @@ explicitly named. See [the worked scenarios](../using/methodical-workflows.md).
 
 Build a SABSA security architecture from client material, or update, review, improve or document one
 
-`/sabsa <prepare|create|update ID|review|suggest|questions|approve|approval|document|template> [library path]`
+`/sabsa <prepare|input-gaps|create|update ID|review|suggest|questions|approve|approval|document|template> [library path]`
 
 **What it does.** Builds a SABSA security architecture
 from material about a client or environment, and updates, reviews,
@@ -790,7 +793,8 @@ for the three modes, per-layer overrides and additional prerequisites.
 
     ```
     /sabsa prepare <library>        start from client material
-    /sabsa create <library>         derive the architecture in dependency order; complete all six questions per layer
+    /sabsa input-gaps <library>     review project inputs and affected matrix outputs
+    /sabsa create <library>         produce the supported architecture in dependency order
     /sabsa update <element> <library>
     /sabsa review <library>         findings against the SABSA criteria
     /sabsa suggest <library>        ranked gaps, each with the next step
@@ -805,7 +809,8 @@ for the three modes, per-layer overrides and additional prerequisites.
 
     ```
     $workflow-sabsa prepare <library>        start from client material
-    $workflow-sabsa create <library>         derive the architecture in dependency order; complete all six questions per layer
+    $workflow-sabsa input-gaps <library>     review project inputs and affected matrix outputs
+    $workflow-sabsa create <library>         produce the supported architecture in dependency order
     $workflow-sabsa update <element> <library>
     $workflow-sabsa review <library>         findings against the SABSA criteria
     $workflow-sabsa suggest <library>        ranked gaps, each with the next step
@@ -827,8 +832,55 @@ for the three modes, per-layer overrides and additional prerequisites.
    rests on, and says whether it is **stated** by the client,
    **inferred** from what they said, or
    **assumed**.
-4. Build elements in dependency order: drivers → attributes → risks/opportunities → control objectives → domains → services → mechanisms → components → operations; then complete each layer's six questions. Settled cells carry provenance.
-5. Review the structural and judgement gates. Domains trace through control objectives; operations define threshold actions. Final owner approval is hash-bound to the exact snapshot, and any later input change invalidates it.
+4. Run [the input-gap review](#review-inputs-before-creating-artefacts) to
+   identify required information and review its consequences before committing
+   to specific outputs.
+5. Build supported elements in dependency order, starting at business drivers
+   and tracing through attributes, risks, objectives and their realisation to
+   operation. Record provenance for settled cells and report omitted or
+   unresolved work.
+6. Review the structural and judgement gates. Domains trace through control
+   objectives, and operations define threshold actions. Owner approval binds the
+   exact library snapshot and its applicable approval checks.
+
+#### Review inputs before creating artefacts
+
+Run `/sabsa input-gaps <library>` in Claude Code or
+`$workflow-sabsa input-gaps <library>` in Codex. Ask JAI to use the selected
+authoring standard and the current project sources. For each missing or
+unresolved input, the review records the information needed, the source
+consulted or expected, and the affected matrix cells, artefacts or fields.
+It explains which outputs cannot be authored and which remain provisional
+because they need evidence for approval. Availability and applicability depend
+on the reviewed evidence and project scope. Once a creation prerequisite is
+confirmed, its downstream effects can be calculated deterministically.
+
+For example, a service inventory can support a dependency map while the
+approved recovery-time objective remains missing. A recovery schedule that
+depends on that decision remains unwritten. If you choose to proceed, identify
+the gap and tell JAI to continue without the input. JAI records that decision
+and uses the saved plan during subsequent `create` or `update` work.
+Independent outputs can proceed. A requirement for approval remains open until
+its evidence and applicable checks are satisfied.
+
+A review can mark an input available, missing, unresolved or inapplicable,
+with reasons based on the sources and scope. Use the gap identifier in your
+next request. For example, in Codex:
+
+```text
+$workflow-sabsa input-gaps working/security-library using the selected
+authoring standard and the current project sources.
+$workflow-sabsa input-gaps working/security-library. Record my decision to
+continue without the recovery-objective gap identified in the report.
+$workflow-sabsa create working/security-library using the recorded plan.
+```
+
+The review itself is read-only. Ask for a new assessment when project sources
+change so JAI can reconsider affected work and avoid applying stale omissions.
+A selected authoring standard can also supply the cell's expected fields and
+review questions. Checking a JSON record against its cell schema establishes
+structural validity. Professional review still assesses the evidence and
+traceability, and owner approval has its own scope.
 
 **Try it.** In `~/it-role-demo`:
 
@@ -836,6 +888,7 @@ for the three modes, per-layer overrides and additional prerequisites.
 
     ```
     /sabsa prepare acme-pay/sabsa — the client material is in acme-pay/client-material
+    /sabsa input-gaps acme-pay/sabsa
     /sabsa create acme-pay/sabsa
     /sabsa questions acme-pay/sabsa
     /sabsa document acme-pay/sabsa
@@ -845,6 +898,7 @@ for the three modes, per-layer overrides and additional prerequisites.
 
     ```
     $workflow-sabsa prepare acme-pay/sabsa — the client material is in acme-pay/client-material
+    $workflow-sabsa input-gaps acme-pay/sabsa
     $workflow-sabsa create acme-pay/sabsa
     $workflow-sabsa questions acme-pay/sabsa
     $workflow-sabsa document acme-pay/sabsa
@@ -879,12 +933,16 @@ Then try a client's own format:
 - *Assumptions* — and therefore questions for the client — such
   as whether ACME Pay is a regulated payment institution under PSD2,
   whether DORA applies, and data residency beyond eu-central-1.
-- *The document:* thirteen sections; each of the six layers
-  asks its six questions; DRAFT until all checks and warnings are clear, all 36 cells are settled and the current snapshot is owner-approved.
+- *The document:* each of the six layers presents its six questions. A
+  draft can show supported outputs and outstanding scope. Approval requires the
+  applicable checks on the exact library snapshot.
 
 **Check it worked.**
 `python3 ~/.ai/it-role-house/tools/sabsa.py check acme-pay/sabsa`
-reports the structural state; `sabsa.py matrix acme-pay/sabsa` shows the 36 cells and how many are settled. A release-ready library also has zero warnings and `sabsa.py approval acme-pay/sabsa` reports `APPROVED`.
+reports the structural state. `sabsa.py matrix acme-pay/sabsa` shows the
+36 cells and how many are settled. `sabsa.py approval acme-pay/sabsa` reports
+whether the exact library snapshot is approved. Release depends on the
+applicable delivery and publication checks.
 
 ## Current operator boundary
 
