@@ -226,13 +226,14 @@ def _controlled_result(session, assignment, phase, produce, selection=None, *, c
 
 def _layer_session(tmp_path, local_budget=None, aggregate_limit_ms=60000, *, single_member=False,
                    question_dependencies=None, sabsa_row_mode=None, operator_dependencies=None, carrier='codex',
-                   knowledge_scopes=()):
+                   knowledge_scopes=(), authoring_contract=None):
     session, created = layered.LayeredSession.create(tmp_path, 'layer-batch',
         b'Define a bounded backup service.', carrier, 'backup',
         None if aggregate_limit_ms is None else int(time.time() * 1000) + 180000,
         aggregate_limit_ms, b'Identify the business boundary, restore requirements and uncertainty.',
         local_budget=local_budget, single_member=single_member, sabsa_row_mode=sabsa_row_mode,
-        question_dependencies=operator_dependencies, knowledge_scopes=knowledge_scopes)
+        question_dependencies=operator_dependencies, knowledge_scopes=knowledge_scopes,
+        authoring_contract=authoring_contract)
     if question_dependencies is None and single_member and sabsa_row_mode is None:
         question_dependencies = {question: [] for question in provider.QUESTIONS}
     root = created['entry']['assignment']
@@ -861,6 +862,116 @@ def _finish_offered(session, offered, conditional_question=None, display_summary
     assert completed['status'] == 'returned'
     assert all(session.store.read().run_states[packet['run_id']] == 'returned' for packet in packets)
     return packets
+
+
+def _synthetic_contract():
+    return {'protocol': 'jai.authoring-contract/1', 'version': 'office-1',
+            'cells': {f'L{layer}.{question}': {
+                'task': f'Produce the office-service specification for L{layer}.{question}.',
+                'summary': f'Summarize accountability for L{layer}.{question}.',
+                'inputs': ['Authoritative restore record'],
+                'output': {'measurement': {'type': 'number', 'minimum': 0.5}},
+                'review': 'Verify scope and ownership against the supplied record.'}
+                for layer in range(1, 7) for question in provider.QUESTIONS}}
+
+
+def test_scoped_authoring_contract_is_pinned_and_readable_by_each_question_role(tmp_path):
+    contract = _synthetic_contract()
+    raw = json.dumps(contract, indent=2).encode('utf-8')
+    path = tmp_path / 'office-contract.json'
+    path.write_bytes(raw)
+    session = _layer_session(tmp_path, aggregate_limit_ms=None, authoring_contract=operator.regular(path))
+    path.write_text('{}', encoding='utf-8')
+    session = layered.LayeredSession.open(session.locator)
+    bundle_id = lc.blob(raw)
+    assert session.store._blob(bundle_id) == raw
+    scoped_roles = set()
+    for _ in range(12):
+        offered = session.next()
+        assert offered['status'] == 'invoke'
+        invocation = offered['invocation_id']
+        prepared = offered['prepared']
+        packets = [member['packet'] for member in prepared['members']]
+        views = prepared['model_view']['members']
+        session.start(invocation, 'codex', invocation, {'fixture': 'Controlled local authoring flow.'})
+        cell_refs = {}
+        for packet, view in zip(packets, views, strict=True):
+            assert all(attachment['blob_id'] != bundle_id for attachment in packet['attachments'])
+            resource = view['resources']['procedure']
+            if isinstance(resource, int):
+                resource = prepared['model_view']['resource_descriptors'][resource]
+            procedure_id = resource['handle'].removeprefix('resource:')
+            procedure = lc.loads(session.store._blob(procedure_id))
+            if view['phase'] != 'work' or view['owner']['work_kind'] != 'question':
+                assert 'authoring_contract' not in procedure
+                continue
+            role = view['responsibility']
+            assert any('Read the scoped authoring_contract' in rule for rule in view['mandatory'])
+            coordinate = f"L{view['owner']['layer']}.{view['owner']['question']}"
+            reference = procedure['authoring_contract']['handle']
+            cell_refs[packet['member_key']] = reference
+            reply = session.request(invocation, packet['member_key'],
+                {'id': 'read-exact-cell', 'operation': 'read', 'handle': reference})
+            cell = json.loads(base64.b64decode(reply['result']['data']))
+            assert cell == {'protocol': contract['protocol'], 'version': contract['version'],
+                            'coordinate': coordinate, 'cell': contract['cells'][coordinate]}
+            scoped_roles.add(role)
+        if cell_refs:
+            assert len(cell_refs) == 6
+            (member, _), (_, other) = list(cell_refs.items())[:2]
+            for unavailable in (other, 'blob:' + bundle_id, 'resource:' + bundle_id):
+                with pytest.raises((ValueError, lc.ERROR)):
+                    session.request(invocation, member,
+                        {'id': 'denied-' + unavailable, 'operation': 'read', 'handle': unavailable})
+        completed = session.complete(invocation,
+            json.dumps({'format': 'jai.semantic-return/1',
+                        'results': [_role_result(session, packet) for packet in packets]}),
+            {'fixture': 'Controlled terminal authoring flow.'})
+        assert completed['status'] == 'returned'
+        if scoped_roles == {'setter', 'author', 'reviewer'}:
+            break
+    assert scoped_roles == {'setter', 'author', 'reviewer'}
+
+
+@pytest.mark.parametrize('mode', [None, 'deterministic'])
+def test_layer_setter_reads_only_compact_current_row_summaries_in_assisted_mode(tmp_path, mode):
+    contract = _synthetic_contract()
+    session, _ = layered.LayeredSession.create(tmp_path, 'row-contract', b'Describe a backup service.',
+        'codex', 'backup', sabsa_row_mode=mode, authoring_contract=json.dumps(contract).encode('utf-8'))
+    _finish_offered(session, session.next())
+    offered = session.next()
+    [member] = offered['prepared']['model_view']['members']
+    assert member['owner']['work_kind'] == 'integration'
+    procedure = _projected_json(session, member['resources']['procedure'])
+    assert 'authoring_contract' not in procedure
+    if mode is None:
+        assert procedure['row_ordering']['authoring_summaries'] == {
+            question: contract['cells'][f'L1.{question}']['summary'] for question in provider.QUESTIONS}
+    else:
+        assert 'authoring_summaries' not in procedure['row_ordering']
+
+
+@pytest.mark.parametrize('damage',
+                         ['missing-cell', 'empty-cell', 'protocol', 'float-overflow', 'duplicate', 'summary'])
+def test_malformed_authoring_contract_is_rejected_at_initial_enrollment(tmp_path, damage):
+    contract = _synthetic_contract()
+    if damage == 'missing-cell':
+        del contract['cells']['L6.when']
+    if damage == 'empty-cell':
+        contract['cells']['L6.when'] = {}
+    if damage == 'protocol':
+        contract['protocol'] = 'unknown'
+    if damage == 'summary':
+        contract['cells']['L6.when']['summary'] = 'x' * 513
+    raw = json.dumps(contract).encode('utf-8')
+    if damage == 'float-overflow':
+        raw = raw.replace(b'0.5', b'1e9999', 1)
+    if damage == 'duplicate':
+        raw = raw.replace(b'"version":', b'"version":"duplicate","version":', 1)
+    with pytest.raises(ValueError, match='authoring contract|Authoring contract'):
+        layered.LayeredSession.create(tmp_path, 'invalid-contract', b'Describe a backup service.',
+                                      'codex', 'backup', authoring_contract=raw)
+    assert not lc.Store(tmp_path / 'invalid-contract.jsonl', 'invalid-contract').read().initialized
 
 
 def test_replay_preserves_legacy_quarantine_for_summary_field(tmp_path, monkeypatch):

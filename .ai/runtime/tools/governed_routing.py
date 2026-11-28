@@ -7,6 +7,8 @@ from __future__ import annotations
 
 import copy
 import hashlib
+import json
+import math
 import re
 
 import lifecycle as lc
@@ -20,8 +22,10 @@ REFERENCE_PROTOCOL = 'jai.role-routing/3'
 CONTEXT_PROTOCOL = 'jai.role-routing/4'
 QUESTION_KNOWLEDGE_PREFIX = 'question-knowledge-scope:'
 PROCEDURE_SCOPE_PROTOCOL = 'jai.procedure-workflow-scope/1'
+AUTHORING_CONTRACT_PROTOCOL = 'jai.authoring-contract/1'
 _RESPONSIBILITIES = {'setter', 'author', 'reviewer', 'integrator', 'integration_reviewer', 'receiver', 'measurement'}
 _QUESTIONS = {'what', 'why', 'how', 'who', 'where', 'when'}
+_AUTHORING_CELLS = {f'L{layer}.{question}' for layer in range(1, 7) for question in _QUESTIONS}
 _TIERS = {'advise': {'read', 'propose'}, 'route': {'read', 'propose'},
           'research': {'read', 'propose'}, 'orchestrate': {'read', 'propose'},
           'author': {'read', 'propose', 'materialize'},
@@ -38,7 +42,37 @@ def _text(value):
     return isinstance(value, str) and bool(value.strip())
 
 
-def capture_policy(policy_id, catalogue_bytes, models_bytes, instructions, bootstrap, capabilities, put_blob, *, workflow_policy=None, references=None, context_sections=None):
+def _parse_authoring_contract(raw):
+    """Read trusted contract structure while retaining ordinary JSON in cell schemas."""
+    def object_pairs(items):
+        result = dict(items)
+        if len(result) != len(items):
+            raise ValueError('Duplicate key in authoring contract')
+        return result
+
+    def finite_number(text):
+        number = float(text)
+        if not math.isfinite(number):
+            raise ValueError('Nonfinite number in authoring contract')
+        return number
+
+    if not isinstance(raw, bytes):
+        raise ValueError('Authoring contract requires exact UTF-8 bytes')
+    contract = json.loads(raw.decode('utf-8'), object_pairs_hook=object_pairs,
+                          parse_float=finite_number, parse_constant=finite_number)
+    if (not isinstance(contract, dict) or set(contract) != {'protocol', 'version', 'cells'}
+            or contract['protocol'] != AUTHORING_CONTRACT_PROTOCOL or not _text(contract['version'])
+            or not isinstance(contract['cells'], dict) or set(contract['cells']) != _AUTHORING_CELLS
+            or any(not isinstance(cell, dict) or not cell for cell in contract['cells'].values())):
+        raise ValueError('Authoring contract requires a version and nonempty objects for all 36 cells')
+    for cell in contract['cells'].values():
+        if 'summary' in cell and (not _text(cell['summary']) or len(cell['summary']) > 512):
+            raise ValueError('An authoring contract cell summary must be nonempty text up to 512 characters')
+    return contract
+
+
+def capture_policy(policy_id, catalogue_bytes, models_bytes, instructions, bootstrap, capabilities, put_blob, *,
+                   workflow_policy=None, references=None, context_sections=None, authoring_contract=None):
     """Capture explicit host-resolved inputs as existing immutable source material.
 
     Args:
@@ -53,11 +87,14 @@ def capture_policy(policy_id, catalogue_bytes, models_bytes, instructions, boots
             bytes admitted by the host for a new version-two routing snapshot.
         references: Optional role-to-named-reference byte mapping for new snapshots.
         context_sections: Optional classified byte ranges for exact role instructions.
+        authoring_contract: Optional explicit UTF-8 JSON cell contract to pin for this engagement.
     Returns:
         Source material identities, descriptor first followed by captured inputs.
     Raises:
         ValueError: Snapshot bytes or descriptor content are malformed.
     """
+    if authoring_contract is not None:
+        _parse_authoring_contract(authoring_contract)
     descriptor = {'protocol': PROTOCOL, 'policy_id': policy_id,
                   'catalogue_blob_id': put_blob(catalogue_bytes),
                   'instruction_blobs': {slug: put_blob(raw) for slug, raw in sorted(instructions.items())},
@@ -80,9 +117,13 @@ def capture_policy(policy_id, catalogue_bytes, models_bytes, instructions, boots
         descriptor['protocol'] = CONTEXT_PROTOCOL
         descriptor.setdefault('reference_blobs', {})
         descriptor['context_sections'] = copy.deepcopy(context_sections)
+    authoring_assets = []
+    if authoring_contract is not None:
+        descriptor['authoring_contract_blob_id'] = put_blob(authoring_contract)
+        authoring_assets.append(descriptor['authoring_contract_blob_id'])
     descriptor_id = put_blob(lc.canonical(descriptor))
     material = [descriptor_id, descriptor['catalogue_blob_id'], descriptor['models_blob_id'],
-                *descriptor['instruction_blobs'].values(), *workflow_assets, *reference_assets]
+                *descriptor['instruction_blobs'].values(), *workflow_assets, *reference_assets, *authoring_assets]
     return list(dict.fromkeys(material))
 
 
@@ -96,7 +137,7 @@ def load_policy(source, blob_reader, *, current_workflows=None, current_contract
         current_contracts: Canonical artifact contracts for that enrollment.
         current_ancestry: Current composition ancestry for that enrollment.
     Returns:
-        Parsed descriptor, catalogue, models and selected instruction byte identities.
+        Parsed descriptor, catalogue, models, selected instruction identities and any pinned cell contract.
     Raises:
         ProtocolError: Missing, corrupt, unavailable or unsupported captured inputs.
     """
@@ -123,9 +164,11 @@ def load_policy(source, blob_reader, *, current_workflows=None, current_contract
     scoped = version == CONTEXT_PROTOCOL
     has_references = version == REFERENCE_PROTOCOL or scoped
     workflow = version == WORKFLOW_PROTOCOL or (has_references and 'workflow_policy_blob_id' in descriptor)
+    authoring = isinstance(descriptor, dict) and 'authoring_contract_blob_id' in descriptor
     _closed(descriptor, fields + (('workflow_policy_blob_id',) if workflow else ())
             + (('reference_blobs',) if has_references else ())
-            + (('context_sections',) if scoped else ()))
+            + (('context_sections',) if scoped else ())
+            + (('authoring_contract_blob_id',) if authoring else ()))
     if version not in {PROTOCOL, WORKFLOW_PROTOCOL, REFERENCE_PROTOCOL, CONTEXT_PROTOCOL} or not _text(descriptor['policy_id']):
         raise lc.ERROR('P_SCHEMA', 'Unsupported routing policy descriptor')
     catalogue = lc.loads(read(descriptor['catalogue_blob_id']))
@@ -143,6 +186,11 @@ def load_policy(source, blob_reader, *, current_workflows=None, current_contract
     expected = {material[0], descriptor['catalogue_blob_id'], descriptor['models_blob_id'], *mapping.values()}
     if workflow:
         expected.add(descriptor['workflow_policy_blob_id'])
+    if authoring:
+        identifier = descriptor['authoring_contract_blob_id']
+        if not isinstance(identifier, str) or not re.fullmatch(r'[0-9a-f]{64}', identifier):
+            raise lc.ERROR('P_SCHEMA', 'Invalid authoring contract identity')
+        expected.add(identifier)
     if has_references:
         reference_blobs = descriptor['reference_blobs']
         if not isinstance(reference_blobs, dict) or (not scoped and not reference_blobs) or not reference_blobs.keys() <= by_slug.keys():
@@ -206,6 +254,22 @@ def load_policy(source, blob_reader, *, current_workflows=None, current_contract
             raise lc.ERROR('P_PROOF', 'Global resource bounds must be finite and unambiguous')
         units.add((limit['metric'], limit['unit']))
     snapshot = {'descriptor': descriptor, 'catalogue': catalogue, 'models': models, 'instructions': instructions}
+    if authoring:
+        raw = read(descriptor['authoring_contract_blob_id'])
+        try:
+            contract = _parse_authoring_contract(raw)
+            snapshot['authoring_contract'] = {
+                'version': contract['version'],
+                'summaries': {coordinate: cell['summary'] for coordinate, cell in contract['cells'].items()
+                              if 'summary' in cell},
+                'cells': {coordinate: json.dumps({
+                    'protocol': contract['protocol'], 'version': contract['version'],
+                    'coordinate': coordinate, 'cell': cell,
+                }, ensure_ascii=False, sort_keys=True, separators=(',', ':'), allow_nan=False).encode('utf-8')
+                    for coordinate, cell in contract['cells'].items()},
+            }
+        except (ValueError, RecursionError) as error:
+            raise lc.ERROR('P_PROOF', 'Captured authoring contract is invalid') from error
     if scoped:
         snapshot['knowledge_task_paths'] = sorted({
             path for sections in descriptor['context_sections'].values()

@@ -282,6 +282,7 @@ class Dispatcher:
     def _assemble(self, state, context_ref, context, assignment):
         execution = state.context_execution(context, live=True)
         policy_ref = execution['policy_use']['ref']
+        authoring_blob = execution['snapshot']['descriptor'].get('authoring_contract_blob_id')
         references = [(context_ref, context_ref['scope']), (context['assignment'], assignment['use_scope'])]
         references.extend((ref, state._assignment_use(assignment, path, ref)['use_scope'])
                           for path, ref in lc._reference_paths(assignment)
@@ -299,6 +300,10 @@ class Dispatcher:
             manifest.append({'handle': handle, 'ref': reference, 'use_scope': use_scope, 'record': copy.deepcopy(record)})
             handles[handle] = lc.canonical(record)
             for identifier in record.get('material', []):
+                if reference == policy_ref and identifier == authoring_blob:
+                    # Context execution already admits this immutable policy asset.
+                    # The native presentation selects one scoped cell from its snapshot.
+                    continue
                 try:
                     raw = self.store._blob(identifier)
                 except OSError as error:

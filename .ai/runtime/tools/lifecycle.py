@@ -404,22 +404,27 @@ SABSA_ROW_RULES = {
 }
 
 
-def _row_policy(mode, overrides, row_modes=None):
-    """Compile the operator's complete, immutable SABSA row ordering policy."""
+def _row_policy(mode, overrides, row_modes=None, *, include_sabsa_defaults=True):
+    """Compile immutable dispatch prerequisites with optional SABSA defaults.
+
+    Contract source routes and review gates are outside this dispatch graph.
+    An omitted policy retains the existing model-assisted procedure.
+    """
     if mode is None and overrides is None and row_modes is None:
         return None
     mode = 'deterministic' if mode is None else mode
     row_modes = {} if row_modes is None else row_modes
     if (not isinstance(row_modes, dict) or set(row_modes) - {str(layer) for layer in SABSA_ROW_RULES}
             or any(value not in ROW_MODES for value in row_modes.values())):
-        raise ValueError('Expected exact SABSA ordering modes keyed by layer')
+        raise ValueError('Expected exact ordering modes keyed by layer')
     if mode not in ROW_MODES or (overrides is not None and not isinstance(overrides, dict)):
-        raise ValueError('Expected SABSA row mode and optional layer dependency object')
+        raise ValueError('Expected row mode and optional layer dependency object')
     overrides = {} if overrides is None else overrides
     if set(overrides) - {str(layer) for layer in SABSA_ROW_RULES}:
         raise ValueError('Row dependency layer must be 1 through 6')
     rows = {}
     for layer, defaults in SABSA_ROW_RULES.items():
+        defaults = defaults if include_sabsa_defaults else {}
         extra = overrides.get(str(layer), {})
         if not isinstance(extra, dict) or set(extra) - set(ROW_QUESTIONS):
             raise ValueError('Row dependency overrides must name existing questions')

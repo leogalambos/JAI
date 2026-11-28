@@ -658,6 +658,10 @@
       "category": "integration",
       "rationale": "Exercise runtime file ownership in isolated interpreters and temporary fixtures. Conservative integration classification: filesystem, process, runtime or repository resources may participate."
     },
+    "tests/test_sabsa_authoring.py": {
+      "category": "integration",
+      "rationale": "Real CLI and filesystem exercise scoped authoring contract lookup and package rejection."
+    },
     "tests/test_sabsa_ea_profile.py": {
       "category": "integration",
       "rationale": "Check edition-bound SABSA projection through actual local files and CLI routes. Conservative integration classification: filesystem, process, runtime or repository resources may participate."
@@ -1102,6 +1106,18 @@
         "tests/test_release_workflow.py"
       ],
       "reason": "The installer and generated role payload feed provider discovery, installed routing, release archives, and public catalogue coverage."
+    },
+    {
+      "paths": [
+        ".ai/commands/sabsa.md",
+        ".ai/skills/sabsa-library/SKILL.md"
+      ],
+      "tests": [
+        "tests/test_gen2_command_integrations.py",
+        "tests/test_installer.py",
+        "tests/test_sabsa_authoring.py"
+      ],
+      "reason": "The shared SABSA command and skill are projected into both providers and refer to the scoped authoring CLI."
     },
     {
       "paths": [

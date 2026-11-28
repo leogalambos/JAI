@@ -40,6 +40,9 @@ Upward links are required (an attribute cites drivers; a service cites objective
     sabsa.py reuse-add LIB ALIAS PATH             add a namespaced reusable SABSA library dependency
     sabsa.py reuse LIB                           report cross-library reuse and source approvals
     sabsa.py report   LIB                      matrix coverage, traceability and measurement tables
+    sabsa.py authoring-contract MANIFEST CELL  read the selected normative cell contract
+    sabsa.py compile-authoring-contract MANIFEST  compile a private contract for Layered
+    sabsa.py check-authoring-record MANIFEST CELL RECORD  check an actual JSON record envelope
     sabsa.py matrix   LIB [--scaffold]         the 6 x 6 matrix: which cells are answered, open or not applicable
     sabsa.py migrate  LIB                      move elements of an older library to where SABSA places them
     sabsa.py sources  LIB                      intake files in 00-sources/ and which elements cite each
@@ -67,6 +70,9 @@ import sys
 import tempfile
 from collections import defaultdict
 from pathlib import Path
+
+import sabsa_authoring
+
 for _s in (sys.stdin, sys.stdout, sys.stderr):  # Windows consoles default to a code page, not UTF-8
     if hasattr(_s, "reconfigure"):
         _s.reconfigure(encoding="utf-8", errors="replace")
@@ -1853,6 +1859,59 @@ def cmd_migrate(a):
     print(f"moved {moved} element(s) to their SABSA layer; created {made} missing matrix cell(s); JAI-profiled {profiled} local element(s)")
 
 
+def cmd_authoring_contract(a):
+    """Print one explicitly selected authoring contract as JSON.
+
+    Args:
+        a: Parsed CLI namespace with a package manifest, coordinate and optional sections.
+
+    Raises:
+        SabsaError: The selected contract cannot be read or is malformed.
+    """
+    try:
+        contract = sabsa_authoring.load_cell(Path(a.manifest), a.cell, sections=a.section)
+    except ValueError as exc:
+        raise SabsaError(str(exc)) from exc
+    print(json.dumps(contract, ensure_ascii=False, indent=2))
+
+
+def cmd_compile_authoring_contract(a):
+    """Print a complete Layered authoring contract as JSON for private capture.
+
+    Args:
+        a: Parsed CLI namespace containing the explicitly selected package manifest.
+
+    Raises:
+        SabsaError: The manifest or its normative guidance cannot be read.
+    """
+    try:
+        contract = sabsa_authoring.compile_contract(Path(a.manifest))
+        output = json.dumps(contract, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+    except ValueError as exc:
+        raise SabsaError(str(exc)) from exc
+    print(output)
+
+
+def cmd_check_authoring_record(a):
+    """Validate an actual JSON envelope with the explicitly selected cell schema.
+
+    Args:
+        a: Parsed CLI namespace with a manifest, cell coordinate and record path.
+
+    Raises:
+        SabsaError: The selected contract or actual envelope cannot be validated.
+    """
+    try:
+        contract = sabsa_authoring.load_cell(Path(a.manifest), a.cell, sections=("record_schema", "common_schema"))
+        record = json.loads(Path(a.record).read_text(encoding="utf-8"))
+        sabsa_authoring.validate_record(contract, record)
+    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+        raise SabsaError("Actual record must be readable UTF-8 JSON") from exc
+    except ValueError as exc:
+        raise SabsaError(str(exc)) from exc
+    print(f"{contract['cell_id']}: actual record meets the selected cell schema")
+
+
 def cmd_matrix(a):
     if a.scaffold:
         os.makedirs(os.path.join(a.lib, "matrix"), exist_ok=True)
@@ -2496,6 +2555,16 @@ def main():
     p.set_defaults(fn=cmd_reuse_add)
     p = sp.add_parser("reuse"); p.add_argument("lib"); p.set_defaults(fn=cmd_reuse)
     p = sp.add_parser("migrate"); p.add_argument("lib"); p.set_defaults(fn=cmd_migrate)
+    p = sp.add_parser("authoring-contract", help="read the selected normative cell contract")
+    p.add_argument("manifest"); p.add_argument("cell")
+    p.add_argument("--section", choices=sabsa_authoring.CELL_CONTRACT_SECTIONS, action="append")
+    p.set_defaults(fn=cmd_authoring_contract)
+    p = sp.add_parser("compile-authoring-contract", help="compile all 36 cells for private Layered enrollment")
+    p.add_argument("manifest")
+    p.set_defaults(fn=cmd_compile_authoring_contract)
+    p = sp.add_parser("check-authoring-record", help="validate an actual JSON cell record envelope")
+    p.add_argument("manifest"); p.add_argument("cell"); p.add_argument("record")
+    p.set_defaults(fn=cmd_check_authoring_record)
     p = sp.add_parser("matrix"); p.add_argument("lib"); p.add_argument("--scaffold", action="store_true")
     p.set_defaults(fn=cmd_matrix)
     for name, fn in (("sources", cmd_sources), ("questions", cmd_questions), ("approval", cmd_approval)):

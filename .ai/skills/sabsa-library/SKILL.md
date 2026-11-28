@@ -17,6 +17,9 @@ You orchestrate work on a SABSA library — a folder of one-file-per-element ent
 # `sabsa` below means:   python3 ~/.ai/it-role-house/tools/sabsa.py   (write it out in full; never store it in a shell variable)
 sabsa init <lib> --name … --organisation … --scope … --owner …      # creates 00-sources/ for client material
 sabsa metamodel                                                   # active declarative element contract
+sabsa authoring-contract <manifest> <cell-id> [--section NAME]      # scoped normative guidance
+sabsa compile-authoring-contract <manifest>                       # private Layered enrollment input
+sabsa check-authoring-record <manifest> <cell-id> <record.json>      # actual envelope schema check
 sabsa new <lib> <type> --title "…" [--set f=v]                     # type list comes from the metamodel
 sabsa check <lib>      sabsa suggest <lib>      sabsa trace <lib> <ID>      sabsa report <lib>
 sabsa view <lib> <realisation|assurance|policy|trust|roadmap>       # typed relation views
@@ -29,6 +32,44 @@ sabsa approve <lib> --by "<owner/person>" [--note "decision reference"]    sabsa
 sabsa document <lib> --out <lib>/ARCHITECTURE.md      (or .docx, .html; see references/templates.md)
 sabsa template <lib> [--init | --fields | --check FILE]
 ```
+
+## Selected authoring standard
+
+When the operator selects an authoring standard, run
+`sabsa authoring-contract <manifest> <cell-id>` for each affected cell before
+assignment. Repeat `--section` to retrieve only the sections needed for the
+current responsibility. Keep the exact selected contract sections with the
+private working evidence and reuse them for authorship, review and rework.
+Record the selected version and resolve any change before applying the new
+standard. Select only affected coordinates. Follow the ordinary library
+procedure when no authoring standard was selected.
+
+For a new governed engagement, the parent runs
+`sabsa compile-authoring-contract <manifest>` and captures the JSON to private
+scratch with the same confidentiality scope as the standard. Pass that file to
+native start using `--authoring-contract`. Resume uses the already captured
+contract in its existing engagement. The operator supplies the selected
+standard locator and the task. The parent handles the compilation and capture.
+
+For prepare, establish actual scope, authority, applicable obligations and
+baseline using the engagement guidance. For create or update, turn the
+selected cell's assignment into a project-specific question and require the
+applicable named artefacts, field coverage, source trace, applicability
+dispositions, owned gaps and evidence. Identify the actual version of each
+relevant input. Treat candidate sources as discovery routes and schedule using
+confirmed prerequisites. Keep the existing typed library elements and links.
+
+Run `sabsa check-authoring-record <manifest> <cell-id> <record.json>` against
+each actual cell envelope after authoring and assess the same exact candidate
+during review. The check resolves the selected common schema locally and
+reports structural conformance. Have the independent reviewer inspect the
+actual baseline, cross-cell reference closure, provenance, gate coverage and
+the substance of applicability, evidence and verification claims. Include
+any structural or semantic findings in the existing review procedure.
+The ordinary owner approval covers the library snapshot under its existing
+procedure. A standard-specific approval claim requires separately verified
+scope and exact evidence. Report the contract assessment and the library
+approval status separately.
 
 ## The five activities
 

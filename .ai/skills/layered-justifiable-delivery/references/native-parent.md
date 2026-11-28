@@ -66,6 +66,26 @@ selects `llm-assisted` or `left-to-right`. Pass any operator-provided per-layer
 mode and prerequisite files as `--sabsa-row-modes FILE` and
 `--question-dependencies FILE`. Both foreground transports use the same captured
 policy, including the Claude native collaboration path with `--provider claude`.
+
+Both native start paths accept `--authoring-contract FILE` when the operator
+selects a versioned standard. Prepare an explicit private JSON object with
+`protocol` set to `jai.authoring-contract/1`, a nonempty `version` string and a
+`cells` object. Use the 36 exact coordinates `L1.what` through `L6.when`.
+Each coordinate contains a nonempty object describing the targeted assignment,
+candidate inputs, artefact data and review obligations. Include only governed
+method material authorized for the active provider. For a selected SABSA
+standard, use `tools/sabsa.py compile-authoring-contract MANIFEST` and save its
+output to a private file for this option. Each cell may carry a short
+`summary` of up to 512 characters for a coordinating setter in LLM-assisted
+mode. The Store binds the bundle at start and the question setter, author
+and reviewer receive their matching cell resource. Resume uses the
+captured policy.
+
+For a generic contract with established hard prerequisites, pass
+`--question-dependencies FILE` without SABSA row mode options. This compiles
+the declared edges without the SABSA defaults. Where project judgement is
+needed, leave ordering to the setter procedure. Keep candidate source and
+traceability routes in the cell contract.
 For a reported `question_order_conflict`, retain the exact procedure reference.
 With the operator's instruction, use the common runtime's
 `change-blocked-row-order --session FILE --procedure REF_FILE --operator-instruction FILE`
