@@ -670,6 +670,10 @@
       "category": "integration",
       "rationale": "CSV exchange and real document integration coverage. Conservative integration classification: filesystem, process, runtime or repository resources may participate."
     },
+    "tests/test_sabsa_input_gaps.py": {
+      "category": "integration",
+      "rationale": "Verify reviewed input impact, atomic operator choices, stale evidence rejection and the ordinary approval gate through the SABSA CLI."
+    },
     "tests/test_sabsa_narrative.py": {
       "category": "integration",
       "rationale": "Source fidelity, typed narrative publication and example integration contracts. Conservative integration classification: filesystem, process, runtime or repository resources may participate."
@@ -1115,9 +1119,10 @@
       "tests": [
         "tests/test_gen2_command_integrations.py",
         "tests/test_installer.py",
-        "tests/test_sabsa_authoring.py"
+        "tests/test_sabsa_authoring.py",
+        "tests/test_sabsa_input_gaps.py"
       ],
-      "reason": "The shared SABSA command and skill are projected into both providers and refer to the scoped authoring CLI."
+      "reason": "The shared SABSA command and skill are projected into both providers and refer to the authoring and input review CLI."
     },
     {
       "paths": [

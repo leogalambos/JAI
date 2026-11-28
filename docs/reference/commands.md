@@ -29,6 +29,11 @@ are chosen locally from the retained catalogue. See the
 implemented source boundary and actual activation evidence. Completion does not
 grant human acceptance or release permission.
 
+An optional [authoring contract](../using/layered-engagement.md#select-an-authoring-contract)
+supplies scoped guidance to the question roles in a new engagement. For
+ordinary SABSA work, [input-gap review](command-walkthroughs.md#review-inputs-before-creating-artefacts)
+identifies missing project information and the matrix outputs it affects.
+
 `/fabric-report` (`$workflow-fabric-report` in Codex) independently explains the
 recorded current basis of exact Gen2 output versions. It distinguishes historical
 integrity, relevant supporting material, qualification, human acceptance and
@@ -62,7 +67,7 @@ for the seventeen-command wiring scope and qualification limits.
     /develop <what to build or change>
     /govern <target>
     /research <question>
-    /sabsa <prepare|create|update|review|suggest|questions|approve|approval|document|template> ...
+    /sabsa <prepare|input-gaps|create|update|review|suggest|questions|approve|approval|document|template> ...
     /publish <semantic model> [archetype] [formats]
     /repository <init|validate|import|export|views|portfolio|impact|decommission> ...
     /commercial <opportunity, bid or delivery scope>

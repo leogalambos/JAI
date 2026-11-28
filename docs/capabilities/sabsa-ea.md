@@ -43,6 +43,7 @@ In a **Claude Code** session use the `/sabsa` and `/repository` commands shown b
 
     ```text
     /sabsa prepare <library>
+    /sabsa input-gaps <library>
     /sabsa create <library>
     /sabsa update <element> <library>
     /sabsa review <library>
@@ -58,6 +59,7 @@ In a **Claude Code** session use the `/sabsa` and `/repository` commands shown b
 
     ```text
     $workflow-sabsa prepare <library>
+    $workflow-sabsa input-gaps <library>
     $workflow-sabsa create <library>
     $workflow-sabsa update <element> <library>
     $workflow-sabsa review <library>
@@ -68,6 +70,25 @@ In a **Claude Code** session use the `/sabsa` and `/repository` commands shown b
     $workflow-sabsa document <library> [as docx]
     $workflow-sabsa template <library>
     ```
+
+### Input gaps and selected standards
+
+Use the input-gap review before creating artefacts or when the project sources
+change. It lists specific missing or unresolved information, affected matrix
+consumers, and the preparation or approval consequences. Operators can
+continue with supported work while recording that identified inputs will be
+left outstanding. The recorded plan lists the affected draft omissions and
+retains requirements for later approval.
+[Review inputs before creating artefacts](../reference/command-walkthroughs.md#review-inputs-before-creating-artefacts)
+
+An optional selected authoring standard adds scoped guidance for preparing,
+authoring and independently reviewing a cell. It supplies expected artefacts
+and fields, review questions and typical sources to check against the project.
+The runtime can check an actual JSON envelope against its selected cell schema.
+Professional review establishes traceability and evidence sufficiency.
+Library snapshot approval, governed acceptance and release each use the checks
+that apply to their own scope.
+[Layered authoring contracts](../using/layered-engagement.md#select-an-authoring-contract)
 
 ## Enterprise architecture repository
 

@@ -45,6 +45,31 @@ If JAI requests a reserved L0 decision, inspect its proposed effects and use the
 supplied [host signing command](../operations/human-authority.md). Chat approval,
 installation confirmation and provider tool permission are not signed authority.
 
+## Select an authoring contract
+
+Optional authoring contracts specify the scope questions, expected artefacts,
+input discovery and review criteria for each of the 36 layer and question
+coordinates. At the start of an engagement, name the standard and its version
+in your request. For SABSA, identify the selected standard and request the
+SABSA domain method. For another domain, identify the authoring contract that
+applies to that work. JAI prepares the private contract for the native start
+and captures the exact version in the engagement. To continue, resume the
+existing session and use its captured contract.
+
+The setter, author and independent reviewer each receive their question's
+matching cell. In LLM-assisted scheduling, the coordinating setter receives
+the available short summaries for its layer. The assigned reviewer applies
+the contract to the exact candidate and evidence. The runtime uses the
+contract as scoped role guidance and records the resulting review.
+Individual JSON schema checks are available separately through the SABSA
+library tool.
+
+An ordinary SABSA input-gap review can supply context when you explicitly
+identify its current evidence and affected outputs in the engagement request.
+Governed obligations, review, acceptance and release continue to follow the
+rules of the current engagement.
+[SABSA input-gap review](../reference/command-walkthroughs.md#review-inputs-before-creating-artefacts)
+
 ## Behind the scenes: local work and exact handoffs
 
 Each of the six layers addresses What, Why, How, Who, Where and When. The
@@ -58,8 +83,11 @@ Within a layer, a declared hard prerequisite is bound to the exact current
 selected answer. Ready independent questions can progress concurrently within
 the carrier's capacity. A revised predecessor can invalidate dependent work
 and require rebinding. A dependent question cannot proceed on a withdrawn
-answer. See [SABSA row scheduling](../reference/sabsa-delivery-profile.md#row-scheduling)
-for the three selectable algorithms used by governed SABSA engagements.
+answer. Explicit hard prerequisites for a generic contract can form their own
+graph when a SABSA row mode is not selected. Candidate sources, traceability
+and feedback links remain available for assessment. Only confirmed hard
+prerequisites govern dispatch.
+[SABSA row scheduling](../reference/sabsa-delivery-profile.md#row-scheduling)
 
 Reviewed answers form a versioned layer bundle. Integration review checks their
 interactions before the receiving neighbour accepts the exact handoff for use.

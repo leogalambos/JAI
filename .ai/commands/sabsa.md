@@ -1,6 +1,6 @@
 ---
 description: Build a SABSA security architecture from client material, or update, review, improve or document one
-argument-hint: <prepare|create|update ID|review|suggest|questions|lifecycle|overlays|reuse|documents|approve|approval|document|template> [library path]
+argument-hint: <prepare|create|update ID|review|suggest|questions|input-gaps|lifecycle|overlays|reuse|documents|approve|approval|document|template> [library path]
 allowed-tools: Read, Grep, Glob, Bash, Task, Agent
 ---
 
@@ -8,6 +8,13 @@ SABSA work: $ARGUMENTS. Use the `sabsa-library` skill. For prepare, follow *From
 
 When the operator selects a cell authoring standard, follow *Selected authoring standard* in the
 SABSA library skill for prepare, create, update and review.
+For input-gaps, follow *Input readiness and partial delivery* in the SABSA library
+skill. Review the accessible project inputs and report exactly what each missing
+or uncertain item prevents. Record a decision to continue without selected
+inputs only on the operator's explicit instruction. Apply the recorded plan in
+prepare, create and update. Review actual omissions against the applicable schema
+and gates.
+
 For a new governed engagement, compile that selected standard privately and pass it to the
 native start with `--authoring-contract` as described by the skill.
 
