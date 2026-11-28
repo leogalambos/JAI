@@ -48,3 +48,14 @@ def test_explicit_workload_uses_selected_model_and_installed_layout_has_no_setup
     detached = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(detached)
     assert detached.render_codex_skill(source, 'agent', 'example', registry) == projection.render_codex_skill(source, 'agent', 'example', registry)
+
+
+
+def test_codex_layered_projection_keeps_parent_active_after_host_handoff():
+    source = ROOT / '.ai/commands/layered.md'
+    rendered = projection.render_codex_skill(source, 'command', 'layered', {}).decode()
+    assert 'Keep the parent task active once the operator has launched the host' in rendered
+    assert 'observe-host --session LOCATOR --wait-seconds 20' in rendered
+    assert 'A read-only audit is a snapshot' in rendered
+    assert 'report it as progress and continue observing' in rendered
+    assert 'If observation returns a nonempty l0_notice' in rendered

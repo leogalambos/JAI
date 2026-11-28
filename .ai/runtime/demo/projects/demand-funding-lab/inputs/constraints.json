@@ -1,0 +1,9 @@
+{
+  "budget_eur": 100000,
+  "capacity_days": 85,
+  "mandatory": [
+    "architecture eligibility",
+    "named owner",
+    "reviewed estimate"
+  ]
+}

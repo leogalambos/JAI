@@ -3,7 +3,7 @@
 """Exercise all explicit workflow handoffs and the existing host identity boundary."""
 import copy
 import json
-from pathlib import Path
+from pathlib import Path, PurePosixPath, PureWindowsPath
 import re
 import sys
 import pytest
@@ -13,7 +13,7 @@ sys.path.insert(0,str(ROOT/'tools'))
 from content_spec import ContentSpec, canonical_hash
 from content_lint import evaluate
 from content_eval import prepare_case
-from content_workflow import load_bindings, check, main
+from content_workflow import _native_worker_path, load_bindings, check, main, packet_stage, prepare_packet
 from generate_content_workflows import build
 
 
@@ -1314,3 +1314,193 @@ def test_dast_integration_qualification_requires_workstream_evidence_and_path(de
     result = check(row['handoff_id'], model, report, ROOT, trusted_executions=dispatcher)
     assert result['status'] == 'ACCEPTANCE_PENDING'
     assert finding in result['findings']
+
+
+@pytest.mark.parametrize("workflow, route, expected", [
+    ("access-request-to-review", "ordinary", [1, 2, 3, 5, 6]),
+    ("access-request-to-review", "privileged", [1, 2, 3, 4, 5, 6]),
+    ("access-request-to-review", "leaver-transfer", [1, 2, 3, 5, 6]),
+    ("production-change", "normal/abap-cloud", [1, 2, 3, 4, 9, 5, 6, 7, 8]),
+    ("semantic-to-enterprise-publication", "draft", [1, 2, 3]),
+])
+def test_packet_carries_exact_path_and_reuses_one_input_manifest(workflow, route, expected, tmp_path, capsys):
+    import hashlib
+
+    source = tmp_path / "case.txt"
+    source.write_bytes(b"case facts")
+    assert main(["--root", str(ROOT), "packet", workflow, route, "--input", str(source)]) == 0
+    packet = json.loads(capsys.readouterr().out)
+    assert [entry["step"] for entry in packet["stages"]] == expected
+    assert packet["inputs"] == {str(source): hashlib.sha256(b"case facts").hexdigest()}
+    catalogue = load_bindings(ROOT)
+    assert packet["catalogue_hash"] == catalogue["catalog_hash"]
+    binding = next(row for row in catalogue["bindings"] if row["handoff_id"] == f"{workflow}:{expected[-1]}")
+    assert packet["stages"][-1]["binding"] == binding["variant_bindings"][route]
+    saved = tmp_path / "packet.json"
+    saved.write_text(json.dumps(packet))
+    source.write_bytes(b"later input version")
+    assert main(["--root", str(tmp_path), "stage", str(saved), str(expected[-1])]) == 0
+    stage = json.loads(capsys.readouterr().out)
+    assert stage["stage"] == packet["stages"][-1]
+    assert stage["packet_sha256"] == packet["packet_sha256"]
+    assert stage["inputs"] == packet["inputs"]
+    assert main(["stage", str(saved), "999"]) == 1
+    assert json.loads(capsys.readouterr().out)["error"] == "WORKFLOW_PACKET_STAGE"
+    packet["stages"][0]["binding"]["receiving_role"] = "different-duty"
+    saved.write_text(json.dumps(packet))
+    assert main(["stage", str(saved), str(expected[-1])]) == 1
+    assert json.loads(capsys.readouterr().out)["error"] == "WORKFLOW_PACKET_INTEGRITY"
+
+
+def test_packet_rejects_unknown_path_without_defaulting_to_another_mechanism(tmp_path, capsys):
+    assert main(["--root", str(ROOT), "packet", "access-request-to-review", "unknown"]) == 1
+    assert json.loads(capsys.readouterr().out)["error"] == "WORKFLOW_PACKET_PATH"
+    malformed = tmp_path / "packet.json"
+    malformed.write_text("[]")
+    assert main(["stage", str(malformed), "1"]) == 1
+    assert json.loads(capsys.readouterr().out)["error"] == "WORKFLOW_PACKET_INTEGRITY"
+
+
+def test_packet_projects_staged_siem_registration_without_flattening_role_requirements(tmp_path, capsys):
+    from generate_content_workflows import stage_siem_pilot
+
+    deployments = tmp_path / "deployments.json"
+    deployments.write_text(json.dumps({
+        product: [{"edition": "synthetic", "version": "fixture", "deployment": "offline"}]
+        for product in ("splunk-enterprise-security", "ibm-qradar-siem")
+    }))
+    registration = stage_siem_pilot(ROOT, deployments)
+    staged = tmp_path / "registration.json"
+    staged.write_text(json.dumps(registration))
+    assert main(["--root", str(ROOT), "packet", "siem-log-source-integration",
+                 "bounded-validation", "--staged-siem", str(staged)]) == 0
+    packet = json.loads(capsys.readouterr().out)
+    assert packet["catalogue_hash"] == registration["catalogue"]["catalog_hash"]
+    assert [row["step"] for row in packet["stages"]] == [1, 2]
+    assert packet["stages"][0]["binding"]["workflow_role_requirement"]["mode"] == "compatible-specialization"
+    assert packet["stages"][1]["binding"]["receiving_role"] == "engagement:named-acceptance-authority"
+
+
+
+def test_packet_projects_every_registered_mechanism_in_its_declared_order():
+    catalogue = load_bindings(ROOT)
+    for workflow, profile in catalogue["profiles"].items():
+        for route in profile["paths"]:
+            packet = prepare_packet(catalogue, workflow, route["id"], {})
+            assert [entry["step"] for entry in packet["stages"]] == route["steps"]
+            for step, successor in zip(route["steps"], route["steps"][1:] + [None], strict=True):
+                assert packet_stage(packet, step)["stage"]["binding"]["next_step"] == successor
+
+
+@pytest.mark.parametrize(("flavor", "value", "expected"), [
+    (PurePosixPath, "inputs/intake.md", True),
+    (PurePosixPath, "./inputs/intake.md", False),
+    (PureWindowsPath, r"inputs\intake.md", True),
+    (PureWindowsPath, r"C:inputs\intake.md", False),
+    (PureWindowsPath, r"\inputs\intake.md", False),
+    (PureWindowsPath, r"\\server\share\intake.md", False),
+    (PureWindowsPath, r"..\inputs\intake.md", False),
+])
+def test_worker_path_uses_packet_native_spelling(flavor, value, expected):
+    """Preserve native packet key spelling and reject anchored or aliased paths."""
+    assert _native_worker_path(value, flavor(value)) is expected
+
+
+@pytest.mark.parametrize(("workflow", "path", "step", "action", "role_key"), [
+    ("access-request-to-review", "ordinary", 1, "produce", "producer_role"),
+    ("production-change", "normal/application", 2, "review", "receiving_role"),
+])
+def test_worker_exchange_uses_selected_stage_and_scoped_artifacts(
+        tmp_path, monkeypatch, capsys, workflow, path, step, action, role_key):
+    """Exercise the worker result boundary with exact on-disk artifact versions."""
+    import hashlib
+
+    monkeypatch.chdir(tmp_path)
+    intake = tmp_path / "inputs" / "intake.md"
+    intake.parent.mkdir()
+    intake.write_bytes(b"intake")
+    input_key = str(intake.relative_to(tmp_path))
+    tmp_path.joinpath("unneeded.md").write_bytes(b"unneeded input")
+    tmp_path.joinpath("received.md").write_bytes(b"prior work")
+    output = tmp_path / "products" / "output.md"
+    output.parent.mkdir()
+    output.write_bytes(b"work product")
+    output_key = str(output.relative_to(tmp_path))
+    assert main(["--root", str(ROOT), "packet", workflow, path,
+                 "--input", input_key, "--input", "unneeded.md"]) == 0
+    packet_text = capsys.readouterr().out
+    packet = json.loads(packet_text)
+    tmp_path.joinpath("packet.json").write_text(packet_text)
+    tmp_path.joinpath("unneeded.md").unlink()
+
+    request_args = ["--root", str(tmp_path), "request", "packet.json", str(step),
+                    "--action", action, "--task", "Prepare the selected handoff.",
+                    "--input", input_key, "--evidence", "received.md", "--output", output_key]
+    assert main(request_args) == 0
+    request_text = capsys.readouterr().out
+    request = json.loads(request_text)
+    tmp_path.joinpath("request.json").write_text(request_text)
+    assert request["protocol"] == "jai.workflow-request/1"
+    assert request["role"] == packet_stage(packet, step)["stage"]["binding"][role_key]
+    assert set(request["inputs"]) == {input_key, "received.md"}
+    assert request["task"] == "Prepare the selected handoff."
+    assert request["outputs"] == [output_key]
+    assert main([*request_args, "--output", output_key]) == 1
+    assert json.loads(capsys.readouterr().out)["error"] == "WORKFLOW_WORKER_REQUEST"
+    assert main(request_args) == 0
+    other_request = json.loads(capsys.readouterr().out)
+    assert other_request["request_id"] != request["request_id"]
+
+    response = {"protocol": "jai.workflow-result/1", "request_id": request["request_id"],
+                "status": "completed", "blocker": None,
+                "artifacts": {output_key: hashlib.sha256(b"work product").hexdigest()}}
+
+    def validate(value, status, error=None):
+        tmp_path.joinpath("response.json").write_text(json.dumps(value))
+        assert main(["result", "request.json", "response.json"]) == status
+        answer = json.loads(capsys.readouterr().out)
+        if error:
+            assert answer == {"error": error}
+        return answer
+
+    receipt = validate(response, 0)
+    assert receipt["protocol"] == "jai.workflow-result-validation/1"
+    assert receipt["request_sha256"] == request["request_sha256"]
+    assert receipt["request_id"] == request["request_id"]
+    assert receipt["status"] == "completed"
+    validate({**response, "request_id": other_request["request_id"]}, 1, "WORKFLOW_WORKER_CORRELATION")
+    validate({**response, "status": "approved"}, 1, "WORKFLOW_WORKER_RESULT")
+    validate({**response, "artifacts": {"foreign.md": "1" * 64}}, 1, "WORKFLOW_WORKER_OUTPUT_SCOPE")
+    blocked = {**response, "status": "blocked", "artifacts": {},
+               "blocker": {"code": "OWNER", "detail": "Awaiting authority.", "evidence": [input_key]}}
+    assert validate(blocked, 0)["status"] == "blocked"
+    assert validate({**blocked, "status": "rework"}, 0)["status"] == "rework"
+    validate({**blocked, "blocker": {**blocked["blocker"], "evidence": ["unneeded.md"]}},
+             1, "WORKFLOW_WORKER_BLOCKER")
+
+    output.write_bytes(b"replacement")
+    validate(response, 1, "WORKFLOW_WORKER_OUTPUT_VERSION")
+    output.unlink()
+    validate(response, 1, "WORKFLOW_PACKET_INPUT")
+    if sys.platform != "win32":
+        output.symlink_to(intake)
+        validate(response, 1, "WORKFLOW_WORKER_SCOPE")
+    intake.write_bytes(b"new input version")
+    validate(blocked, 1, "WORKFLOW_WORKER_INPUT_VERSION")
+    bypass_args = ["request", "packet.json", str(step), "--action", action,
+                   "--task", "Prepare the selected handoff.", "--evidence", input_key,
+                   "--output", "separate-output.md"]
+    assert main(bypass_args) == 1
+    assert json.loads(capsys.readouterr().out)["error"] == "WORKFLOW_WORKER_REQUEST"
+    aliased_packet = copy.deepcopy(packet)
+    aliased_packet["inputs"][str(intake)] = aliased_packet["inputs"].pop(input_key)
+    del aliased_packet["packet_sha256"]
+    aliased_packet["packet_sha256"] = canonical_hash(aliased_packet)
+    tmp_path.joinpath("aliased-packet.json").write_text(json.dumps(aliased_packet))
+    bypass_args[1] = "aliased-packet.json"
+    assert main(bypass_args) == 1
+    assert json.loads(capsys.readouterr().out)["error"] == "WORKFLOW_WORKER_REQUEST"
+    assert main([*request_args[:-1], str(Path("..", "out-of-scope.md"))]) == 1
+    assert json.loads(capsys.readouterr().out)["error"] == "WORKFLOW_WORKER_SCOPE"
+    tmp_path.joinpath("request.json").write_text(json.dumps({**request, "task": "tampered"}))
+    validate(blocked, 1, "WORKFLOW_WORKER_REQUEST")

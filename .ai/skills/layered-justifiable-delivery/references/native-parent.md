@@ -24,11 +24,49 @@ resolves the chosen role to the exact instruction for the bound member.
 Category and role details remain available through catalogue navigation.
 
 For bounded parallel dispatch, pass `--parallel 6` before `start` or `resume`.
-The default is one turn. The launcher starts its own App Server over stdio in
+The default is three ready turns. Use --parallel 1 for explicitly serial work. The launcher starts its own App Server over stdio in
 the same invocation. One parent queues ready assignments in FIFO order and
 admits completed turns as they arrive. The Store still determines eligibility
 and layer transitions. If a turn needs reconciliation, the parent stops issuing
 new turns and drains the other observed turns while the connection is usable.
+
+Use `--json` on the parent-owned invocation and capture stdout internally.
+The operator terminal defaults to short plain text. Pass each relevant
+project file as a separate `--input FILE` at start, within the authorised
+workspace and scope. Resume reuses the captured sources.
+
+For an explicit operating time or observed-token allowance, use
+`--slice-ms` or `--slice-tokens` on start or resume. A slice threshold stops
+new dispatch and lets issued turns settle under their current grants.
+After `slice-paused`, capture the operator's further allowance and resume
+the same locator. Existing expired scoped budgets use their normal
+operator extension. Full task text is appended to the private
+`info.log` beside the journal.
+
+If a bound provider turn fails with confirmed HTTP 401 or unauthorized,
+the carrier preserves that cancelled invocation and publishes
+`operator_action.kind=authenticated-host-launch` with the exact installed
+carrier command. Show that command to the operator and wait for an
+authenticated host terminal to run it. The operator supplies the launch
+context. The carrier keeps the same engagement and issues only current
+ready work under fresh grants. Keep observing the same host after launch,
+using `observe-host --session LOCATOR --wait-seconds 20` internally. Keep
+the parent active while the observer reports active. An idle sample before
+confirmed launch is still waiting for the operator. When observation
+returns a new nonempty `l0_notice`, load the exact episode and scope with
+the read-only `human_handoff` operation. Verify that the current package
+still requires an open L0 decision, then present its requested decision
+and evidence to the operator. Pass the observed notice ID using
+`--after ID` on later observations. Keep observing any active host after
+the notification. A read-only audit can complete while the engagement
+is still running. Use an observed carrier exit, an explicit stopping
+notice or operator confirmation to establish that the host has stopped.
+Inspect the returned `carrier_outcome` after lock release. A paused
+budget keeps the current operator notices so the parent can identify
+the exact decision. A running outcome with no active carrier requires
+reconciliation. Audit admitted outputs and report the final disposition
+or exact remaining gate.
+Keep the failed invocation and do not redispatch its original turn.
 
 The following native collaboration procedure applies when the active host
 supports that carrier. Keep its existing journal and tool contracts intact.
@@ -52,6 +90,7 @@ python3 "$HOME/.ai/it-role-house/tools/governed_layered.py" \
   --task "$TASK_FILE" --work-item "$WORK_ITEM_ID"
 ```
 
+Pass each relevant project file as a separate `--input FILE` at start.
 For governed SABSA, append the row options described below to this start
 command. The shared CLI also accepts `--provider codex` for hosts using the
 native collaboration procedure. The installed Codex App Server path uses

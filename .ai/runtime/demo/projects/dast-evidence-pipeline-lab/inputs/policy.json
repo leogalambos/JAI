@@ -1,0 +1,5 @@
+{
+  "max_age_hours": 24,
+  "missing_report": "hold",
+  "scope": "offline report evidence intake only"
+}

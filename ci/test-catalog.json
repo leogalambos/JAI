@@ -1012,6 +1012,42 @@
   "impact_rules": [
     {
       "paths": [
+        ".ai/runtime/tools/content_workflow.py",
+        ".ai/skills/it-role-workflows/SKILL.md"
+      ],
+      "tests": [
+        "tests/test_content_workflow.py",
+        "tests/test_generate_content_workflows.py",
+        "tests/test_governed_routing.py",
+        "tests/test_workflow_role_selection.py",
+        "tests/test_gen2_command_integrations.py",
+        "tests/test_docs_contract.py",
+        "tests/test_installer.py"
+      ],
+      "reason": "The shared handoff packet projects checked workflow paths for installed role operators while preserving existing acceptance and specialist routing."
+    },
+    {
+      "paths": [
+        ".ai/runtime/demo/*",
+        ".ai/commands/demo.md",
+        "docs/using/demo-estate.md",
+        "docs/reference/commands.md",
+        "docs/reference/installed-cli-guide.md"
+      ],
+      "tests": [
+        "tests/test_demo_scenarios.py",
+        "tests/test_gen2_command_integrations.py",
+        "tests/test_installer.py",
+        "tests/test_docs_contract.py",
+        "tests/test_documentation_navigation.py",
+        "tests/test_guide_alias.py",
+        "tests/test_hint.py",
+        "tests/test_release_bundle.py"
+      ],
+      "reason": "Demo assets and CLI are consumed by the installed runtime, provider guidance and release bundle. Existing scenario and hint behaviour must remain discoverable and unchanged."
+    },
+    {
+      "paths": [
         "docs/architecture/specialist-workflows.md",
         ".ai/skills/it-role-workflows/references/specialist-workflows.md"
       ],

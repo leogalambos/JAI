@@ -1,0 +1,5 @@
+task,complexity,baseline_synthetic_minutes
+B01,low,5
+B02,medium,12
+B03,high,24
+B04,medium,10

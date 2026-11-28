@@ -156,6 +156,9 @@ def test_native_selection_and_work_contracts_are_phase_scoped_and_semantically_i
     work_view = prepared['model_view']['members'][0]
     contract = _projected_json(session, work_view['resources']['procedure'])
     assert contract['exceptional_owner_action']
+    assert 'exceptional_owner_action' in prepared['model_view']['return']['rule']
+    owner = _projected_json(session, contract['exceptional_owner_action'])
+    assert owner['result_contract']['properties']['member'] == {'const': work_view['member']}
     work_schema = _projected_json(session, contract['semantic_contract'])
     assert 'layer_procedure' in json.dumps(work_schema) and 'question_procedure' not in json.dumps(work_schema)
     workforce = _projected_json(session, work_view['resources']['workforce'])
@@ -736,6 +739,8 @@ def test_batch_prompt_interns_resources_without_widening_member_reads(tmp_path):
         for key in ('owner', 'phase', 'bounds', 'tool_ceiling', 'governed_operations'):
             assert projected[key] == original[key]
         member_key = member['member_key']
+        schema = _projected_json(session, original['resources']['member_semantic_contract'])
+        assert schema['properties']['results']['items']['properties']['member'] == {'const': member_key}
         entitled[member_key] = set()
         for name, resource in original['resources'].items():
             handle = resource['handle']
@@ -1240,6 +1245,11 @@ def test_local_procedure_applies_entitled_specialist_only_to_its_exact_author(
             assert assignment['routing']['workflow_scope'] == fact['ref']
             if packet['execution']['phase'] == 'selection':
                 assert supported and packet['execution']['workflow_selection']['eligible'] == [fact['slug']]
+                view = offered['prepared']['model_view']['members'][0]
+                schema = _projected_json(session, view['resources']['member_semantic_contract'])
+                choices = schema['properties']['results']['items']['properties']['specialties']
+                assert choices['items'] == {'enum': [fact['slug']]}
+                assert choices['maxItems'] == 1
                 unscoped = {key: value for key, value in assignment.items() if key != 'procedure_task'}
                 unscoped['routing'] = {'policy': assignment['routing']['policy']}
                 with pytest.raises(lc.ERROR, match='requires its exact scoped author procedure'):

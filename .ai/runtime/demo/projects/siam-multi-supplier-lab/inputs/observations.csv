@@ -1,0 +1,4 @@
+time,identity_ok,host_ok,journey_ok
+08:00,true,true,true
+08:05,true,true,false
+08:10,true,true,false

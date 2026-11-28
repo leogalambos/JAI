@@ -194,6 +194,37 @@ def _save_locator(home, engagement, config, *, versioned=False, single_member=Fa
     return locator
 
 
+def _requires_l0(state, episode):
+    return episode['layer'] == 1 or any(
+        event['kind'] == 'relay' and event['payload'].get('episode') == episode['root']
+        and event['payload'].get('to_layer') == 0 for event in state.events)
+
+
+def _l0_notices(state, scope):
+    """Project exact open L0 episode references from the current scheduler snapshot."""
+    return [{'episode': item['root'], 'package': item['current'], 'scope': scope}
+            for item in state.episodes.values()
+            if item['scope'] == scope and state.escalations.get(item['root']['version_id']) == 'open'
+            and _requires_l0(state, item)]
+
+
+def capture_project_inputs(paths):
+    """Capture explicitly selected project files by workspace-relative name and exact bytes."""
+    root = Path.cwd()
+    inputs = {}
+    for value in paths:
+        path = Path(value).absolute()
+        try:
+            relative = path.relative_to(root)
+        except ValueError:
+            raise ValueError('Project input must be within the current workspace') from None
+        name = relative.as_posix()
+        if name in inputs:
+            raise ValueError('Duplicate project input: ' + name)
+        inputs[name] = operator.regular(path)
+    return inputs
+
+
 class LayeredSession(native.NativeSession):
     """Drive native phases without replacing the governed workflow or its state."""
 
@@ -216,7 +247,7 @@ class LayeredSession(native.NativeSession):
     def create(cls, home, engagement, task, provider_name, work_item, deadline_ms=None,
                limit_ms=None, criteria=None, config=None, model_config=None, local_budget=None, execution_profile=None, execution_context_policy=None,
                *, single_member=False, sabsa_row_mode=None, question_dependencies=None, sabsa_row_modes=None,
-               workflow_policy=None, workflow_scopes=(), knowledge_scopes=()):
+               workflow_policy=None, workflow_scopes=(), knowledge_scopes=(), project_inputs=None):
         """Capture an actual request and create the initial L1 structural gateway.
 
         Args:
@@ -240,6 +271,7 @@ class LayeredSession(native.NativeSession):
             workflow_policy: Exact reviewed workflow policy bytes for initial enrollment only.
             workflow_scopes: Explicitly supplied exact workflow question-scope bytes for initial enrollment.
             knowledge_scopes: Explicitly supplied standalone question-scope bytes for initial enrollment.
+            project_inputs: Optional explicit mapping from relative file names to source bytes.
             local_budget: Optional iteration_ms/max_reworks configuration, defaulting
                 to ten minutes per local iteration and three actual reworks.
         Returns:
@@ -271,7 +303,8 @@ class LayeredSession(native.NativeSession):
             packet_bytes=supplied['limits']['packet_bytes'], total_bytes=supplied['limits']['total_bytes'],
             local_budget=local_budget, project=home.parent, execution_profile=execution_profile,
             execution_context_policy=execution_context_policy, sabsa_row_policy=row_policy,
-            workflow_policy=workflow_policy, workflow_scopes=workflow_scopes, knowledge_scopes=knowledge_scopes)
+            workflow_policy=workflow_policy, workflow_scopes=workflow_scopes, knowledge_scopes=knowledge_scopes,
+            project_inputs=project_inputs)
         session = cls(store, supplied, locator, single_member=single_member)
         entry = session.workflow.entry('default', work_item, limits, deadline_ms)
         return session, {'locator': str(locator), 'inputs': initialized['sources'],
@@ -337,7 +370,7 @@ class LayeredSession(native.NativeSession):
             self.workflow.entry(message['scope'], message['correlation_id'],
                 profile['scheduling']['control_limits'], profile['scheduling']['initial_deadline_ms'])
 
-    def next(self, scope='default', speculation=None, *, observed_running=None, max_parallel=1, ready_queue=None):
+    def next(self, scope='default', speculation=None, *, observed_running=None, max_parallel=1, ready_queue=None, observe_l0=None):
         """Reconcile exposed calls before advancing an owner procedure or issuing work.
 
         Args:
@@ -347,6 +380,7 @@ class LayeredSession(native.NativeSession):
                 An absent, mismatched or expired binding still requires reconciliation.
             max_parallel: Maximum concurrently observed singleton invocations for this parent.
             ready_queue: Optional parent-owned FIFO of still-ready assignment version IDs.
+            observe_l0: Optional observer of open episodes requiring human authority.
         Returns:
             One issued/prepared invocation, honest reconciliation for an already
             exposed or running call, or waiting facts. Logical author/reviewer phases
@@ -364,6 +398,8 @@ class LayeredSession(native.NativeSession):
             raise ValueError('Parallel readiness requires a bounded singleton carrier observation')
         state, due = self.workflow._pause_due(self.store.read(), scope)
         notices = due['notices']
+        if observe_l0 is not None:
+            observe_l0(_l0_notices(state, scope))
         pending_issue = None
         active = 0
         now = int(time.time() * 1000)
@@ -439,6 +475,8 @@ class LayeredSession(native.NativeSession):
             state = self.store.read()
             if state.head == before:
                 raise lc.ERROR('P_CONTEXT', 'Ordinary procedure progress did not establish its declared step')
+            if observe_l0 is not None:
+                observe_l0(_l0_notices(state, scope))
         facts = state.readiness(scope, speculation)
         ready = [item for item in facts if item['ready']]
         if ready_queue is not None:
@@ -607,9 +645,7 @@ class LayeredSession(native.NativeSession):
                             'status': 'available', 'text': raw.decode('utf-8', errors='replace')})
                     except (OSError, ValueError):
                         materials.append({'ref': reference, 'blob_id': identifier, 'status': 'unavailable'})
-            human = item['layer'] == 1 or any(event['kind'] == 'relay'
-                and event['payload'].get('episode') == item['root']
-                and event['payload'].get('to_layer') == 0 for event in state.events)
+            human = _requires_l0(state, item)
             result.append({'episode': item['root'], 'package': item['current'],
                 'state': state.escalations.get(item['root']['version_id']),
                 'conflicts': conflicts, 'affected_uses': item['members'],
@@ -762,6 +798,7 @@ def main(argv=None):
     start.add_argument('--engagement', required=True)
     start.add_argument('--task', required=True)
     start.add_argument('--criteria')
+    start.add_argument('--input', action='append', default=[], help='Explicit project file to capture as evidence')
     start.add_argument('--provider', choices=('codex', 'claude'), required=True)
     start.add_argument('--work-item', required=True)
     start.add_argument('--deadline-ms', type=int)
@@ -835,7 +872,8 @@ def main(argv=None):
             question_dependencies=lc.loads(operator.regular(args.question_dependencies)) if args.question_dependencies else None,
             workflow_policy=operator.regular(args.workflow_policy) if args.workflow_policy else None,
             workflow_scopes=tuple(operator.regular(path) for path in args.workflow_scope),
-            knowledge_scopes=tuple(operator.regular(path) for path in args.knowledge_scope))
+            knowledge_scopes=tuple(operator.regular(path) for path in args.knowledge_scope),
+            project_inputs=capture_project_inputs(args.input))
         result = {'created': created, 'next': session.next(), 'checkpoint': session.checkpoint()}
     else:
         session = LayeredSession.open(args.session, config)

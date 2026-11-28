@@ -1,0 +1,88 @@
+{
+  "schema_version": "26.10",
+  "repository": {
+    "id": "scheduling-estate",
+    "name": "Scheduling Estate",
+    "version": "1.0",
+    "created_at": "2026-10-05T00:00:00Z",
+    "updated_at": "2026-10-05T00:00:00Z",
+    "default_language": "en",
+    "revision_hash": "recalculated-by-repository.py"
+  },
+  "projects": [
+    {
+      "id": "P-S",
+      "name": "Scheduling",
+      "owner": "Service Owner A",
+      "status": "delivery",
+      "benefits": [],
+      "artifacts": []
+    },
+    {
+      "id": "P-P",
+      "name": "Portal",
+      "owner": "Service Owner B",
+      "status": "delivery",
+      "benefits": [],
+      "artifacts": []
+    }
+  ],
+  "elements": [
+    {
+      "id": "portal",
+      "type": "ApplicationComponent",
+      "name": "Portal",
+      "project_id": "P-P",
+      "owner": "Service Owner B",
+      "lifecycle_state": "active",
+      "horizon": "current",
+      "benefit_refs": [],
+      "artifact_refs": [],
+      "source_refs": [
+        "inputs/dependencies.csv"
+      ]
+    },
+    {
+      "id": "legacy-api",
+      "type": "ApplicationService",
+      "name": "Booking API v1",
+      "project_id": "P-S",
+      "owner": "Service Owner A",
+      "lifecycle_state": "active",
+      "horizon": "current",
+      "benefit_refs": [],
+      "artifact_refs": [],
+      "source_refs": [
+        "inputs/dependencies.csv"
+      ]
+    },
+    {
+      "id": "target-api",
+      "type": "ApplicationService",
+      "name": "Booking API",
+      "project_id": "P-S",
+      "owner": "Service Owner A",
+      "lifecycle_state": "active",
+      "horizon": "current",
+      "benefit_refs": [],
+      "artifact_refs": [],
+      "source_refs": [
+        "inputs/dependencies.csv"
+      ]
+    }
+  ],
+  "relationships": [
+    {
+      "id": "legacy-serves-portal",
+      "type": "Serving",
+      "source": "legacy-api",
+      "target": "portal",
+      "owner": "Service Owner A",
+      "project_id": "P-S",
+      "lifecycle_state": "active"
+    }
+  ],
+  "views": [],
+  "portfolio_links": [],
+  "exceptions": []
+}

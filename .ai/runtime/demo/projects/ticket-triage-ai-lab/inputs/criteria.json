@@ -1,0 +1,10 @@
+{
+  "pilot_only": true,
+  "fallback": "human triage",
+  "measure": [
+    "per-class precision",
+    "per-class recall",
+    "override rate"
+  ],
+  "note": "Tiny starter dataset. Expand separately before any claim of generalisable performance."
+}

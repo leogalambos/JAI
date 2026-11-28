@@ -46,6 +46,44 @@ def test_real_bootstrap_preserves_exact_inputs_full_catalogue_and_rejects_overwr
             [{'metric': 'elapsed_ms', 'unit': 'ms', 'ceiling': 1}], int(time.time() * 1000) + 10000)
 
 
+def test_explicit_project_input_is_retained_and_delivered_by_issued_reference(tmp_path, monkeypatch):
+    from governed_layered import LayeredSession, capture_project_inputs
+
+    monkeypatch.chdir(tmp_path)
+    case = tmp_path / 'case.csv'
+    raw = b'subject,role\ncasey,purchase-approver\n'
+    case.write_bytes(raw)
+    selected = capture_project_inputs([case])
+    case.write_bytes(b'changed later')
+    (tmp_path / 'unrelated.txt').write_text('Not selected')
+    session, created = LayeredSession.create(tmp_path / 'journal', 'selected-inputs',
+        b'Explain the case.', 'codex', 'assessment', project_inputs=selected, single_member=True)
+    issued = session.next()
+    store = session.store
+    source_ref = created['inputs']['project-input:case.csv']
+    source = store.read().resolve(source_ref, 'source')
+    assert store._blob(source['material'][0]) == raw
+    assert not any('unrelated' in name for name in created['inputs'])
+    prepared = issued['prepared']
+    member, = prepared['members']
+    entry = next(row for row in member['packet']['manifest'] if row['ref'] == source_ref)
+    assert entry['record']['material'] == source['material']
+    view, = prepared['model_view']['members']
+    summary = lc.loads(store._blob(view['resources']['selection_context']['handle'].removeprefix('resource:')))
+    assert [item['text'] for item in summary['material_text']] == ['Explain the case.']
+    attachment = next(row for row in member['packet']['attachments']
+                      if row['blob_id'] == source['material'][0])
+    invocation = issued['invocation_id']
+    session.start(invocation, 'codex', 'controlled-source-read', {'fixture': 'Observed start'})
+    reply = session.request(invocation, member['member_key'],
+        {'id': 'case', 'operation': 'read', 'handle': attachment['handle']})
+    assert base64.b64decode(reply['result']['data']) == raw
+    with pytest.raises(ValueError, match='Duplicate project input'):
+        capture_project_inputs([case, 'case.csv'])
+    with pytest.raises(ValueError, match='within the current workspace'):
+        capture_project_inputs([tmp_path.parent / 'outside.csv'])
+
+
 @pytest.mark.parametrize('active', ['codex', 'claude'])
 def test_prepare_uses_existing_projection_and_exact_supported_call_intent(tmp_path, active):
     store, result, session, issued = _start(tmp_path, active)
@@ -55,6 +93,30 @@ def test_prepare_uses_existing_projection_and_exact_supported_call_intent(tmp_pa
     assert member['packet']['assignment'] == issued['members'][0]['assignment']
     assert descriptor['generic_agent'] == 'role-router'
     delivery = lc.loads(store._blob(member['host_delivery']['manifest_blob_id']))
+    from jsonschema import Draft202012Validator
+
+    prompt = lc.loads(descriptor['invocation']['arguments']['message'] if active == 'codex'
+                      else descriptor['invocation']['arguments']['prompt'])
+    contract = prompt['members'][0]['resources']['member_semantic_contract']
+    schema = lc.loads(store._blob(contract['handle'].removeprefix('resource:')))
+    Draft202012Validator.check_schema(schema)
+    validator = Draft202012Validator(schema)
+    availability = next(item for item in member['packet']['execution']['availability']
+                        if item['provider'] == active and item['workload_class'] == 'standard')
+    selection = {'member': member['member_key'], 'kind': 'selection',
+                 'specialties': ['requirements-engineer'], 'provider': active,
+                 'workload_class': 'standard', 'model_selector': availability['model_selector'],
+                 'reason': 'Scoped requirements.'}
+    def envelope(*results):
+        return {'format': 'jai.semantic-return/1', 'results': list(results)}
+    assert validator.is_valid(envelope(selection))
+    assert not validator.is_valid(envelope({**selection, 'member': 'member:unknown'}))
+    specialties = schema['properties']['results']['items']['properties']['specialties']['items']
+    assert specialties['type'] == 'string' and 'enum' not in specialties
+    catalogue = prompt['members'][0]['resources']['catalogue']
+    assert 'category' in catalogue['description']
+    assert not validator.is_valid(envelope(selection, selection))
+    assert not validator.is_valid(envelope({**selection, 'model_selector': 'unissued-model'}))
     projections = [store._blob(item['blob_id']).decode() for item in delivery['resources']
                    if item['label'] == 'Canonical operator: role-router']
     assert len(projections) == 1
@@ -74,6 +136,11 @@ def test_prepare_uses_existing_projection_and_exact_supported_call_intent(tmp_pa
         assert descriptor['invocation']['tool'] == 'native-agent-intent'
         assert args['agent'] == 'role-router'
         assert 'model: haiku' in projections[0]
+    invocation = issued['invocation_id']
+    session.start(invocation, active, 'offline-unknown-role', {'fixture': 'Observed start.'})
+    foreign = envelope({**selection, 'specialties': ['access-reviewer']})
+    session.complete(invocation, json.dumps(foreign), {'fixture': 'Observed return.'})
+    assert session.status(invocation)['members'][0]['state'] == 'quarantined'
 
 
 def test_captured_model_override_is_not_reread_during_prepare(tmp_path):

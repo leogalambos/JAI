@@ -1,0 +1,3 @@
+input,expected
+red:blue,2 tokens
+single,1 token

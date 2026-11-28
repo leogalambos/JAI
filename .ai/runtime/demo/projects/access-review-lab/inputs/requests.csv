@@ -1,0 +1,5 @@
+id,subject,entitlement,purpose,ttl_hours
+AR1,ava,purchase-approver,cover-shift,8
+AR2,ben,break-glass-admin,restore,2
+AR3,casey,revoke-all,departure,0
+AR4,ava,purchase-status-reader,track outstanding orders,8

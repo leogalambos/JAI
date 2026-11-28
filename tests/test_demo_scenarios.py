@@ -109,7 +109,7 @@ def legacy():
     return module
 
 
-def test_legacy_setup_list_reset_and_git_history(tmp_path, capsys):
+def test_setup_list_reset_and_git_history(tmp_path, capsys):
     from argparse import Namespace
     mod = legacy()
     args = Namespace(to=str(tmp_path), force=False)
@@ -117,12 +117,18 @@ def test_legacy_setup_list_reset_and_git_history(tmp_path, capsys):
     assert 'invoice-service' in capsys.readouterr().out
     mod.cmd_setup(args)
     assert (tmp_path / 'invoice-service/app/invoices.py').is_file()
+    assert {path.name for path in tmp_path.iterdir()} == set(mod.project_names())
+    assert (tmp_path / 'access-review-lab/identity-baseline.sql').is_file()
     assert mod.git(str(tmp_path / 'invoice-service'), 'log', '--oneline').returncode == 0
     with pytest.raises(SystemExit):
         mod.cmd_setup(args)
     (tmp_path / 'policy-docs/temporary.md').write_text('temporary exercise')
     mod.cmd_reset(Namespace(to=str(tmp_path), name='policy-docs'))
     assert not (tmp_path / 'policy-docs/temporary.md').exists()
+    (tmp_path / 'access-review-lab/temporary.md').write_text('temporary exercise')
+    mod.cmd_reset(Namespace(to=str(tmp_path), name='access-review-lab'))
+    assert not (tmp_path / 'access-review-lab/temporary.md').exists()
+    assert (tmp_path / 'access-review-lab/identity-baseline.sql').is_file()
     assert Path(mod.copy_project('policy-docs', str(tmp_path))).is_dir()
     mod.history(str(tmp_path / 'invoice-service'))
     assert mod.git(str(tmp_path / 'invoice-service'), 'status', '--porcelain').returncode == 0
@@ -209,3 +215,73 @@ def test_all_29_catalog_exercises_materialize_exact_inputs_and_steps(tmp_path):
         for step in entry['steps']:
             assert step['claude'] in start and step['codex'] in start
         assert 'NOT_EXECUTED' in start
+
+
+def test_project_names_only_lists_bundled_projects(tmp_path, monkeypatch):
+    mod = legacy()
+    monkeypatch.setattr(mod, 'PROJECTS', str(tmp_path))
+    assert mod.project_names() == []
+    (tmp_path / 'incomplete').mkdir()
+    project = tmp_path / 'ready'
+    project.mkdir()
+    (project / 'START.md').write_text('Ready')
+    assert mod.project_names() == ['ready']
+
+
+def test_cmd_project_copies_baseline_and_refuses_overwrite(tmp_path, monkeypatch):
+    from argparse import Namespace
+    mod = legacy()
+    monkeypatch.syspath_prepend(str(MODULE.parent))
+    target = tmp_path / 'review'
+    args = Namespace(name='access-review-lab', to=str(target))
+    mod.cmd_project(args)
+    source = Path(mod.PROJECTS) / args.name
+    assert (target / 'START.md').read_bytes() == (source / 'START.md').read_bytes()
+    (target / 'keep.txt').write_text('operator work')
+    with pytest.raises(SystemExit, match='already exists'):
+        mod.cmd_project(args)
+    assert (target / 'keep.txt').read_text() == 'operator work'
+    with pytest.raises(SystemExit, match='no demo project'):
+        mod.cmd_project(Namespace(name='../outside', to=str(tmp_path / 'other')))
+    with pytest.raises(SystemExit, match='Unsafe destination'):
+        mod.cmd_project(Namespace(name=args.name, to=str(tmp_path / '.git')))
+
+
+
+def test_project_catalog_materializes_all_fixed_inputs(tmp_path):
+    import csv
+    import sqlite3
+    mod = legacy()
+    names = mod.project_names()
+    assert 'access-review-lab' in names
+    assert 'architecture-repository-lab' in names
+    assert 'acme-managed-search-lab' in names
+    assert {'invoice-service', 'policy-docs', 'acme-pay'} <= set(names)
+    for name in names:
+        target = tmp_path / name
+        result = subprocess.run(
+            [sys.executable, str(MODULE.parent / 'demo.py'), 'project', name, '--to', str(target)],
+            capture_output=True, text=True,
+        )
+        assert result.returncode == 0, result.stderr
+        assert 'NOT_EXECUTED' in result.stdout
+        source = Path(mod.PROJECTS) / name
+        files = [p for p in source.rglob('*') if p.is_file()]
+        assert files
+        assert all((target / p.relative_to(source)).read_bytes() == p.read_bytes() for p in files)
+
+    assert mod.git(str(tmp_path / 'invoice-service'), 'log', '--oneline').returncode == 0
+    fixture = tmp_path / 'access-review-lab'
+    baseline = (fixture / 'identity-baseline.sql').read_text()
+    with (fixture / 'inputs/grants.csv').open(newline='') as stream:
+        expected_grants = {(row['subject'], row['entitlement']) for row in csv.DictReader(stream)}
+    with (fixture / 'inputs/requests.csv').open(newline='') as stream:
+        requests = {row['id']: row for row in csv.DictReader(stream)}
+    assert len(expected_grants) == 3
+    assert requests['AR4']['entitlement'] == 'purchase-status-reader'
+    assert not (fixture / 'inputs/access-export.csv').exists()
+    with sqlite3.connect(':memory:') as tenant:
+        tenant.executescript(baseline)
+        observed_grants = set(tenant.execute('SELECT subject_id, entitlement FROM grants'))
+        assert observed_grants == expected_grants
+        assert tenant.execute('SELECT count(*) FROM audit_events').fetchone() == (0,)

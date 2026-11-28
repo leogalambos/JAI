@@ -1,0 +1,9 @@
+{
+  "status": "synthetic example",
+  "title": "Latency observations in a controlled search exercise",
+  "audiences": [
+    "technical reviewer",
+    "service sponsor"
+  ],
+  "limitation": "Cohort summaries only. No inferential test or raw runtime measurement is implied."
+}

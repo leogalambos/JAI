@@ -284,7 +284,8 @@ checks that the library works.
 === "Claude Code"
 
     ```
-    /demo setup            copy the demo projects to ~/it-role-demo
+    /demo setup            copy all bundled projects to ~/it-role-demo
+    /demo project ID --to DIRECTORY  copy one bundled project
     /demo list             what each demo project is for
     /demo reset <project>  put one project back to its starting state, to repeat a demo
     /demo check            verify the demos and tools work, without using Claude's judgement (about ten seconds)
@@ -302,7 +303,7 @@ checks that the library works.
 **Try it.** `/demo check`, then `/demo setup`.
 
 **What to expect.** `check` reports about a dozen passes, ending "the
-demos are ready to use". `setup` lists three folders under
+demos are ready to use". `setup` creates the projects shown by `/demo list` under
 `~/it-role-demo`.
 
 **Check it worked.** `~/it-role-demo/invoice-service` exists and, if git
@@ -311,7 +312,8 @@ log --oneline`.
 
 **Task walkthroughs.** The demo tool includes 29 fictional practice
 scenarios across the supported workflow domains. Use `/demo scenarios`
-for this catalogue; legacy `/demo list` lists the three tour projects.
+for this catalogue. Use `/demo list` to see the bundled projects that
+`/demo setup` copies.
 For example:
 
 === "Claude Code"
@@ -363,8 +365,8 @@ files at the requested destination.
 `describe` is read-only and does not execute or complete a workflow.
 `scenario --to` creates a practice workspace; it does not run the steps.
 Use a new destination. Do not reset or overwrite existing work without
-an explicit request and the tool's backup safeguards. The legacy
-`setup` tour still creates its original three projects.
+an explicit request and the tool's backup safeguards. Use `setup` for
+all bundled projects and `scenario` to prepare an individual walkthrough.
 
 See the [commented task walkthroughs](https://leogalambos.github.io/JAI/examples/) for the full
 explanations and the evidence or human decisions needed at a pause.
@@ -1494,7 +1496,7 @@ The installed guide reproduces this maintained Markdown page.
 | `~/.ai/it-role-house/tools/publication.py` | semantic-model rendering to HTML · DOCX · PPTX · XLSX · SVG; `self-test` |
 | `~/.ai/it-role-house/tools/repository.py` | `init` · `validate` · `import-open-exchange` · `export-open-exchange` · `generate-views` · `portfolio` · `impact` · `decommission` · `self-test` |
 | `~/.ai/it-role-house/fabric/fabric.py` | `status` · `verify` · `justify` · `report`; each requires the exact engagement and `--query` JSON for the assessment |
-| `~/.ai/it-role-house/demo/demo.py` | `setup` · `reset` · `check` · `list` · `scenarios` · `describe` · `scenario` · `reset-scenario` · `check-scenarios` |
+| `~/.ai/it-role-house/demo/demo.py` | `setup` · `reset` · `check` · `list` · `project` · `scenarios` · `describe` · `scenario` · `reset-scenario` · `check-scenarios` |
 
 Each tool has `--help`. For example:
 
@@ -1604,6 +1606,72 @@ Final human steps retain existing signed JAI L0 authority. Calibration
 candidates remain proposed and synthetic-only until enterprise evidence
 and competent approval exist. Migration preserves the historical source,
 records explicit field mappings and never transfers old approvals.
+
+## Native request and return correlation
+
+Native preparation supplies an issued member alias and the exact
+`member_semantic_contract` JSON Schema for that member. Selection schemas
+carry supported provider, workload and model combinations for the current
+assignment. Scoped role selection includes its eligible slugs. For open
+selection, use the content-addressed catalogue resource to read relevant
+categories, pages and candidate instructions. The host checks the returned
+slug against the enrolled catalogue. For a batch, return one result
+per issued member in the shared `jai.semantic-return/1` envelope. The host
+binds the provider turn to the physical invocation and validates the
+closed result before admitting it.
+
+Codex broker replies carry a JSON receipt with the original request
+identifier. A UTF-8 read carries the exact text in a separate content
+item. The receipt gives its zero-based index. Binary results retain the
+encoded JSON form. Broker rejections carry an error code and a message.
+The provider delivers the final JSON as message text for host validation.
+
+## Ordinary workflow packets
+
+Select a registered workflow and mechanism path using its maintained
+workflow reference and current case facts. Prepare the packet once for that
+input version. Repeat `--input` for each stable shared input file. Keep the
+preparation directory as the base for relative input references.
+
+```sh
+workflow_tool="$HOME/.ai/it-role-house/tools/content_workflow.py"
+python3 "$workflow_tool" packet production-change normal/application \
+  --input change-request.md --input service-design.md > workflow-packet.json
+python3 "$workflow_tool" stage workflow-packet.json 2
+```
+
+The packet records the ordered stages, exact variant bindings, content
+requirements, gate criteria and shared input digests. The `stage` command
+projects one handoff from the saved packet without loading the catalogue or
+rereading the input files. Use it with the relevant installed role instruction.
+Retain the packet digest with the handoff, confirm mutable prerequisites at
+dispatch and prepare a new packet when the workflow path or inputs change.
+
+For a delegated task, create a versioned request from the selected stage and
+give the worker that request and the applicable role instruction. Run from
+the project directory used to prepare the packet. Supply each relevant
+packet input with its original project-relative key, add current supporting
+files with `--evidence`, and declare each expected output with `--output`.
+Use native path separators for these project-relative references.
+Use `--action produce` for the producer or `--action review` for the receiver.
+
+```sh
+python3 "$workflow_tool" request workflow-packet.json 2 --action produce \
+  --task 'Prepare the application change handoff for the receiver.' \
+  --input change-request.md --output change-handoff.md > worker-request.json
+python3 "$workflow_tool" result worker-request.json worker-result.json
+```
+
+Keep the issued request for result validation and retry. Each new request
+has its own ID. The worker returns the versioned result specified by the
+request. A completion supplies SHA-256 digests for all declared outputs.
+A blocked or rework disposition supplies a reason and any listed evidence
+references. The validation receipt binds the request and response digests.
+The worker exchange checks local paths and artifact versions. Its receipt
+records the reported disposition for the receiving check.
+
+Use `content_workflow.py check` with the usual trusted receiving context for
+acceptance. Route a consequential decision through the native Gen2 entry.
 
 ## Supported operator workflow
 

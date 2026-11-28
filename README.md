@@ -95,6 +95,18 @@ Then describe the desired result and relevant sources in Claude Code or Codex.
 For the full matrix, use `/layered` in Claude Code or `$workflow-layered` in Codex.
 Users do not create bootstrap JSON or worker transport envelopes.
 
+## Native subagent permissions
+
+Recheck Codex native subagent permissions by **2027-02-27**, three months
+after the 2026-11-27 assessment. Verify whether the installed host can
+enforce different tool permissions for author and reviewer subagents
+launched from the same parent. Record the tested version and live result.
+If the capability remains unavailable, set the next review date.
+The existing Codex App Server carrier remains the governed transport and
+requires an authenticated launch context.
+
+[Codex subagents](https://developers.openai.com/codex/subagents)
+
 ## Documentation
 
 - [Quick start](docs/getting-started/quick-start.md)

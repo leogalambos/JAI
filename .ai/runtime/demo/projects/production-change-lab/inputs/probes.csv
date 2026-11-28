@@ -1,0 +1,4 @@
+id,expected
+P01,reachable
+P02,version is exact candidate
+P03,synthetic result count remains 3

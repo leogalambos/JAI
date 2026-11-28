@@ -1,0 +1,5 @@
+id,request,cost_eur,effort_days,benefit_score,prerequisite
+D1,better search,60000,45,70,D2
+D2,clean catalogue,35000,35,55,none
+D3,new portal,90000,70,75,none
+D4,unsupported platform,50000,20,20,none

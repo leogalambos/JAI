@@ -1,0 +1,6 @@
+{
+  "legacy": "active",
+  "replacement": "active",
+  "owner": "Service Owner",
+  "rollback": "reconnect legacy exercise consumer"
+}

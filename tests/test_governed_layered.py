@@ -600,6 +600,9 @@ def test_actual_open_episode_remains_readable_without_any_signing_enrollment(tmp
     assert dossier['signing_readiness']['available'] is False
     assert 'signer' not in dossier['signing_readiness']
     assert not any(item['ready'] for item in dossier['checkpoint']['readiness'])
+    observed = []
+    assert session.next(observe_l0=observed.append)['status'] == 'waiting'
+    assert observed == [[{'episode': episode, 'package': item['package'], 'scope': 'default'}]]
     assert session.store.read().head == head
 
 

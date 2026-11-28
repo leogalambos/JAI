@@ -1,0 +1,5 @@
+id,candidate,age_hours,integrity,expected_gate
+valid,search-lab-042,1,intact,accept-evidence
+stale,search-lab-042,99,intact,hold
+wrong,search-lab-041,1,intact,hold
+tampered,search-lab-042,1,failed,hold

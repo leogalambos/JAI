@@ -1,10 +1,11 @@
 ---
 description: Set up, reset or check the demo projects for trying every command
-argument-hint: <setup|list|reset PROJECT|check|scenarios|describe SCENARIO [--step N]|scenario SCENARIO --to DIRECTORY|reset-scenario SCENARIO --to DIRECTORY|check-scenarios>
+argument-hint: <setup|list|reset PROJECT|check|project ID --to DIRECTORY|scenarios|describe SCENARIO [--step N]|scenario SCENARIO --to DIRECTORY|reset-scenario SCENARIO --to DIRECTORY|check-scenarios>
 allowed-tools: Read, Grep, Glob, Bash, Task, Agent
 ---
 
 Run `python3 ~/.ai/it-role-house/demo/demo.py $ARGUMENTS` (with no argument, run `list`). Report what it did. After setup or reset, tell me to open the active AI CLI in the demo folder, and suggest the first command of the 20-minute tour in the guide.
+Use `project ID --to DIRECTORY` to copy one bundled baseline into a fresh directory. Open the provider there and read its `START.md` when present. The command prepares inputs without running a workflow.
 
 For a task walkthrough, use `scenarios` to discover the scenario IDs, then
 `describe SCENARIO` or `describe SCENARIO --step N` to explain its inputs,
@@ -38,9 +39,9 @@ If the user is unsure which task scenario fits a project, offer
 experimental advice. Do not execute the hint or its recommended steps
 automatically. A hint's selected ID can be inspected with `describe ID`;
 selection and description create no workspace. Only an explicit practice
-request with `scenario ID --to DIRECTORY` creates fictional inputs. Keep
-legacy `setup` limited to its original three tour projects and retain
-non-overwrite defaults and explicit reset backups. A hint does not supply
+request with `scenario ID --to DIRECTORY` creates a scenario workspace.
+Use `setup` to copy all bundled projects. Retain non-overwrite defaults
+and the scenario reset backup behaviour. A hint does not supply
 missing evidence, source code, human authority or a monitoring scheduler.
 
 

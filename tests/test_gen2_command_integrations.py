@@ -122,4 +122,6 @@ def test_existing_demo_setup_list_and_reset_keep_gen2_inputs_unexecuted(tmp_path
     assert not (project / '.fabric').exists()
     demo.cmd_list(Namespace())
     assert 'GEN2-EXERCISE.md' in capsys.readouterr().out
-    assert {child.name for child in target.iterdir()} == {'invoice-service', 'policy-docs', 'acme-pay'}
+    expected_projects = {path.parent.name for path in (ROOT / '.ai/runtime/demo/projects').glob('*/START.md')}
+    assert {'invoice-service', 'policy-docs', 'acme-pay'} <= expected_projects
+    assert {child.name for child in target.iterdir()} == expected_projects

@@ -1,0 +1,3 @@
+asset,type,dependency,revision
+java-service,application,lab-parser,1.2
+backup-image,container,lab-parser,1.2

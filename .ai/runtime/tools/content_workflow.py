@@ -11,8 +11,10 @@ JSON role declarations, renderer success and advisory findings grant no authorit
 from __future__ import annotations
 import argparse
 import copy
+import hashlib
 import json
 from pathlib import Path
+from uuid import uuid4
 import content_spec
 import content_lint
 import lifecycle
@@ -199,6 +201,197 @@ def load_bindings(root=None, *, pilot=None, specialist_policy=None):
                 raise ValueError('WORKFLOW_UNKNOWN_CONTRACT')
         return expected['catalogue']
     return catalog
+
+
+def prepare_packet(catalogue, workflow, path, inputs):
+    """Project one selected path from a validated workflow acceptance catalogue.
+
+    Args:
+        catalogue: A catalogue returned by load_bindings, pinned for this intake.
+        workflow: Registered workflow key.
+        path: Explicit mechanism path already selected from applicability evidence.
+        inputs: Shared mapping of case input references to exact SHA-256 digests.
+    Returns:
+        A serializable, content-addressed packet of applicable handoff definitions.
+    Raises:
+        ValueError: The selected workflow or mechanism path is unavailable.
+    """
+    profile = catalogue['profiles'].get(workflow)
+    if profile is None:
+        raise ValueError('WORKFLOW_PACKET_WORKFLOW')
+    route = next((value for value in profile['paths'] if value['id'] == path), None)
+    if route is None:
+        raise ValueError('WORKFLOW_PACKET_PATH')
+    rows = {row['step']: row for row in catalogue['bindings'] if row['workflow_id'] == workflow}
+    stages = []
+    for step in route['steps']:
+        row = rows[step]
+        stages.append({
+            'step': step,
+            'handoff_id': row['handoff_id'],
+            'handover': row['handover'],
+            'contract_selection': row['contract_selection'],
+            'binding': row['variant_bindings'][path],
+            **{key: row[key] for key in ('receiver_checks', 'source_content_contract') if key in row},
+        })
+    first = rows[route['steps'][0]]
+    packet = {
+        'protocol': 'jai.workflow-packet/1',
+        'workflow': workflow,
+        'route': route,
+        **{key: first[key] for key in ('source_ref', 'source_hash') if key in first},
+        'catalogue_hash': catalogue['catalog_hash'],
+        'inputs': inputs,
+        'stages': stages,
+    }
+    packet['packet_sha256'] = content_spec.canonical_hash(packet)
+    return packet
+
+
+def packet_stage(packet, step):
+    """Return the selected duty's exact handoff and the shared input references.
+
+    Args:
+        packet: Saved workflow packet from prepare_packet.
+        step: Stage number within that packet.
+    Returns:
+        One stage with a reference to the original packet and its input manifest.
+    Raises:
+        ValueError: The packet is changed or the stage is outside the path.
+    """
+    if not isinstance(packet, dict):
+        raise ValueError('WORKFLOW_PACKET_INTEGRITY')
+    body = {key: value for key, value in packet.items() if key != 'packet_sha256'}
+    digest = packet.get('packet_sha256')
+    if body.get('protocol') != 'jai.workflow-packet/1' or digest != content_spec.canonical_hash(body):
+        raise ValueError('WORKFLOW_PACKET_INTEGRITY')
+    stage = next((entry for entry in body['stages'] if entry['step'] == step), None)
+    if stage is None:
+        raise ValueError('WORKFLOW_PACKET_STAGE')
+    return {'packet_sha256': digest, 'workflow': body['workflow'], 'route': body['route']['id'],
+            'catalogue_hash': body['catalogue_hash'], 'inputs': body['inputs'], 'stage': stage}
+
+
+def _input_manifest(paths):
+    inputs = {}
+    for path in paths:
+        if str(path) in inputs or not path.is_file():
+            raise ValueError('WORKFLOW_PACKET_INPUT')
+        digest = hashlib.sha256()
+        with path.open('rb') as stream:
+            for block in iter(lambda: stream.read(65536), b''):
+                digest.update(block)
+        inputs[str(path)] = digest.hexdigest()
+    return inputs
+
+
+_WORKER_ACTIONS = {'produce': 'producer_role', 'review': 'receiving_role'}
+_WORKER_RESULT = 'jai.workflow-result/1'
+_WORKER_REQUEST = 'jai.workflow-request/1'
+_WORKER_STATUSES = ('completed', 'blocked', 'rework')
+
+
+def _native_worker_path(path, relative):
+    return bool(relative.parts and not relative.anchor and '..' not in relative.parts
+                and str(relative) == path)
+
+
+def _scoped_worker_path(path):
+    relative = Path(path)
+    if not _native_worker_path(path, relative) or relative.resolve() != Path.cwd() / relative:
+        raise ValueError('WORKFLOW_WORKER_SCOPE')
+    return relative
+
+
+def _worker_manifest(paths):
+    return _input_manifest([_scoped_worker_path(path) for path in paths])
+
+
+def _worker_request(packet, step, action, task, inputs, evidence, outputs):
+    selected = packet_stage(packet, step)
+    stage = selected['stage']
+    packet_inputs = selected['inputs']
+    project = Path.cwd()
+    pinned_paths = {Path(name).resolve() for name in packet_inputs}
+    evidence_paths = {project / _scoped_worker_path(name) for name in evidence}
+    output_paths = {project / _scoped_worker_path(name) for name in outputs}
+    if (not task.strip() or not outputs or len(output_paths) != len(outputs)
+            or len(evidence_paths) != len(evidence)
+            or pinned_paths & evidence_paths or output_paths & (pinned_paths | evidence_paths)):
+        raise ValueError('WORKFLOW_WORKER_REQUEST')
+    manifest = _worker_manifest([*inputs, *evidence])
+    if any(name not in packet_inputs or manifest[name] != packet_inputs[name] for name in inputs):
+        raise ValueError('WORKFLOW_WORKER_INPUT_VERSION')
+    role = stage['binding'][_WORKER_ACTIONS[action]]
+    request = {
+        'protocol': _WORKER_REQUEST,
+        'request_id': uuid4().hex,
+        'packet_sha256': selected['packet_sha256'],
+        'catalogue_hash': selected['catalogue_hash'],
+        'workflow': selected['workflow'],
+        'route': selected['route'],
+        'action': action,
+        'role': role,
+        'task': task,
+        'stage': stage,
+        'inputs': manifest,
+        'outputs': outputs,
+        'response': {
+            'protocol': _WORKER_RESULT,
+            'required_fields': ['protocol', 'request_id', 'status', 'artifacts', 'blocker'],
+            'statuses': list(_WORKER_STATUSES),
+            'instructions': (
+                'Apply the exact role instruction and the stage contract and gate to the task. '
+                'Use the listed inputs. Include professional rationale and its evidence in the '
+                'work product. Return one JSON object using the required fields and the request ID. '
+                'For completed, name every requested output with its SHA-256 in artifacts and use '
+                'null for blocker. For blocked or rework, use empty artifacts and a blocker with '
+                'nonempty code and detail and an evidence list containing only listed input paths. '
+                'Use the established authority and receiving review for any action or acceptance.'
+            ),
+        },
+    }
+    return {**request, 'request_sha256': content_spec.canonical_hash(request)}
+
+
+def _worker_result(request, result):
+    if not isinstance(request, dict) or request.get('protocol') != _WORKER_REQUEST:
+        raise ValueError('WORKFLOW_WORKER_REQUEST')
+    digest = request.get('request_sha256')
+    if digest != content_spec.canonical_hash({key: value for key, value in request.items()
+                                             if key != 'request_sha256'}):
+        raise ValueError('WORKFLOW_WORKER_REQUEST')
+    if (not isinstance(result, dict)
+            or set(result) != {'protocol', 'request_id', 'status', 'artifacts', 'blocker'}
+            or result['protocol'] != _WORKER_RESULT or result['status'] not in _WORKER_STATUSES
+            or not isinstance(result['artifacts'], dict)):
+        raise ValueError('WORKFLOW_WORKER_RESULT')
+    if result['request_id'] != request['request_id']:
+        raise ValueError('WORKFLOW_WORKER_CORRELATION')
+    if _worker_manifest(request['inputs']) != request['inputs']:
+        raise ValueError('WORKFLOW_WORKER_INPUT_VERSION')
+    artifacts = result['artifacts']
+    blocker = result['blocker']
+    if result['status'] == 'completed':
+        if blocker is not None or set(artifacts) != set(request['outputs']):
+            raise ValueError('WORKFLOW_WORKER_OUTPUT_SCOPE')
+        if _worker_manifest(artifacts) != artifacts:
+            raise ValueError('WORKFLOW_WORKER_OUTPUT_VERSION')
+    elif (artifacts or not isinstance(blocker, dict)
+          or set(blocker) != {'code', 'detail', 'evidence'}
+          or any(not isinstance(blocker[key], str) or not blocker[key].strip()
+                 for key in ('code', 'detail'))
+          or not isinstance(blocker['evidence'], list)
+          or any(not isinstance(name, str) or name not in request['inputs']
+                 for name in blocker['evidence'])):
+        raise ValueError('WORKFLOW_WORKER_BLOCKER')
+    return {
+        'protocol': 'jai.workflow-result-validation/1',
+        'request_id': request['request_id'],
+        'request_sha256': digest,
+        'result_sha256': content_spec.canonical_hash(result),
+        'status': result['status'],
+    }
 
 
 def _human_accepted(authority, bound):
@@ -799,12 +992,13 @@ def _check(handoff_id, model, report, root=None, acceptance=None, trusted_execut
 
 
 def main(argv=None):
-    """List bindings or check a draft with optional host-pinned Gen2 evidence.
+    """Prepare workflow packets, validate worker exchanges or check handoffs.
 
     Args:
         argv: Optional CLI arguments.
     Returns:
-        Zero for valid listing, two for pending acceptance, one for invalid inputs.
+        Zero for successful read-only output or verified acceptance, two for
+        pending acceptance, one for invalid inputs.
     """
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--root')
@@ -812,6 +1006,26 @@ def main(argv=None):
     listing = sub.add_parser('list')
     listing.add_argument('--staged-siem', type=Path)
     listing.add_argument('--specialist-policy', type=Path)
+    packet = sub.add_parser('packet')
+    packet.add_argument('workflow')
+    packet.add_argument('path')
+    packet.add_argument('--input', action='append', type=Path, default=[])
+    packet.add_argument('--staged-siem', type=Path)
+    packet.add_argument('--specialist-policy', type=Path)
+    stage = sub.add_parser('stage')
+    stage.add_argument('packet', type=Path)
+    stage.add_argument('step', type=int)
+    request = sub.add_parser('request')
+    request.add_argument('packet', type=Path)
+    request.add_argument('step', type=int)
+    request.add_argument('--action', choices=_WORKER_ACTIONS, required=True)
+    request.add_argument('--task', required=True)
+    request.add_argument('--input', action='append', default=[])
+    request.add_argument('--evidence', action='append', default=[])
+    request.add_argument('--output', action='append', required=True)
+    response = sub.add_parser('result')
+    response.add_argument('request', type=Path)
+    response.add_argument('response', type=Path)
     command=sub.add_parser('check')
     command.add_argument('handoff_id');command.add_argument('model');command.add_argument('report')
     command.add_argument('--acceptance')
@@ -824,8 +1038,17 @@ def main(argv=None):
     governed_domain.add_arguments(command,operations=('draft',))
     args=parser.parse_args(argv)
     try:
-        if args.command=='list':
-            result=load_bindings(args.root, pilot=args.staged_siem, specialist_policy=args.specialist_policy)
+        if args.command in {'list', 'packet'}:
+            catalogue = load_bindings(args.root, pilot=args.staged_siem, specialist_policy=args.specialist_policy)
+            result = catalogue if args.command == 'list' else prepare_packet(
+                catalogue, args.workflow, args.path, _input_manifest(args.input))
+        elif args.command == 'stage':
+            result = packet_stage(content_spec.load_json(args.packet), args.step)
+        elif args.command == 'request':
+            result = _worker_request(content_spec.load_json(args.packet), args.step,
+                args.action, args.task, args.input, args.evidence, args.output)
+        elif args.command == 'result':
+            result = _worker_result(content_spec.load_json(args.request), content_spec.load_json(args.response))
         else:
             adapter,authority=governed_domain.from_arguments(args)
             result=check(args.handoff_id,content_spec.load_json(args.model),content_spec.load_json(args.report),
@@ -835,7 +1058,7 @@ def main(argv=None):
                 additional_outputs=content_spec.load_json(args.additional_outputs) if args.additional_outputs else None,
                 predecessor=content_spec.load_json(args.predecessor) if args.predecessor else None)
         print(json.dumps(result,indent=2))
-        return 0 if args.command=='list' or result.get('status')=='ACCEPTANCE_VERIFIED' else 2
+        return 0 if args.command != 'check' or result.get('status') == 'ACCEPTANCE_VERIFIED' else 2
     except (ValueError,TypeError,KeyError,OSError) as exc:
         print(json.dumps({'error':str(exc)}));return 1
 

@@ -1,0 +1,4 @@
+id,question,response,evidence
+Q1,export format,CSV,sample-export.csv
+Q2,revocation,central account removal,exercise observation pending
+Q3,control monitoring,monthly report,assurance review pending

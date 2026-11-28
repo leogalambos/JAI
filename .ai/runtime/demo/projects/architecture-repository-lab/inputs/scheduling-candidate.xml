@@ -1,0 +1,150 @@
+<?xml version='1.0' encoding='utf-8'?>
+<model xmlns="http://www.opengroup.org/xsd/archimate/3.0/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" identifier="scheduling-estate" version="1.0">
+  <name xml:lang="en">Scheduling Estate</name>
+  <documentation xml:lang="en">AI IT House 26.11.3 repository exchange; revision recalculated-by-repository.py</documentation>
+  <properties>
+    <property propertyDefinitionRef="pd-892376feae94be6f">
+      <value xml:lang="en">3.2</value>
+    </property>
+    <property propertyDefinitionRef="pd-eff26c95e63ec455">
+      <value xml:lang="en">3.1</value>
+    </property>
+    <property propertyDefinitionRef="pd-a9e4e99eacdc2578">
+      <value xml:lang="en">archimate-3.2-portable</value>
+    </property>
+  </properties>
+  <elements>
+    <element identifier="legacy-api" xsi:type="ApplicationService">
+      <name xml:lang="en">Booking API v1</name>
+      <properties>
+        <property propertyDefinitionRef="pd-9a30b86ca2ab9903">
+          <value xml:lang="en">current</value>
+        </property>
+        <property propertyDefinitionRef="pd-db4442b881312247">
+          <value xml:lang="en">active</value>
+        </property>
+        <property propertyDefinitionRef="pd-81e8f02614597cc7">
+          <value xml:lang="en">Service Owner A</value>
+        </property>
+        <property propertyDefinitionRef="pd-21f70217b870cc64">
+          <value xml:lang="en">P-S</value>
+        </property>
+        <property propertyDefinitionRef="pd-a359a434af9141d3">
+          <value xml:lang="en">legacy-api</value>
+        </property>
+        <property propertyDefinitionRef="pd-3d75508ee4c871ed">
+          <value xml:lang="en">["inputs/dependencies.csv"]</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="portal" xsi:type="ApplicationComponent">
+      <name xml:lang="en">Portal</name>
+      <properties>
+        <property propertyDefinitionRef="pd-9a30b86ca2ab9903">
+          <value xml:lang="en">current</value>
+        </property>
+        <property propertyDefinitionRef="pd-db4442b881312247">
+          <value xml:lang="en">active</value>
+        </property>
+        <property propertyDefinitionRef="pd-81e8f02614597cc7">
+          <value xml:lang="en">Service Owner B</value>
+        </property>
+        <property propertyDefinitionRef="pd-21f70217b870cc64">
+          <value xml:lang="en">P-P</value>
+        </property>
+        <property propertyDefinitionRef="pd-a359a434af9141d3">
+          <value xml:lang="en">portal</value>
+        </property>
+        <property propertyDefinitionRef="pd-3d75508ee4c871ed">
+          <value xml:lang="en">["inputs/dependencies.csv"]</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="target-api" xsi:type="ApplicationService">
+      <name xml:lang="en">Booking API</name>
+      <properties>
+        <property propertyDefinitionRef="pd-9a30b86ca2ab9903">
+          <value xml:lang="en">current</value>
+        </property>
+        <property propertyDefinitionRef="pd-db4442b881312247">
+          <value xml:lang="en">active</value>
+        </property>
+        <property propertyDefinitionRef="pd-81e8f02614597cc7">
+          <value xml:lang="en">Service Owner A</value>
+        </property>
+        <property propertyDefinitionRef="pd-21f70217b870cc64">
+          <value xml:lang="en">P-S</value>
+        </property>
+        <property propertyDefinitionRef="pd-a359a434af9141d3">
+          <value xml:lang="en">target-api</value>
+        </property>
+        <property propertyDefinitionRef="pd-3d75508ee4c871ed">
+          <value xml:lang="en">["inputs/dependencies.csv"]</value>
+        </property>
+      </properties>
+    </element>
+  </elements>
+  <relationships>
+    <relationship identifier="legacy-serves-portal" source="legacy-api" target="portal" xsi:type="Serving">
+      <properties>
+        <property propertyDefinitionRef="pd-db4442b881312247">
+          <value xml:lang="en">active</value>
+        </property>
+        <property propertyDefinitionRef="pd-81e8f02614597cc7">
+          <value xml:lang="en">Service Owner A</value>
+        </property>
+        <property propertyDefinitionRef="pd-21f70217b870cc64">
+          <value xml:lang="en">P-S</value>
+        </property>
+        <property propertyDefinitionRef="pd-a359a434af9141d3">
+          <value xml:lang="en">legacy-serves-portal</value>
+        </property>
+      </properties>
+    </relationship>
+    <relationship identifier="target-serves-portal" source="target-api" target="portal" xsi:type="Serving">
+      <properties>
+        <property propertyDefinitionRef="pd-db4442b881312247">
+          <value xml:lang="en">active</value>
+        </property>
+        <property propertyDefinitionRef="pd-81e8f02614597cc7">
+          <value xml:lang="en">Service Owner A</value>
+        </property>
+        <property propertyDefinitionRef="pd-21f70217b870cc64">
+          <value xml:lang="en">P-S</value>
+        </property>
+        <property propertyDefinitionRef="pd-a359a434af9141d3">
+          <value xml:lang="en">target-serves-portal</value>
+        </property>
+      </properties>
+    </relationship>
+  </relationships>
+  <propertyDefinitions>
+    <propertyDefinition identifier="pd-9a30b86ca2ab9903" type="string">
+      <name xml:lang="en">AIITHouse.Horizon</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="pd-db4442b881312247" type="string">
+      <name xml:lang="en">AIITHouse.Lifecycle</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="pd-81e8f02614597cc7" type="string">
+      <name xml:lang="en">AIITHouse.Owner</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="pd-21f70217b870cc64" type="string">
+      <name xml:lang="en">AIITHouse.Project</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="pd-a359a434af9141d3" type="string">
+      <name xml:lang="en">AIITHouse.RepositoryId</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="pd-3d75508ee4c871ed" type="string">
+      <name xml:lang="en">AIITHouse.SourceRefs</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="pd-892376feae94be6f" type="string">
+      <name xml:lang="en">JAI.ArchiMateEdition</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="pd-eff26c95e63ec455" type="string">
+      <name xml:lang="en">JAI.ExchangeSchemaVersion</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="pd-a9e4e99eacdc2578" type="string">
+      <name xml:lang="en">JAI.ImplementationProfile</name>
+    </propertyDefinition>
+  </propertyDefinitions>
+</model>

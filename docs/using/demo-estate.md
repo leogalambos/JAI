@@ -47,9 +47,9 @@ Completing an exercise does not establish readiness for a production engagement.
 
 ## Recommended sequence
 
-The original three projects remain available through `/demo setup`:
-`invoice-service`, `policy-docs` and `acme-pay`. They contain separate seeded
-exercises. This legacy setup does not create all 29 scenario practice packs.
+`/demo setup` copies every bundled project. The introductory tour uses
+`invoice-service`, `policy-docs` and `acme-pay`. Use `/demo scenario` to
+prepare a pack from the separate walkthrough catalogue.
 
 Treat the following as a tour of separate exercises, not one prescribed engagement history. In particular, a later `/layered` exercise does not retrospectively govern earlier `/sabsa` authoring. Choose the arrangement using [Methodical workflows](methodical-workflows.md); follow the [worked cases](../examples/how-to-use-JAI/index.md) for coherent end-to-end engagements. Use Claude slash commands below or the corresponding Codex `$workflow-<name>` skills in the provider conversation.
 
@@ -72,3 +72,25 @@ Good results are typically characterised by:
 - concrete next actions;
 - professional deliverable structure;
 - clear statement of uncertainty when evidence is weak.
+
+## Open one prepared project
+
+Use `/demo list` to discover all bundled projects. Each uses the same
+project layout and includes a `START.md` entry point. Create one baseline in a directory whose parent exists.
+
+=== "Claude Code"
+
+    ```text
+    /demo project access-review-lab --to ./access-review-lab
+    ```
+
+=== "Codex CLI"
+
+    ```text
+    $workflow-demo project access-review-lab --to ./access-review-lab
+    ```
+
+Open a separate provider session in the created project. Read its
+`START.md` for the supplied fictional inputs and baseline setup.
+The project command refuses an existing destination. It copies fixed
+inputs, and the exercise produces observed evidence separately.

@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import argparse
 import base64
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass, field
 from functools import lru_cache
 import hashlib
@@ -14,9 +14,14 @@ import json
 import os
 from pathlib import Path
 import selectors
+import shlex
+import stat
 import subprocess
+import sys
 import tempfile
 import time
+import unicodedata
+import uuid
 
 import governed_delivery as wire
 import governed_layered as layered
@@ -24,7 +29,13 @@ import lifecycle as lc
 import operator_actions as operator
 
 TOOL = 'jai_member_broker'
+DEFAULT_PARALLEL = 3
+L0_NOTICE = 'l0-notice.json'
+CARRIER_OUTCOME = 'carrier-outcome.json'
 FRAME_LIMIT = 16 * 1024 * 1024
+INTERRUPT_SECONDS = 3
+ACTIVITY_COLUMNS = 160
+TASK_PREVIEW_CHARS = 100
 DISABLED_FEATURES = ('apps', 'browser_use', 'browser_use_external', 'hooks', 'image_generation',
                      'in_app_browser', 'memories', 'multi_agent', 'multi_agent_v2', 'plugins',
                      'remote_plugin', 'shell_tool', 'skill_mcp_dependency_install', 'skill_search',
@@ -68,6 +79,7 @@ class Stdio:
         self.binary = str(Path(binary).resolve(strict=True))
         self.directory = directory
         self.process = None
+        self.instance_id = uuid.uuid4().hex
         self.sequence = 0
         self.buffer = bytearray()
 
@@ -241,6 +253,8 @@ def worker_thread(rpc, deadline, model=None, *, observe=None):
                   'Use the handle from the resource descriptor, not its label, path or index. '
                   'When selection_context is present, read that handle first. It includes the exact local mandate, '
                   'model availability and handles for exact business inputs. Request only the material needed. '
+                  'If the summary does not include the needed text, read the exact input index, then read '
+                  'the relevant material entry using its resource.handle before selecting. '
                   'Use the catalogue category and page handles to discover candidate roles when needed. '
                   'Call jai_member_broker with {"request":{"id":"role-1","operation":"read_role_instruction",'
                   '"role":"<exact candidate slug>"}}. Replace the placeholder with the chosen slug. '
@@ -296,7 +310,7 @@ def _response(session, invocation, member, params):
 
 
 def _relay_items(reply, request):
-    """Relay entitled UTF-8 read bytes directly and preserve the encoded result for binary data."""
+    """Relay a JSON receipt followed by exact UTF-8, or retain the binary result envelope."""
     if request.get('operation') in {'read', 'read_role_instruction'}:
         raw = base64.b64decode(reply['result']['data'], validate=True)
         try:
@@ -304,10 +318,9 @@ def _relay_items(reply, request):
         except UnicodeDecodeError:
             pass
         else:
-            return [
-                {'type': 'inputText', 'text': 'Exact UTF-8 resource for the requested handle follows.'},
-                {'type': 'inputText', 'text': text},
-            ]
+            metadata = {'id': reply['id'], 'ok': True, 'result': {'encoding': 'utf-8', 'content_item': 1}}
+            return [{'type': 'inputText', 'text': _encode(metadata).decode('utf-8')},
+                    {'type': 'inputText', 'text': text}]
     return [{'type': 'inputText', 'text': _encode(reply).decode('utf-8')}]
 
 def _handle(receipt):
@@ -340,18 +353,54 @@ def _finish(session, invocation, receipt, path, items, usage):
 
 
 
-def _stop_observed(session, invocation, receipt, path, status):
+def _provider_failure(turn):
+    """Extract a bounded provider error from a terminal turn without retaining free text."""
+    error = turn.get('error')
+    if not isinstance(error, dict):
+        return {'category': 'unreported'}
+    info = error.get('codexErrorInfo')
+    scalar_categories = {
+        'unauthorized', 'badRequest', 'rateLimitExceeded', 'usageLimitExceeded',
+        'apiKeySpendLimitExceeded', 'projectSpendLimitExceeded', 'organizationSpendLimitExceeded',
+        'serverOverloaded', 'internalServerError', 'modelNotFound', 'policyCapacityUnavailable',
+        'inferenceHookDenied', 'sandboxError', 'other',
+    }
+    if isinstance(info, str) and info in scalar_categories:
+        return {'category': info}
+    status_categories = {
+        'httpConnectionFailed', 'responseStreamConnectionFailed',
+        'responseStreamDisconnected', 'responseTooManyFailedAttempts',
+    }
+    if isinstance(info, dict) and len(info) == 1:
+        category, details = next(iter(info.items()))
+        if category in status_categories and isinstance(details, dict):
+            result = {'category': category}
+            status = details.get('httpStatusCode')
+            if type(status) is int and 100 <= status <= 599:
+                result['http_status'] = status
+            return result
+    return {'category': 'unclassified'}
+
+
+def _stop_observed(session, invocation, receipt, path, turn, *, expired=False):
     receipt.update(stage='stopped', capture={'transport': 'codex-app-server',
-                   'thread_id': receipt['thread'], 'turn_id': receipt['turn'], 'turn_status': status, 'state': 'terminated'})
+                   'thread_id': receipt['thread'], 'turn_id': receipt['turn'], 'turn_status': turn['status'],
+                   'state': 'terminated', 'provider_error':
+                   {'category': 'deadlineExpired'} if expired else _provider_failure(turn)})
     _save(path, receipt)
     return _replay_stop(session, invocation, receipt)
 
 
 def _replay_stop(session, invocation, receipt):
     _bind(session, invocation, receipt)
+    capture = receipt['capture']
     if session.status(invocation)['state'] != 'cancelled':
-        session.stop(invocation, receipt['capture'])
-    return {'status': session.status(invocation)['state']}
+        session.stop(invocation, capture)
+    outcome = {'status': session.status(invocation)['state']}
+    if 'provider_error' in capture:
+        outcome['diagnostic'] = {'turn_status': capture['turn_status'], **capture['provider_error']}
+    return outcome
+
 
 @dataclass
 class LiveTurn:
@@ -365,24 +414,46 @@ class LiveTurn:
     early: list
     items: list = field(default_factory=list)
     usage: dict | None = None
+    control_deadline: float | None = None
 
 
-def _dispatch(session, invocation, member, receipt, path, rpc, prompt, args, deadline, *, route=None):
+def _dispatch(session, invocation, member, receipt, path, rpc, prompt, args, deadline, *, route=None, may_dispatch=None):
     turn_params = {'threadId': receipt['thread'], 'input': [{'type': 'text', 'text': prompt, 'textElements': []}]}
     if args.get('reasoning_effort'):
         turn_params['effort'] = args['reasoning_effort']
     run, _ = session._member(invocation, member, running=False)
     run._current(run.context_ref, issued=True)
+    if may_dispatch is not None and not may_dispatch():
+        session.stop(invocation, {'state': 'not-dispatched', 'reason': 'Work slice paused before turn start.'})
+        return {'status': 'slice-undispatched'}
     if time.monotonic() >= deadline:
         raise InvocationError('Prepared grant expired before App Server dispatch')
     receipt['stage'] = 'sending'
     _save(path, receipt)
     early = []
 
+    def bind_turn(turn_id):
+        if not isinstance(turn_id, str) or not turn_id:
+            raise InvocationError('App Server start has no exact turn identifier')
+        if receipt['stage'] == 'bound':
+            if receipt['turn'] != turn_id:
+                raise InvocationError('App Server start conflicts with observed turn')
+            return
+        receipt.update(stage='bound', turn=turn_id)
+        _save(path, receipt)
+        _bind(session, invocation, receipt)
+
     def on_early(frame):
         if route is not None and route(frame):
             return
         params = frame.get('params', {})
+        if (frame.get('method') == 'turn/started' and 'id' not in frame
+                and params.get('threadId') == receipt['thread']):
+            turn = params.get('turn')
+            if isinstance(turn, dict) and turn.get('status') == 'inProgress':
+                # This dedicated thread may report the start before the RPC reply.
+                bind_turn(turn.get('id'))
+            return
         if (params.get('threadId') != receipt['thread']
                 or frame.get('method') not in {'item/tool/call', 'item/completed',
                                                'thread/tokenUsage/updated', 'turn/completed'}):
@@ -393,11 +464,19 @@ def _dispatch(session, invocation, member, receipt, path, rpc, prompt, args, dea
         early.append(frame)
 
     started = rpc.call('turn/start', turn_params, deadline, on_early)
-    receipt.update(stage='bound', turn=started['turn']['id'])
-    _save(path, receipt)
-    _bind(session, invocation, receipt)
+    bind_turn(started['turn']['id'])
     return LiveTurn(invocation, member, receipt, path, min(deadline, session._deadline(*session._member(
         invocation, member))), early)
+
+
+def _tool_denial(request, code, message):
+    """Format a bounded structured rejection without echoing malformed payloads."""
+    identifier = request.get('id') if isinstance(request, dict) else None
+    # The RPC frame also correlates denials when the request ID cannot be echoed.
+    reply = {'id': identifier if isinstance(identifier, str) and 0 < len(identifier) <= 128 else None,
+             'ok': False, 'error': {'code': code, 'message': message}}
+    return {'success': False,
+            'contentItems': [{'type': 'inputText', 'text': _encode(reply).decode('utf-8')}]}
 
 
 def _frame(session, rpc, live, frame):
@@ -412,10 +491,13 @@ def _frame(session, rpc, live, frame):
             code = getattr(error, 'code', 'P_SCOPE')
             arguments = params.get('arguments')
             request = arguments.get('request') if isinstance(arguments, dict) else None
+            operation = request.get('operation') if isinstance(request, dict) else None
             message = code
-            if code == 'P_SCOPE' and isinstance(request, dict) and request.get('operation') == 'read':
-                message += ': Copy a handle verbatim from the current member’s resource descriptor or role index.'
-            reply = {'success': False, 'contentItems': [{'type': 'inputText', 'text': message}]}
+            if code == 'P_SCOPE' and operation == 'read':
+                message = 'Copy a handle verbatim from the current member’s resource descriptor or role index.'
+            elif code == 'P_SCOPE' and operation == 'read_role_instruction':
+                message = 'Copy the exact role slug from the current member’s catalogue or scoped choices.'
+            reply = _tool_denial(request, code, message)
         rpc.send({'id': frame['id'], 'result': reply}, deadline)
     elif method == 'item/completed' and _matches(params, receipt['thread'], receipt['turn']):
         item = params['item']
@@ -424,11 +506,11 @@ def _frame(session, rpc, live, frame):
                 raise InvocationError('Multiple final items for one App Server turn')
             live.items.append(item)
     elif method == 'thread/tokenUsage/updated' and _matches(params, receipt['thread'], receipt['turn']):
-        live.usage = params['tokenUsage']
+        live.usage = params.get('tokenUsage')
     elif (method == 'turn/completed' and params.get('threadId') == receipt['thread']
           and params['turn']['id'] == receipt['turn']):
         if params['turn']['status'] in {'failed', 'interrupted'}:
-            return _stop_observed(session, live.invocation, receipt, live.path, params['turn']['status'])
+            return _stop_observed(session, live.invocation, receipt, live.path, params['turn'])
         if params['turn']['status'] != 'completed':
             raise InvocationError('App Server turn has no recognized terminal disposition')
         return _finish(session, live.invocation, receipt, live.path, live.items, live.usage)
@@ -462,14 +544,108 @@ def _recover(session, invocation, receipt, path, rpc, prompt, deadline):
     receipt.update(stage='bound', turn=turn['id'])
     _save(path, receipt)
     _bind(session, invocation, receipt)
-    if turn['status'] in {'failed', 'interrupted'}:
-        return _stop_observed(session, invocation, receipt, path, turn['status'])
+    expired = receipt.get('expired') is True
+    if turn['status'] in {'failed', 'interrupted'} or expired and turn['status'] == 'completed':
+        return _stop_observed(session, invocation, receipt, path, turn, expired=expired)
     if turn['status'] != 'completed':
         raise InvocationError('Recovered turn retains its binding and has no completed terminal result')
     return _finish(session, invocation, receipt, path, turn['items'], None)
 
 
-def carry(session, invocation, rpc, directory, *, route=None):
+def _activity_line(message):
+    """Flush one UTC line within 160 display columns and suppress terminal controls."""
+    stamp = time.strftime('%H:%M:%SZ', time.gmtime())
+    line = stamp + ' '
+    width = len(line)
+    for character in ' '.join(message[:320].split()):
+        if unicodedata.category(character).startswith('C'):
+            character = '?'
+        columns = 2 if unicodedata.east_asian_width(character) in {'W', 'F'} else 1
+        if width + columns > ACTIVITY_COLUMNS - len('...'):
+            line += '...'
+            break
+        width += columns
+        line += character
+    try:
+        print(line, file=sys.stderr, flush=True)
+    except OSError:
+        # Operator output is observational. A closed log pipe cannot stop a turn.
+        pass
+
+
+def _announce(action, member):
+    """Show the beginning of the exact task scoped to the current role."""
+    owner = member['owner']
+    prefix = f"L{owner['layer']} {owner.get('question') or owner['work_kind']}"
+    text = member.get('activity_text') or member.get('purpose') or owner['work_item']
+    text = ' '.join(text[:320].split())
+    if len(text) > TASK_PREVIEW_CHARS:
+        text = text[:TASK_PREVIEW_CHARS - len('...')].rstrip() + '...'
+    _activity_line(f"{action} {prefix} {member['responsibility']}/{member['phase']} {text}")
+
+
+def _activity_member(session, prepared):
+    """Read the pinned local mandate or initial request for the trusted operator."""
+    member = prepared['model_view']['members'][0]
+    try:
+        inputs = member['resources']['inputs']['handle'].removeprefix('resource:')
+        mandate = _decode(session.store._blob(inputs)).get('mandate')
+        if mandate:
+            identifier = mandate['handle'].removeprefix('resource:')
+        else:
+            packet = prepared['members'][0]['packet']
+            identifier = next((value['record']['material'][0] for value in packet['manifest']
+                               if value['ref']['logical_id'] == 'request'
+                               and value['record'].get('source_role') == 'input'
+                               and value['record'].get('material')), None)
+        if identifier:
+            raw = session.store._blob(identifier)
+            return {**member, 'activity_text': raw.decode('utf-8')}
+    except (OSError, ValueError, KeyError, TypeError):
+        # The display must not add a new dispatch prerequisite.
+        pass
+    return {**member, 'log_text': prepared['invocation']['arguments']['message']}
+
+
+def _log_activity(path, action, member):
+    """Append the complete pinned task to the private operator log and show its preview."""
+    import fcntl
+
+    text = member.get('activity_text') or member.get('log_text') or member.get('purpose') or member['owner']['work_item']
+    owner = member['owner']
+    stamp = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())
+    label = f"{action} L{owner['layer']} {owner.get('question') or owner['work_kind']} "
+    label += f"{member['responsibility']}/{member['phase']}"
+    record = f"{stamp} {label} ({len(text.encode('utf-8'))} UTF-8 bytes)\n{text}\n\n"
+    _announce(action, member)
+    try:
+        fd = os.open(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600)
+        with os.fdopen(fd, 'ab') as stream:
+            info = os.fstat(stream.fileno())
+            if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_mode & 0o077:
+                raise ValueError('Private single-link operator activity log required')
+            fcntl.flock(stream.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+            stream.write(record.encode('utf-8'))
+    except (OSError, ValueError) as error:
+        _activity_line('Could not write private info.log: ' + str(error))
+
+
+def _observed_exit(directory, receipt):
+    """Find durable proof that the exact original App Server exited."""
+    identifier = receipt.get('instance_id')
+    if (not isinstance(identifier, str) or len(identifier) != 32
+            or any(character not in '0123456789abcdef' for character in identifier)):
+        return None
+    try:
+        exit_record = _decode(operator.regular(directory / ('exit-' + identifier + '.json')))
+    except FileNotFoundError:
+        return None
+    if exit_record.get('instance_id') == identifier and type(exit_record.get('returncode')) is int:
+        return exit_record
+    return None
+
+
+def carry(session, invocation, rpc, directory, *, route=None, announce=None, may_dispatch=None):
     """Advance one pinned singleton in a fresh thread or reconcile its exact observed turn.
 
     The caller owns the engagement carrier lock. A sending receipt is never
@@ -482,6 +658,8 @@ def carry(session, invocation, rpc, directory, *, route=None):
         directory: Private directory holding carrier correlation receipts.
         route: Optional callback that returns true for frames it handles on
             behalf of other active turns.
+        announce: Optional sink for a start or recovery notice and the pinned member view.
+        may_dispatch: Optional operational permission to start another turn.
     """
     status = session.status(invocation)
     if not session.single_member or status['provider'] != 'codex' or len(status['members']) != 1:
@@ -507,7 +685,22 @@ def carry(session, invocation, rpc, directory, *, route=None):
         _bind(session, invocation, receipt)
         return session.complete(invocation, receipt['raw'], receipt['capture'])
     if receipt and receipt['stage'] in {'sending', 'bound'}:
-        return _recover(session, invocation, receipt, path, rpc, prompt, time.monotonic() + 30)
+        if announce is not None:
+            announce('recover', _activity_member(session, prepared))
+        try:
+            return _recover(session, invocation, receipt, path, rpc, prompt, time.monotonic() + 30)
+        except InvocationError:
+            proof = _observed_exit(directory, receipt)
+            if (proof is None or receipt['stage'] != 'bound' or status['state'] != 'running'
+                    or status['handle'] != _handle(receipt)
+                    or status['members'][0]['pending_requests']):
+                raise
+            receipt.update(stage='stopped', capture={
+                'transport': 'codex-app-server', 'thread_id': receipt['thread'], 'turn_id': receipt['turn'],
+                'turn_status': 'transport-exited', 'state': 'terminated', 'host_process_exit': proof,
+                'provider_error': {'category': 'carrierExited'}})
+            _save(path, receipt)
+            return _replay_stop(session, invocation, receipt)
     if status['state'] != 'prepared':
         raise InvocationError('Dispatch without a matching prepared receipt is uncertain')
     _, physical = session._invocation(invocation)
@@ -515,6 +708,11 @@ def carry(session, invocation, rpc, directory, *, route=None):
     if remaining <= 0:
         raise InvocationError('Prepared grant expired before App Server dispatch')
     deadline = time.monotonic() + remaining
+    if may_dispatch is not None and not may_dispatch():
+        session.stop(invocation, {'state': 'not-dispatched', 'reason': 'Work slice paused before turn start.'})
+        return {'status': 'slice-undispatched'}
+    if announce is not None:
+        announce('start', _activity_member(session, prepared))
     # A staged thread has no dispatched turn and need not survive process exit.
     if not receipt or receipt['stage'] == 'staged':
         def observe(frame):
@@ -525,55 +723,151 @@ def carry(session, invocation, rpc, directory, *, route=None):
         thread = worker_thread(rpc, deadline, args.get('model'),
                                observe=observe if route else None)
         receipt = {'invocation': invocation, 'prompt_id': prompt_id, 'thread': thread['thread']['id'], 'stage': 'staged'}
+        if isinstance(rpc, Stdio):
+            receipt['instance_id'] = rpc.instance_id
         _save(path, receipt)
     member = status['members'][0]['member_key']
     if route is not None:
-        return _dispatch(session, invocation, member, receipt, path, rpc, prompt, args, deadline, route=route)
+        return _dispatch(session, invocation, member, receipt, path, rpc, prompt, args, deadline,
+                         route=route, may_dispatch=may_dispatch)
     return _observe_live(session, invocation, member, receipt, path, rpc, prompt, args, deadline)
 
 
 
-def drive_parallel(session, rpc, directory, limit, publish):
-    """Fill a parent-owned FIFO with live singleton turns and serialize Store effects.
+def _progress(session, invocation, outcome, *, detailed=True):
+    """Build the public carrier notice from a result without exposing runtime internals."""
+    notice = {'invocation_id': invocation, 'status': outcome['status']}
+    if detailed:
+        notice['progress'] = session.checkpoint()['progress']
+    if 'diagnostic' in outcome:
+        notice['diagnostic'] = outcome['diagnostic']
+    return notice
+
+
+def drive_parallel(session, rpc, directory, limit, publish, *, announce=None, detailed=True, observe_l0=None, slice_ms=None, slice_tokens=None):
+    """Fill a bounded parent-owned FIFO and serialize Store effects.
 
     Args:
         session: Singleton layered session owned by the launcher.
         rpc: Initialized local App Server connection.
         directory: Private receipt directory under the engagement carrier lock.
-        limit: Maximum concurrent physical turns from two to six.
+        limit: Maximum concurrent physical turns from one to six.
         publish: Callback for detached progress or a reconciliation boundary.
+        detailed: Include the machine progress projection in completion notices.
+        observe_l0: Optional sink for exact open L0 episode references.
+        slice_ms: Optional elapsed time before stopping new dispatch.
+        slice_tokens: Optional observed-token threshold before stopping new dispatch.
+        announce: Optional sink for a start or recovery notice and the pinned member view.
     Returns:
         Zero when scoped work is waiting; two when observed work needs reconciliation.
     Raises:
         CarrierError: The peer or Store cannot preserve the exact transport boundary.
     """
-    if type(limit) is not int or not 2 <= limit <= 6:
-        raise ValueError('Parallel carrier requires a limit between two and six')
+    if type(limit) is not int or not 1 <= limit <= 6:
+        raise ValueError('Carrier concurrency must be between one and six')
     fifo = []
     active = {}
+    expired = {}
+    pending_interrupt = {}
+    unconfirmed = set()
     blocked = []
+    expired_ids = []
+    slice_end = None if slice_ms is None else time.monotonic() + slice_ms / 1000
+    token_totals = {}
+    token_telemetry_missing = False
+    observed_tokens = 0
+
+    def slice_reason():
+        if slice_end is not None and time.monotonic() >= slice_end:
+            return 'time-limit'
+        if slice_tokens is not None and observed_tokens >= slice_tokens:
+            return 'token-limit'
+        if token_telemetry_missing:
+            return 'token-usage-unavailable'
+        return None
+
+    def account_usage(live, *, terminal=False):
+        nonlocal observed_tokens, token_telemetry_missing
+        if slice_tokens is None:
+            return
+        totals = live.usage.get('total') if isinstance(live.usage, dict) else None
+        total = totals.get('totalTokens') if isinstance(totals, dict) else None
+        previous = token_totals.get(live.invocation, 0)
+        if type(total) is int and total >= previous:
+            observed_tokens += total - previous
+            token_totals[live.invocation] = total
+        if terminal and live.invocation not in token_totals:
+            token_telemetry_missing = True
 
     def report(invocation, result):
-        publish({'invocation_id': invocation, 'status': result['status'],
-                 'progress': session.checkpoint()['progress']})
+        publish(_progress(session, invocation, result, detailed=detailed))
+
+    def mark_expired(key, now):
+        live = active.pop(key)
+        live.control_deadline = now + INTERRUPT_SECONDS
+        live.receipt['expired'] = True
+        _save(live.path, live.receipt)
+        expired[key] = live
+        pending_interrupt[key] = live.control_deadline
+        expired_ids.append(live.invocation)
 
     def route(frame):
         params = frame.get('params', {})
+        method = frame.get('method')
         thread, turn = params.get('threadId'), params.get('turnId')
-        if frame.get('method') == 'turn/completed':
+        if method == 'turn/completed':
             turn = params.get('turn', {}).get('id')
         key = (thread, turn)
+        now = time.monotonic()
         live = active.get(key)
+        if live is not None and now >= live.deadline:
+            mark_expired(key, now)
+        if key in expired:
+            live = expired[key]
+            if method == 'turn/completed' and params['turn']['status'] in {
+                    'completed', 'failed', 'interrupted'}:
+                try:
+                    result = _stop_observed(session, live.invocation, live.receipt, live.path,
+                                            params['turn'], expired=True)
+                except (InvocationError, OSError, lc.ERROR):
+                    if key not in unconfirmed:
+                        blocked.append(live.invocation)
+                else:
+                    if live.invocation in blocked:
+                        blocked.remove(live.invocation)
+                    account_usage(live, terminal=True)
+                    report(live.invocation, result)
+                del expired[key]
+                unconfirmed.discard(key)
+                pending_interrupt.pop(key, None)
+            elif method == 'thread/tokenUsage/updated':
+                live.usage = params.get('tokenUsage')
+                account_usage(live)
+            elif method == 'item/tool/call' and 'id' in frame:
+                deadline = min(now + INTERRUPT_SECONDS,
+                               min((peer.deadline for peer in active.values()), default=live.control_deadline))
+                if now < deadline:
+                    arguments = params.get('arguments')
+                    request = arguments.get('request') if isinstance(arguments, dict) else None
+                    reply = _tool_denial(request, 'P_EXPIRED', 'The work grant expired. Stop this turn.')
+                    try:
+                        rpc.send({'id': frame['id'], 'result': reply}, deadline)
+                    except CarrierDeadline:
+                        pass
+            return True
         if live is None:
-            return False
-        if time.monotonic() >= live.deadline:
             return False
         try:
             result = _frame(session, rpc, live, frame)
         except (InvocationError, CarrierDeadline, lc.ERROR):
-            del active[key]
-            blocked.append(live.invocation)
+            now = time.monotonic()
+            if now >= live.deadline:
+                mark_expired(key, now)
+            else:
+                del active[key]
+                blocked.append(live.invocation)
             return True
+        account_usage(live, terminal=result is not None and result['status'] == 'returned')
         if result is not None:
             del active[key]
             report(live.invocation, result)
@@ -585,7 +879,23 @@ def drive_parallel(session, rpc, directory, limit, publish):
         now = time.monotonic()
         for key, live in list(active.items()):
             if live.deadline <= now:
-                del active[key]
+                mark_expired(key, now)
+        for key, deadline in list(pending_interrupt.items()):
+            del pending_interrupt[key]
+
+            def on_control(frame):
+                if not route(frame):
+                    rpc.deny(frame, deadline)
+
+            if key in expired and time.monotonic() < deadline:
+                try:
+                    rpc.call('turn/interrupt', {'threadId': key[0], 'turnId': key[1]}, deadline, on_control)
+                except (InvocationError, CarrierDeadline):
+                    # An interrupt request alone never proves the worker stopped.
+                    pass
+        for key, live in expired.items():
+            if key not in pending_interrupt and key not in unconfirmed and live.control_deadline <= time.monotonic():
+                unconfirmed.add(key)
                 blocked.append(live.invocation)
 
     # A cold parent has no active handles. Consult each ambiguous receipt
@@ -600,31 +910,40 @@ def drive_parallel(session, rpc, directory, limit, publish):
             continue
         if receipt.get('stage') in {'sending', 'bound', 'terminal', 'stopped'}:
             try:
-                result = carry(session, invocation, rpc, directory)
+                result = carry(session, invocation, rpc, directory, announce=announce)
             except (InvocationError, CarrierDeadline, lc.ERROR):
                 blocked.append(invocation)
                 continue
             report(invocation, result)
-            if result['status'] != 'returned':
+            if (result['status'] != 'returned'
+                    and result.get('diagnostic', {}).get('category') not in {'deadlineExpired', 'carrierExited'}):
                 blocked.append(invocation)
 
     while True:
         expire()
         offered = None
-        if not blocked:
+        if not blocked and not expired and slice_reason() is None:
             handles = {live.invocation: _handle(live.receipt) for live in active.values()}
-            offered = session.next(observed_running=handles, max_parallel=limit, ready_queue=fifo)
+            offered = session.next(observed_running=handles, max_parallel=limit, ready_queue=fifo,
+                                   observe_l0=observe_l0)
             if offered['status'] == 'reconcile':
                 # A prepared single turn without a sending receipt is safe to
                 # stage; the carry routine still has the dispatch boundary.
+                invocation = offered['invocation_id']
+                if (offered.get('reason') == 'native-invocation-deadline-elapsed'
+                        and invocation in handles and offered.get('handle') == handles[invocation]):
+                    key = next(key for key, live in active.items() if live.invocation == invocation)
+                    mark_expired(key, time.monotonic())
+                    continue
                 if offered.get('physical_state') != 'prepared':
-                    blocked.append(offered['invocation_id'])
+                    blocked.append(invocation)
                 else:
                     offered = {**offered, 'status': 'invoke'}
             if offered['status'] == 'invoke' and not blocked:
                 invocation = offered['invocation_id']
                 try:
-                    live = carry(session, invocation, rpc, directory, route=route)
+                    live = carry(session, invocation, rpc, directory, route=route, announce=announce,
+                                 may_dispatch=lambda: slice_reason() is None)
                 except (InvocationError, CarrierDeadline, lc.ERROR):
                     blocked.append(invocation)
                     continue
@@ -636,19 +955,30 @@ def drive_parallel(session, rpc, directory, limit, publish):
                     for frame in live.early:
                         if not route(frame):
                             rpc.deny(frame, live.deadline)
-                else:
+                elif live['status'] != 'slice-undispatched':
                     report(invocation, live)
                     if live['status'] != 'returned':
                         blocked.append(invocation)
                 continue
-        if not active:
+        observing = [live.control_deadline for key, live in expired.items() if key not in unconfirmed]
+        if not active and not observing:
             if blocked:
-                publish({'status': 'reconcile', 'invocations': blocked,
-                         'reason': 'App Server turns need exact reconciliation'})
+                notice = {'status': 'reconcile', 'invocations': blocked,
+                          'reason': 'App Server turns need exact reconciliation'}
+                incomplete_expiry = [identifier for identifier in expired_ids if identifier in blocked]
+                if incomplete_expiry:
+                    notice['expired_invocations'] = incomplete_expiry
+                publish(notice)
                 return 2
-            publish(offered)
+            reason = slice_reason()
+            if reason is not None:
+                publish({'status': 'slice-paused', 'reason': reason, 'observed_tokens': observed_tokens})
+            else:
+                publish(offered)
             return 0
-        deadline = min(live.deadline for live in active.values())
+        if pending_interrupt:
+            continue
+        deadline = min([live.deadline for live in active.values()] + observing)
         try:
             frame = rpc.receive(deadline)
         except CarrierDeadline:
@@ -657,70 +987,301 @@ def drive_parallel(session, rpc, directory, limit, publish):
             expire()
             continue
         if not route(frame):
-            rpc.deny(frame, max(live.deadline for live in active.values()))
+            rpc.deny(frame, deadline)
+
+
+def probe_provider(binary):
+    """Run one fixed model turn over carrier stdio and return bounded health facts.
+
+    The worker uses a disposable directory and the normal isolation checks.
+    No engagement is opened. Provider free text and account identity are omitted.
+
+    Args:
+        binary: Path to the Codex executable used for the App Server probe.
+    """
+    if not str(binary).strip():
+        return {'phase': 'executable', 'status': 'local_error', 'error_type': 'ExecutableNotSelected'}
+    phase = 'workspace'
+    result = {}
+    try:
+        with tempfile.TemporaryDirectory(prefix='jai-codex-probe-') as work:
+            phase = 'executable'
+            stdio = Stdio(binary, work)
+            if not Path(stdio.binary).is_file():
+                return {'phase': phase, 'status': 'local_error', 'error_type': 'NotARegularFile'}
+            phase = 'spawn'
+            with stdio.open() as rpc:
+                deadline = time.monotonic() + 30
+                phase = 'account'
+                account = rpc.call('account/read', {'refreshToken': False}, deadline)
+                result.update(account_present=account.get('account') is not None,
+                              requires_openai_auth=account.get('requiresOpenaiAuth') is True)
+                phase = 'worker'
+                thread = worker_thread(rpc, deadline)['thread']['id']
+                phase = 'turn'
+                early = []
+
+                def observe(frame):
+                    params = frame.get('params', {})
+                    if frame.get('method') == 'turn/completed' and params.get('threadId') == thread:
+                        if len(early) >= 8:
+                            raise CarrierError('Too many early probe results')
+                        early.append(frame)
+                    else:
+                        rpc.deny(frame, deadline)
+
+                started = rpc.call('turn/start', {
+                    'threadId': thread, 'input': [
+                        {'type': 'text', 'text': 'Reply with OK. Do not use tools.', 'textElements': []},
+                    ],
+                }, deadline, observe)
+                turn_id = started['turn']['id']
+                while True:
+                    frame = early.pop(0) if early else rpc.receive(deadline)
+                    params = frame.get('params', {})
+                    turn = params.get('turn', {})
+                    if (frame.get('method') == 'turn/completed' and params.get('threadId') == thread
+                            and turn.get('id') == turn_id):
+                        status = turn.get('status')
+                        if status == 'completed':
+                            return {**result, 'phase': phase, 'status': 'passed'}
+                        if status in {'failed', 'interrupted'}:
+                            return {**result, 'phase': phase, 'status': status,
+                                    'diagnostic': _provider_failure(turn)}
+                        raise CarrierError('Probe turn has no recognized terminal disposition')
+                    rpc.deny(frame, deadline)
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        if phase == 'spawn' and stdio.process is not None:
+            phase = 'initialize'
+        result.update(phase=phase, status='local_error', error_type=type(error).__name__)
+        if isinstance(error, OSError) and error.errno is not None:
+            result['errno'] = error.errno
+        return result
+
+
+def _host_handoff(notice, binary, locator, parallel, *, slice_ms=None, slice_tokens=None):
+    """Return the exact trusted-terminal continuation for a confirmed authentication failure."""
+    diagnostic = notice.get('diagnostic', {})
+    if (notice['status'] != 'cancelled' or diagnostic.get('turn_status') != 'failed'
+            or not (diagnostic.get('http_status') == 401 or diagnostic.get('category') == 'unauthorized')):
+        return None
+    argv = [sys.executable, str(Path(__file__).resolve()), '--codex', str(binary),
+            '--parallel', str(parallel), 'resume', '--session', str(locator)]
+    for flag, value in (('--slice-ms', slice_ms), ('--slice-tokens', slice_tokens)):
+        if value is not None:
+            argv.extend((flag, str(value)))
+    return {'kind': 'authenticated-host-launch', 'argv': argv, 'command': shlex.join(argv)}
+
+
+def _carrier_directory(locator, *, create=False):
+    directory = locator.with_suffix('.app-server')
+    if create:
+        directory.mkdir(mode=0o700, exist_ok=True)
+    if directory.is_symlink() or (directory.exists()
+            and (not directory.is_dir() or directory.stat().st_mode & 0o077)):
+        raise CarrierError('Private carrier receipt directory required')
+    return directory
+
+
+def observe_host(locator, wait_seconds, after=None):
+    """Wait for lock release or a new L0 notice on the existing carrier.
+
+    Args:
+        locator: Exact existing singleton session locator.
+        wait_seconds: Maximum observation interval in seconds.
+        after: Optional ID of the last L0 notice already handled by the parent.
+    Returns:
+        Host liveness and any new notice, without reopening the journal.
+    Raises:
+        OSError, ValueError: The locator or observed carrier evidence is invalid.
+    """
+    path = Path(locator).resolve(strict=True)
+    value = _decode(operator.regular(path))
+    if value.get('schema_version') != layered.LOCATOR or value.get('single_member') is not True:
+        raise ValueError('An existing Codex singleton locator is required')
+    directory = _carrier_directory(path)
+    driver = directory / 'driver'
+    deadline = time.monotonic() + wait_seconds
+    observed_active = False
+    while True:
+        outcome = None
+        try:
+            with lc.store_lock(driver, shared=True):
+                active = False
+                try:
+                    outcome = _decode(operator.regular(directory / CARRIER_OUTCOME))
+                except FileNotFoundError:
+                    pass
+        except lc.ERROR as error:
+            if error.code != 'P_HEAD':
+                raise
+            active = True
+            observed_active = True
+        result = {'host': 'active' if active else 'idle', 'observed_active': observed_active}
+        if outcome is not None:
+            result['carrier_outcome'] = outcome
+        try:
+            notice = _decode(operator.regular(directory / L0_NOTICE))
+        except FileNotFoundError:
+            notice = None
+        if notice is not None and notice['episodes'] and notice['id'] != after:
+            return {**result, 'l0_notice': notice}
+        if not active:
+            return result
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            return result
+        time.sleep(min(1, remaining))
+
+
+@contextmanager
+def _driver_lock(directory):
+    """Allow a brief observation of an idle carrier to clear before launch."""
+    with ExitStack() as stack:
+        try:
+            stack.enter_context(lc.store_lock(directory / 'driver'))
+        except lc.ERROR as error:
+            if error.code != 'P_HEAD':
+                raise
+            time.sleep(0.02)
+            stack.enter_context(lc.store_lock(directory / 'driver'))
+        yield
 
 
 def main(argv=None):
-    """Start or resume an ordinary JAI engagement using the singleton Codex transport.
+    """Probe, observe or run the Codex carrier for an ordinary JAI engagement.
 
     Args:
         argv: Command arguments without the program name. Defaults to the
             current process arguments.
     """
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--codex', required=True, type=Path)
-    parser.add_argument('--parallel', type=int, choices=range(1, 7), default=1)
+    parser.add_argument('--codex')
+    parser.add_argument('--parallel', type=int, choices=range(1, 7), default=DEFAULT_PARALLEL)
+    parser.add_argument('--json', action='store_true', help='Emit machine-readable status on stdout')
     actions = parser.add_subparsers(dest='action', required=True)
+    actions.add_parser('probe', help='Run one fixed provider turn without creating an engagement')
+    observe = actions.add_parser('observe-host', help='Wait briefly for the existing host carrier')
+    observe.add_argument('--session', required=True, type=Path)
+    observe.add_argument('--after', help='Last L0 notice ID already handled')
+    observe.add_argument('--wait-seconds', type=int, choices=range(31), default=20,
+                         metavar='0..30')
     start = actions.add_parser('start')
     start.add_argument('--home', type=Path, default=Path('.fabric'))
     start.add_argument('--engagement', required=True)
     start.add_argument('--work-item', required=True)
     start.add_argument('--task', required=True, type=Path)
+    start.add_argument('--input', action='append', default=[], help='Explicit project file to capture as evidence')
     start.add_argument('--limit-ms', type=int)
     start.add_argument('--sabsa-row-mode', choices=lc.ROW_MODES)
     start.add_argument('--sabsa-row-modes', type=Path)
     start.add_argument('--question-dependencies', type=Path)
     resume = actions.add_parser('resume')
     resume.add_argument('--session', required=True, type=Path)
+    for command in (start, resume):
+        command.add_argument('--slice-ms', type=int, help='Operational elapsed-time slice in milliseconds')
+        command.add_argument('--slice-tokens', type=int, help='Operational observed-token slice')
     args = parser.parse_args(argv)
-    binary = args.codex.resolve(strict=True)
+    if args.action in {'start', 'resume'} and any(
+            value is not None and value <= 0 for value in (args.slice_ms, args.slice_tokens)):
+        parser.error('Work slice limits must be positive')
+    if args.action == 'observe-host':
+        print(_encode(observe_host(args.session, args.wait_seconds, args.after)).decode(), flush=True)
+        return 0
+    if not args.codex or not args.codex.strip():
+        parser.error('--codex must name an executable')
+    if args.action == 'probe':
+        result = probe_provider(args.codex)
+        print(_encode(result).decode(), flush=True)
+        return 0 if result['status'] == 'passed' else 2
+    binary = Path(args.codex).resolve(strict=True)
     if args.action == 'start':
         session, _ = layered.LayeredSession.create(
             args.home, args.engagement, operator.regular(args.task), 'codex', args.work_item,
             limit_ms=args.limit_ms, single_member=True, sabsa_row_mode=args.sabsa_row_mode,
             sabsa_row_modes=lc.loads(operator.regular(args.sabsa_row_modes)) if args.sabsa_row_modes else None,
-            question_dependencies=lc.loads(operator.regular(args.question_dependencies)) if args.question_dependencies else None)
+            question_dependencies=lc.loads(operator.regular(args.question_dependencies)) if args.question_dependencies else None,
+            project_inputs=layered.capture_project_inputs(args.input))
     else:
         session = layered.LayeredSession.open(args.session)
     if not session.single_member:
         raise CarrierError('App Server launcher requires an existing singleton session')
-    directory = session.locator.with_suffix('.app-server')
-    directory.mkdir(mode=0o700, exist_ok=True)
-    if directory.is_symlink() or directory.stat().st_mode & 0o077:
-        raise CarrierError('Private carrier receipt directory required')
+    directory = _carrier_directory(session.locator, create=True)
+    def publish(notice):
+        action = _host_handoff(notice, binary, session.locator, args.parallel,
+                               slice_ms=args.slice_ms, slice_tokens=args.slice_tokens)
+        if action is not None:
+            notice = {**notice, 'operator_action': action}
+        if notice['status'] in {'waiting', 'paused', 'reconcile', 'slice-paused'}:
+            outcome = {key: notice[key] for key in ('status', 'reason', 'invocations',
+                       'expired_invocations', 'operator_notices', 'procedure_waits', 'observed_tokens') if key in notice}
+            _save(directory / CARRIER_OUTCOME, outcome)
+        if args.json:
+            print(_encode(notice).decode(), flush=True)
+        elif action is not None:
+            _save(directory / 'operator-action.json', action)
+            _activity_line('App Server authentication failed. See operator-action.json.')
+        elif notice['status'] == 'slice-paused':
+            _activity_line('Work slice paused. Supply a new time or token limit to continue.')
+        elif notice.get('diagnostic', {}).get('category') == 'deadlineExpired':
+            _activity_line('Turn deadline expired. The carrier will check remaining ready work.')
+        elif notice.get('expired_invocations'):
+            _activity_line('Expired turn has no confirmed end. Reconciliation required.')
+        elif notice['status'] == 'paused' and notice.get('operator_notices'):
+            _activity_line('Work budget paused. An operator decision is needed.')
+        elif notice['status'] != 'returned':
+            _activity_line('JAI status: ' + notice['status'])
+
+    last_l0 = None
+
+    def publish_l0(episodes):
+        nonlocal last_l0
+        if episodes == last_l0:
+            return
+        last_l0 = episodes
+        path = directory / L0_NOTICE
+        if not episodes and not path.exists():
+            return
+        notice = {'id': hashlib.sha256(_encode(episodes)).hexdigest(),
+                  'episodes': episodes, 'authority_granted': False}
+        _save(path, notice)
+        if args.json:
+            print(_encode({'status': 'l0-notice', 'l0_notice': notice}).decode(), flush=True)
+        elif episodes:
+            _activity_line('JAI is waiting for an L0 operator decision.')
+
     # Lock the private carrier, rather than the Store journal. Ordinary Store
     # transactions keep their own short locks and check the current grants.
-    with lc.store_lock(directory / 'driver'), tempfile.TemporaryDirectory(prefix='jai-codex-worker-') as work:
-        with Stdio(binary, work).open() as rpc:
-            if args.parallel > 1:
-                return drive_parallel(session, rpc, directory, args.parallel,
-                                      lambda value: print(_encode(value).decode(), flush=True))
-            while True:
-                offered = session.next()
-                if offered['status'] not in {'invoke', 'reconcile'}:
-                    print(_encode(offered).decode(), flush=True)
-                    return 0
-                invocation = offered['invocation_id']
-                outcome = carry(session, invocation, rpc, directory)
-                print(_encode({'invocation_id': invocation, 'status': outcome['status'],
-                               'progress': session.checkpoint()['progress']}).decode(), flush=True)
-                if outcome['status'] != 'returned':
-                    return 2
+    with _driver_lock(directory), tempfile.TemporaryDirectory(prefix='jai-codex-worker-') as work:
+        if args.action == 'resume' and args.slice_ms is None and args.slice_tokens is None:
+            try:
+                previous = _decode(operator.regular(directory / CARRIER_OUTCOME))
+            except FileNotFoundError:
+                previous = {}
+            if previous.get('status') == 'slice-paused':
+                publish(previous)
+                return 0
+        _save(directory / CARRIER_OUTCOME, {'status': 'running'})
+        server = Stdio(binary, work)
+        try:
+            with server.open() as rpc:
+                return drive_parallel(session, rpc, directory, args.parallel, publish,
+                                      announce=lambda action, member: _log_activity(
+                                          session.locator.parent / 'info.log', action, member),
+                                      detailed=args.json, observe_l0=publish_l0,
+                                      slice_ms=args.slice_ms, slice_tokens=args.slice_tokens)
+        finally:
+            if server.process is not None and server.process.returncode is not None:
+                proof = {'instance_id': server.instance_id, 'returncode': server.process.returncode}
+                _save(directory / ('exit-' + server.instance_id + '.json'), proof)
 
 
 if __name__ == '__main__':
     try:
         raise SystemExit(main())
     except (OSError, ValueError, KeyError, TypeError) as error:
-        print(_encode({'status': 'reconcile', 'error': str(error)}).decode(), flush=True)
+        if '--json' in sys.argv[1:] or {'probe', 'observe-host'}.intersection(sys.argv[1:]):
+            print(_encode({'status': 'reconcile', 'error': str(error)}).decode(), flush=True)
+        else:
+            _activity_line('JAI stopped: ' + str(error))
         raise SystemExit(2)

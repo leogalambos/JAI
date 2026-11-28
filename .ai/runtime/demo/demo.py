@@ -5,7 +5,8 @@
 """Demo kit for the IS/IT role library: practice projects with known, deliberately planted flaws.
 
     demo.py list                     the demo projects and which commands each is for
-    demo.py setup [--to DIR]         copy them to DIR (default ~/it-role-demo); gives invoice-service a git history
+    demo.py project NAME --to DIR   copy one prepared project to a new directory
+    demo.py setup [--to DIR]         copy all bundled projects to DIR (default ~/it-role-demo)
     demo.py reset NAME [--to DIR]    put one project back to its starting state, to repeat a demo
     demo.py check                    verify the demos and the tools work, without Claude (about ten seconds)
 
@@ -28,7 +29,7 @@ PROJECTS = os.path.join(HERE, "projects")
 LIB = os.path.dirname(HERE)
 TOOLS = os.path.join(LIB, "tools")
 DEFAULT_TO = os.path.join(os.path.expanduser("~"), "it-role-demo")
-ABOUT = {
+TOUR = {
     "invoice-service": "a small Python service with planted flaws — /analyse /criteria /review /rework /develop /govern "
                        "/research /layered",
     "policy-docs": "a security policy library with planted flaws — /analyse /review /rework /govern; "
@@ -93,38 +94,69 @@ def history(repo):
 
 
 def copy_project(name, to):
-    """Restore legacy fixture name beneath to, replacing it; return its directory path."""
+    """Restore bundled fixture name beneath to, replacing it; return its directory path."""
     dst = os.path.join(to, name)
     if os.path.exists(dst):
         shutil.rmtree(dst)
-    shutil.copytree(os.path.join(PROJECTS, name), dst)
-    if name == "invoice-service":
-        history(dst)
+    _materialize_project(name, dst)
     return dst
 
 
+def _materialize_project(name, destination):
+    """Copy a bundled project to a new destination and seed its history if needed."""
+    shutil.copytree(os.path.join(PROJECTS, name), destination)
+    if name == "invoice-service":
+        history(destination)
+
+
+def project_names():
+    """Return sorted IDs of bundled directories containing a START.md entry point."""
+    return sorted(entry.name for entry in os.scandir(PROJECTS)
+                  if entry.is_dir(follow_symlinks=False)
+                  and os.path.isfile(os.path.join(entry.path, "START.md")))
+
+
 def cmd_list(a):
-    """Print legacy project descriptions; a is the parsed CLI namespace."""
-    for name in sorted(os.listdir(PROJECTS)):
-        print(f"  {name:<17} {ABOUT.get(name, '')}")
+    """Print bundled demo IDs for the parsed list arguments a."""
+    for name in project_names():
+        description = TOUR.get(name, f"use 'project {name} --to DIRECTORY'")
+        print(f"  {name:<17} {description}")
+
+
+def cmd_project(a):
+    """Copy a.name to a.to, or exit when the project or destination is invalid."""
+    if a.name not in project_names():
+        sys.exit(f"no demo project '{a.name}'; use 'list' to see available projects")
+    from pathlib import Path
+    from scenario_demo import _destination
+    try:
+        dst = _destination(Path(a.to))
+        _materialize_project(a.name, dst)
+    except FileExistsError:
+        sys.exit("Destination already exists; choose an unused directory")
+    except (ValueError, OSError) as exc:
+        sys.exit(str(exc))
+    print(f"Prepared {a.name} in {dst}. Open the provider there. Workflow execution: NOT_EXECUTED.")
 
 
 def cmd_setup(a):
-    """Copy legacy projects to a.to; reject existing projects unless a.force is true."""
+    """Copy all bundled projects to a.to; reject existing projects unless a.force is true."""
     os.makedirs(a.to, exist_ok=True)
-    existing = [n for n in os.listdir(PROJECTS) if os.path.exists(os.path.join(a.to, n))]
+    names = project_names()
+    existing = [n for n in names if os.path.lexists(os.path.join(a.to, n))]
     if existing and not a.force:
         sys.exit(f"{', '.join(existing)} already exist in {a.to}. Use 'reset NAME' to restore one, or --force to "
                  "replace them all.")
-    for name in sorted(os.listdir(PROJECTS)):
+    for name in names:
         print(f"  {copy_project(name, a.to)}")
     print(f"\nDemo projects are in {a.to}. Open Claude Code there and follow the guide:  /guide")
 
 
 def cmd_reset(a):
-    """Explicitly restore legacy a.name beneath a.to; exit for an unknown project."""
-    if a.name not in os.listdir(PROJECTS):
-        sys.exit(f"no demo project '{a.name}'; choose from {', '.join(sorted(os.listdir(PROJECTS)))}")
+    """Explicitly restore bundled a.name beneath a.to; exit for an unknown project."""
+    names = project_names()
+    if a.name not in names:
+        sys.exit(f"no demo project '{a.name}'; choose from {', '.join(names)}")
     print(f"restored {copy_project(a.name, a.to)} to its starting state")
 
 
@@ -139,7 +171,7 @@ def cmd_check(a):
     work = tempfile.mkdtemp(prefix="it-role-demo-check-")
     results = []
     ok = lambda name, cond: results.append((name, bool(cond)))
-    for name in os.listdir(PROJECTS):
+    for name in TOUR:
         copy_project(name, work)
     s = run_tool(os.path.join(TOOLS, "doc_survey.py"), os.path.join(work, "policy-docs"), "--json").stdout
     import json
@@ -201,6 +233,10 @@ def main():
     ap = argparse.ArgumentParser(description="Demo kit for the IS/IT role library.")
     sp = ap.add_subparsers(dest="cmd", required=True)
     sp.add_parser("list").set_defaults(fn=cmd_list)
+    p = sp.add_parser("project")
+    p.add_argument("name")
+    p.add_argument("--to", required=True)
+    p.set_defaults(fn=cmd_project)
     p = sp.add_parser("setup"); p.add_argument("--to", default=DEFAULT_TO); p.add_argument("--force", action="store_true")
     p.set_defaults(fn=cmd_setup)
     p = sp.add_parser("reset"); p.add_argument("name"); p.add_argument("--to", default=DEFAULT_TO)

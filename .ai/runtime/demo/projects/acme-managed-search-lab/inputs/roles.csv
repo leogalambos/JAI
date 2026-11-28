@@ -1,0 +1,6 @@
+role,grade,day_cost_eur,days_available_per_month
+Architect,senior,850,9
+Delivery Lead,senior,720,12
+Engineer,mid,540,16
+QA,mid,490,13
+Operator,mid,460,15

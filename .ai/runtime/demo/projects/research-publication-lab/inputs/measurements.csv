@@ -1,0 +1,5 @@
+experiment,variant,n,median_ms
+E1,baseline,20,83
+E1,candidate,20,65
+E2,baseline,20,92
+E2,candidate,20,75

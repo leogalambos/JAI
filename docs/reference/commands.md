@@ -48,6 +48,7 @@ for the seventeen-command wiring scope and qualification limits.
 
     ```text
     /demo setup|list|reset PROJECT|check
+    /demo project ID --to DIRECTORY
     /demo scenarios|check-scenarios
     /demo describe SCENARIO [--step N]
     /demo scenario SCENARIO --to DIRECTORY
@@ -76,6 +77,7 @@ for the seventeen-command wiring scope and qualification limits.
 
     ```text
     $workflow-demo setup|list|reset PROJECT|check
+    $workflow-demo project ID --to DIRECTORY
     $workflow-demo scenarios|check-scenarios
     $workflow-demo describe SCENARIO [--step N]
     $workflow-demo scenario SCENARIO --to DIRECTORY

@@ -1,0 +1,5 @@
+{
+  "lab_only": true,
+  "rollback_on": "two consecutive failed probes",
+  "release_owner": "Exercise Change Manager"
+}

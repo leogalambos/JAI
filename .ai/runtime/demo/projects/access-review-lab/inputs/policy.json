@@ -1,0 +1,9 @@
+{
+  "incompatible": [
+    "requester",
+    "purchase-approver"
+  ],
+  "privileged_approver": "service-owner",
+  "certifier": "independent-governance",
+  "expired_grant_action": "revoke"
+}

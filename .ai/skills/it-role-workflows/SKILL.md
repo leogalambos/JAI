@@ -98,6 +98,40 @@ When running an existing chain, follow these steps.
 3. Read that step's role reference and operate it with the agent named for its tier.
 4. State explicitly what the previous step should have handed over. Missing inputs upstream are the most common reason a step cannot be completed, and naming the gap is more useful than working around it.
 
+## Proportionate ordinary execution
+
+1. Resolve the workflow path and current unfinished handoff from actual intake.
+   Ask the execute-tier operator to prepare one versioned packet with
+   `content_workflow.py packet WORKFLOW PATH --input FILE` for the shared,
+   stable input files. Pass exact input references and disposition from prior
+   accepted work. Create a new packet for a changed scope or input version.
+2. Use `content_workflow.py request PACKET STEP --action produce|review
+   --task TEXT --input FILE --output FILE` to prepare the worker exchange.
+   Select the relevant packet inputs and add current scoped evidence with
+   `--evidence FILE`. Pass the request and the exact role instruction to the
+   worker. Keep its JSON return and validate it with `content_workflow.py
+   result REQUEST RESPONSE` before passing on the reported disposition.
+   Transport validation precedes the separate trusted receiving check.
+   Use `stage PACKET STEP` for read-only inspection and existing callers.
+   Where the path, responsibility and current authority establish the
+   assignment, route directly to that duty. Resolve uncertainty, specialist
+   eligibility and independently reviewed mappings with the full catalogue.
+3. Reuse an admitted role/model plan only where its current scope, responsibility,
+   eligible roles, evidence needs, model policy and tool constraints match exactly.
+   Use the runtime's normal checks and renew grants at dispatch. Where required
+   by the native runtime, the actual local entity makes its captured selection.
+4. Deliver the first artefact that enables the next real decision. Ask the
+   accountable owner as soon as the evidence is sufficient. Carry prior facts
+   by reference, recheck mutable conditions at the action they govern, and
+   record the exact prerequisite when a gate is pending. Close each applicable
+   gate with its required receiving review and evidence. Dispatch parallel work
+   only when its dependencies are satisfied and its duties remain independent.
+5. Report the active duty, exact input version, selected model when available,
+   elapsed time, and the observed or admitted disposition. Reference captured
+   prompts and returns using the existing provider trace. Count usable
+   decisions, observations and received products separately from planning.
+   A consequential decision continues through the normal native Gen2 entry.
+
 ## What these chains are not
 
 They are not a project plan and not a mandated sequence. Real work skips steps, loops back and runs steps in parallel. The value is in knowing which hand-off you are at and which gate you are about to skip — not in walking all thirteen steps of a value stream for a one-line change.

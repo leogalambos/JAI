@@ -111,6 +111,48 @@ file and engagement identifiers.
 
     JAI starts the Codex App Server child process and handles dispatch and admission.
 
+### Read the Codex carrier activity
+
+The launching terminal prints a short UTC activity line to standard error
+when the carrier starts or recovers a turn. The line gives the layer,
+question or work kind and the beginning of the assigned task. In parallel mode
+these lines follow the order in which turns are started or recovered.
+
+```text
+09:34:12Z start L2 what author/work Compare the current service controls
+```
+
+Each line is limited to 160 display columns, with up to 100 characters
+from the assigned task. Start or resume with `--json`
+when a parent needs structured stdout. The operator terminal uses plain text
+by default. Three ready turns can run concurrently. In plain text mode the carrier saves an authentication handoff
+in its private `operator-action.json`. An activity line records the carrier's current operation. Verify
+return admission in the existing structured status.
+
+When a turn reaches its work deadline, the carrier refuses further
+tool work for its exact binding and requests interruption. It records
+cancellation after observing the terminal turn. The scheduler then checks
+which steps remain ready under their current grants. An unconfirmed stop
+is reported for reconciliation, with no fresh dispatch of that turn.
+
+The carrier saves the exact turn identifier from the dedicated worker thread
+when App Server reports a start, including before its request acknowledgment.
+A later acknowledgment must match that identifier. If both observations are
+missing, reconciliation needs the original thread's exact turn history.
+
+### Pause and resume a carrier slice
+
+A time or observed-token slice stops new dispatch at its threshold.
+Already issued turns settle under their current grants, so measured
+consumption can exceed the slice threshold. Missing token telemetry
+pauses further dispatch. The operator can give a new allowance in the
+same engagement. The carrier starts a replacement App Server on resume,
+retains admitted outputs and reconciles any existing turn binding.
+Expired governing budgets still need their normal operator extension.
+
+The operator's private `info.log` beside the journal records each task's
+complete text in UTF-8. Terminal activity keeps the shorter preview.
+
 ### Recover a blocked row
 
 When the runtime reports `question_order_conflict`, retain the exact
@@ -129,6 +171,56 @@ and version ID. The runtime accepts the switch only for the reported blocked
 layer procedure in the current scope. It records the instruction and switches
 that procedure to deterministic dependency order with its mandatory
 prerequisites intact. Resume the same engagement using its original carrier.
+
+## Codex provider transport probe
+
+Test the exact Codex executable in the context that will launch the carrier:
+
+```sh
+python3 .ai/runtime/tools/governed_codex_carrier.py \
+  --codex /absolute/path/to/codex probe
+```
+
+The probe starts App Server, checks the worker configuration and submits one
+fixed model turn. It uses a temporary working directory and creates no Gen2
+engagement. It reports JSON and returns zero only when the turn completes.
+A local startup error reports its phase and available errno. A failed
+provider turn reports an allowlisted category and the HTTP status when
+available. No provider response body or account identity is included.
+
+For a connection failure, compare the exact binary and launch context. A
+passing probe from an authenticated terminal is evidence for that context.
+If a probe inside a Codex session reports no account and HTTP 401, preserve
+the failure and use an authorised authenticated launch context for the
+carrier. Restarting the engagement alone cannot change authentication.
+
+A bound turn that ends with confirmed HTTP 401 or unauthorized leaves its
+cancelled invocation in the journal. The installed carrier publishes an
+`authenticated-host-launch` operator action containing the exact command.
+The Codex parent asks the operator to run it in an authenticated host
+terminal and waits for that result. The authenticated carrier opens the same
+engagement and uses current Store readiness for any fresh work. The parent
+uses the carrier's read-only `observe-host` command to wait in bounded
+intervals, then audits the same engagement after the host stops.
+An open L0 escalation carries its exact episode and package references to
+the parent through the same observer, including when the carrier is still
+active. The parent presents the actual decision request from the existing
+read-only handoff dossier.
+
+## Provider launch boundaries
+
+Codex needs a launch context that can authenticate the App Server and
+enforce the configured worker restrictions. A host-side dispatcher can
+receive a scoped request and return the recorded result while keeping
+provider authentication on the host. A missing or expired dispatcher
+should be reported before dispatch, with the operator action needed to
+start it. Transport success establishes neither workflow completion nor
+human authority.
+
+Claude Code uses the foreground runtime and the active client's native
+delegation. Its native path does not require the Codex host dispatcher.
+Keep the actual provider route and its availability distinct when
+reporting a blocked run.
 
 ## Restart and recovery
 

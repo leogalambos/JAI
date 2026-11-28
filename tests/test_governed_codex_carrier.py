@@ -3,13 +3,14 @@
 """Controlled App Server frames against the real singleton Store and broker."""
 import base64
 import json
+import sys
 import time
 from textwrap import dedent
 from unittest.mock import Mock
 
 import pytest
 
-from test_governed_native_batches import _choice, _layer_session, lc, layered
+from test_governed_native_batches import _choice, _layer_session, _role_result, lc, layered
 
 import governed_codex_carrier as carrier
 
@@ -151,12 +152,31 @@ def ready(tmp_path):
     return session, offered, directory
 
 
-def test_carrier_binds_tools_and_admits_exact_final_once(ready):
+def test_operator_progress_is_bounded_and_keeps_stdout_clear(monkeypatch, capsys):
+    monkeypatch.setattr(carrier.time, 'strftime', lambda *_: '09:34:12Z')
+    carrier._announce('start', {'owner': {'layer': 2, 'question': 'what',
+                                         'work_item': 'task\n\x1b[31m' + 'x' * 100},
+                                'responsibility': 'author', 'phase': 'work'})
+    carrier._activity_line('x' * 200)
+    output = capsys.readouterr()
+    assert output.out == ''
+    preview, status = output.err.splitlines()
+    prefix = '09:34:12Z start L2 what author/work '
+    assert preview.startswith(prefix + 'task')
+    assert len(preview.removeprefix(prefix)) == 100 and preview.endswith('...')
+    assert '\x1b' not in preview
+    assert len(status) == 160 and status.endswith('...')
+
+
+def test_carrier_binds_tools_and_admits_exact_final_once(ready, capsys):
     session, offered, directory = ready
     invocation = offered['invocation_id']
     peer = AppServer(directory, offered['prepared'])
-    result = carrier.carry(session, invocation, peer, directory)
+    result = carrier.carry(session, invocation, peer, directory, announce=carrier._announce)
     assert result['status'] == 'returned'
+    output = capsys.readouterr()
+    assert output.out == ''
+    assert 'start L1' in output.err and 'setter/selection Resolve' in output.err
     replies = {item['id']: item for item in peer.sent}
     assert replies[11]['result']['success'] is False
     assert 'error' in replies[12]
@@ -167,7 +187,9 @@ def test_carrier_binds_tools_and_admits_exact_final_once(ready):
     actual = session.store.read().invocations[invocation]
     assert session.store._blob(actual['raw_return_blob_id']) == peer.raw.encode('utf-8')
     head = session.store.read().head
-    assert carrier.carry(session, invocation, peer, directory)['completion']['status'] == 'already_committed'
+    replay = carrier.carry(session, invocation, peer, directory, announce=carrier._announce)
+    assert replay['completion']['status'] == 'already_committed'
+    assert capsys.readouterr().err == ''
     assert session.store.read().head == head
     assert peer.methods == ['thread/start', 'mcpServerStatus/list', 'turn/start']
 
@@ -186,6 +208,58 @@ def test_carrier_recovers_observed_turn_without_redispatch(ready, point):
     peer.history = history
     assert carrier.carry(resumed, invocation, peer, directory)['status'] == 'returned'
     assert peer.methods == ['thread/start', 'mcpServerStatus/list', 'turn/start', 'thread/read', 'thread/read']
+
+
+@pytest.mark.parametrize('event_thread,response,stage', [
+    ('worker', 'deadline', 'bound'),
+    ('foreign', 'deadline', 'sending'),
+    ('worker', 'matching', 'bound'),
+    ('worker', 'conflict', 'bound'),
+])
+def test_carrier_persists_matching_start_notification(ready, monkeypatch, event_thread, response, stage):
+    """Keep exact provider start evidence even if the correlated RPC reply is lost."""
+    session, offered, directory = ready
+    invocation = offered['invocation_id']
+    peer = AppServer(directory, offered['prepared'])
+    original_call = peer.call
+    clock = 1000.0
+    monkeypatch.setattr(carrier.time, 'monotonic', lambda: clock)
+
+    def call(method, params, deadline, observe=None):
+        nonlocal clock
+        result = original_call(method, params, deadline, observe)
+        if method != 'turn/start':
+            return result
+        thread = peer.thread if event_thread == 'worker' else 'foreign-thread'
+        observe({'method': 'turn/started', 'params': {
+            'threadId': thread, 'turn': {'id': peer.turn, 'status': 'inProgress'}}})
+        if response == 'deadline':
+            clock = deadline
+            raise carrier.CarrierDeadline('Controlled acknowledgment deadline')
+        if response == 'conflict':
+            return {'turn': {'id': 'conflicting-turn'}}
+        return result
+
+    monkeypatch.setattr(peer, 'call', call)
+    if response == 'deadline':
+        with pytest.raises(carrier.CarrierDeadline, match='Controlled acknowledgment deadline'):
+            carrier.carry(session, invocation, peer, directory)
+    elif response == 'conflict':
+        with pytest.raises(carrier.InvocationError, match='conflict'):
+            carrier.carry(session, invocation, peer, directory)
+    else:
+        assert carrier.carry(session, invocation, peer, directory)['status'] == 'returned'
+    receipt = json.loads(next(directory.glob('*.json')).read_bytes())
+    assert receipt['stage'] == ('terminal' if response == 'matching' else stage)
+    assert receipt.get('turn') == (peer.turn if stage == 'bound' else None)
+    if response != 'matching':
+        status = session.status(invocation)
+        assert status['state'] == ('running' if stage == 'bound' else 'prepared')
+        assert status.get('handle') == (f'{peer.thread}/{peer.turn}' if stage == 'bound' else None)
+    if stage == 'bound' and response == 'deadline':
+        resumed = layered.LayeredSession.open(session.locator)
+        assert carrier.carry(resumed, invocation, peer, directory)['status'] == 'returned'
+    assert peer.methods.count('turn/start') == 1
 
 
 def test_carrier_replaces_unused_staged_thread_and_replays_cached_terminal(ready, monkeypatch):
@@ -221,6 +295,67 @@ def test_carrier_retains_malformed_terminal_without_semantic_admission(ready):
     assert session.store._blob(physical['raw_return_blob_id']) == peer.raw.encode()
     assert not physical['members'][0].get('return_blob_id')
     assert session.status(invocation)['members'][0]['state'] != 'returned'
+
+
+@pytest.mark.parametrize('status', ['completed', 'failed'])
+def test_probe_provider_runs_one_isolated_turn(worker_peer, monkeypatch, capsys, status):
+    """The CLI correlates the exact turn and reports only bounded provider facts."""
+    from contextlib import nullcontext
+    import sys
+
+    peer, started, inventory = worker_peer
+    thread = started['thread']['id']
+    terminal = {'method': 'turn/completed', 'params': {'threadId': thread, 'turn': {
+        'id': 'probe-turn', 'status': status, 'error': {
+            'message': 'private provider text',
+            'codexErrorInfo': {'httpConnectionFailed': {'httpStatusCode': 401}},
+        },
+    }}}
+    peer.call.side_effect = [
+        {'account': {'email': 'private account identity'} if status == 'completed' else None,
+         'requiresOpenaiAuth': True},
+        started, inventory, {'turn': {'id': 'probe-turn'}},
+    ]
+    peer.receive.side_effect = [
+        {'method': 'turn/completed', 'params': {'threadId': thread, 'turn': {'id': 'another-turn'}}},
+        terminal,
+    ]
+    monkeypatch.setattr(carrier, 'Stdio', lambda binary, _: Mock(binary=binary, open=lambda: nullcontext(peer)))
+    assert carrier.main(['--codex', sys.executable, 'probe']) == (0 if status == 'completed' else 2)
+    result = json.loads(capsys.readouterr().out)
+    expected = {'account_present': status == 'completed', 'requires_openai_auth': True,
+                'phase': 'turn', 'status': 'passed' if status == 'completed' else 'failed'}
+    if status == 'failed':
+        expected['diagnostic'] = {'category': 'httpConnectionFailed', 'http_status': 401}
+    assert result == expected
+    assert [call.args[0] for call in peer.call.call_args_list] == [
+        'account/read', 'thread/start', 'mcpServerStatus/list', 'turn/start',
+    ]
+    assert peer.call.call_args_list[0].args[1] == {'refreshToken': False}
+    assert peer.call.call_args.args[1]['input'][0]['text'] == 'Reply with OK. Do not use tools.'
+
+
+def test_probe_provider_reports_local_start_failure(tmp_path):
+    """Separate missing selection, path resolution and denied execution."""
+    import errno
+
+    assert carrier.probe_provider('') == {
+        'phase': 'executable', 'status': 'local_error', 'error_type': 'ExecutableNotSelected',
+    }
+    assert carrier.probe_provider(tmp_path / 'missing') == {
+        'phase': 'executable', 'status': 'local_error', 'error_type': 'FileNotFoundError',
+        'errno': errno.ENOENT,
+    }
+    assert carrier.probe_provider(tmp_path) == {
+        'phase': 'executable', 'status': 'local_error', 'error_type': 'NotARegularFile',
+    }
+    denied = tmp_path / 'nonexecutable'
+    denied.write_text('fixture')
+    denied.chmod(0o600)
+    assert carrier.probe_provider(denied) == {
+        'phase': 'spawn', 'status': 'local_error', 'error_type': 'PermissionError',
+        'errno': errno.EACCES,
+    }
 
 
 def test_stdio_roundtrips_utf8_and_rejects_unsolicited_tools(tmp_path):
@@ -263,6 +398,198 @@ def test_carrier_stops_an_exact_failed_turn_without_retry(ready):
     assert session.status(invocation)['state'] == 'cancelled'
     assert carrier.carry(session, invocation, peer, directory)['status'] == 'cancelled'
     assert peer.methods == ['thread/start', 'mcpServerStatus/list', 'turn/start']
+
+@pytest.mark.parametrize('error, expected', [
+    ({'message': 'private request body',
+      'codexErrorInfo': {'responseStreamConnectionFailed': {'httpStatusCode': 403}}},
+     {'category': 'responseStreamConnectionFailed', 'http_status': 403}),
+    ({'codexErrorInfo': 'unauthorized'}, {'category': 'unauthorized'}),
+    ({'codexErrorInfo': {'responseTooManyFailedAttempts': {'httpStatusCode': True}}},
+     {'category': 'responseTooManyFailedAttempts'}),
+    ({'codexErrorInfo': 'untrusted name', 'additionalDetails': 'private detail'},
+     {'category': 'unclassified'}),
+    (None, {'category': 'unreported'}),
+])
+def test_carrier_retains_bounded_provider_failure(ready, monkeypatch, error, expected):
+    """Preserve an exact failed turn's typed diagnostic without provider free text."""
+    session, offered, directory = ready
+    invocation = offered['invocation_id']
+    peer = AppServer(directory, offered['prepared'], status='failed')
+    call = peer.call
+
+    def call_with_error(method, *args, **kwargs):
+        result = call(method, *args, **kwargs)
+        if method == 'turn/start':
+            peer.history[0]['error'] = error
+        return result
+
+    monkeypatch.setattr(peer, 'call', call_with_error)
+    for _ in range(2):
+        result = carrier.carry(session, invocation, peer, directory)
+        assert result == {'status': 'cancelled', 'diagnostic': {
+            'turn_status': 'failed', **expected}}
+    capture = json.loads(next(directory.glob('*.json')).read_text())['capture']
+    assert capture['provider_error'] == expected
+    assert 'private' not in json.dumps(capture)
+    assert peer.methods.count('turn/start') == 1
+
+
+@pytest.mark.parametrize('diagnostic, required', [
+    ({'category': 'httpConnectionFailed', 'http_status': 401}, True),
+    ({'category': 'unauthorized'}, True),
+    ({'category': 'httpConnectionFailed', 'http_status': 403}, False),
+    ({'category': 'unreported'}, False),
+])
+def test_operator_handoff_is_specific_to_confirmed_auth_failure(tmp_path, diagnostic, required):
+    import shlex
+
+    binary = tmp_path / "codex's binary"
+    locator = tmp_path / 'engagement with spaces.session.json'
+    notice = {'status': 'cancelled', 'diagnostic': {'turn_status': 'failed', **diagnostic}}
+    action = carrier._host_handoff(notice, binary, locator, 3)
+    if not required:
+        assert action is None
+        return
+    assert action['kind'] == 'authenticated-host-launch'
+    assert shlex.split(action['command']) == action['argv']
+    assert action['argv'][-6:] == [str(binary), '--parallel', '3', 'resume', '--session', str(locator)]
+
+
+@pytest.mark.parametrize('parallel', [1, 3, None])
+def test_cli_401_prompts_authenticated_host_without_redispatch(ready, monkeypatch, capsys, parallel):
+    from contextlib import nullcontext
+    import sys
+
+    session, offered, directory = ready
+    peer = AppServer(directory, offered['prepared'], status='failed')
+    original = peer.call
+
+    def respond(method, *args, **kwargs):
+        result = original(method, *args, **kwargs)
+        if method == 'turn/start':
+            peer.history[0]['error'] = {
+                'codexErrorInfo': {'httpConnectionFailed': {'httpStatusCode': 401}}}
+        return result
+
+    monkeypatch.setattr(peer, 'call', respond)
+    monkeypatch.setattr(carrier.Stdio, 'open', lambda _: nullcontext(peer))
+    next_work = layered.LayeredSession.next
+
+    def one_ready_turn(current, *args, **kwargs):
+        if kwargs.get('observed_running'):
+            return {'status': 'waiting'}
+        return next_work(current, *args, **kwargs)
+
+    monkeypatch.setattr(layered.LayeredSession, 'next', one_ready_turn)
+    args = ['--codex', sys.executable]
+    if parallel is not None:
+        args.extend(['--parallel', str(parallel), '--json'])
+    args.extend(['resume', '--session', str(session.locator)])
+    assert carrier.main(args) == 2
+    output = capsys.readouterr()
+    if parallel is None:
+        assert output.out == ''
+        assert 'App Server authentication failed' in output.err
+        action = json.loads((session.locator.with_suffix('.app-server') / 'operator-action.json').read_text())
+        assert action['kind'] == 'authenticated-host-launch'
+        assert action['argv'][-5:] == ['--parallel', '3', 'resume', '--session', str(session.locator)]
+        assert 'setter/selection Resolve' in output.err
+        assert all(len(line) <= 160 for line in output.err.splitlines())
+    else:
+        notices = [json.loads(line) for line in output.out.splitlines()]
+        action, = [notice['operator_action'] for notice in notices if 'operator_action' in notice]
+        assert action['kind'] == 'authenticated-host-launch'
+        assert action['argv'][-2:] == ['--session', str(session.locator)]
+    failed = offered['invocation_id']
+    assert session.status(failed)['state'] == 'cancelled'
+    assert peer.methods.count('turn/start') == 1
+    fresh = session.next()
+    assert fresh['status'] == 'invoke' and fresh['invocation_id'] != failed
+
+
+def test_observe_host_uses_current_driver_lock_without_replaying_journal(tmp_path, monkeypatch, capsys):
+    import fcntl
+
+    locator = tmp_path / 'ordinary.session.json'
+    locator.write_text(json.dumps({'schema_version': layered.LOCATOR, 'single_member': True}))
+    assert carrier.main(['observe-host', '--session', str(locator), '--wait-seconds', '0']) == 0
+    assert json.loads(capsys.readouterr().out) == {'host': 'idle', 'observed_active': False}
+    directory = locator.with_suffix('.app-server')
+    assert not directory.exists()
+    foreign = tmp_path / 'foreign'
+    foreign.mkdir(mode=0o700)
+    directory.symlink_to(foreign, target_is_directory=True)
+    with pytest.raises(carrier.CarrierError, match='Private carrier receipt directory'):
+        carrier.observe_host(locator, 0)
+    directory.unlink()
+    directory.mkdir(mode=0o700)
+    with (directory / 'driver.lock').open('wb') as host:
+        fcntl.flock(host, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        assert carrier.observe_host(locator, 0) == {'host': 'active', 'observed_active': True}
+        instant = iter([100, 100])
+        monkeypatch.setattr(carrier.time, 'monotonic', lambda: next(instant))
+
+        def release(seconds):
+            assert seconds == 1
+            fcntl.flock(host, fcntl.LOCK_UN)
+
+        monkeypatch.setattr(carrier.time, 'sleep', release)
+        assert carrier.observe_host(locator, 5) == {'host': 'idle', 'observed_active': True}
+
+
+def test_host_publishes_exact_l0_notice_before_stopping(ready, monkeypatch, capsys):
+    from contextlib import nullcontext
+    import sys
+
+    session, offered, directory = ready
+    peer = AppServer(directory, offered['prepared'])
+    monkeypatch.setattr(carrier.Stdio, 'open', lambda _: nullcontext(peer))
+    episodes = [{'episode': {'version_id': 'root'}, 'package': {'version_id': 'current'},
+                 'scope': 'default'}]
+
+    def next_work(_, *, observe_l0, **kwargs):
+        observe_l0(episodes)
+        observe_l0(episodes)
+        live = carrier.observe_host(session.locator, 0)
+        # Sample from this thread while the same carrier guard is owned.
+        assert live['l0_notice']['episodes'] == episodes
+        return {'status': 'paused', 'operator_notices': [{'unit_id': 'review-budget', 'state': 'paused'}]}
+
+    monkeypatch.setattr(layered.LayeredSession, 'next', next_work)
+    assert carrier.main(['--codex', sys.executable, 'resume', '--session', str(session.locator)]) == 0
+    output = capsys.readouterr()
+    assert output.out == ''
+    assert output.err.count('L0 operator decision') == 1
+    observed = carrier.observe_host(session.locator, 0)
+    notice = observed['l0_notice']
+    assert observed['host'] == 'idle' and notice['episodes'] == episodes
+    assert notice['authority_granted'] is False
+    after_notice = carrier.observe_host(session.locator, 0, after=notice['id'])
+    assert after_notice['carrier_outcome'] == {
+        'status': 'paused', 'operator_notices': [{'unit_id': 'review-budget', 'state': 'paused'}]}
+    assert 'l0_notice' not in carrier.observe_host(session.locator, 0, after=notice['id'])
+    directory = session.locator.with_suffix('.app-server')
+    carrier._save(directory / carrier.L0_NOTICE, {'id': 'cleared', 'episodes': [], 'authority_granted': False})
+    assert 'l0_notice' not in carrier.observe_host(session.locator, 0)
+    assert not peer.methods
+
+
+def test_carrier_start_tolerates_a_brief_idle_observer(tmp_path, monkeypatch):
+    import fcntl
+
+    lock = tmp_path / 'driver.lock'
+    with lock.open('wb') as observing:
+        fcntl.flock(observing, fcntl.LOCK_SH)
+
+        def release(delay):
+            assert delay == 0.02
+            fcntl.flock(observing, fcntl.LOCK_UN)
+
+        monkeypatch.setattr(carrier.time, 'sleep', release)
+        with carrier._driver_lock(tmp_path):
+            with pytest.raises(BlockingIOError):
+                fcntl.flock(observing, fcntl.LOCK_SH | fcntl.LOCK_NB)
+
 
 def test_stdio_write_is_bounded_when_peer_stops_reading(tmp_path):
     """An unread pipe cannot strand the launcher before dispatch acknowledgment."""
@@ -330,6 +657,8 @@ def test_read_relay_preserves_exact_text_or_binary_encoding(raw):
     if raw == b'\xff':
         assert json.loads(content[0]['text']) == reply
     else:
+        assert json.loads(content[0]['text']) == {
+            'id': 'actual', 'ok': True, 'result': {'encoding': 'utf-8', 'content_item': 1}}
         assert content[1]['text'].encode('utf-8') == raw
 
 def test_selection_context_groups_exact_grants_and_preserves_full_catalogue(ready):
@@ -370,6 +699,37 @@ def test_selection_context_groups_exact_grants_and_preserves_full_catalogue(read
         assert base64.b64decode(original['result']['data'], validate=True) == item['text'].encode()
 
 
+@pytest.mark.parametrize('request_bytes, included', [
+    (b'Assess the requirements engineer for this small fictional exercise.', True),
+    (b'x' * 1024, True),
+    (b'x' * 1025, False),
+])
+def test_root_selection_context_includes_only_small_exact_material(tmp_path, request_bytes, included):
+    """A singleton root setter sees the bounded already-entitled request body."""
+    session, _ = layered.LayeredSession.create(
+        tmp_path, 'root-staffing', request_bytes, 'codex', 'root-selection',
+        limit_ms=60000, single_member=True,
+    )
+    offer = session.next()
+    invocation = offer['invocation_id']
+    member = offer['members'][0]['member_key']
+    resources = offer['prepared']['model_view']['members'][0]['resources']
+    session.start(invocation, 'codex', 'controlled-root-selection', {'observed': 'controlled fixture'})
+    response = session.request(invocation, member, {
+        'id': 'root-selection-context', 'operation': 'read',
+        'handle': resources['selection_context']['handle'],
+    })
+    summary = json.loads(base64.b64decode(response['result']['data'], validate=True))
+    assert bool(summary['material_text']) is included
+    if included:
+        item, = summary['material_text']
+        assert item['text'].encode() == request_bytes
+        raw = session.request(invocation, member, {
+            'id': 'exact-root-material', 'operation': 'read', 'handle': item['handle'],
+        })
+        assert base64.b64decode(raw['result']['data'], validate=True) == request_bytes
+
+
 def test_work_thread_broker_enforces_only_the_admitted_role(ready):
     """The broker enforces the admitted role without sending a catalogue enum."""
     session, offered, directory = ready
@@ -405,6 +765,9 @@ class ParallelServer:
         self.quarantine_thread = None
         self.omit_final = None
         self.interleave = False
+        self.interrupts = []
+        self.interrupt_terminal = True
+        self.finish_work = False
 
     def call(self, method, params, deadline, observe=None):
         self.methods.append(method)
@@ -421,6 +784,20 @@ class ParallelServer:
         thread = params['threadId']
         if method == 'thread/read':
             return {'thread': {'id': thread, 'turns': [self.calls[thread]['history']]}}
+        if method == 'turn/interrupt':
+            call = self.calls[thread]
+            turn = call['history']
+            assert params['turnId'] == turn['id']
+            self.interrupts.append(params)
+            ids = {'threadId': thread, 'turnId': turn['id']}
+            observe({'method': 'item/tool/call', 'id': 901, 'params': {**ids,
+                     'tool': carrier.TOOL, 'arguments': {'request': {
+                         'id': 'late', 'operation': 'read', 'handle': 'catalogue'}}}})
+            call['emitted'] = True
+            if self.interrupt_terminal:
+                self.frames.append({'method': 'turn/completed', 'params': {
+                    **ids, 'turn': {**turn, 'status': 'interrupted'}}})
+            return {}
         assert method == 'turn/start'
         state = self.session.store.read()
         identifier, = [key for key, row in state.invocations.items() if row['state'] == 'prepared']
@@ -430,11 +807,13 @@ class ParallelServer:
         member = prepared['members'][0]
         turn = f'turn-{self.thread_count}'
         selection = member['packet']['execution']['phase'] == 'selection'
-        raw = json.dumps({'format': 'jai.semantic-return/1', 'results': [_choice(member['packet'])]}) if selection else ''
+        completed = selection or self.finish_work
+        raw = json.dumps({'format': 'jai.semantic-return/1',
+                          'results': [_role_result(self.session, member['packet'])]}) if completed else ''
         if thread == self.quarantine_thread:
             raw = 'invalid semantic result'
         final = {'id': f'item-{self.thread_count}', 'type': 'agentMessage', 'phase': 'final_answer', 'text': raw}
-        history = {'id': turn, 'status': 'completed' if selection else 'failed',
+        history = {'id': turn, 'status': 'completed' if completed else 'failed',
                    'items': [{'type': 'userMessage', 'content': [{'type': 'text', 'text': prompt}]}, final]}
         self.calls[thread] = {'invocation': identifier, 'prepared': prepared, 'history': history, 'emitted': False}
         return {'turn': {'id': turn}}
@@ -449,10 +828,11 @@ class ParallelServer:
             ids = {'threadId': thread, 'turnId': history['id']}
             if len(self.calls) == 6 and not self.sent:
                 foreign = self.calls['thread-1']['prepared']['model_view']['members'][0]['resources']['selection_context']['handle']
-                for request_id, handle in [(91, foreign), (92, 'catalogue')]:
+                for request_id, broker_id, handle in [(91, '91', foreign), (92, '92', 'catalogue'),
+                                                       (93, 'x' * 129, foreign)]:
                     self.frames.append({'id': request_id, 'method': 'item/tool/call',
                                         'params': {**ids, 'tool': carrier.TOOL, 'arguments': {
-                                            'request': {'id': str(request_id), 'operation': 'read', 'handle': handle}}}})
+                                            'request': {'id': broker_id, 'operation': 'read', 'handle': handle}}}})
             if thread != self.omit_final:
                 self.frames.append({'method': 'item/completed', 'params': {**ids, 'item': history['items'][-1]}})
             self.frames.append({'method': 'turn/completed', 'params': {**ids, 'turn': history}})
@@ -466,7 +846,122 @@ class ParallelServer:
             self.sent.append({'id': frame['id'], 'error': 'denied'})
 
 
-def test_parallel_driver_fills_six_slots_and_admits_out_of_order(ready):
+@pytest.mark.parametrize('limit_kind', ['time', 'tokens', 'no-usage'])
+def test_carrier_pauses_new_dispatch_then_resumes_same_work(ready, monkeypatch, limit_kind):
+    session, first, directory = ready
+    peer = ParallelServer(directory, session)
+    clock_start = time.monotonic()
+    offset = 0.0
+    original_receive = peer.receive
+    counted = False
+
+    def receive(deadline):
+        nonlocal offset, counted
+        if not counted:
+            counted = True
+            if limit_kind == 'time':
+                offset = 1
+            elif limit_kind == 'tokens':
+                turn = peer.calls['thread-1']['history']
+                return {'method': 'thread/tokenUsage/updated', 'params': {
+                    'threadId': 'thread-1', 'turnId': turn['id'],
+                    'tokenUsage': {'total': {'totalTokens': 7}}}}
+        return original_receive(deadline)
+
+    monkeypatch.setattr(carrier.time, 'monotonic', lambda: clock_start + offset)
+    monkeypatch.setattr(peer, 'receive', receive)
+    notices = []
+    limits = {'slice_ms': 500} if limit_kind == 'time' else {'slice_tokens': 7}
+    assert carrier.drive_parallel(session, peer, directory, 1, notices.append, **limits) == 0
+    assert notices[-1]['status'] == 'slice-paused'
+    expected = {'time': 'time-limit', 'tokens': 'token-limit', 'no-usage': 'token-usage-unavailable'}
+    assert notices[-1]['reason'] == expected[limit_kind]
+    assert peer.methods.count('turn/start') == 1
+    assert session.status(first['invocation_id'])['state'] == 'returned'
+
+    reopened = layered.LayeredSession.open(session.locator)
+    replacement = ParallelServer(directory, reopened)
+    replacement.thread_count = 1
+    replacement.finish_work = True
+    next_work = reopened.next
+    monkeypatch.setattr(reopened, 'next', lambda **kwargs:
+                        {'status': 'waiting'} if replacement.calls else next_work(**kwargs))
+    assert carrier.drive_parallel(reopened, replacement, directory, 1, notices.append, slice_ms=1000) == 0
+    new = replacement.calls['thread-2']['invocation']
+    assert new != first['invocation_id']
+    assert reopened.status(new)['members'][0]['state'] == 'returned'
+
+
+def test_time_slice_expiring_during_worker_setup_does_not_start_turn(ready, monkeypatch):
+    session, first, directory = ready
+    peer = ParallelServer(directory, session)
+    current = time.monotonic()
+    original = peer.call
+
+    def call(method, *args, **kwargs):
+        nonlocal current
+        response = original(method, *args, **kwargs)
+        if method == 'mcpServerStatus/list':
+            current += 1
+        return response
+
+    monkeypatch.setattr(peer, 'call', call)
+    monkeypatch.setattr(carrier.time, 'monotonic', lambda: current)
+    notices = []
+    assert carrier.drive_parallel(session, peer, directory, 1, notices.append, slice_ms=500) == 0
+    assert 'turn/start' not in peer.methods
+    assert session.status(first['invocation_id'])['state'] == 'cancelled'
+    assert notices[-1]['status'] == 'slice-paused'
+
+
+def test_recover_lost_worker_only_with_exact_owned_exit(ready):
+    session, offered, directory = ready
+    invocation = offered['invocation_id']
+    peer = ParallelServer(directory, session)
+    live = carrier.carry(session, invocation, peer, directory, route=lambda _: False)
+    identifier = '1' * 32
+    live.receipt['instance_id'] = identifier
+    carrier._save(live.path, live.receipt)
+    replacement = Mock()
+    replacement.call.side_effect = carrier.InvocationError('Original thread unavailable')
+    with pytest.raises(carrier.InvocationError, match='Original thread unavailable'):
+        carrier.carry(session, invocation, replacement, directory)
+    assert session.status(invocation)['state'] == 'running'
+
+    carrier._save(directory / ('exit-' + identifier + '.json'),
+                  {'instance_id': identifier, 'returncode': -9})
+    result = carrier.carry(session, invocation, replacement, directory)
+    assert result['diagnostic']['category'] == 'carrierExited'
+    assert session.status(invocation)['state'] == 'cancelled'
+    assert session.next()['invocation_id'] != invocation
+
+
+def test_cli_does_not_launch_after_slice_pause_without_a_new_allowance(ready, monkeypatch, capsys):
+    session, _, _ = ready
+    directory = carrier._carrier_directory(session.locator, create=True)
+    paused = {'status': 'slice-paused', 'reason': 'time-limit', 'observed_tokens': 0}
+    carrier._save(directory / carrier.CARRIER_OUTCOME, paused)
+    launch = Mock(side_effect=AssertionError('should await another allowance'))
+    monkeypatch.setattr(carrier.Stdio, 'open', launch)
+    assert carrier.main(['--codex', sys.executable, '--json', 'resume',
+                         '--session', str(session.locator)]) == 0
+    assert json.loads(capsys.readouterr().out) == paused
+    launch.assert_not_called()
+
+
+def test_private_info_log_preserves_multiline_task_beyond_preview(tmp_path, capsys):
+    path = tmp_path / 'info.log'
+    task = 'Ověř tento požadavek.\n' + 'Details ' * 40 + '\nFinal criterion.'
+    member = {'owner': {'layer': 1, 'question': 'how', 'work_item': 'task'},
+              'responsibility': 'author', 'phase': 'work', 'activity_text': task}
+    carrier._log_activity(path, 'start', member)
+    carrier._log_activity(path, 'recover', member)
+    assert path.read_text().count(task) == 2
+    assert path.stat().st_mode & 0o777 == 0o600
+    assert 'Final criterion.' not in capsys.readouterr().err
+
+
+def test_parallel_driver_fills_six_slots_and_admits_out_of_order(ready, capsys):
     """Overlapping turns keep their own broker grants and independent result order."""
     session, first, directory = ready
     rpc = ParallelServer(directory, session)
@@ -487,7 +982,11 @@ def test_parallel_driver_fills_six_slots_and_admits_out_of_order(ready):
             raise FinishedSelections
 
     with pytest.raises(FinishedSelections):
-        carrier.drive_parallel(session, rpc, directory, 6, publish)
+        carrier.drive_parallel(session, rpc, directory, 6, publish, announce=carrier._announce)
+    output = capsys.readouterr()
+    assert output.out == ''
+    assert len(output.err.splitlines()) >= 6
+    assert all(' start L1 ' in line and len(line) <= 160 for line in output.err.splitlines())
     six_initial = [rpc.calls[f'thread-{index}']['invocation'] for index in range(1, 7)]
     assert six_initial[0] == first['invocation_id']
     assert completed == list(reversed(six_initial))
@@ -498,11 +997,15 @@ def test_parallel_driver_fills_six_slots_and_admits_out_of_order(ready):
     assert rpc.thread_count > 6
     responses = {frame['id']: frame['result'] for frame in rpc.sent}
     assert responses[91]['success'] is False and responses[92]['success'] is True
-    assert responses[91]['contentItems'][0]['text'].startswith('P_SCOPE: Copy a handle verbatim')
+    rejection = json.loads(responses[91]['contentItems'][0]['text'])
+    assert rejection['id'] == '91' and rejection['ok'] is False
+    assert rejection['error']['code'] == 'P_SCOPE'
+    assert rejection['error']['message'].startswith('Copy a handle verbatim')
+    assert json.loads(responses[93]['contentItems'][0]['text']) == {**rejection, 'id': None}
     assert all(len(row['members']) == 1 for row in session.store.read().invocations.values())
 
 
-def test_parallel_driver_cold_recovers_multiple_turns_before_new_dispatch(ready, monkeypatch):
+def test_parallel_driver_cold_recovers_multiple_turns_before_new_dispatch(ready, monkeypatch, capsys):
     """After restart both original threads are observed individually without retransmission."""
     session, first, directory = ready
     rpc = ParallelServer(directory, session)
@@ -514,32 +1017,108 @@ def test_parallel_driver_cold_recovers_multiple_turns_before_new_dispatch(ready,
     rpc.session = restarted
     published = []
     monkeypatch.setattr(restarted, 'next', lambda **kwargs: {'status': 'waiting'})
-    assert carrier.drive_parallel(restarted, rpc, directory, 2, published.append) == 0
+    assert carrier.drive_parallel(restarted, rpc, directory, 2, published.append, announce=carrier._announce) == 0
+    lines = capsys.readouterr().err.splitlines()
+    assert len(lines) == 2 and all(' recover L1 ' in line for line in lines)
     assert rpc.methods.count('thread/read') == 2
     assert rpc.methods.count('turn/start') == 2
     assert [row['status'] for row in published] == ['returned', 'returned', 'waiting']
 
-def test_parallel_driver_drains_independent_turn_after_other_expires(ready, monkeypatch):
-    """An expired observation blocks new work while the remaining peer can complete."""
+@pytest.mark.parametrize('confirmation', ['immediate', 'delayed', 'absent', 'scheduler-deadline'])
+def test_parallel_driver_preserves_confirmation_boundary_on_expiry(ready, monkeypatch, confirmation):
+    """Continue ready work only after a confirmed terminal observation of the expired turn."""
     session, first, directory = ready
     rpc = ParallelServer(directory, session)
+    confirmed = confirmation != 'absent'
+    rpc.interrupt_terminal = confirmation in {'immediate', 'scheduler-deadline'}
+    real_time = time.monotonic
+    offset = 0.0
+    delayed_timeout = False
+    delayed_notice = False
+    delayed_denial = False
+    original_receive = rpc.receive
+
+    def receive(deadline):
+        nonlocal offset, delayed_timeout, delayed_notice, delayed_denial
+        if confirmation == 'delayed' and rpc.interrupts and not delayed_timeout:
+            delayed_timeout = True
+            offset = max(offset, deadline - real_time())
+            raise carrier.CarrierDeadline('Controlled interruption timeout')
+        if delayed_timeout and not delayed_denial:
+            delayed_denial = True
+            return {'method': 'item/tool/call', 'id': 902, 'params': {
+                'threadId': 'thread-1', 'turnId': 'turn-1', 'tool': carrier.TOOL,
+                'arguments': {'request': {'id': 'late-again', 'operation': 'read', 'handle': 'catalogue'}}}}
+        if delayed_timeout and not delayed_notice:
+            delayed_notice = True
+            turn = rpc.calls['thread-1']['history']
+            return {'method': 'turn/completed', 'params': {
+                'threadId': 'thread-1', 'turn': {**turn, 'status': 'interrupted'}}}
+        if not rpc.frames and all(call['emitted'] for call in rpc.calls.values()):
+            offset = max(offset, deadline - real_time())
+            raise carrier.CarrierDeadline('Controlled observation deadline')
+        return original_receive(deadline)
+
+    monkeypatch.setattr(carrier.time, 'monotonic', lambda: real_time() + offset)
+    monkeypatch.setattr(rpc, 'receive', receive)
     original = carrier._dispatch
     live_turns = []
 
     def dispatch(*args, **kwargs):
         live = original(*args, **kwargs)
         live_turns.append(live)
-        if len(live_turns) == 2:
+        if len(live_turns) == 2 and confirmation != 'scheduler-deadline':
             live_turns[0].deadline = time.monotonic() - 1
         return live
 
     monkeypatch.setattr(carrier, '_dispatch', dispatch)
+    next_work = session.next
+
+    found_deadline = False
+
+    def three_ready_turns(**kwargs):
+        nonlocal found_deadline
+        if confirmation == 'scheduler-deadline' and len(rpc.calls) == 2 and not found_deadline:
+            found_deadline = True
+            return {'status': 'reconcile', 'reason': 'native-invocation-deadline-elapsed',
+                    'invocation_id': first['invocation_id'], 'physical_state': 'running',
+                    'handle': carrier._handle(live_turns[0].receipt)}
+        if len(rpc.calls) == 3:
+            return {'status': 'waiting'}
+        return next_work(**kwargs)
+
+    monkeypatch.setattr(session, 'next', three_ready_turns)
     results = []
-    assert carrier.drive_parallel(session, rpc, directory, 2, results.append) == 2
-    assert rpc.methods.count('turn/start') == 2
-    assert session.status(first['invocation_id'])['state'] == 'running'
-    assert results[0]['status'] == 'returned'
-    assert results[-1]['invocations'] == [first['invocation_id']]
+    assert carrier.drive_parallel(session, rpc, directory, 2, results.append) == (0 if confirmed else 2)
+    assert rpc.methods.count('turn/start') == (3 if confirmed else 2)
+    assert session.status(first['invocation_id'])['state'] == ('cancelled' if confirmed else 'running')
+    assert rpc.interrupts == [{'threadId': 'thread-1', 'turnId': 'turn-1'}]
+    assert session.status(rpc.calls['thread-2']['invocation'])['state'] == 'returned'
+    late, = [item for item in rpc.sent if item['id'] == 901]
+    denial = json.loads(late['result']['contentItems'][0]['text'])
+    assert denial['id'] == 'late' and denial['error']['code'] == 'P_EXPIRED'
+    if confirmation == 'delayed':
+        late_again, = [item for item in rpc.sent if item['id'] == 902]
+        assert json.loads(late_again['result']['contentItems'][0]['text']) == {**denial, 'id': 'late-again'}
+    if not confirmed:
+        assert results[-1]['status'] == 'reconcile'
+        assert results[-1]['invocations'] == results[-1]['expired_invocations'] == [first['invocation_id']]
+        assert live_turns[0].receipt['expired'] is True
+        rpc.calls['thread-1']['history']['status'] = 'interrupted'
+        resumed = layered.LayeredSession.open(session.locator)
+        monkeypatch.setattr(resumed, 'next', lambda **kwargs: {'status': 'waiting'})
+        resumed_notices = []
+        assert carrier.drive_parallel(resumed, rpc, directory, 2, resumed_notices.append) == 0
+        assert resumed.status(first['invocation_id'])['state'] == 'cancelled'
+        assert resumed_notices[0]['diagnostic']['category'] == 'deadlineExpired'
+        assert rpc.methods.count('turn/start') == 2
+        return
+    third = session.status(rpc.calls['thread-3']['invocation'])
+    assert third['state'] == 'returned'
+    assert third['members'][0]['assignment'] != first['members'][0]['assignment']
+    expired, = [item for item in results if item.get('diagnostic', {}).get('category') == 'deadlineExpired']
+    assert expired['invocation_id'] == first['invocation_id']
+    assert results[-1] == {'status': 'waiting'}
 
 
 def test_parallel_driver_routes_sibling_completion_during_thread_start(ready):

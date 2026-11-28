@@ -1,0 +1,5 @@
+{
+  "exercise_supplier": "Northwind Service",
+  "exit_test": "reconcile both exported records",
+  "data": "synthetic only"
+}

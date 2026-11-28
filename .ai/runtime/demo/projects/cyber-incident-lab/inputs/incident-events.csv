@@ -1,0 +1,4 @@
+timestamp,source,event
+2026-10-01T08:00:00Z,gateway,unexpected privileged sign-in
+2026-10-01T08:03:00Z,audit,export initiated
+2026-10-01T08:17:00Z,operator,sandbox isolated

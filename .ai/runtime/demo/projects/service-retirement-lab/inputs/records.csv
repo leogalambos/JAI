@@ -1,0 +1,3 @@
+id,category,disposition
+R1,operational log,retain under exercise decision
+R2,ephemeral cache,clear after authorised retirement

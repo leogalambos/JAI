@@ -151,7 +151,7 @@ def bootstrap(store, task_bytes, criteria_bytes, provider, work_item, limits,
               deadline_ms, model_config=None, *, human_id='L0-operator',
               destinations=(), tools=(), packet_bytes=2097152, total_bytes=8388608, local_budget=None,
               project=None, execution_profile=None, execution_context_policy=None, sabsa_row_policy=None,
-              workflow_policy=None, workflow_scopes=(), knowledge_scopes=()):
+              workflow_policy=None, workflow_scopes=(), knowledge_scopes=(), project_inputs=None):
     """Start a new-format engagement from the actual operator's explicit inputs.
 
     Args:
@@ -168,6 +168,7 @@ def bootstrap(store, task_bytes, criteria_bytes, provider, work_item, limits,
         sabsa_row_policy: Validated immutable scheduling mode and exact row prerequisite maps.
         workflow_policy: Exact reviewed policy bytes explicitly supplied for this new enrollment.
         workflow_scopes: Exact attributable workflow question-scope bytes supplied by the host.
+        project_inputs: Optional mapping of exact relative project names to source bytes.
         knowledge_scopes: Exact standalone question-scope input bytes supplied by the host.
         execution_context_policy: Explicit context from a current session selection;
             captured once at new-run entry, never applied on resume.
@@ -239,6 +240,9 @@ def bootstrap(store, task_bytes, criteria_bytes, provider, work_item, limits,
             workflow_policy=workflow_policy, references=references, context_sections=sections),
         'criteria': [], 'inherited': []}
     inputs = [('request', task), ('criteria', criteria), ('role-routing', policy)]
+    for name, raw in sorted((project_inputs or {}).items()):
+        inputs.append(('project-input:' + name, {'owner': human, 'source_role': 'input', 'origin': human,
+            'material': [store.put_blob(raw)], 'criteria': [], 'inherited': []}))
     if workflow_scopes and workflow_policy is None:
         raise ValueError('Question workflow scopes require an explicitly enrolled workflow policy')
     if workflow_policy is not None:
@@ -479,6 +483,9 @@ def _delivery_resources(session, run, assignment, profile, response_contract, op
         catalogue = add(label, {
             'count': len(instructions), 'categories': navigation,
             'meaning': 'Discovery navigation. Read candidate professional instructions before selection.'}, ['catalogue'])
+        catalogue['description'] = (
+            'Role catalogue. Read the relevant category and role page, then the candidate instruction. '
+            'Copy the exact slug from that role entry.')
     record_index, machine_index, business_material = [], [], set()
     for item in packet['manifest']:
         parts = {key: add(item['ref']['logical_id'] + ' /' + key, value, [item['handle']])
@@ -543,10 +550,23 @@ def _delivery_resources(session, run, assignment, profile, response_contract, op
                  'decision.schema.json': decisions, 'common.schema.json': common}
     kind = response_contract['semantic_kind']
     definition = copy.deepcopy(semantic['$defs'][kind])
+    member_identity = {'const': packet['member_key']}
+    definition['properties']['member'] = member_identity
     if kind == 'selection':
-        definition['properties'].pop('previous', None)
-        definition['properties']['specialties']['description'] = 'Use exact catalogue row.slug values, never display names.'
-        definition['properties']['model_selector']['description'] = 'Copy the exact selector from the chosen provider/workload availability entry.'
+        properties = definition['properties']
+        properties.pop('previous', None)
+        choices = properties['specialties']
+        if scoped is None:
+            choices['items']['description'] = 'Exact role slug from the member’s catalogue resource.'
+        else:
+            choices['items'] = {'enum': sorted(instructions)} if instructions else False
+            choices['maxItems'] = 1
+        model_fields = ('provider', 'workload_class', 'model_selector')
+        availability = packet['execution']['availability']
+        definition['anyOf'] = [
+            {'properties': {key: {'const': entry[key]} for key in model_fields}}
+            for entry in availability if entry['supported']
+        ]
     elif kind == 'setter':
         procedure_kind = 'question' if assignment['owner']['work_kind'] == 'question' else 'layer'
         procedure_schema = definition['properties']['procedure']
@@ -556,7 +576,7 @@ def _delivery_resources(session, run, assignment, profile, response_contract, op
             '$ref': 'decision.schema.json#/$defs/' + procedure_kind + '_procedure'}
         procedure_schema.pop('allOf', None)
     envelope = {'type': 'object', 'properties': {'format': {'const': 'jai.semantic-return/1'},
-        'results': {'type': 'array', 'minItems': 1, 'items': definition}},
+        'results': {'type': 'array', 'minItems': 1, 'maxItems': 1, 'items': definition}},
         'required': ['format', 'results'], 'additionalProperties': False}
     declarations = add('Closed actual role semantic envelope', _project_schema(envelope, documents), procedure=True)
     procedure_body = {'purpose': response_contract['purpose'], 'mechanics': response_contract['mechanics'],
@@ -579,8 +599,10 @@ def _delivery_resources(session, run, assignment, profile, response_contract, op
                     body['properties'].pop('authority_proof', None)
                     body['required'] = [name for name in body['required'] if name != 'authority_proof']
                     owner_actions.append(body)
+            owner_result = copy.deepcopy(semantic['$defs']['owner_action'])
+            owner_result['properties']['member'] = member_identity
             procedure_body['exceptional_owner_action'] = add('Actual ordinary owner decisions', {
-                'result_contract': _project_schema(semantic['$defs']['owner_action'], documents),
+                'result_contract': _project_schema(owner_result, documents),
                 'ordinary_decisions': [_project_schema(body, documents, 'decision.schema.json') for body in owner_actions],
                 'rule': 'Use only for an actual permitted owner decision. The same exact member may use kind owner_action; core authority checks remain decisive.'}, procedure=True)
     row_policy = run.execution['snapshot']['models'].get('sabsa_row_policy')
@@ -641,17 +663,32 @@ def _delivery_resources(session, run, assignment, profile, response_contract, op
                     () if scoped_work else workforce_sources, procedure=scoped_work)
     selection_context = None
     if kind == 'selection' and getattr(session, 'single_member', False):
-        # Carry a short authored mandate for immediate staffing. Source material
-        # can contain large or unrelated sections and stays behind its handle.
+        # Keep inline staffing context bounded to one already-entitled text.
+        # Leave large and multidocument inputs behind their exact handles.
         sources = [*actual_sources, 'catalogue']
         summary = {'workforce': workforce_body, 'purpose': response_contract['purpose'],
                    'mandate': response_contract['mandate'], 'inputs': inputs, 'procedure': procedure,
                    'material_text': []}
-        if mandate is not None and mandate['byte_length'] <= 1024:
-            raw = store._blob(mandate['handle'].removeprefix('resource:'))
-            summary['material_text'].append({'handle': mandate['handle'],
-                'label': resources[mandate['handle']]['label'], 'text': raw.decode('utf-8')})
-            sources.extend(resources[mandate['handle']]['source_handles'])
+        inline = mandate
+        if inline is None:
+            request_blobs = {identifier for item in packet['manifest']
+                             if item['ref']['logical_id'] == 'request'
+                             for identifier in item['record'].get('material', [])}
+            inline = next((item['resource'] for item in material_index
+                           if item['blob_id'] in request_blobs), None)
+        if inline is None and len(material_index) == 1:
+            inline = material_index[0]['resource']
+        if inline is not None and inline['byte_length'] <= 1024:
+            resource = resources[inline['handle']]
+            raw = store._blob(resource['blob_id'])
+            try:
+                text = raw.decode('utf-8', errors='strict')
+            except UnicodeDecodeError:
+                pass
+            else:
+                summary['material_text'].append({'handle': resource['handle'],
+                    'label': resource['label'], 'text': text})
+                sources.extend(resource['source_handles'])
         raw_context = json.dumps(summary, ensure_ascii=False, sort_keys=True, separators=(',', ':')).encode('utf-8')
         selection_context = add('Selection essentials from exact entitled material', raw_context, sorted(set(sources)))
 
@@ -684,7 +721,8 @@ def _delivery_resources(session, run, assignment, profile, response_contract, op
             ('Read candidate professional instructions before choosing exact catalogue slugs.' if kind == 'selection'
                 else 'Read the selected professional instructions and the actual role semantic contract before work.'),
             *_COMMON_INSTRUCTIONS[4:]],
-        'resources': {'procedure': procedure, 'inputs': inputs, 'constraints': constraints,
+        'resources': {'procedure': procedure, 'member_semantic_contract': declarations,
+                      'inputs': inputs, 'constraints': constraints,
                       'workforce': workforce, 'optional_machine_index': optional_machine,
                       **({'catalogue': catalogue} if catalogue else {}),
                       **({'selection_context': selection_context} if selection_context else {})},
@@ -791,7 +829,10 @@ def prepare(session, invocation):
                        if kind in {'author', 'integrator'} else '') +
                     ('For each new finding, include display_summary with the observed gap in 1–160 Unicode characters. '
                      if kind in {'reviewer', 'integration_reviewer', 'receiver'} else '') +
-                    'Return one actual closed role result per preissued member. '
+                    'Return one result per preissued member using that member’s member_semantic_contract. '
+                    + ('Use the separately delivered exceptional_owner_action contract for an actual permitted owner action. '
+                       if kind == 'setter' else '') +
+                    'For a batch, combine those results in the single issued envelope. '
                     'A batch is one physical context; no member may depend on a future result of another member. '
                     'Member aliases and broker rights remain local. Never invent missing work or PASS.'},
             'requests': {

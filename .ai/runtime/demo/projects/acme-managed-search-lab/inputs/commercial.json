@@ -1,0 +1,8 @@
+{
+  "currency": "EUR",
+  "target_margin_fraction": 0.25,
+  "initial_languages": 8,
+  "invoice_terms_days": 30,
+  "pilot_weeks": 6,
+  "open_item": "out-of-hours support coverage"
+}
