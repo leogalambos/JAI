@@ -129,6 +129,8 @@ python3 ~/.ai/it-role-house/tools/doc_survey.py ~/it-role-demo/policy-docs
 python3 ~/.ai/it-role-house/tools/sabsa.py matrix ~/it-role-demo/acme-pay/sabsa
 ```
 
+The [Partner Payments API demonstration run](../demonstrations/partner-payments/index.md) shows the `acme-pay` library workflow in context.
+
 ---
 
 #### `doc_check.py`

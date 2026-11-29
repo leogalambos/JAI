@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN"
+ "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+
+
+<svg width="356pt" height="560pt"
+ viewBox="0.00 0.00 356.00 560.00" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(10.8 549.45)">
+<title>roadmap</title>
+<polygon fill="white" stroke="none" points="-10.8,10.8 -10.8,-549.45 344.95,-549.45 344.95,10.8 -10.8,10.8"/>
+<text xml:space="preserve" text-anchor="middle" x="167.08" y="-523.25" font-family="DejaVu Sans" font-size="12.00">Architecture roadmap | draft 0.2</text>
+<text xml:space="preserve" text-anchor="middle" x="167.08" y="-509" font-family="DejaVu Sans" font-size="12.00">SC&#45;005/006; RM&#45;001/002/003; Q2 2027 target</text>
+<text xml:space="preserve" text-anchor="middle" x="167.08" y="-494.75" font-family="DejaVu Sans" font-size="12.00">Blue: design stage. Gold: open proof/inputs.</text>
+<text xml:space="preserve" text-anchor="middle" x="167.08" y="-480.5" font-family="DejaVu Sans" font-size="12.00">Solid: sequence. Dashed: prerequisite.</text>
+
+<g id="node1" class="node">
+<title>current</title>
+<path fill="#edf3f8" stroke="#36506b" d="M141.78,-473.65C141.78,-473.65 16.5,-473.65 16.5,-473.65 10.5,-473.65 4.5,-467.65 4.5,-461.65 4.5,-461.65 4.5,-411.37 4.5,-411.37 4.5,-405.37 10.5,-399.37 16.5,-399.37 16.5,-399.37 141.78,-399.37 141.78,-399.37 147.78,-399.37 153.78,-405.37 153.78,-411.37 153.78,-411.37 153.78,-461.65 153.78,-461.65 153.78,-467.65 147.78,-473.65 141.78,-473.65"/>
+<text xml:space="preserve" text-anchor="middle" x="79.14" y="-453.61" font-family="DejaVu Sans" font-size="12.00">Current | SC&#45;005/006</text>
+<text xml:space="preserve" text-anchor="middle" x="79.14" y="-439.36" font-family="DejaVu Sans" font-size="12.00">Shared administration</text>
+<text xml:space="preserve" text-anchor="middle" x="79.14" y="-425.11" font-family="DejaVu Sans" font-size="12.00">Manual static keys</text>
+<text xml:space="preserve" text-anchor="middle" x="79.14" y="-410.86" font-family="DejaVu Sans" font-size="12.00">Existing AWS platform</text>
+</g>
+
+<g id="node2" class="node">
+<title>admin</title>
+<path fill="#edf3f8" stroke="#36506b" d="M146.28,-363.12C146.28,-363.12 12,-363.12 12,-363.12 6,-363.12 0,-357.12 0,-351.12 0,-351.12 0,-315.09 0,-315.09 0,-309.09 6,-303.09 12,-303.09 12,-303.09 146.28,-303.09 146.28,-303.09 152.28,-303.09 158.28,-309.09 158.28,-315.09 158.28,-315.09 158.28,-351.12 158.28,-351.12 158.28,-357.12 152.28,-363.12 146.28,-363.12"/>
+<text xml:space="preserve" text-anchor="middle" x="79.14" y="-343.08" font-family="DejaVu Sans" font-size="12.00">Transition | RM&#45;001</text>
+<text xml:space="preserve" text-anchor="middle" x="79.14" y="-328.83" font-family="DejaVu Sans" font-size="12.00">Named access + audit</text>
+<text xml:space="preserve" text-anchor="middle" x="79.14" y="-314.58" font-family="DejaVu Sans" font-size="12.00">R7 method + collectors</text>
+</g>
+
+<g id="edge1" class="edge">
+<title>current&#45;&gt;admin</title>
+<path fill="none" stroke="#36506b" d="M79.14,-398.9C79.14,-391.05 79.14,-382.71 79.14,-374.71"/>
+<polygon fill="#36506b" stroke="#36506b" points="82.64,-374.86 79.14,-364.86 75.64,-374.86 82.64,-374.86"/>
+</g>
+
+<g id="node3" class="node">
+<title>migration</title>
+<path fill="#edf3f8" stroke="#36506b" d="M243.4,-266.84C243.4,-266.84 94.88,-266.84 94.88,-266.84 88.88,-266.84 82.87,-260.84 82.87,-254.84 82.87,-254.84 82.87,-204.56 82.87,-204.56 82.87,-198.56 88.87,-192.56 94.87,-192.56 94.87,-192.56 243.4,-192.56 243.4,-192.56 249.4,-192.56 255.4,-198.56 255.4,-204.56 255.4,-204.56 255.4,-254.84 255.4,-254.84 255.4,-260.84 249.4,-266.84 243.4,-266.84"/>
+<text xml:space="preserve" text-anchor="middle" x="169.14" y="-246.8" font-family="DejaVu Sans" font-size="12.00">Transition | RM&#45;002</text>
+<text xml:space="preserve" text-anchor="middle" x="169.14" y="-232.55" font-family="DejaVu Sans" font-size="12.00">Qualify &#45;&gt; pilot &#45;&gt; stage</text>
+<text xml:space="preserve" text-anchor="middle" x="169.14" y="-218.3" font-family="DejaVu Sans" font-size="12.00">Migration: one month</text>
+<text xml:space="preserve" text-anchor="middle" x="169.14" y="-204.05" font-family="DejaVu Sans" font-size="12.00">Per&#45;key overlap &lt;=3 days</text>
+</g>
+
+<g id="edge2" class="edge">
+<title>admin&#45;&gt;migration</title>
+<path fill="none" stroke="#36506b" d="M105.17,-302.77C112.72,-294.27 121.15,-284.77 129.34,-275.54"/>
+<polygon fill="#36506b" stroke="#36506b" points="131.74,-278.11 135.76,-268.31 126.5,-273.47 131.74,-278.11"/>
+</g>
+
+<g id="node4" class="node">
+<title>target</title>
+<path fill="#edf3f8" stroke="#36506b" d="M243.03,-170.56C243.03,-170.56 95.25,-170.56 95.25,-170.56 89.25,-170.56 83.25,-164.56 83.25,-158.56 83.25,-158.56 83.25,-108.28 83.25,-108.28 83.25,-102.28 89.25,-96.28 95.25,-96.28 95.25,-96.28 243.03,-96.28 243.03,-96.28 249.03,-96.28 255.03,-102.28 255.03,-108.28 255.03,-108.28 255.03,-158.56 255.03,-158.56 255.03,-164.56 249.03,-170.56 243.03,-170.56"/>
+<text xml:space="preserve" text-anchor="middle" x="169.14" y="-150.52" font-family="DejaVu Sans" font-size="12.00">Target | SC&#45;001/002/003</text>
+<text xml:space="preserve" text-anchor="middle" x="169.14" y="-136.27" font-family="DejaVu Sans" font-size="12.00">Named accountability</text>
+<text xml:space="preserve" text-anchor="middle" x="169.14" y="-122.02" font-family="DejaVu Sans" font-size="12.00">Bounded key lifecycle</text>
+<text xml:space="preserve" text-anchor="middle" x="169.14" y="-107.77" font-family="DejaVu Sans" font-size="12.00">Outcome instrumentation</text>
+</g>
+
+<g id="edge3" class="edge">
+<title>migration&#45;&gt;target</title>
+<path fill="none" stroke="#36506b" d="M169.14,-192.25C169.14,-188.95 169.14,-185.57 169.14,-182.19"/>
+<polygon fill="#36506b" stroke="#36506b" points="172.64,-182.29 169.14,-172.29 165.64,-182.29 172.64,-182.29"/>
+</g>
+
+<g id="node5" class="node">
+<title>evidence</title>
+<path fill="#fff3d6" stroke="#36506b" d="M249.4,-74.28C249.4,-74.28 88.88,-74.28 88.88,-74.28 82.88,-74.28 76.87,-68.28 76.87,-62.28 76.87,-62.28 76.87,-12 76.87,-12 76.87,-6 82.87,0 88.87,0 88.87,0 249.4,0 249.4,0 255.4,0 261.4,-6 261.4,-12 261.4,-12 261.4,-62.28 261.4,-62.28 261.4,-68.28 255.4,-74.28 249.4,-74.28"/>
+<text xml:space="preserve" text-anchor="middle" x="169.14" y="-54.24" font-family="DejaVu Sans" font-size="12.00">RM&#45;003 | future evidence</text>
+<text xml:space="preserve" text-anchor="middle" x="169.14" y="-39.99" font-family="DejaVu Sans" font-size="12.00">First complete target month</text>
+<text xml:space="preserve" text-anchor="middle" x="169.14" y="-25.74" font-family="DejaVu Sans" font-size="12.00">Independent assessment</text>
+<text xml:space="preserve" text-anchor="middle" x="169.14" y="-11.49" font-family="DejaVu Sans" font-size="12.00">No observed proof yet</text>
+</g>
+
+<g id="edge4" class="edge">
+<title>target&#45;&gt;evidence</title>
+<path fill="none" stroke="#36506b" d="M169.14,-95.97C169.14,-92.67 169.14,-89.29 169.14,-85.91"/>
+<polygon fill="#36506b" stroke="#36506b" points="172.64,-86.01 169.14,-76.01 165.64,-86.01 172.64,-86.01"/>
+</g>
+
+<g id="node6" class="node">
+<title>decisions</title>
+<polygon fill="#fff3d6" stroke="#36506b" points="328.15,-377.37 172.12,-377.37 172.12,-288.84 334.15,-288.84 334.15,-371.37 328.15,-377.37"/>
+<polyline fill="none" stroke="#36506b" points="328.15,-377.37 328.15,-371.37"/>
+<polyline fill="none" stroke="#36506b" points="334.15,-371.37 328.15,-371.37"/>
+<text xml:space="preserve" text-anchor="middle" x="253.14" y="-357.33" font-family="DejaVu Sans" font-size="12.00">Option B selected: v5</text>
+<text xml:space="preserve" text-anchor="middle" x="253.14" y="-343.08" font-family="DejaVu Sans" font-size="12.00">Open: exact dates,</text>
+<text xml:space="preserve" text-anchor="middle" x="253.14" y="-328.83" font-family="DejaVu Sans" font-size="12.00">partner readiness,</text>
+<text xml:space="preserve" text-anchor="middle" x="253.14" y="-314.58" font-family="DejaVu Sans" font-size="12.00">capacity and duty setup</text>
+<text xml:space="preserve" text-anchor="middle" x="253.14" y="-300.33" font-family="DejaVu Sans" font-size="12.00">No release commitment</text>
+</g>
+
+<g id="edge5" class="edge">
+<title>decisions&#45;&gt;migration</title>
+<path fill="none" stroke="#36506b" stroke-dasharray="5,2" d="M217.03,-288.51C213.54,-284.3 210,-280.03 206.51,-275.81"/>
+<polygon fill="#36506b" stroke="#36506b" points="209.46,-273.89 200.39,-268.42 204.07,-278.36 209.46,-273.89"/>
+</g>
+</g>
+</svg>

@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN"
+ "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+
+
+<svg width="332pt" height="458pt"
+ viewBox="0.00 0.00 332.00 458.00" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(10.8 447.39)">
+<title>trust</title>
+<polygon fill="#ffffff" stroke="none" points="-10.8,10.8 -10.8,-447.39 320.73,-447.39 320.73,10.8 -10.8,10.8"/>
+<text xml:space="preserve" text-anchor="middle" x="154.97" y="-421.19" font-family="DejaVu Sans" font-size="12.00">Trust boundaries | draft 0.2</text>
+<text xml:space="preserve" text-anchor="middle" x="154.97" y="-406.94" font-family="DejaVu Sans" font-size="12.00">DM&#45;001/002/003; TR&#45;001/002; IF&#45;001/002</text>
+<text xml:space="preserve" text-anchor="middle" x="154.97" y="-392.69" font-family="DejaVu Sans" font-size="12.00">Blue: proposed design. Gold: evidence gap.</text>
+<text xml:space="preserve" text-anchor="middle" x="154.97" y="-378.44" font-family="DejaVu Sans" font-size="12.00">Arrows: labelled conditional reliance.</text>
+<g id="clust1" class="cluster">
+<title>cluster_partner</title>
+<polygon fill="#ffffff" stroke="#8da7be" points="8,-265.31 8,-363.59 128,-363.59 128,-265.31 8,-265.31"/>
+<text xml:space="preserve" text-anchor="middle" x="68" y="-348.19" font-family="DejaVu Sans" font-size="12.00">DM&#45;001</text>
+<text xml:space="preserve" text-anchor="middle" x="68" y="-333.94" font-family="DejaVu Sans" font-size="12.00">External partners</text>
+</g>
+<g id="clust2" class="cluster">
+<title>cluster_admin</title>
+<polygon fill="#ffffff" stroke="#8da7be" points="138,-265.31 138,-363.59 288,-363.59 288,-265.31 138,-265.31"/>
+<text xml:space="preserve" text-anchor="middle" x="213" y="-348.19" font-family="DejaVu Sans" font-size="12.00">DM&#45;003</text>
+<text xml:space="preserve" text-anchor="middle" x="213" y="-333.94" font-family="DejaVu Sans" font-size="12.00">Named administration</text>
+</g>
+<g id="clust3" class="cluster">
+<title>cluster_payment</title>
+<polygon fill="#ffffff" stroke="#8da7be" points="8,-8 8,-206.56 259,-206.56 259,-8 8,-8"/>
+<text xml:space="preserve" text-anchor="middle" x="133.5" y="-191.16" font-family="DejaVu Sans" font-size="12.00">DM&#45;002 Payment service</text>
+</g>
+
+<g id="node1" class="node">
+<title>partner</title>
+<path fill="#edf3f8" stroke="#36506b" d="M107.77,-319.09C107.77,-319.09 28.23,-319.09 28.23,-319.09 22.23,-319.09 16.23,-313.09 16.23,-307.09 16.23,-307.09 16.23,-285.31 16.23,-285.31 16.23,-279.31 22.23,-273.31 28.23,-273.31 28.23,-273.31 107.77,-273.31 107.77,-273.31 113.77,-273.31 119.77,-279.31 119.77,-285.31 119.77,-285.31 119.77,-307.09 119.77,-307.09 119.77,-313.09 113.77,-319.09 107.77,-319.09"/>
+<text xml:space="preserve" text-anchor="middle" x="68" y="-299.05" font-family="DejaVu Sans" font-size="12.00">ET&#45;001</text>
+<text xml:space="preserve" text-anchor="middle" x="68" y="-284.8" font-family="DejaVu Sans" font-size="12.00">Partner clients</text>
+</g>
+
+<g id="node3" class="node">
+<title>api</title>
+<path fill="#edf3f8" stroke="#36506b" d="M124.39,-176.31C124.39,-176.31 27.61,-176.31 27.61,-176.31 21.61,-176.31 15.61,-170.31 15.61,-164.31 15.61,-164.31 15.61,-142.53 15.61,-142.53 15.61,-136.53 21.61,-130.53 27.61,-130.53 27.61,-130.53 124.39,-130.53 124.39,-130.53 130.39,-130.53 136.39,-136.53 136.39,-142.53 136.39,-142.53 136.39,-164.31 136.39,-164.31 136.39,-170.31 130.39,-176.31 124.39,-176.31"/>
+<text xml:space="preserve" text-anchor="middle" x="76" y="-156.27" font-family="DejaVu Sans" font-size="12.00">ET&#45;003</text>
+<text xml:space="preserve" text-anchor="middle" x="76" y="-142.02" font-family="DejaVu Sans" font-size="12.00">Payment runtime</text>
+</g>
+
+<g id="edge1" class="edge">
+<title>partner&#45;&gt;api</title>
+<path fill="none" stroke="#36506b" d="M69.27,-272.89C70.57,-250.03 72.6,-214.21 74.1,-187.94"/>
+<polygon fill="#36506b" stroke="#36506b" points="77.58,-188.32 74.65,-178.13 70.59,-187.92 77.58,-188.32"/>
+<text xml:space="preserve" text-anchor="middle" x="132.1" y="-245.91" font-family="DejaVu Sans" font-size="12.00">TR&#45;001 / IF&#45;001</text>
+<text xml:space="preserve" text-anchor="middle" x="132.1" y="-231.66" font-family="DejaVu Sans" font-size="12.00">Valid generation</text>
+<text xml:space="preserve" text-anchor="middle" x="132.1" y="-217.41" font-family="DejaVu Sans" font-size="12.00">Permitted operation</text>
+</g>
+
+<g id="node2" class="node">
+<title>staff</title>
+<path fill="#edf3f8" stroke="#36506b" d="M259.89,-319.09C259.89,-319.09 160.11,-319.09 160.11,-319.09 154.11,-319.09 148.11,-313.09 148.11,-307.09 148.11,-307.09 148.11,-285.31 148.11,-285.31 148.11,-279.31 154.11,-273.31 160.11,-273.31 160.11,-273.31 259.89,-273.31 259.89,-273.31 265.89,-273.31 271.89,-279.31 271.89,-285.31 271.89,-285.31 271.89,-307.09 271.89,-307.09 271.89,-313.09 265.89,-319.09 259.89,-319.09"/>
+<text xml:space="preserve" text-anchor="middle" x="210" y="-299.05" font-family="DejaVu Sans" font-size="12.00">ET&#45;002</text>
+<text xml:space="preserve" text-anchor="middle" x="210" y="-284.8" font-family="DejaVu Sans" font-size="12.00">Named engineers</text>
+</g>
+
+<g id="node4" class="node">
+<title>cfg</title>
+<path fill="#edf3f8" stroke="#36506b" d="M239.39,-176.31C239.39,-176.31 166.61,-176.31 166.61,-176.31 160.61,-176.31 154.61,-170.31 154.61,-164.31 154.61,-164.31 154.61,-142.53 154.61,-142.53 154.61,-136.53 160.61,-130.53 166.61,-130.53 166.61,-130.53 239.39,-130.53 239.39,-130.53 245.39,-130.53 251.39,-136.53 251.39,-142.53 251.39,-142.53 251.39,-164.31 251.39,-164.31 251.39,-170.31 245.39,-176.31 239.39,-176.31"/>
+<text xml:space="preserve" text-anchor="middle" x="203" y="-156.27" font-family="DejaVu Sans" font-size="12.00">Partner</text>
+<text xml:space="preserve" text-anchor="middle" x="203" y="-142.02" font-family="DejaVu Sans" font-size="12.00">configuration</text>
+</g>
+
+<g id="edge2" class="edge">
+<title>staff&#45;&gt;cfg</title>
+<path fill="none" stroke="#36506b" d="M208.89,-272.89C207.75,-250.03 205.97,-214.21 204.67,-187.94"/>
+<polygon fill="#36506b" stroke="#36506b" points="208.17,-187.95 204.18,-178.13 201.18,-188.3 208.17,-187.95"/>
+<text xml:space="preserve" text-anchor="middle" x="258.93" y="-245.91" font-family="DejaVu Sans" font-size="12.00">TR&#45;002 / IF&#45;002</text>
+<text xml:space="preserve" text-anchor="middle" x="258.93" y="-231.66" font-family="DejaVu Sans" font-size="12.00">Named identity</text>
+<text xml:space="preserve" text-anchor="middle" x="258.93" y="-217.41" font-family="DejaVu Sans" font-size="12.00">Scoped authority</text>
+</g>
+
+<g id="node5" class="node">
+<title>audit</title>
+<path fill="#fff3d6" stroke="#36506b" d="M156.51,-76.03C156.51,-76.03 51.49,-76.03 51.49,-76.03 45.49,-76.03 39.48,-70.03 39.48,-64.03 39.48,-64.03 39.48,-28 39.48,-28 39.48,-22 45.48,-16 51.48,-16 51.48,-16 156.51,-16 156.51,-16 162.51,-16 168.51,-22 168.51,-28 168.51,-28 168.51,-64.03 168.51,-64.03 168.51,-70.03 162.51,-76.03 156.51,-76.03"/>
+<text xml:space="preserve" text-anchor="middle" x="104" y="-55.99" font-family="DejaVu Sans" font-size="12.00">Attributable audit</text>
+<text xml:space="preserve" text-anchor="middle" x="104" y="-41.74" font-family="DejaVu Sans" font-size="12.00">No raw credentials</text>
+<text xml:space="preserve" text-anchor="middle" x="104" y="-27.49" font-family="DejaVu Sans" font-size="12.00">Evidence pending</text>
+</g>
+
+<g id="edge4" class="edge">
+<title>api&#45;&gt;audit</title>
+<path fill="none" stroke="#36506b" d="M51.97,-130.42C48.92,-126.44 46.26,-122.1 44.5,-117.53 39.95,-105.71 38.67,-100.28 44.5,-89.03 45.17,-87.74 45.9,-86.47 46.69,-85.24"/>
+<polygon fill="#36506b" stroke="#36506b" points="49.27,-87.61 52.7,-77.59 43.77,-83.29 49.27,-87.61"/>
+<text xml:space="preserve" text-anchor="middle" x="75.25" y="-106.13" font-family="DejaVu Sans" font-size="12.00">Outcomes</text>
+<text xml:space="preserve" text-anchor="middle" x="75.25" y="-91.88" font-family="DejaVu Sans" font-size="12.00">Coverage</text>
+</g>
+
+<g id="edge3" class="edge">
+<title>cfg&#45;&gt;audit</title>
+<path fill="none" stroke="#36506b" d="M182,-130.07C169.55,-116.81 153.45,-99.67 139.11,-84.4"/>
+<polygon fill="#36506b" stroke="#36506b" points="141.8,-82.14 132.4,-77.25 136.69,-86.94 141.8,-82.14"/>
+<text xml:space="preserve" text-anchor="middle" x="229.65" y="-106.13" font-family="DejaVu Sans" font-size="12.00">Human + runtime</text>
+<text xml:space="preserve" text-anchor="middle" x="229.65" y="-91.88" font-family="DejaVu Sans" font-size="12.00">Outcome correlation</text>
+</g>
+</g>
+</svg>

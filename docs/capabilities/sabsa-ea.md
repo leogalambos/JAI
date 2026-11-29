@@ -2,6 +2,14 @@
 
 For an end-to-end operator journey, read the [security-assessment case](../examples/how-to-use-JAI/security-assessment.md) or [Android architecture/development case](../examples/how-to-use-JAI/android-development.md). This capability page explains model structure, supported operations and interchange. Choose direct domain work or layered creation using [Methodical workflows](../using/methodical-workflows.md) before beginning; `/sabsa` does not automatically open a complete `/layered` episode.
 
+## Choose direct SABSA or Layered
+
+Use **direct SABSA** for bounded architecture work such as preparing inputs, building or updating a library, and independently reviewing and verifying corrections. Start with `/sabsa` in Claude Code or `$workflow-sabsa` in Codex. The library uses all six SABSA perspectives and all 36 matrix cells. This route skips Gen2 engagement orchestration and typically uses fewer model calls and tokens for comparable domain work. Usage depends on scope, models and rework.
+
+Use **Layered (Gen2)** when policy or the task calls for a governed record of creation or a consequential decision. Layered records versioned contracts, evidence, handoffs, reviews and human authority. You can start there or use an existing SABSA snapshot as input to a later decision, such as whether a partner onboarding service is ready for release. Completed SABSA matrix coverage establishes domain coverage. Layered execution has its own engagement and evidence record. [Choose a methodical workflow](../using/methodical-workflows.md)
+
+The [partner payments demonstration](../demonstrations/partner-payments/index.md) shows direct SABSA through independent review and rework. The exercise did not measure comparative token usage.
+
 ## SABSA support
 
 The SABSA capability treats the architecture as a structured, traceable library rather than one monolithic report.
@@ -35,7 +43,7 @@ or carry forward acceptance or release permission; see
 
 ## Operator request and implementation boundary
 
-In a **Claude Code** session use the `/sabsa` and `/repository` commands shown below; in **Codex CLI** use `$workflow-sabsa` and `$workflow-repository` with the equivalent arguments. For example, ask for the `acme-pay` SABSA coverage questions and a traceable EA projection. These names are provider commands/skills, **not Python shell calls**. The provider performs permitted `sabsa.py`, `repository.py` and EA bridge operations and should report the resulting object IDs, validation status and open architecture questions. Approval remains bound to the current snapshot and authorised owner; asking the assistant to "approve" does not supply that authority by itself.
+In a **Claude Code** session use the `/sabsa` and `/repository` commands shown below; in **Codex CLI** use `$workflow-sabsa` and `$workflow-repository` with the equivalent arguments. For example, ask for the `acme-pay` SABSA coverage questions and a traceable EA projection. The [Partner Payments API demonstration run](../demonstrations/partner-payments/index.md) uses the same bundled project for its SABSA exercise. These names are provider commands/skills, **not Python shell calls**. The provider performs permitted `sabsa.py`, `repository.py` and EA bridge operations and should report the resulting object IDs, validation status and open architecture questions. Approval remains bound to the current snapshot and authorised owner; asking the assistant to "approve" does not supply that authority by itself.
 
 ## Main commands
 

@@ -1,0 +1,165 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN"
+ "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+
+
+<svg width="357pt" height="792pt"
+ viewBox="0.00 0.00 357.00 792.00" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g id="graph0" class="graph" transform="scale(0.993664 0.993664) rotate(0) translate(10.8 786.25)">
+<title>rotation</title>
+<polygon fill="white" stroke="none" points="-10.8,10.8 -10.8,-786.25 348.5,-786.25 348.5,10.8 -10.8,10.8"/>
+<text xml:space="preserve" text-anchor="middle" x="168.85" y="-760.05" font-family="DejaVu Sans" font-size="12.00">Credential lifecycle | draft 0.2</text>
+<text xml:space="preserve" text-anchor="middle" x="168.85" y="-745.8" font-family="DejaVu Sans" font-size="12.00">SS&#45;003 / SM&#45;003; owner v2/v3/v5</text>
+<text xml:space="preserve" text-anchor="middle" x="168.85" y="-731.55" font-family="DejaVu Sans" font-size="12.00">Blue: proposed state. Gold: failure path.</text>
+<text xml:space="preserve" text-anchor="middle" x="168.85" y="-717.3" font-family="DejaVu Sans" font-size="12.00">Arrows: permitted transitions, not execution.</text>
+
+<g id="node1" class="node">
+<title>pending</title>
+<path fill="#edf3f8" stroke="#36506b" d="M183.9,-710.45C183.9,-710.45 146.25,-710.45 146.25,-710.45 140.25,-710.45 134.25,-704.45 134.25,-698.45 134.25,-698.45 134.25,-686.45 134.25,-686.45 134.25,-680.45 140.25,-674.45 146.25,-674.45 146.25,-674.45 183.9,-674.45 183.9,-674.45 189.9,-674.45 195.9,-680.45 195.9,-686.45 195.9,-686.45 195.9,-698.45 195.9,-698.45 195.9,-704.45 189.9,-710.45 183.9,-710.45"/>
+<text xml:space="preserve" text-anchor="middle" x="165.07" y="-688.18" font-family="DejaVu Sans" font-size="12.00">Pending</text>
+</g>
+
+<g id="node2" class="node">
+<title>issued</title>
+<path fill="#edf3f8" stroke="#36506b" d="M218.77,-655.45C218.77,-655.45 111.38,-655.45 111.38,-655.45 105.38,-655.45 99.37,-649.45 99.37,-643.45 99.37,-643.45 99.37,-610.3 99.37,-610.3 99.37,-604.3 105.37,-598.3 111.37,-598.3 111.37,-598.3 218.77,-598.3 218.77,-598.3 224.77,-598.3 230.77,-604.3 230.77,-610.3 230.77,-610.3 230.77,-643.45 230.77,-643.45 230.77,-649.45 224.77,-655.45 218.77,-655.45"/>
+<text xml:space="preserve" text-anchor="middle" x="165.07" y="-636.85" font-family="DejaVu Sans" font-size="12.00">Issued</text>
+<text xml:space="preserve" text-anchor="middle" x="165.07" y="-622.6" font-family="DejaVu Sans" font-size="12.00">Partner bound</text>
+<text xml:space="preserve" text-anchor="middle" x="165.07" y="-608.35" font-family="DejaVu Sans" font-size="12.00">Original expiry kept</text>
+</g>
+
+<g id="edge1" class="edge">
+<title>pending&#45;&gt;issued</title>
+<path fill="none" stroke="#36506b" d="M165.07,-674.08C165.07,-671.75 165.07,-669.29 165.07,-666.76"/>
+<polygon fill="#36506b" stroke="#36506b" points="168.58,-667.02 165.08,-657.02 161.58,-667.02 168.58,-667.02"/>
+</g>
+
+<g id="node3" class="node">
+<title>dual</title>
+<path fill="#edf3f8" stroke="#36506b" d="M231.52,-551.8C231.52,-551.8 98.62,-551.8 98.62,-551.8 92.62,-551.8 86.62,-545.8 86.62,-539.8 86.62,-539.8 86.62,-506.65 86.62,-506.65 86.62,-500.65 92.62,-494.65 98.62,-494.65 98.62,-494.65 231.52,-494.65 231.52,-494.65 237.52,-494.65 243.52,-500.65 243.52,-506.65 243.52,-506.65 243.52,-539.8 243.52,-539.8 243.52,-545.8 237.52,-551.8 231.52,-551.8"/>
+<text xml:space="preserve" text-anchor="middle" x="165.07" y="-533.2" font-family="DejaVu Sans" font-size="12.00">Dual&#45;valid</text>
+<text xml:space="preserve" text-anchor="middle" x="165.07" y="-518.95" font-family="DejaVu Sans" font-size="12.00">Overlap &lt;=3 days</text>
+<text xml:space="preserve" text-anchor="middle" x="165.07" y="-504.7" font-family="DejaVu Sans" font-size="12.00">Original age &lt;=90 days</text>
+</g>
+
+<g id="edge2" class="edge">
+<title>issued&#45;&gt;dual</title>
+<path fill="none" stroke="#36506b" d="M165.07,-597.83C165.07,-587.27 165.07,-575.07 165.07,-563.67"/>
+<polygon fill="#36506b" stroke="#36506b" points="168.58,-563.69 165.08,-553.69 161.58,-563.69 168.58,-563.69"/>
+<text xml:space="preserve" text-anchor="middle" x="202.95" y="-577.9" font-family="DejaVu Sans" font-size="12.00">Activate</text>
+<text xml:space="preserve" text-anchor="middle" x="202.95" y="-563.65" font-family="DejaVu Sans" font-size="12.00">replacement</text>
+</g>
+
+<g id="node4" class="node">
+<title>confirmed</title>
+<path fill="#edf3f8" stroke="#36506b" d="M171.9,-462.4C171.9,-462.4 32.25,-462.4 32.25,-462.4 26.25,-462.4 20.25,-456.4 20.25,-450.4 20.25,-450.4 20.25,-431.5 20.25,-431.5 20.25,-425.5 26.25,-419.5 32.25,-419.5 32.25,-419.5 171.9,-419.5 171.9,-419.5 177.9,-419.5 183.9,-425.5 183.9,-431.5 183.9,-431.5 183.9,-450.4 183.9,-450.4 183.9,-456.4 177.9,-462.4 171.9,-462.4"/>
+<text xml:space="preserve" text-anchor="middle" x="102.08" y="-443.8" font-family="DejaVu Sans" font-size="12.00">New&#45;confirmed</text>
+<text xml:space="preserve" text-anchor="middle" x="102.08" y="-429.55" font-family="DejaVu Sans" font-size="12.00">Financial&#45;operation proof</text>
+</g>
+
+<g id="edge3" class="edge">
+<title>dual&#45;&gt;confirmed</title>
+<path fill="none" stroke="#36506b" d="M129.07,-494.34C126.38,-491.56 123.83,-488.64 121.58,-485.65 118.65,-481.77 116.04,-477.38 113.76,-472.92"/>
+<polygon fill="#36506b" stroke="#36506b" points="117.01,-471.59 109.67,-463.95 110.64,-474.5 117.01,-471.59"/>
+<text xml:space="preserve" text-anchor="middle" x="161.32" y="-474.25" font-family="DejaVu Sans" font-size="12.00">Partner proof</text>
+</g>
+
+<g id="node6" class="node">
+<title>frozen</title>
+<path fill="#fff3d6" stroke="#36506b" d="M271.77,-373C271.77,-373 146.38,-373 146.38,-373 140.38,-373 134.38,-367 134.38,-361 134.38,-361 134.38,-342.1 134.38,-342.1 134.38,-336.1 140.38,-330.1 146.38,-330.1 146.38,-330.1 271.77,-330.1 271.77,-330.1 277.77,-330.1 283.77,-336.1 283.77,-342.1 283.77,-342.1 283.77,-361 283.77,-361 283.77,-367 277.77,-373 271.77,-373"/>
+<text xml:space="preserve" text-anchor="middle" x="209.07" y="-354.4" font-family="DejaVu Sans" font-size="12.00">Frozen</text>
+<text xml:space="preserve" text-anchor="middle" x="209.07" y="-340.15" font-family="DejaVu Sans" font-size="12.00">Advancement stopped</text>
+</g>
+
+<g id="edge5" class="edge">
+<title>dual&#45;&gt;frozen</title>
+<path fill="none" stroke="#36506b" d="M195.06,-494.48C197.01,-491.66 198.73,-488.71 200.07,-485.65 214.24,-453.53 214.79,-412.79 212.88,-384.89"/>
+<polygon fill="#36506b" stroke="#36506b" points="216.36,-384.6 212.03,-374.93 209.39,-385.19 216.36,-384.6"/>
+<text xml:space="preserve" text-anchor="middle" x="254.63" y="-443.8" font-family="DejaVu Sans" font-size="12.00">Infrastructure</text>
+<text xml:space="preserve" text-anchor="middle" x="254.63" y="-429.55" font-family="DejaVu Sans" font-size="12.00">defect</text>
+</g>
+
+<g id="node5" class="node">
+<title>revoked</title>
+<path fill="#edf3f8" stroke="#36506b" d="M108.15,-373C108.15,-373 12,-373 12,-373 6,-373 0,-367 0,-361 0,-361 0,-342.1 0,-342.1 0,-336.1 6,-330.1 12,-330.1 12,-330.1 108.15,-330.1 108.15,-330.1 114.15,-330.1 120.15,-336.1 120.15,-342.1 120.15,-342.1 120.15,-361 120.15,-361 120.15,-367 114.15,-373 108.15,-373"/>
+<text xml:space="preserve" text-anchor="middle" x="60.08" y="-354.4" font-family="DejaVu Sans" font-size="12.00">Old&#45;revoked</text>
+<text xml:space="preserve" text-anchor="middle" x="60.08" y="-340.15" font-family="DejaVu Sans" font-size="12.00">Terminal rejection</text>
+</g>
+
+<g id="edge4" class="edge">
+<title>confirmed&#45;&gt;revoked</title>
+<path fill="none" stroke="#36506b" d="M68.27,-419.36C65.74,-416.67 63.52,-413.72 61.83,-410.5 57.73,-402.72 56.23,-393.51 56.02,-384.75"/>
+<polygon fill="#36506b" stroke="#36506b" points="59.52,-384.88 56.37,-374.76 52.52,-384.63 59.52,-384.88"/>
+<text xml:space="preserve" text-anchor="middle" x="101.95" y="-399.1" font-family="DejaVu Sans" font-size="12.00">Before both</text>
+<text xml:space="preserve" text-anchor="middle" x="101.95" y="-384.85" font-family="DejaVu Sans" font-size="12.00">lifetime limits</text>
+</g>
+
+<g id="edge6" class="edge">
+<title>confirmed&#45;&gt;frozen</title>
+<path fill="none" stroke="#36506b" d="M131.86,-419C135.09,-416.28 138.24,-413.42 141.07,-410.5 151.9,-399.35 149.99,-392.62 161.32,-382 161.94,-381.43 162.56,-380.86 163.2,-380.29"/>
+<polygon fill="#36506b" stroke="#36506b" points="165.16,-383.21 170.81,-374.25 160.8,-377.73 165.16,-383.21"/>
+<text xml:space="preserve" text-anchor="middle" x="181.2" y="-391.97" font-family="DejaVu Sans" font-size="12.00">Defect</text>
+</g>
+
+<g id="node7" class="node">
+<title>consider</title>
+<path fill="#fff3d6" stroke="#36506b" d="M271.77,-297.85C271.77,-297.85 146.38,-297.85 146.38,-297.85 140.38,-297.85 134.38,-291.85 134.38,-285.85 134.38,-285.85 134.38,-266.95 134.38,-266.95 134.38,-260.95 140.38,-254.95 146.38,-254.95 146.38,-254.95 271.77,-254.95 271.77,-254.95 277.77,-254.95 283.77,-260.95 283.77,-266.95 283.77,-266.95 283.77,-285.85 283.77,-285.85 283.77,-291.85 277.77,-297.85 271.77,-297.85"/>
+<text xml:space="preserve" text-anchor="middle" x="209.07" y="-279.25" font-family="DejaVu Sans" font-size="12.00">CTO considers return</text>
+<text xml:space="preserve" text-anchor="middle" x="209.07" y="-265" font-family="DejaVu Sans" font-size="12.00">Trigger is not authority</text>
+</g>
+
+<g id="edge7" class="edge">
+<title>frozen&#45;&gt;consider</title>
+<path fill="none" stroke="#36506b" d="M209.07,-329.78C209.07,-323.53 209.07,-316.51 209.07,-309.69"/>
+<polygon fill="#36506b" stroke="#36506b" points="212.58,-309.73 209.08,-299.73 205.58,-309.73 212.58,-309.73"/>
+<text xml:space="preserve" text-anchor="middle" x="236.07" y="-309.7" font-family="DejaVu Sans" font-size="12.00">Evidence</text>
+</g>
+
+<g id="node8" class="node">
+<title>authorised</title>
+<path fill="#edf3f8" stroke="#36506b" d="M202.65,-222.7C202.65,-222.7 67.5,-222.7 67.5,-222.7 61.5,-222.7 55.5,-216.7 55.5,-210.7 55.5,-210.7 55.5,-177.55 55.5,-177.55 55.5,-171.55 61.5,-165.55 67.5,-165.55 67.5,-165.55 202.65,-165.55 202.65,-165.55 208.65,-165.55 214.65,-171.55 214.65,-177.55 214.65,-177.55 214.65,-210.7 214.65,-210.7 214.65,-216.7 208.65,-222.7 202.65,-222.7"/>
+<text xml:space="preserve" text-anchor="middle" x="135.07" y="-204.1" font-family="DejaVu Sans" font-size="12.00">Authorised safe return</text>
+<text xml:space="preserve" text-anchor="middle" x="135.07" y="-189.85" font-family="DejaVu Sans" font-size="12.00">CTO + CISO consent</text>
+<text xml:space="preserve" text-anchor="middle" x="135.07" y="-175.6" font-family="DejaVu Sans" font-size="12.00">Old valid and unrevoked</text>
+</g>
+
+<g id="edge8" class="edge">
+<title>consider&#45;&gt;authorised</title>
+<path fill="none" stroke="#36506b" d="M137.94,-254.66C134.99,-252.09 132.33,-249.2 130.07,-245.95 127.63,-242.43 126.29,-238.43 125.72,-234.25"/>
+<polygon fill="#36506b" stroke="#36506b" points="129.21,-234.52 125.78,-224.5 122.21,-234.48 129.21,-234.52"/>
+<text xml:space="preserve" text-anchor="middle" x="184.07" y="-234.55" font-family="DejaVu Sans" font-size="12.00">Safe + authorised</text>
+</g>
+
+<g id="node9" class="node">
+<title>repair</title>
+<path fill="#edf3f8" stroke="#36506b" d="M223.9,-133.3C223.9,-133.3 96.25,-133.3 96.25,-133.3 90.25,-133.3 84.25,-127.3 84.25,-121.3 84.25,-121.3 84.25,-88.15 84.25,-88.15 84.25,-82.15 90.25,-76.15 96.25,-76.15 96.25,-76.15 223.9,-76.15 223.9,-76.15 229.9,-76.15 235.9,-82.15 235.9,-88.15 235.9,-88.15 235.9,-121.3 235.9,-121.3 235.9,-127.3 229.9,-133.3 223.9,-133.3"/>
+<text xml:space="preserve" text-anchor="middle" x="160.07" y="-114.7" font-family="DejaVu Sans" font-size="12.00">Forward repair</text>
+<text xml:space="preserve" text-anchor="middle" x="160.07" y="-100.45" font-family="DejaVu Sans" font-size="12.00">Reconcile outcomes</text>
+<text xml:space="preserve" text-anchor="middle" x="160.07" y="-86.2" font-family="DejaVu Sans" font-size="12.00">Complete replacement</text>
+</g>
+
+<g id="edge9" class="edge">
+<title>consider&#45;&gt;repair</title>
+<path fill="none" stroke="#36506b" d="M232.26,-254.54C234.2,-251.85 235.87,-248.96 237.07,-245.95 245.11,-225.85 238.91,-209.41 222.07,-165.55 217.83,-154.5 216.88,-151.2 209.07,-142.3 208.83,-142.02 208.57,-141.73 208.32,-141.45"/>
+<polygon fill="#36506b" stroke="#36506b" points="211,-139.18 201.44,-134.59 206.05,-144.13 211,-139.18"/>
+<text xml:space="preserve" text-anchor="middle" x="288.95" y="-189.85" font-family="DejaVu Sans" font-size="12.00">Unsafe / expired</text>
+</g>
+
+<g id="edge10" class="edge">
+<title>authorised&#45;&gt;repair</title>
+<path fill="none" stroke="#36506b" d="M142.99,-165.47C144.86,-158.92 146.89,-151.81 148.88,-144.86"/>
+<polygon fill="#36506b" stroke="#36506b" points="152.24,-145.83 151.63,-135.25 145.51,-143.91 152.24,-145.83"/>
+<text xml:space="preserve" text-anchor="middle" x="177.57" y="-145.15" font-family="DejaVu Sans" font-size="12.00">Reconcile</text>
+</g>
+
+<g id="node10" class="node">
+<title>limits</title>
+<polygon fill="#fff3d6" stroke="#36506b" points="255.4,-57.15 58.75,-57.15 58.75,0 261.4,0 261.4,-51.15 255.4,-57.15"/>
+<polyline fill="none" stroke="#36506b" points="255.4,-57.15 255.4,-51.15"/>
+<polyline fill="none" stroke="#36506b" points="261.4,-51.15 255.4,-51.15"/>
+<text xml:space="preserve" text-anchor="middle" x="160.07" y="-38.55" font-family="DejaVu Sans" font-size="12.00">No executed result claimed.</text>
+<text xml:space="preserve" text-anchor="middle" x="160.07" y="-24.3" font-family="DejaVu Sans" font-size="12.00">Duplicates never extend expiry.</text>
+<text xml:space="preserve" text-anchor="middle" x="160.07" y="-10.05" font-family="DejaVu Sans" font-size="12.00">Expired/revoked return denied.</text>
+</g>
+
+</g>
+</svg>

@@ -66,7 +66,7 @@ This creates three practice workspaces under `~/it-role-demo/`.
 | --- | --- | --- |
 | `invoice-service` | Small Python billing service with deliberate defects. | `/analyse`, `/criteria`, `/review`, `/rework`, `/diagnose`, `/develop`, `/layered` |
 | `policy-docs` | Security policy library with deliberate content and governance defects. | `/analyse`, `/review`, `/rework`, `/govern` |
-| `acme-pay` | Fictional client notes and RFP material for SABSA and solution work. | `/sabsa`, `/publish`, `/layered` |
+| `acme-pay` | Fictional client notes and RFP material for SABSA and solution work. See the [Partner Payments API demonstration run](../demonstrations/partner-payments/index.md). | `/sabsa`, `/publish`, `/layered` |
 
 ## 2. Analyse before judging
 
@@ -141,6 +141,8 @@ timing or ordering effects. Its findings should identify the evidence supporting
 the diagnosis before a repair is proposed.
 
 ## 5. Build and inspect a SABSA library
+
+Follow the [Partner Payments API demonstration run](../demonstrations/partner-payments/index.md) for a recorded session using these inputs.
 
 === "Claude Code"
 

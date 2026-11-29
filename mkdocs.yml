@@ -149,6 +149,25 @@ nav:
           - How to use this guide: examples/how-to-use-JAI/index.md
           - Learning with the demo estate: using/demo-estate.md
           - Concepts and demonstration tour: using/concepts-and-tour.md
+      - Demonstration runs:
+          - Overview: demonstrations/index.md
+          - Partner payments API:
+              - Overview: demonstrations/partner-payments/index.md
+              - Assignment and inputs: demonstrations/partner-payments/assignment.md
+              - Operator interaction: demonstrations/partner-payments/interaction.md
+              - Executive summary: demonstrations/partner-payments/summary.md
+              - Product:
+                  - Architecture and operating pack: demonstrations/partner-payments/product.md
+                  - Decision and operating pack: demonstrations/partner-payments/operating-pack.md
+                  - "Architecture overview": demonstrations/partner-payments/architecture-overview.md
+                  - "Contextual architecture": demonstrations/partner-payments/contextual.md
+                  - "Conceptual architecture": demonstrations/partner-payments/conceptual.md
+                  - "Logical architecture": demonstrations/partner-payments/logical.md
+                  - "Physical architecture": demonstrations/partner-payments/physical.md
+                  - "Component architecture": demonstrations/partner-payments/component.md
+                  - "Service management architecture": demonstrations/partner-payments/service-management.md
+                  - "Traceability, matrix and open issues": demonstrations/partner-payments/assurance.md
+                  - "Architecture registers": demonstrations/partner-payments/registers.md
       - Commented task walkthroughs:
           - Start here: examples/index.md
           - Commercial and investment:

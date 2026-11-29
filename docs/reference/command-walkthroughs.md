@@ -884,6 +884,8 @@ traceability, and owner approval has its own scope.
 
 **Try it.** In `~/it-role-demo`:
 
+Follow the [Partner Payments API demonstration run](../demonstrations/partner-payments/index.md) for a recorded session using the same bundled inputs.
+
 === "Claude Code"
 
     ```

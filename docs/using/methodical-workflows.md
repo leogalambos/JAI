@@ -25,6 +25,8 @@ The decisive question is **whether you need to justify creation, a later decisio
 
 The arrangements are alternatives, not a compulsory `/sabsa` → `/commercial` → `/layered` sequence. `/sabsa` is not a general implementation command: it maintains security architecture. Code and infrastructure realisation use the appropriate delivery workflow. Commercial delivery spans bidding, realisation and service economics; it is not confined to writing a sales document.
 
+For ordinary architecture work, direct SABSA offers the lighter route. It retains the six SABSA perspectives, typed traceability and independent review while skipping the additional Gen2 contracts and handoffs. This typically reduces token use for comparable work, depending on scope and rework. [SABSA routes](../capabilities/sabsa-ea.md#choose-direct-sabsa-or-layered) · [Recorded demonstration](../demonstrations/partner-payments/index.md)
+
 ### Why the worked cases use different commands
 
 | Case | Chosen arrangement | Why `/layered` appears, or does not |

@@ -223,7 +223,7 @@ Codex invoke `$workflow-demo` with `setup`. They are copied to
    | --- | --- | --- |
    | `invoice-service` | A small Python billing service, with a short git history and deliberate flaws | `/analyse` · `/criteria` · `/review` · `/rework` · `/develop` · `/govern` · `/research` · `/layered` |
    | `policy-docs` | A security policy library with deliberate flaws | `/analyse` · `/review` · `/rework` · `/govern` |
-   | `acme-pay` | Notes and an RFP extract about a fictional potential client | `/sabsa` |
+   | `acme-pay` | Notes and an RFP extract about a fictional potential client. See the [Partner Payments API demonstration run](../demonstrations/partner-payments/index.md). | `/sabsa` |
 
 3. **Open your AI CLI in `~/it-role-demo`** (`cd ~/it-role-demo`, then
 start `claude` or `codex`), so that the paths below work as written.
@@ -1006,6 +1006,8 @@ the JSON record establishes structural validity. Professional review and
 library snapshot approval have separate criteria.
 
 **Try it.** In `~/it-role-demo`:
+
+Follow the [Partner Payments API demonstration run](../demonstrations/partner-payments/index.md) for a recorded session using the same bundled inputs.
 
 === "Claude Code"
 
