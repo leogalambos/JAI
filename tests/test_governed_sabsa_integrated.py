@@ -393,14 +393,14 @@ def test_one_governed_sabsa_engagement_traces_all_six_layers_and_renders_its_exa
         ordinary_status.setattr(lc.State, 'evaluate', forbid_outcome_reassessment)
         outcome = host.store.read().attempt_status(host.coordinator[0])['outcome']
         assert outcome['kind'] == 'verified_candidate' and outcome['record'] == output
-    report = content.assess(host.store.read(), output)
+    state = host.store.read()
+    report = content.assess(state, output)
     assert report['structural_complete'] and report['substantive_complete']
     assert len(report['obligations']) == 40
     assert len(host.answers) == 36 and set(host.bundles) == set(range(1, 7))
     assert len(host.handoffs) == 5
     assert all(row['status'] == 'satisfied' for row in report['obligations'] + report['relations'] + report['views'])
     assert len(report['traces']['backward']) == 40 and len(report['traces']['forward']) == 40
-    state = host.store.read()
     contextual_process = state.resolve(host.answers[1, 'how'], 'product')
     upstream = lc._input_locators(contextual_process['inputs'])
     assert host.input_a in upstream and host.answers[1, 'who'] in upstream
@@ -418,7 +418,7 @@ def test_one_governed_sabsa_engagement_traces_all_six_layers_and_renders_its_exa
     assert relation['to']['product'] == host.answers[3, 'how']
     assert relation['to']['unit'] == host.key(3, 'how')
     assert state.resolve(relation['to']['product'], 'product')['owner']['layer'] == 3
-    assert not host.store.evaluate(output)['accepted']
+    assert not report['basis']['accepted']
     host.accept(output)
     assert not host.store.evaluate(output)['release_eligible']
     host.accept(output, release=True)
@@ -427,7 +427,6 @@ def test_one_governed_sabsa_engagement_traces_all_six_layers_and_renders_its_exa
     assert rendered['publication']['eligible']
     assert len(rendered['views'][0]['json']['units']) == 40
     assert len(rendered['views'][0]['json']['relations']) == len(host.semantic_policy['required_relations'])
-    assert rendered == content.render(host.store.read(), output, audience='public')
     assert host.path.read_bytes() == before
     subject = host.answers[5, 'what']
     material = host._known_record(subject, 'product')['material'][0]

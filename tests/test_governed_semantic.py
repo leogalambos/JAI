@@ -125,6 +125,42 @@ def test_compile_semantic_rejects_unknown_alias_and_material_identity_forgery():
         semantic.compile_semantic(_packet(), nonfinite, lc.blob)
 
 
+def test_receiving_missing_evidence_classification_is_exact_and_versioned():
+    """Only a receiving information request can explicitly classify an omitted review."""
+    packet = _packet()
+    packet['manifest'][0]['record']['responsibility'] = 'receiver'
+    subject = packet['assignment']
+    packet['assessment_basis'] = {'subject': subject, 'closure': [], 'hash': 'c' * 64}
+    finding = {'logical_id': 'missing-review', 'criterion': 'boundary',
+               'observation': 'Omitted selected integration review.',
+               'missing_evidence': 'integration_review', 'materials': [{'text': 'Review unavailable.'}],
+               'evidence': [], 'limitations': []}
+    result = {'member': packet['member_key'], 'kind': 'receiver', 'logical_id': 'receiving',
+              'verdict': 'information_required', 'rationale': 'Review evidence is required.',
+              'findings': [finding], 'conditions': []}
+    envelope = {'format': 'jai.semantic-return/1', 'results': [result]}
+    assert semantic.capture_codec(envelope) == semantic.RECEIVING_EVIDENCE_CODEC
+    assert semantic.capture_codec(envelope, receiving_evidence=False) == semantic.CODEC
+    encoded = semantic.compile_semantic(packet, envelope, lc.blob)
+    assert encoded['records'][0]['record']['missing_evidence'] == 'integration_review'
+    assert {'slot_id': 'subject', 'refs': [subject]} in encoded['records'][0]['record']['related']
+    for old in (semantic.CODEC, semantic.SUMMARY_CODEC, semantic.FINDING_SUMMARY_CODEC):
+        with pytest.raises(ValueError, match='^Complete closed role-specific semantic return required$'):
+            semantic.compile_semantic(packet, envelope, lc.blob, codec=old)
+    finding['missing_evidence'] = 'anything_else'
+    with pytest.raises(ValueError, match='closed'):
+        semantic.compile_semantic(packet, envelope, lc.blob)
+    finding['missing_evidence'] = 'integration_review'
+    for verdict in ('change_required', 'accepted'):
+        result['verdict'] = verdict
+        with pytest.raises(ValueError, match='information-required receiver'):
+            semantic.compile_semantic(packet, envelope, lc.blob)
+    result.update(kind='integration_reviewer', verdict='supported')
+    packet['manifest'][0]['record']['responsibility'] = 'integration_reviewer'
+    with pytest.raises(ValueError, match='information-required receiver'):
+        semantic.compile_semantic(packet, envelope, lc.blob)
+
+
 def test_compile_semantic_keeps_positive_finding_and_requires_actual_verdict():
     packet = _packet()
     assignment = packet['manifest'][0]['record']
@@ -153,6 +189,12 @@ def test_compile_semantic_keeps_positive_finding_and_requires_actual_verdict():
     summarized = semantic.compile_semantic(packet, with_summary, lc.blob)
     assert summarized['records'][0]['record']['display_summary'] == finding['observation']
     assert summarized['records'][0]['record']['material'] == encoded['records'][0]['record']['material']
+    structured = copy.deepcopy(envelope)
+    renamed = structured['results'][0]['findings'][0]
+    renamed['criterion_id'] = renamed.pop('criterion')
+    with pytest.raises(ValueError, match='semantic'):
+        semantic.compile_semantic(packet, structured, lc.blob)
+    assert semantic.compile_semantic(packet, structured, lc.blob, structured=True) == encoded
     missing = copy.deepcopy(envelope)
     del missing['results'][0]['verdict']
     with pytest.raises(ValueError, match='semantic'):

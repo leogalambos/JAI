@@ -133,7 +133,7 @@ def test_real_l0_speculation_shares_one_budget_accounts_late_cost_and_retains_on
     episode = open_episode(host, [actor['author'] for actor in actors])
     consumer = workflow(host)
     state = host.store.read()
-    before_usage = copy.deepcopy(state.usage)
+    before_usage = copy.deepcopy(dict(state.usage))
     expiry = int(time.time() * 1000) + 30000
     grant, message, proof = signed_grant(host, episode,
         [actor['author'] for actor in actors], ceiling=1000, expires_at_ms=expiry, consumer=consumer)
@@ -224,7 +224,7 @@ def test_real_l0_speculation_shares_one_budget_accounts_late_cost_and_retains_on
         conflicting['reconciliation'] = [child] + [item for item in conflicting['reconciliation']
             if item['subject'] not in (produced[1], actors[1]['setter'])] + [parent]
         before = host.path.read_bytes()
-        holds_before = copy.deepcopy(host.store.read().holds)
+        holds_before = host.store.read().holds
         with pytest.raises(DispatchError) as inconsistent:
             consumer.submit_decision(consumer.prepare_decision(conflicting)['message'])
         assert inconsistent.value.code == 'P_CONTEXT'

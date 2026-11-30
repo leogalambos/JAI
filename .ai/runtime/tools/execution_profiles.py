@@ -321,14 +321,14 @@ def mapping(snapshot, responsibility, workload, registry=None):
     if (routing_mode(snapshot) == 'profile' and role in RESPONSIBILITIES
             and workload == snapshot['responsibilities'][role]['workload_class']):
         spec = snapshot['responsibilities'][role]
-        return spec['workload_class'], copy.deepcopy(spec['model'])
+        return spec['workload_class'], model_router._model_mapping(spec['model'])
     if registry is None:
         raise ValueError('Captured registry required for unchanged workload routing')
     try:
         result = registry['providers'][snapshot['provider']]['classes'][workload]
     except (KeyError, TypeError) as error:
         raise ValueError('Captured workload mapping unavailable') from error
-    return workload, copy.deepcopy(result)
+    return workload, model_router._model_mapping(result)
 
 
 def routing_observation(snapshot, responsibility, workload, model):

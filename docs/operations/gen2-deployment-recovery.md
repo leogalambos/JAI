@@ -2,9 +2,9 @@
 
 
 This procedure targets journal format **9**, semantic wire format
-`jai.semantic-return/1` and host encoder `jai.semantic-encoder/2`. Use the actual
-reviewed revision and file manifest; a release label alone does not identify
-verified runtime bytes.
+`jai.semantic-return/1` and host encoders 2 through 5. Use the actual reviewed
+revision and file manifest to identify the verified runtime bytes.
+[Encoder compatibility](../reference/governed-delivery-protocol.md#journal-and-encoder-compatibility)
 
 ## Prerequisites and preparation
 

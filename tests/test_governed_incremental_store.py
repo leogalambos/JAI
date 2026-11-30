@@ -102,6 +102,70 @@ def test_changed_or_truncated_prefix_loses_trust_without_rewriting_history(tmp_p
     assert host.path.read_bytes() == corrupt
 
 
+def test_rejected_suffix_does_not_publish_any_valid_preceding_row(tmp_path, monkeypatch):
+    """Publish a refreshed projection only after validating the complete suffix."""
+    host = GovernedHarness(tmp_path, monkeypatch, engagement='atomic-suffix-refresh')
+    host.bootstrap()
+    store = lc.Store(host.path, host.engagement)
+    pinned = store.read()
+    predecessor = store._checkpoint[1]
+    assignment, _ = host.assignment('external-root', 'setter')
+    trusted_end = host.path.stat().st_size
+    with host.path.open('ab') as journal:
+        journal.write(b'{}\n')
+
+    with pytest.raises(lc.ERROR):
+        store.read()
+    assert predecessor.head == pinned.head
+    assert assignment['version_id'] not in predecessor.versions
+
+    with host.path.open('r+b') as journal:
+        journal.truncate(trusted_end)
+    refreshed = store.read()
+    assert assignment['version_id'] in refreshed.versions
+    assert assignment['version_id'] not in pinned.versions
+
+
+def test_replay_projects_verified_values_for_nfc_equivalent_wire_spelling(tmp_path, monkeypatch):
+    """Retain archived bytes while resolving admitted records with normalized identities."""
+    host = GovernedHarness(tmp_path, monkeypatch, engagement='normalized-history')
+    host.bootstrap()
+    reference, _ = host.assignment('café', 'setter')
+    recorded = host.path.read_bytes().replace('café'.encode(), 'cafe\u0301'.encode())
+    host.path.write_bytes(recorded)
+
+    cold = lc.Store(host.path, host.engagement).read()
+    assert cold.resolve(reference, 'assignment')['assigned_actor'] == 'café-actor'
+    assert host.path.read_bytes() == recorded
+
+
+def test_transaction_identity_index_rejects_a_duplicate_without_history_iteration(tmp_path, monkeypatch):
+    """Keep exact transaction identity validation when using the warm projection."""
+    host = GovernedHarness(tmp_path, monkeypatch, engagement='indexed-identity')
+    host.bootstrap()
+    assignment, record = host.assignment('identity-root', 'setter')
+    message = _selection_request(host, assignment, record, 'identity-context')
+    admitted = host.store.read()
+    repeated = lc.uuid.UUID(admitted.transactions[0]['transaction_id'])
+    original = host.path.read_bytes()
+    accepted_transactions = host.store._checkpoint[1].transactions
+    original_iter = lc._AppendView.__iter__
+
+    def reject_history_iteration(view):
+        if view.base is accepted_transactions:
+            raise AssertionError('Transaction identity validation scanned the journal')
+        return original_iter(view)
+
+    with monkeypatch.context() as fault:
+        fault.setattr(lc.uuid, 'uuid4', lambda: repeated)
+        fault.setattr(lc._AppendView, '__iter__', reject_history_iteration)
+        response = host.store.submit(lc.canonical(message))
+
+    assert response['status'] == 'rejected'
+    assert response['error']['message'] == 'Repeated transaction identity'
+    assert host.path.read_bytes() == original
+
+
 def test_serialization_admitted_metadata_expiry_and_head_boundaries(tmp_path, monkeypatch):
     host = GovernedHarness(tmp_path, monkeypatch, engagement='incremental-live-guards')
     host.bootstrap()
@@ -184,6 +248,7 @@ def test_warm_commit_reads_no_prefix_and_recovers_a_partial_owned_append(tmp_pat
     with monkeypatch.context() as fault:
         fault.setattr(lc.os, 'write', fail_after_partial)
         assert store.submit(lc.canonical(message))['status'] == 'rejected'
+    _same_semantics(store._checkpoint[1], warm)
     assert operations == [(len(original) - 1, 1)]
     assert len(host.path.read_bytes()) == len(original) + 27
     assert host.path.stat().st_ino == inode
@@ -227,7 +292,16 @@ def test_complete_but_unsynced_append_is_invisible_until_exclusive_recovery(tmp_
     assert raw.startswith(original) and raw.endswith(b'\n') and len(raw) > len(original)
     fresh = lc.Store(host.path, host.engagement)
     assert fresh.read().head == before
-    response = fresh.submit(lc.canonical(message))
+    read_span = lc.Store._read_span
+
+    def forbid_prefix_read(fd, offset, length):
+        assert offset >= len(original), 'An unchanged pending append caused a historical read'
+        return read_span(fd, offset, length)
+
+    with monkeypatch.context() as inspect:
+        inspect.setattr(lc.Store, '_read_span', staticmethod(forbid_prefix_read))
+        assert fresh.read().head == before
+        response = fresh.submit(lc.canonical(message))
     assert response['status'] == 'already_committed', response
     assert fresh.read().head == response['receipt']['after_head']
     assert host.path.read_bytes() == raw

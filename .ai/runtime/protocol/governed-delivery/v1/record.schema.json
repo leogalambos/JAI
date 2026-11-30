@@ -589,6 +589,9 @@
         "display_summary": {
           "$ref": "common.schema.json#/$defs/display_summary"
         },
+        "missing_evidence": {
+          "const": "integration_review"
+        },
         "owner": {
           "$ref": "common.schema.json#/$defs/ownership"
         },
@@ -739,6 +742,18 @@
       ],
       "additionalProperties": false,
       "allOf": [
+        {
+          "if": {
+            "required": ["missing_evidence"]
+          },
+          "then": {
+            "properties": {
+              "product_kind": {
+                "const": "finding"
+              }
+            }
+          }
+        },
         {
           "if": {
             "required": ["display_summary"]

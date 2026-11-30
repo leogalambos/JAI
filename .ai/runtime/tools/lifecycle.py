@@ -17,6 +17,9 @@ import os
 import re
 from pathlib import Path
 from functools import wraps
+from collections.abc import Mapping, MutableMapping, Sequence
+from itertools import chain
+from lifecycle_projection import _LedgerMap, _PinnedLog, _PinnedMap
 from contextlib import ExitStack, contextmanager
 import tempfile
 import threading
@@ -74,6 +77,15 @@ def _freeze(value):
         return _FrozenDict((key, _freeze(item)) for key, item in value.items())
     if isinstance(value, list):
         return _FrozenList(_freeze(item) for item in value)
+    return value
+
+
+def _detach_json(value):
+    """Return a mutable projection of an individual exact JSON value."""
+    if isinstance(value, dict):
+        return {key: _detach_json(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [_detach_json(item) for item in value]
     return value
 
 
@@ -173,7 +185,7 @@ def manifest(logical_id, kind, content, bindings=None, members=None):
     """
     if not isinstance(logical_id, str) or not logical_id.strip() or not kind:
         raise LifecycleError('explicit logical identity and kind required')
-    members = normal(copy.deepcopy(members or []))
+    members = normal(members or [])
     if any(set(item) != {'role', 'logical_id', 'version_id'} for item in members):
         raise LifecycleError('exact composite member fields required')
     keys = [(item['role'], item['logical_id']) for item in members]
@@ -479,14 +491,182 @@ def _validate_question_dependencies(dependencies):
         remaining = {question: required - ready for question, required in remaining.items() if question not in ready}
 
 
+class _DeltaMap(MutableMapping):
+    """Stage keyed changes and deletions against a stable projection."""
+
+    def __init__(self, base):
+        self.base = base
+        self.pending = {}
+        self.deleted = set()
+
+    def __getitem__(self, key):
+        if key in self.pending:
+            return self.pending[key]
+        if key in self.deleted:
+            raise KeyError(key)
+        return self.base[key]
+
+    def __contains__(self, key):
+        return key in self.pending or (key not in self.deleted and key in self.base)
+
+    def __setitem__(self, key, value):
+        self.pending[key] = value
+
+    def __delitem__(self, key):
+        self[key]
+        self.pending.pop(key, None)
+        if key in self.base:
+            self.deleted.add(key)
+
+    def __iter__(self):
+        yield from (key for key in self.base if key not in self.deleted)
+        yield from (key for key in self.pending if key in self.deleted or key not in self.base)
+
+    def __len__(self):
+        return len(self.base) - len(self.deleted) + sum(
+            key in self.deleted or key not in self.base for key in self.pending)
+
+    def publish(self, target):
+        """Apply the recorded mutations to the original projection."""
+        for key in self.deleted:
+            del target[key]
+        target.update(self.pending)
+
+
+class _AppendView(Sequence):
+    """Expose committed and pending rows as a single append-only sequence."""
+
+    def __init__(self, base):
+        self.base = base
+        self.pending = []
+
+    def __iter__(self):
+        return chain(self.base, self.pending)
+
+    def __len__(self):
+        return len(self.base) + len(self.pending)
+
+    def __getitem__(self, index):
+        if isinstance(index, slice):
+            return [self[position] for position in range(*index.indices(len(self)))]
+        if index < 0:
+            index += len(self)
+        if index < 0:
+            raise IndexError(index)
+        size = len(self.base)
+        return self.base[index] if index < size else self.pending[index - size]
+
+    def append(self, value):
+        """Stage one row without visiting the preceding rows."""
+        self.pending.append(value)
+
+    def extend(self, values):
+        """Stage a batch of pending rows."""
+        self.pending.extend(values)
+
+
+def _read_value(value):
+    """Detach only a requested operational entry, sharing admitted descendants."""
+    if isinstance(value, (_FrozenDict, _FrozenList)):
+        return value
+    if isinstance(value, _PinnedMap):
+        return _ReadMap(value)
+    if isinstance(value, dict):
+        return {key: _read_value(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [_read_value(item) for item in value]
+    return value
+
+
+class _ReadMap(_DeltaMap):
+    """Allow private changes to requested entries without affecting the ledger."""
+
+    def __init__(self, base):
+        super().__init__(base)
+        self._requested = {}
+
+    def __getitem__(self, key):
+        if key in self._requested:
+            return self._requested[key]
+        if key in self.pending:
+            return self.pending[key]
+        original = super().__getitem__(key)
+        value = _read_value(original)
+        if value is not original:
+            self._requested[key] = value
+        return value
+
+    def __contains__(self, key):
+        return key in self.pending or (key not in self.deleted and key in self.base)
+
+    def __setitem__(self, key, value):
+        self._requested.pop(key, None)
+        super().__setitem__(key, value)
+
+    def __delitem__(self, key):
+        super().__delitem__(key)
+        self._requested.pop(key, None)
+
+    def clear(self):
+        """Reset this caller's projection without enumerating the base."""
+        self.base = {}
+        self.pending.clear()
+        self.deleted.clear()
+        self._requested.clear()
+
+
+class _ReadLog(_AppendView):
+    """Keep local appends or clearing separate from the admitted rows."""
+
+    def clear(self):
+        """Drop this reader's view of the history without changing its owner."""
+        self.base = ()
+        self.pending.clear()
+
+    def __eq__(self, other):
+        if not isinstance(other, Sequence):
+            return NotImplemented
+        return len(self) == len(other) and all(left == right for left, right in zip(self, other))
+
+
+def _edit_entry(mapping, key, default=None, *, maps=(), lists=()):
+    """Obtain a writable entry, detaching only mutable paths edited by the effect."""
+    if not isinstance(mapping, _DeltaMap):
+        return mapping[key] if default is None else mapping.setdefault(key, default)
+    prior = mapping.base.get(key, {})
+    if key not in mapping.pending:
+        if key in mapping:
+            mapping[key] = dict(mapping[key])
+        elif default is None:
+            raise KeyError(key)
+        else:
+            mapping[key] = default
+    entry = mapping[key]
+    for field in maps:
+        if field in prior and entry.get(field) is prior[field]:
+            entry[field] = dict(entry[field])
+    for field in lists:
+        if field in prior and entry.get(field) is prior[field]:
+            entry[field] = list(entry[field])
+    return entry
+
+
+def _edit_list(mapping, key):
+    """Detach a changed list entry within a staged mapping."""
+    if isinstance(mapping, _DeltaMap) and key not in mapping.pending:
+        mapping[key] = list(mapping.get(key, ()))
+    return mapping.setdefault(key, [])
+
+
 class State:
     """Replay-derived indexes of the one governed store; never a caller trust input."""
 
-    def __init__(self, engagement=None, blob_reader=None):
-        """Create empty replay indexes for engagement and optional exact blob reader."""
+    def __init__(self, engagement=None, blob_reader=None, *, checkpoint=False):
+        """Create empty replay indexes, optionally supporting stable reader projections."""
         self.engagement = engagement
         self.blob_reader = blob_reader
         self.transactions = []
+        self._transaction_ids = {}
         self.versions = {}
         self._identities = {}
         self.provenance = {}
@@ -517,6 +697,8 @@ class State:
         self.head = ZERO
         self.initialized = False
         self.run_details = {}
+        self.structured_return_failures = {}
+        self.structured_return_episodes = {}
         self.native_handles = {}
         self._native_packet_facts = {}
         self._broker_frames = {}
@@ -539,36 +721,74 @@ class State:
         self._product_records = {}
         self._assignment_records = {}
         self._content_policies = {}
+        self._professional_review_catalogues = {}
+        self._professional_review_checks = {}
+        if checkpoint:
+            for name, value in self.__dict__.items():
+                if name == 'local_budget':
+                    self.local_budget = {field: _LedgerMap() for field in value}
+                elif isinstance(value, dict):
+                    setattr(self, name, _LedgerMap())
 
-    def _fork(self):
-        """Detach mutable state while sharing admitted read-only history values.
-
-        Every outer history/index container belongs to this snapshot. Immutable
-        admitted descendants and the external reader capability may be shared;
-        operational state is still independently copied with one alias memo.
-        """
-        shared = {'versions', '_identities', 'messages', 'transactions', 'events',
-                  'provenance', 'requests', '_routing_snapshots', 'validation_assets',
-                  '_selection_latest', '_point_selections', '_decision_selections',
-                  '_product_content', '_product_records', '_assignment_records', '_content_policies',
-                  '_native_packet_facts', '_broker_frames'}
-        memo = {id(self.blob_reader): self.blob_reader}
+    def _reader(self):
+        """Expose a privately editable view pinned to the accepted journal head."""
         result = object.__new__(type(self))
-        memo[id(self)] = result
-        for name in shared:
-            value = getattr(self, name)
-            detached = value.copy()
-            setattr(result, name, detached)
-            memo[id(value)] = detached
-            for item in value.values() if isinstance(value, dict) else value:
-                if isinstance(item, (_FrozenDict, _FrozenList, tuple)):
-                    memo[id(item)] = item
         for name, value in self.__dict__.items():
-            if name not in shared and name != '_assessment_walk':
-                setattr(result, name, copy.deepcopy(value, memo))
-        # A fork may change its semantic view before applying any effects.
-        result._assessment_walk = None
+            if name == 'local_budget':
+                value = {field: _ReadMap(index._pin()) for field, index in value.items()}
+            elif isinstance(value, _LedgerMap):
+                value = _ReadMap(value._pin())
+            elif name in {'transactions', 'events'}:
+                value = _ReadLog(_PinnedLog(value))
+            elif name == 'validation_artifacts':
+                value = list(value)
+            elif name == '_assessment_walk':
+                value = None
+            setattr(result, name, value)
         return result
+
+    def _stage(self):
+        """Open a sparse, discardable transition over a stable base projection."""
+        result = object.__new__(type(self))
+        for name, value in self.__dict__.items():
+            if name == 'local_budget':
+                value = {field: _DeltaMap(index) for field, index in value.items()}
+            elif name == '_assessment_walk':
+                value = None
+            elif name in {'transactions', 'events'}:
+                value = _AppendView(value)
+            elif name == 'validation_artifacts':
+                value = list(value)  # scratch assets of this transaction only
+            elif isinstance(value, Mapping) and name not in {'return_artifact', 'validation_replay_artifacts'}:
+                value = _DeltaMap(value)
+            setattr(result, name, value)
+        return result
+
+    @staticmethod
+    def _publish_broker_requests(details):
+        """Publish only the request IDs changed within each affected run."""
+        for run in details.pending.values():
+            requests = run.get('broker_requests')
+            if isinstance(requests, _DeltaMap):
+                owner = requests.base._owner
+                requests.publish(owner)
+                run['broker_requests'] = owner._pin()
+
+    def _publish(self, target):
+        """Advance the base by the committed projection changes."""
+        for name, value in self.__dict__.items():
+            old = getattr(target, name, None)
+            if name == 'local_budget':
+                for field, index in value.items():
+                    index.publish(old[field])
+            elif isinstance(value, _DeltaMap) and value.base is old:
+                if name == 'run_details':
+                    self._publish_broker_requests(value)
+                value.publish(old)
+            elif isinstance(value, _AppendView) and value.base is old:
+                old.extend(value.pending)
+            else:
+                setattr(target, name, value)
 
     def local_budget_status(self, assignment_ref, at_ms=None):
         """Report the local iteration without renewing time or semantic authority.
@@ -609,6 +829,70 @@ class State:
         if len(matches) != 1:
             raise ERROR('P_CONTEXT', 'Exact recorded escalation episode required')
         return matches[0]
+
+    def _structured_failures(self, assignment, phase):
+        """Return rejected evidence in the current owner-authorized recovery cycle."""
+        key = (assignment['version_id'], phase)
+        previous = self.structured_return_episodes.get(key)
+        offset = 0
+        if previous is not None:
+            identifier = previous['version_id']
+            episode = self.episodes[identifier]['structured_return']
+            offset = episode['failure_count'] if self.escalations[identifier] == 'resolved' else episode['failure_start']
+        return self.structured_return_failures.get(key, [])[offset:]
+
+    def _structured_escalation_facts(self, reference, phase):
+        assignment = self.resolve(reference, 'assignment')
+        return {'assignment': reference, 'phase': phase, 'criteria': assignment['criteria'],
+                'subject_bindings': [item for item in assignment['inputs']
+                                     if item['slot_id'] in {'assessed-subject', 'incoming_handoff'}],
+                'rejected': self._structured_failures(reference, phase),
+                'requested_decisions': [
+                    'Choose a qualified recovery of this exact mandate, an entitled replacement, or termination.',
+                    'Record effects on each affected use and preserve unaffected review evidence.']}
+
+    def _structured_return_escalation(self, message, origin, at, live):
+        payload = message['payload']
+        reference, phase = payload['assignment'], payload['phase']
+        assignment = self.resolve(reference, 'assignment')
+        scope = message['scope']
+        identifier = reference['version_id']
+        if (assignment['use_scope'] != scope or assignment['profile'] != message['profile']
+                or self._status(reference, scope) != {'validity': 'valid', 'applicable': True}
+                or self.assignment_states[identifier] != 'open'
+                or self.consumed_basis.get(identifier) == self.ready_basis(reference)):
+            raise ERROR('P_STATE', 'Operational escalation requires an exact current open mandate')
+        facts = self._structured_escalation_facts(reference, phase)
+        if len(facts['rejected']) < 2:
+            raise ERROR('P_PROOF', 'Operational escalation requires two captured rejected returns')
+        previous = self.structured_return_episodes.get((identifier, phase))
+        if previous is not None and self.escalations[previous['version_id']] != 'resolved':
+            raise ERROR('P_CONFLICT', 'The structured return escalation already has a disposition or is open')
+        if self._validation_bytes(payload['material'], live) != canonical(facts):
+            raise ERROR('P_PROOF', 'Escalation material differs from the verified rejection history')
+        record = {'owner': assignment['owner'], 'product_kind': 'escalation',
+                  'assignment': reference, 'profile': assignment['profile'], 'inputs': [],
+                  'material': [payload['material']], 'evidence': [],
+                  'related': [{'slot_id': 'conflicts', 'refs': [reference]}],
+                  'limitations': ['Operational admission failure. Professional assessment was not established by this event.'],
+                  'episode': {'root': None, 'previous': None, 'collection_head': self.head,
+                              'unfinished': [reference], 'decisive': True}}
+        value = record_manifest(self.engagement, scope, 'operational-escalation:' + _hash(facts),
+                                'product', record)
+        package = _ref(value)
+        escalation = {'conflicts': [reference], 'affected': [reference]}
+        effects = self._derive_escalation(package, record, escalation, assignment, message, at)
+        count = len(self.structured_return_failures[(identifier, phase)])
+        effects[-1]['structured_return'] = {
+            'assignment': reference, 'phase': phase,
+            'failure_start': count - len(facts['rejected']), 'failure_count': count,
+            'opening_message': message['message_id'],
+            'requested_decisions': facts['requested_decisions']}
+        return [{'op': 'register', 'manifest': value, 'dependencies': self._dependencies(record),
+                 'use_scope': scope, 'origin': origin, 'context': message['context'],
+                 'semantic_content': None}, *effects,
+                {'op': 'event', 'kind': 'structured-return-escalation',
+                 'payload': {'episode': package, 'assignment': reference, 'phase': phase}}]
 
     def _held(self, point):
         return self._key(point) in self.holds
@@ -849,7 +1133,7 @@ class State:
         record = {'owner': owner, 'responsibility': 'setter', 'assigned_actor': '', 'profile': package['profile'],
                   'routing': {'policy': policy['ref']}, 'inherited': [point['ref'] for point in points],
                   'inputs': [{'slot_id': 'current:' + str(index), 'refs': [point['ref']]} for index, point in enumerate(points)],
-                  'criteria': criteria[0], 'effects': [], 'limits': copy.deepcopy(self.resolve(package['profile'], 'profile')['scheduling']['control_limits']),
+                  'criteria': criteria[0], 'effects': [], 'limits': self.resolve(package['profile'], 'profile')['scheduling']['control_limits'],
                   'deadline_ms': int(time.time() * 1000) + self.resolve(package['profile'], 'profile')['max_request_duration_ms'],
                   'use_scope': episode['scope'], 'issued_under': None, 'input_uses': [],
                   'handling': {'episode': episode['root'], 'package': episode['current'], 'task': task}}
@@ -967,8 +1251,8 @@ class State:
 
     def _point(self, reference, scope=None):
         if set(reference) == {'ref', 'use_scope'}:
-            return copy.deepcopy(reference)
-        return {'ref': copy.deepcopy(reference), 'use_scope': self.scope if scope is None else scope}
+            return {'ref': dict(reference['ref']), 'use_scope': reference['use_scope']}
+        return {'ref': dict(reference), 'use_scope': self.scope if scope is None else scope}
 
     def _key(self, reference, scope=None):
         point = self._point(reference, scope)
@@ -1025,7 +1309,7 @@ class State:
         assignment = record if 'issued_under' in record else (
             self.resolve(record['assignment'], 'assignment') if record.get('assignment') is not None else None)
         if path.startswith('/assessed_closure/'):
-            return copy.deepcopy(record['assessed_closure'][int(path.split('/')[2])])
+            return _detach_json(record['assessed_closure'][int(path.split('/')[2])])
         if assignment is record:
             return self._assignment_use(assignment, path, ref)
         if assignment is not None:
@@ -1052,10 +1336,10 @@ class State:
         key = self._key(point)
         memo = self._assessment_walk
         if memo is not None and key in memo['closures']:
-            return copy.deepcopy(memo['closures'][key])
+            return _detach_json(memo['closures'][key])
         result = self._walk_closure(point)
         if memo is not None:
-            memo['closures'][key] = copy.deepcopy(result)
+            memo['closures'][key] = _detach_json(result)
         return result
 
     def _walk_closure(self, reference):
@@ -1343,12 +1627,13 @@ class State:
             prospective = self
             dependencies = self._dependencies(record)
             if any(self._key(point) not in self.states for point in dependencies):
-                prospective = self._fork()
+                prospective = self._stage()
                 for point in dependencies:
                     prospective._ensure_use(point)
             prospective._assignment_requirements(record, live)
-            self.validation_assets = prospective.validation_assets
-            self.validation_artifacts = prospective.validation_artifacts
+            if prospective is not self:
+                prospective.validation_assets.publish(self.validation_assets)
+                self.validation_artifacts = prospective.validation_artifacts
             if record['deadline_ms'] is not None and record['deadline_ms'] <= message['issued_at_ms']:
                 raise ERROR('P_BUDGET', 'Finite assignment allowance and deadline required')
         elif record_type == 'source':
@@ -1687,15 +1972,28 @@ class State:
                         raise ERROR('P_SCOPE', 'Relay skips a layer')
             event_payload = payload
             if kind == 'relay':
-                if assignment.get('handling', {}).get('task') != 'relay':
+                handling = assignment.get('handling') or {}
+                if handling.get('task') not in {'relay', 'resolve'}:
                     raise ERROR('P_SCOPE', 'Adjacent escalation relay requires its exact typed handling mandate')
-                episode = self._episode(assignment['handling']['episode'])
-                if original['message_type'] == 'escalation':
+                episode = self._episode(handling['episode'])
+                sender_layer = assignment['owner']['layer']
+                operational = episode.get('structured_return')
+                if operational is not None:
+                    previous_relay = episode.get('operational_relay')
+                    expected = previous_relay or {'message': operational['opening_message'],
+                                                  'to_layer': episode['layer'] - 1}
+                    if original['message_id'] != expected['message'] or sender_layer != expected['to_layer']:
+                        raise ERROR('P_SCOPE', 'Operational relay must extend the exact current adjacent route')
+                    if _returned:
+                        effects.append({'op': 'assignment', 'subject': message['sender']['ref']['version_id'],
+                                        'state': 'completed'})
+                elif handling['task'] != 'relay':
+                    raise ERROR('P_SCOPE', 'Professional escalation requires a dedicated relay mandate')
+                elif original['message_type'] == 'escalation':
                     if self._episode(original['payload']['package'])['root'] != episode['root']:
                         raise ERROR('P_SCOPE', 'Relay cannot substitute another escalation episode')
                 elif original['message_type'] != 'relay' or not any(event['kind'] == 'relay' and event.get('message_id') == original['message_id'] and event['payload'].get('episode') == episode['root'] for event in self.events):
                     raise ERROR('P_SCOPE', 'Relay must faithfully extend the recorded adjacent chain')
-                sender_layer = assignment['owner']['layer']
                 if message['recipient']['kind'] == 'assignment' and self.resolve(message['recipient']['ref'], 'assignment')['owner']['layer'] != sender_layer - 1:
                     raise ERROR('P_SCOPE', 'Escalations relay upward exactly one layer')
                 event_payload = {**payload, 'episode': episode['root'], 'package': assignment['handling']['package'], 'from_layer': sender_layer, 'to_layer': sender_layer - 1}
@@ -1864,7 +2162,11 @@ class State:
                 acceptance = bindings.get('incoming_acceptance', [None])
                 if len(acceptance) != 1:
                     raise ERROR('P_SCOPE', 'A coordinating entry requires one actual acceptance')
-                expected = self.local_entry(points[0], record['responsibility'], acceptance[0], live)
+                payload = message['payload']
+                repair = (payload['triggers'][2] if payload.get('event') == 'procedure_step'
+                          and payload.get('step') == 'receiver_evidence_repair' else None)
+                expected = self.local_entry(points[0], record['responsibility'], acceptance[0], live,
+                                            repair=repair)
                 if logical_id != expected['logical_id'] or canonical(record) != canonical(expected['record']):
                     raise ERROR('P_SCOPE', 'External work addresses a layer, not its internal staff or method')
                 return
@@ -2023,6 +2325,9 @@ class State:
         subject = self.resolve(bindings['subject'][0])
         if assignment['responsibility'] not in {'reviewer', 'integration_reviewer', 'receiver'}:
             raise ERROR('P_SCOPE', 'Diagnostic findings require an assigned assessor')
+        if record.get('missing_evidence') is not None and (
+                assignment['responsibility'] != 'receiver' or subject.get('product_kind') != 'handoff'):
+            raise ERROR('P_SCOPE', 'Missing integration review requires the exact receiving handoff subject')
 
     def _validate_profile(self, profile):
         ids, groups, selectors = set(), {}, set()
@@ -2102,7 +2407,7 @@ class State:
         return self._point(candidates[0], anchor)
 
     @_within_assessment
-    def local_entry(self, handoff_use, responsibility, acceptance=None, live=True):
+    def local_entry(self, handoff_use, responsibility, acceptance=None, live=True, *, repair=None):
         """Derive an adjacent layer's structural gateway without external staffing.
 
         Args:
@@ -2110,6 +2415,7 @@ class State:
             responsibility: Receiver entry or coordinating setter entry.
             acceptance: Actual selected receiving assessment, required for setter.
             live: Require current relevant material and governing support.
+            repair: Exact earlier receiving assessment used to distinguish a fresh mandate.
         Returns:
             Deterministic assignment proposal with logical_id and record.
         Raises:
@@ -2178,10 +2484,15 @@ class State:
         elif acceptance is not None:
             raise ERROR('P_SCOPE', 'Receiving inspection cannot depend on its future acceptance')
         _, root = self._generation(parent_ref)
-        identity = _hash({'handoff': point, 'owner': owner, 'responsibility': responsibility, 'acceptance': acceptance})
+        identity_basis = {'handoff': point, 'owner': owner, 'responsibility': responsibility, 'acceptance': acceptance}
+        if repair is not None:
+            if responsibility != 'receiver':
+                raise ERROR('P_SCOPE', 'Evidence repair only issues a receiving reassessment')
+            identity_basis['repair'] = repair
+        identity = _hash(identity_basis)
         record = {'owner': owner, 'responsibility': responsibility, 'assigned_actor': 'local-entry:' + identity,
                   'profile': handoff['profile'], 'routing': {'policy': policy['ref']}, 'inherited': axioms,
-                  'inputs': inputs, 'criteria': interface_ref, 'effects': [], 'limits': copy.deepcopy(root['limits']),
+                  'inputs': inputs, 'criteria': interface_ref, 'effects': [], 'limits': root['limits'],
                   'deadline_ms': root['deadline_ms'], 'use_scope': point['use_scope'], 'issued_under': parent_ref,
                   'input_uses': []}
         for path, reference in _reference_paths(record):
@@ -2212,19 +2523,22 @@ class State:
                                       'targets': [] if template['operation'] == 'propose' else protected})
         return {'logical_id': 'local-entry:' + identity, 'record': record}
 
-    def assignment_routing(self, record, live=True):
+    def assignment_routing(self, record, live=True, *, editable=True):
         """Validate one assignment against its exact current scoped routing policy.
 
         Args:
             record: Immutable assignment including explicit routing and use selectors.
             live: Require current external material for new work; historical replay
                 uses only exact control assets committed in this same journal.
+            editable: Request independent mutable JSON. Set false to share
+                immutable admitted values in a newly derived projection.
         Returns:
             Selected route projection with its exact governing policy UsePoint.
         Raises:
             ProtocolError: Policy authority, applicability, material or capability fails.
         """
-        return copy.deepcopy(self._assignment_routing(record, live))
+        projection = self._assignment_routing(record, live)
+        return _detach_json(projection) if editable else projection
 
     @_within_assessment
     def _assignment_routing(self, record, live=True):
@@ -2247,7 +2561,7 @@ class State:
             self._routing_snapshots[cache_key] = _freeze(governed_routing.load_policy(source, verified.__getitem__))
         snapshot = self._routing_snapshots[cache_key]
         profile = self.resolve(record['profile'], 'profile')
-        selected = governed_routing.validate_assignment(record, snapshot, profile['routing_policy_id'])
+        selected = governed_routing.validate_assignment(record, snapshot, profile['routing_policy_id'], editable=False)
         selected['policy_use'] = point
         selected['snapshot'] = snapshot
         workflow_scope = record['routing'].get('workflow_scope')
@@ -2296,18 +2610,21 @@ class State:
                     record['owner'], scope, reference, snapshot)
         return selected
 
-    def context_execution(self, context, live=True):
+    def context_execution(self, context, live=True, *, editable=True):
         """Resolve the functional chooser or the entity's actual captured choice.
 
         Args:
             context: Exact selection/work context for an existing assignment.
             live: Require current policy material and unrevoked choice authority.
+            editable: Request independent mutable JSON. Set false to share
+                immutable admitted values in a newly derived projection.
         Returns:
             Bounded execution capability plus host-only captured public resources.
         Raises:
             ProtocolError: Phase, provenance, assignment, actor or current choice fails.
         """
-        return copy.deepcopy(self._context_execution(context, live))
+        projection = self._context_execution(context, live)
+        return _detach_json(projection) if editable else projection
 
     @_within_assessment
     def _context_execution(self, context, live=True):
@@ -2422,7 +2739,7 @@ class State:
         completed = self._assessment_walk.setdefault('product_supports', {})
         if key not in completed:
             completed[key] = self._check_product_requirements(record, live)
-        return copy.deepcopy(completed[key])
+        return completed[key]
 
     def _check_product_requirements(self, record, live):
         supports = []
@@ -2524,7 +2841,7 @@ class State:
     def _revision_grant(self, reference, scope):
         provenance = self.provenance[reference['version_id']]
         return {'decision_ref': reference, 'scope': scope,
-                'grants': [copy.deepcopy(provenance['authority'])] if 'authority' in provenance else []}
+                'grants': [provenance['authority']] if 'authority' in provenance else []}
 
     def _reviewer_support(self, record, live):
         if record['responsibility'] not in {'reviewer', 'integration_reviewer'}:
@@ -2607,7 +2924,7 @@ class State:
                 continue
             self._governing_grants(self._revision_grant(decision, record['use_scope']), live)
             assessments = self._preserved_findings(previous, payload)
-            records = [{'ref': reference, 'record': copy.deepcopy(assessment)} for reference, assessment in assessments]
+            records = [{'ref': reference, 'record': assessment} for reference, assessment in assessments]
             findings = []
             for reference in dict.fromkeys(_hash(ref) for _, assessment in assessments for ref in assessment['findings']):
                 exact = next(ref for _, assessment in assessments for ref in assessment['findings'] if _hash(ref) == reference)
@@ -2623,7 +2940,7 @@ class State:
                     if blob(raw) != identifier:
                         raise ERROR('P_INTEGRITY', 'Historical feedback identity mismatch')
                     material.append({'blob_id': identifier, 'data': base64.b64encode(raw).decode('ascii')})
-                findings.append({'ref': exact, 'record': copy.deepcopy(body), 'material': material})
+                findings.append({'ref': exact, 'record': body, 'material': material})
             feedback.append({'historical': True, 'decision': decision, 'previous': previous,
                              'replacement': replacement, 'reason': payload['reason'],
                              'assessments': records, 'findings': findings})
@@ -2653,8 +2970,8 @@ class State:
         if authority is not None:
             grants.append({'purpose': authority['purpose'], 'key_id': authority['key_id']})
         self._admit_event({'kind': 'selection', 'category': category, 'scope': scope,
-                            'slot': copy.deepcopy(slot), 'subject': copy.deepcopy(subject), 'use_scope': use_scope,
-                            'decision_ref': copy.deepcopy(decision_ref), 'grants': grants,
+                            'slot': slot, 'subject': subject, 'use_scope': use_scope,
+                            'decision_ref': decision_ref, 'grants': grants,
                             **({'decision_scope': decision_scope} if decision_scope is not None and decision_scope != scope else {})})
 
     def _selection_for(self, category, scope, slot, subject):
@@ -3007,16 +3324,44 @@ class State:
                 raise ERROR('P_BUDGET', 'Measured cumulative usage cannot decrease')
         return {'op': 'usage', 'run_id': payload['run_id'], 'totals': totals, 'final': final, 'observed_at_ms': payload['observed_at_ms']}
 
+    def _apply_broker_request(self, details, identifier, entry):
+        """Record a broker request without copying other request entries."""
+        if entry['status'] == 'pending':
+            details['pending_broker_request'] = identifier
+        elif details.get('pending_broker_request') == identifier:
+            del details['pending_broker_request']
+        requests = details.get('broker_requests')
+        if isinstance(requests, _DeltaMap):
+            requests[identifier] = _freeze(entry)
+        elif requests is not None and isinstance(self.run_details, _DeltaMap):
+            delta = _DeltaMap(requests)
+            delta[identifier] = _freeze(entry)
+            details['broker_requests'] = delta
+        else:
+            owner = requests._owner if requests is not None else _LedgerMap()
+            owner[identifier] = _freeze(entry)
+            details['broker_requests'] = owner._pin()
+
+    def _edit_invocation(self, identifier):
+        """Edit only the invocation touched by an effect, if one exists."""
+        if identifier in self.invocations:
+            return _edit_entry(self.invocations, identifier, maps=('usage',))
+        return None
+
+    def _edit_budget_unit(self, identifier, default=None, *, append=()):
+        """Edit one budget unit, isolating only lists this effect appends to."""
+        return _edit_entry(self.local_budget['units'], identifier, default, lists=append)
+
     def _apply_usage(self, effect):
-        details = self.run_details[effect['run_id']]
+        details = _edit_entry(self.run_details, effect['run_id'], maps=('usage',))
         scope = details['context']['scope']
         details['last_observed_at_ms'] = effect['observed_at_ms']
         for item in effect['totals']:
             key = item['metric'] + ':' + item['unit']
             prior = details['usage'].get(key, 0)
             delta = item['total'] - prior
-            usage = self.usage.setdefault((scope, item['metric'], item['unit']), {'spent': 0, 'reserved': 0})
-            invocation = self.invocations.get(details.get('invocation_id'))
+            usage = _edit_entry(self.usage, (scope, item['metric'], item['unit']), {'spent': 0, 'reserved': 0})
+            invocation = self._edit_invocation(details.get('invocation_id'))
             if invocation is not None:
                 physical_prior = invocation['usage'].get(key, 0)
                 usage['spent'] += max(0, item['total'] - physical_prior)
@@ -3028,10 +3373,10 @@ class State:
             if item['total'] > limit['ceiling']:
                 self._admit_event({'kind': 'budget-overrun', 'run_id': effect['run_id'], 'metric': item['metric'], 'unit': item['unit'], 'total': item['total'], 'ceiling': limit['ceiling']})
         if effect['final'] and not details['reservation_released']:
-            invocation = self.invocations.get(details.get('invocation_id'))
+            invocation = self._edit_invocation(details.get('invocation_id'))
             if invocation is None or not invocation['reservation_released']:
                 for limit in details['limits']:
-                    usage = self.usage.setdefault((scope, limit['metric'], limit['unit']), {'spent': 0, 'reserved': 0})
+                    usage = _edit_entry(self.usage, (scope, limit['metric'], limit['unit']), {'spent': 0, 'reserved': 0})
                     usage['reserved'] -= limit['ceiling']
                 if invocation is not None:
                     invocation['reservation_released'] = True
@@ -3163,6 +3508,23 @@ class State:
         return {'op': 'native-bind', 'run_id': payload['run_id'], 'binding': binding,
                 'identity': identity, 'packet_facts': prepared['facts']}
 
+    def _require_catalogue_reads(self, details, specialties, live):
+        """Require a successful exact instruction read by this selection run for each role."""
+        missing = {'instruction:' + slug for slug in specialties}
+        for entry in details.get('broker_requests', {}).values():
+            if entry['status'] != 'ack' or entry['operation'] != 'read':
+                continue
+            request, _ = self._broker_request(entry['request_blob_id'], live)
+            if request['handle'] not in missing:
+                continue
+            result = loads(self._validation_bytes(entry['result_blob_id'], live))
+            if result['ok']:
+                missing.remove(request['handle'])
+                if not missing:
+                    return
+        if missing:
+            raise ERROR('P_PROOF', 'Selected roles require exact catalogue instruction reads in this turn')
+
     def _broker_request(self, identifier, live):
         """Decode and validate one newly observed broker frame, preserving exact bytes."""
         if identifier in self._broker_frames:
@@ -3290,7 +3652,7 @@ class State:
             if operation not in {'materialize', 'measure'} or previous is not None:
                 raise ERROR('P_STATE', 'Only a new physical effect receives a durable intent')
             self._broker_right(context, request, at, live)
-            if any(item['status'] == 'pending' for item in details.get('broker_requests', {}).values()):
+            if details.get('pending_broker_request') is not None:
                 raise ERROR('P_UNCERTAIN', 'An unacknowledged physical request must be reconciled before new work')
             minimum = details.get('broker_bytes', 0) + len(request_raw)
             effect = {'op': 'broker-intent', 'run_id': payload['run_id'], 'request_id': identifier,
@@ -3310,7 +3672,7 @@ class State:
             if operation in {'materialize', 'measure'} and response.get('ok') is True and previous is None:
                 raise ERROR('P_STATE', 'A successful physical effect requires its previously committed intent')
             if previous is None and response.get('ok') is True:
-                if any(item['status'] == 'pending' for item in details.get('broker_requests', {}).values()):
+                if details.get('pending_broker_request') is not None:
                     raise ERROR('P_UNCERTAIN', 'An unacknowledged physical request prevents new broker work')
                 self._broker_right(context, request, at, live)
             metadata = dict(details, broker_limits=limits)
@@ -3342,12 +3704,13 @@ class State:
                    else {'phase': phase, 'selection': selection}}
         return governed_invocations._controls(self, context)
 
-    def procedure_next(self, procedure_ref, live=True):
+    def procedure_next(self, procedure_ref, live=True, *, replay_step=None):
         """Derive one ordinary owner-policy step from actual local deliveries.
 
         Args:
             procedure_ref: Exact current immutable configure_procedure decision.
             live: Require current dependencies for a newly executed step.
+            replay_step: Exact recorded step when deriving a historical transaction.
         Returns:
             A deterministic step descriptor, or waiting/owner-required facts.
         Raises:
@@ -3418,7 +3781,8 @@ class State:
                     break
             if blocked:
                 return {'waiting': 'question_prerequisites', 'questions': blocked, 'procedure': procedure_ref}
-            return self._procedure_layer(procedure_ref, parent, children, steps, live, dependencies is not None)
+            return self._procedure_layer(procedure_ref, parent, children, steps, live, dependencies is not None,
+                                         live or replay_step == 'receiver_evidence_repair')
         authors = [(ref, record) for ref, record in children if record['responsibility'] == 'author']
         if not authors:
             return {'step': 'author', 'triggers': [procedure_ref],
@@ -3471,7 +3835,7 @@ class State:
                     and self._governing_input(self._point(ref, scope), live)}
         return list(selected.values())
 
-    def _procedure_layer(self, procedure_ref, parent, children, steps, live, dependency_aware):
+    def _procedure_layer(self, procedure_ref, parent, children, steps, live, dependency_aware, repair_enabled):
         plan = self.resolve(procedure_ref)['message']['payload']
         scope = parent['use_scope']
         profile = self.resolve(parent['profile'], 'profile')
@@ -3535,7 +3899,8 @@ class State:
         if 'receiver_entry' not in steps:
             return {'step': 'receiver_entry', 'triggers': [procedure_ref, handoff],
                     'local_entry': self.local_entry(self._point(handoff, scope), 'receiver', live=live)}
-        receiver = steps['receiver_entry']['resolved'][0]
+        repair_step = steps.get('receiver_evidence_repair')
+        receiver = (repair_step or steps['receiver_entry'])['resolved'][0]
         acceptances = [event['payload']['assessment'] for event in self.events if event['kind'] == 'handoff_acceptance'
                        and self.resolve(event['payload']['assessment'])['assignment'] == receiver]
         if len(acceptances) != 1:
@@ -3543,6 +3908,13 @@ class State:
         acceptance = acceptances[0]
         assessment = self.resolve(acceptance, 'assessment')
         if assessment['verdict'] != 'accepted' or assessment['conditions']:
+            if repair_enabled and repair_step is None and assessment['verdict'] == 'information_required':
+                review_slot = {'kind': 'proof', 'slot_id': obligation[0]['slot_id'], 'subject': bundle,
+                               'role': 'integration_review'}
+                repair = self._receiver_evidence_repair(procedure_ref, handoff, review_slot, review_ref,
+                                                        acceptance, scope, live)
+                if repair is not None:
+                    return repair
             return {'waiting': 'owner_required', 'procedure': procedure_ref}
         obligation = [item for item in profile['obligations'] if item['owner'] == parent['owner']
                       and item['role'] == 'receiving_acceptance' and item['subject_kind'] == 'handoff']
@@ -3559,16 +3931,46 @@ class State:
                     'local_entry': self.local_entry(self._point(handoff, scope), 'setter', acceptance, live)}
         return {'complete': True, 'procedure': procedure_ref, 'output': bundle}
 
+    def _receiver_evidence_repair(self, procedure, handoff, slot, proof, assessment, scope, live):
+        """Offer one reassessment when the captured receiver packet omitted selected support."""
+        result = self.resolve(assessment, 'assessment')
+        if result['conditions'] or len(result['findings']) != 1:
+            return None
+        context_ref = self.provenance[assessment['version_id']]['context']
+        finding_ref, = result['findings']
+        finding = self.resolve(finding_ref, 'product')
+        if (finding.get('missing_evidence') != 'integration_review'
+                or finding['assignment'] != result['assignment']
+                or self.provenance[finding_ref['version_id']]['context'] != context_ref
+                or not any(item == {'slot_id': 'subject', 'refs': [handoff]}
+                           for item in finding['related'])):
+            return None
+        context = self.resolve(context_ref, 'context')
+        prepared = self.run_details[context['run_id']].get('prepared_packet')
+        if prepared is None:
+            return None
+        selected = self.proofs.get(_proof_key(scope, slot))
+        expected_scope = selected['proof_use_scope'] if selected and selected['proof'] == proof else scope
+        handle = 'record:' + expected_scope + ':' + proof['version_id']
+        if handle in prepared['facts']['handles']:
+            return None
+        if (selected is None or selected['proof'] != proof
+                or not self._governing_input(self._point(proof, expected_scope), live)):
+            return {'waiting': 'receiving_evidence_unavailable', 'procedure': procedure}
+        point = self._point(handoff, scope)
+        return {'step': 'receiver_evidence_repair', 'triggers': [procedure, handoff, assessment, proof],
+                'local_entry': self.local_entry(point, 'receiver', live=live, repair=assessment)}
+
     def _procedure_child(self, procedure_ref, responsibility, task_path, owner=None, candidate=None, bindings=()):
         plan = self.resolve(procedure_ref)['message']['payload']
         parent = self.resolve(plan['assignment'], 'assignment')
-        record = copy.deepcopy(parent)
-        record.update(owner=copy.deepcopy(owner or parent['owner']), responsibility=responsibility,
+        record = dict(parent)
+        record.update(owner=owner or parent['owner'], responsibility=responsibility,
             assigned_actor='procedure:' + procedure_ref['version_id'] + ':' + task_path,
             issued_under=plan['assignment'], criteria=plan['criteria'],
             procedure_task={'procedure': procedure_ref, 'path': task_path})
         record.pop('handling', None)
-        record['inputs'].extend(copy.deepcopy(bindings))
+        record['inputs'] = [*parent['inputs'], *bindings]
         profile = self.resolve(parent['profile'], 'profile')
         for obligation in profile['obligations']:
             if (obligation['owner'] == record['owner'] and obligation['role'] == 'input'
@@ -3580,10 +3982,11 @@ class State:
             record['inputs'].append({'slot_id': 'assessed-subject', 'refs': [candidate]})
         read_targets = list(dict((canonical(ref), ref) for ref in [record['criteria']] + record['inherited']
                         + [ref for binding in record['inputs'] for ref in binding['refs']]).values())
-        for effect in record['effects']:
-            effect['owner'] = copy.deepcopy(record['owner'])
-            if effect['operation'] == 'read':
-                effect['targets'] = copy.deepcopy(read_targets)
+        record['effects'] = [
+            {**effect, 'owner': record['owner'],
+             'targets': read_targets if effect['operation'] == 'read' else effect['targets']}
+            for effect in parent['effects']
+        ]
         author_scope = None
         if plan['kind'] == 'question' and responsibility == 'author':
             import governed_routing
@@ -3601,7 +4004,7 @@ class State:
                 raise ERROR('P_SCOPE', 'Layered specialist scope must be an entitled question input')
             if points:
                 author_scope, = points.values()
-                record['routing']['workflow_scope'] = author_scope['ref']
+                record['routing'] = {**record['routing'], 'workflow_scope': author_scope['ref']}
         old_paths = {item['at']: item['use_scope'] for item in parent['input_uses']}
         record['input_uses'] = [{'at': path, 'use_scope': author_scope['use_scope']
                                  if author_scope and path == '/routing/workflow_scope'
@@ -3611,7 +4014,7 @@ class State:
 
     def _procedure_step(self, message, origin, live):
         payload = message['payload']
-        expected = self.procedure_next(payload['procedure'], live)
+        expected = self.procedure_next(payload['procedure'], live, replay_step=payload['step'])
         if payload['step'] != expected.get('step') or payload['triggers'] != expected.get('triggers'):
             raise ERROR('P_CONFLICT', 'Procedure step must match its exact current rule and actual triggers')
         plan = self.resolve(payload['procedure'])['message']['payload']
@@ -3675,6 +4078,8 @@ class State:
             return governed_invocations.derive(self, message, origin, at, live)
         if event == 'procedure_step':
             return self._procedure_step(message, origin, live)
+        if event == 'structured_return_escalation':
+            return self._structured_return_escalation(message, origin, at, live)
         if event == 'row_order_intervention':
             procedure = payload['procedure']
             plan = self.resolve(procedure, 'decision')['message']['payload']
@@ -3790,7 +4195,7 @@ class State:
             if overrun and self.assignment_states.get(context['assignment']['version_id']) == 'open':
                 effects.append({'op': 'assignment', 'subject': context['assignment']['version_id'], 'state': 'paused'})
             return effects
-        if any(item['status'] == 'pending' for item in details.get('broker_requests', {}).values()):
+        if details.get('pending_broker_request') is not None:
             raise ERROR('P_UNCERTAIN', 'An unacknowledged physical request prevents semantic completion')
         # Transient live material/enrollment failures cannot become durable
         # quarantine facts that historical replay would derive differently.
@@ -3807,6 +4212,12 @@ class State:
                     or package['intents'][0]['payload'].get('action') != 'select_execution'):
                 raise ERROR('P_SCOPE', 'A selection return contains one local choice and no domain records')
             intent = package['intents'][0]
+            native = details.get('native')
+            if native and native['provider'] == 'codex':
+                capture = loads(self._validation_bytes(native['capture_blob_id'], live))
+                observation = capture.get('provider_observation', {})
+                if isinstance(observation, dict) and observation.get('role_selection') == 'catalogue-read/1':
+                    self._require_catalogue_reads(details, intent['payload']['specialties'], live)
             origin_producer = {'kind': 'assignment', 'ref': context['assignment']}
             nested = {**message, 'sender': origin_producer, 'context': payload['run_context'],
                       'message_type': 'decision', 'recipient': intent['recipient'], 'payload': intent['payload'],
@@ -3826,7 +4237,7 @@ class State:
         intents = package['intents']
         if role != 'setter' and len(intents) != 1 or any(intent['message_type'] not in {'assignment', 'decision'} for intent in intents[:-1]):
             raise ERROR('P_SCOPE', 'Only an actual setter may prefix typed local assignments or decisions')
-        shadow = self._fork()
+        shadow = self._stage()
         origin_producer = {'kind': 'assignment', 'ref': context['assignment']}
         base = {**message, 'sender': origin_producer, 'context': payload['run_context']}
         effects = []
@@ -3880,7 +4291,7 @@ class State:
                                     'episode': grant['escalation'], 'grant': context['speculation']})
         effects.append({'op': 'consumed-basis', 'assignment': context['assignment'], 'basis': context['ready_basis']})
         effects.extend([usage, {'op': 'run', 'run_id': payload['run_id'], 'state': 'returned'}])
-        self.validation_assets = shadow.validation_assets
+        shadow.validation_assets.publish(self.validation_assets)
         self.validation_artifacts = shadow.validation_artifacts
         return effects
 
@@ -4182,6 +4593,9 @@ class State:
             effects.append({'op': 'speculation', 'payload': payload, 'human_key_id': authority['key_id']})
         elif action == 'resolve_escalation':
             effects.append(self._resolve_episode(payload, origin, assignment, authority, scope))
+            if assignment is not None and 'structured_return' in self._episode(payload['escalation']):
+                effects.append({'op': 'assignment', 'subject': message['sender']['ref']['version_id'],
+                                'state': 'completed'})
         elif action == 'resume':
             if origin['kind'] != 'controller':
                 raise ERROR('P_SCOPE', 'Only accountable host control may apply complete owner reconciliation')
@@ -4200,7 +4614,7 @@ class State:
             cancellation_roots = [required_points[item['subject']['version_id']]
                                   for item in payload['reconciliation'] if item['outcome'] != 'retain']
             planned_cancellations = {self._key(point) for point in self._affected(cancellation_roots)}
-            retained_view = self._fork()
+            retained_view = self._stage()
             for item in payload['reconciliation']:
                 if item['outcome'] == 'retain':
                     retained_view.holds.pop(retained_view._key(required_points[item['subject']['version_id']]), None)
@@ -4325,10 +4739,10 @@ class State:
         key = (self._key(subject, scope), live)
         memo = self._assessment_walk
         if key in memo['evaluations']:
-            return copy.deepcopy(memo['evaluations'][key])
+            return _detach_json(memo['evaluations'][key])
         result = self._evaluate(subject, scope, live)
         if result['qualified']:
-            memo['evaluations'][key] = copy.deepcopy(result)
+            memo['evaluations'][key] = _detach_json(result)
         return result
 
     def _evaluate(self, subject, scope, live):
@@ -4510,6 +4924,7 @@ class State:
         self._assessment_walk = None
         self.scope = message['scope']
         for effect in effects:
+            effect = _freeze(effect)
             op = effect['op']
             if op == 'register':
                 value = effect['manifest']
@@ -4528,7 +4943,7 @@ class State:
                 if value['kind'] == 'delivery.product':
                     self._product_content[identifier] = _freeze(effect['semantic_content'])
                     self._product_records[_hash(value['content']['record'])] = identifier
-                self.provenance[identifier] = _freeze({**copy.deepcopy(provenance), 'origin': effect['origin'], 'context': effect['context'], 'sequence': len(self.transactions) + 1})
+                self.provenance[identifier] = _freeze({**provenance, 'origin': effect['origin'], 'context': effect['context'], 'sequence': len(self.transactions) + 1})
                 key = effect.get('use_scope', message['scope']), identifier
                 for dependency in effect['dependencies']:
                     self._ensure_use(dependency)
@@ -4536,7 +4951,7 @@ class State:
                 self.states[key] = {'validity': 'pending', 'applicable': False}
             elif op == 'withdraw':
                 loss = self._permissions_using(effect['subjects'])
-                self.decisions.setdefault('cancelled', []).extend(loss['decision_ids'])
+                _edit_list(self.decisions, 'cancelled').extend(loss['decision_ids'])
                 for point in effect['subjects']:
                     key = self._key(point)
                     status = self.states.get(key)
@@ -4553,7 +4968,7 @@ class State:
                     self._ensure_use(self._point(self._reference(key[1]), key[0]))
                 self.states[key] = {'validity': 'valid', 'applicable': effect.get('applicable', True)}
                 if 'requirements' in effect:
-                    self._use_changes[key] = {**self._use_changes.get(key, {}), 'requirements': copy.deepcopy(effect['requirements'])}
+                    self._use_changes[key] = {**self._use_changes.get(key, {}), 'requirements': effect['requirements']}
                 if effect.get('applicable', True):
                     deadlines = [item['expires_at_ms'] for item in self._use_changes.get(key, {}).get('requirements', [])
                                  if item['expires_at_ms'] is not None]
@@ -4593,10 +5008,10 @@ class State:
                 if effect['state'] not in legal.get(prior, set()):
                     raise ERROR('P_STATE', 'Forbidden run state transition')
                 self.run_states[effect['run_id']] = effect['state']
-                details = self.run_details.setdefault(effect['run_id'], {'usage': {}, 'reservation_released': False})
-                details.update({key: copy.deepcopy(value) for key, value in effect.items() if key not in {'op', 'run_id', 'state'}})
+                details = _edit_entry(self.run_details, effect['run_id'], {'usage': {}, 'reservation_released': False})
+                details.update({key: value for key, value in effect.items() if key not in {'op', 'run_id', 'state'}})
                 if prior is None and details.get('local_unit_id') is not None:
-                    self.local_budget['units'][details['local_unit_id']]['runs'].append(effect['run_id'])
+                    self._edit_budget_unit(details['local_unit_id'], append=('runs',))['runs'].append(effect['run_id'])
                 if prior is None and 'invocation_id' not in details:
                     details['invocation_id'] = effect['run_id']
                     assigned = self.resolve(self.resolve(details['context'], 'context')['assignment'], 'assignment')
@@ -4604,25 +5019,26 @@ class State:
                         'provider': 'json-process/1', 'state': 'issued', 'scope': assigned['use_scope'],
                         'members': [{'member_key': 'singleton', 'context': details['context'],
                                      'assignment': self.resolve(details['context'], 'context')['assignment']}],
-                        'limits': copy.deepcopy(details['limits']), 'usage': {}, 'reservation_released': False}
+                        'limits': details['limits'], 'usage': {}, 'reservation_released': False}
                     for limit in details['limits']:
-                        usage = self.usage.setdefault((details['context']['scope'], limit['metric'], limit['unit']), {'spent': 0, 'reserved': 0})
+                        usage = _edit_entry(self.usage, (details['context']['scope'], limit['metric'], limit['unit']), {'spent': 0, 'reserved': 0})
                         usage['reserved'] += limit['ceiling']
-                physical = self.invocations.get(details['invocation_id'])
+                physical = self._edit_invocation(details['invocation_id'])
                 if physical is not None and physical['provider'] == 'json-process/1':
                     physical['state'] = effect['state']
                     physical.update({key: value for key, value in effect.items() if key in {'started_at_ms', 'issued_at_ms'}})
             elif op == 'native-bind':
-                details = self.run_details[effect['run_id']]
-                details['native'] = copy.deepcopy(effect['binding'])
+                details = _edit_entry(self.run_details, effect['run_id'])
+                details['native'] = effect['binding']
                 details['broker_limits'] = {name: effect['binding'][name] for name in ('packet_bytes', 'total_bytes')}
                 details['broker_bytes'] = effect['binding']['transferred_bytes']
                 self.native_handles[(effect['binding']['provider'], effect['binding']['handle'])] = {
-                    'run_id': effect['run_id'], 'identity': copy.deepcopy(effect['identity'])}
+                    'run_id': effect['run_id'], 'identity': effect['identity']}
                 self._native_packet_facts[effect['run_id']] = _freeze(effect['packet_facts'])
             elif op in {'broker-intent', 'broker-ack'}:
-                details = self.run_details[effect['run_id']]
-                details['broker_limits'] = copy.deepcopy(effect['limits'])
+                details = _edit_entry(self.run_details, effect['run_id'],
+                                      lists=('broker_allowed_blobs',) if effect.get('allowed_blobs') else ())
+                details['broker_limits'] = dict(effect['limits'])
                 details['broker_bytes'] = effect['transferred_bytes']
                 entry = {'request_blob_id': effect['request_blob_id'], 'operation': effect['operation'],
                          'status': 'pending' if op == 'broker-intent' else 'ack'}
@@ -4630,9 +5046,10 @@ class State:
                     entry['result_blob_id'] = effect['result_blob_id']
                     if effect['frame_overrun']:
                         details['broker_frame_overrun'] = True
-                    known = details.setdefault('broker_allowed_blobs', [])
-                    known.extend(identifier for identifier in effect['allowed_blobs'] if identifier not in known)
-                details.setdefault('broker_requests', {})[effect['request_id']] = entry
+                    if effect['allowed_blobs']:
+                        known = details.setdefault('broker_allowed_blobs', [])
+                        known.extend(identifier for identifier in effect['allowed_blobs'] if identifier not in known)
+                self._apply_broker_request(details, effect['request_id'], entry)
             elif op == 'select':
                 self.selections[_proof_key(effect['scope'], effect['slot'])] = effect['candidate']
                 self._selection_event('basis', effect['scope'], effect['slot'], effect['candidate'], effect['scope'], effect['decision_ref'], provenance, authority)
@@ -4645,7 +5062,7 @@ class State:
                                           effect['proof_use_scope'], decision, issuer, None)
             elif op == 'cancel':
                 loss = self._permissions_using(effect['subjects'])
-                self.decisions.setdefault('cancelled', []).extend(loss['decision_ids'])
+                _edit_list(self.decisions, 'cancelled').extend(loss['decision_ids'])
                 for point in effect['subjects']:
                     self.states[self._key(point)] = {'validity': 'invalid', 'applicable': False}
                     self._use_changes[self._key(point)] = {**self._use_changes.get(self._key(point), {}),
@@ -4653,7 +5070,7 @@ class State:
                     identifier = point['ref']['version_id']
                     if self.versions[identifier]['kind'] == 'delivery.assignment' and self.assignment_states.get(identifier) in {'open', 'paused'}:
                         self.assignment_states[identifier] = 'cancelled'
-                cancelled = self.decisions.setdefault('cancelled', [])
+                cancelled = _edit_list(self.decisions, 'cancelled')
                 for event in self.events:
                     if event.get('subject') and self._point(event['subject'], event.get('scope', message['scope'])) in effect['subjects'] and event.get('decision_id'):
                         cancelled.append(event['decision_id'])
@@ -4666,11 +5083,11 @@ class State:
                 self._ensure_use(effect['point'])
             elif op == 'source-select':
                 old = effect['previous']
-                for key, reference in list(self.sources.items()):
+                for key, reference in self.sources.items():
                     if key[0] == message['scope'] and reference == old:
                         self.sources[key] = effect['replacement']
                         self._selection_event('source', key[0], {'logical_id': key[1]}, effect['replacement'], key[0], effect['decision_ref'], provenance, authority)
-                for key, reference in list(self.selections.items()):
+                for key, reference in self.selections.items():
                     if key[0] == message['scope'] and reference == old:
                         self.selections[key] = effect['replacement']
             elif op == 'human-use':
@@ -4680,7 +5097,7 @@ class State:
                                     'decision_id': effect['decision_id'], 'decision_ref': self._decision_ref(message),
                                     'purpose': authority['purpose'], 'human_key_id': authority['key_id']})
             elif op == 'permission-cancel':
-                cancelled = self.decisions.setdefault('cancelled', [])
+                cancelled = _edit_list(self.decisions, 'cancelled')
                 cancelled.extend(identifier for identifier in effect['decision_ids'] if identifier not in cancelled)
                 self._admit_event({'kind': 'permission-cancellation', 'outputs': effect['outputs'], 'decision_ref': effect['decision_ref']})
             elif op == 'escalation':
@@ -4692,9 +5109,9 @@ class State:
                 self.escalations[effect['subject']] = effect['state']
             elif op == 'episode':
                 identifier = effect['root']['version_id']
-                current = self.episodes.get(identifier)
+                current = _edit_entry(self.episodes, identifier, lists=('revisions',)) if identifier in self.episodes else None
                 if current is None:
-                    current = {key: copy.deepcopy(effect[key]) for key in ('root', 'scope', 'layer', 'work_item', 'collect_until_ms', 'control_until_ms', 'attempt')}
+                    current = {key: effect[key] for key in ('root', 'scope', 'layer', 'work_item', 'collect_until_ms', 'control_until_ms', 'attempt')}
                     current['revisions'] = []
                     current['members'] = []
                     self.episodes[identifier] = current
@@ -4703,13 +5120,18 @@ class State:
                 current['revisions'].append(effect['revision']['version_id'])
                 current['decisive'] = effect['decisive']
                 current['members'] = sorted({canonical(point): point for point in current['members'] + effect['members']}.values(), key=canonical)
-                self.escalation_members[identifier] = copy.deepcopy(current['members'])
+                self.escalation_members[identifier] = _freeze(current['members'])
+                if 'structured_return' in effect:
+                    failure = effect['structured_return']
+                    current['structured_return'] = failure
+                    self.structured_return_episodes[(failure['assignment']['version_id'],
+                                                     failure['phase'])] = effect['root']
             elif op == 'speculation':
                 reference = effect['decision_ref']
-                self.speculations[reference['version_id']] = {**copy.deepcopy(effect['payload']),
+                self.speculations[reference['version_id']] = {**effect['payload'],
                     'ref': reference, 'human_key_id': effect['human_key_id']}
             elif op == 'hold':
-                self.holds[self._key(effect['subject'])] = {key: copy.deepcopy(effect[key]) for key in ('episode', 'grant')}
+                self.holds[self._key(effect['subject'])] = {key: effect[key] for key in ('episode', 'grant')}
             elif op == 'unhold':
                 self.holds.pop(self._key(effect['subject']), None)
                 self._selection_event('applicability', effect['subject']['use_scope'], {'kind': 'use'}, effect['subject']['ref'],
@@ -4717,47 +5139,62 @@ class State:
                                       decision_scope=message['scope'])
             elif op == 'local-bind':
                 import governed_local_budget
-                binding = {key: copy.deepcopy(effect[key]) for key in ('anchor', 'phase', 'scope', 'root_generation', 'planning_ancestors')}
+                binding = {key: effect[key] for key in ('anchor', 'phase', 'scope', 'root_generation', 'planning_ancestors')}
                 self.local_budget['bindings'][effect['assignment']['version_id']] = binding
                 key = governed_local_budget._unit_id(effect['anchor'], effect['phase'], effect['scope'])
-                unit = self.local_budget['units'].setdefault(key, {
-                    'unit_id': key, 'anchor': copy.deepcopy(effect['anchor']), 'phase': effect['phase'],
+                unit = self._edit_budget_unit(key, {
+                    'unit_id': key, 'anchor': effect['anchor'], 'phase': effect['phase'],
                     'scope': effect['scope'], 'root_generation': effect['root_generation'],
-                    'owner': copy.deepcopy(effect['owner']), 'policy': copy.deepcopy(effect['policy']),
+                    'owner': effect['owner'], 'policy': effect['policy'],
                     'iteration': 0, 'reworks_used': 0, 'downstream_started': False, 'revision': 0, 'state': 'ready',
                     'remaining_ms': effect['policy']['iteration_ms'], 'deadline_ms': None,
                     'started_at_ms': None, 'stage': 'ready', 'notice': None, 'members': [], 'runs': [],
-                    'governors': [copy.deepcopy(effect['anchor'])]})
-                unit['members'].append(copy.deepcopy(effect['assignment']))
+                    'governors': [effect['anchor']]}, append=('members',))
+                unit['members'].append(effect['assignment'])
                 if self.resolve(effect['assignment'], 'assignment')['responsibility'] == 'setter':
                     for phase in ('planning', 'question', 'integration'):
-                        sibling = self.local_budget['units'].get(governed_local_budget._unit_id(effect['anchor'], phase, effect['scope']))
+                        sibling_key = governed_local_budget._unit_id(effect['anchor'], phase, effect['scope'])
+                        sibling = self.local_budget['units'].get(sibling_key)
                         if sibling is not None and effect['assignment'] not in sibling['governors']:
-                            sibling['governors'].append(copy.deepcopy(effect['assignment']))
+                            self._edit_budget_unit(sibling_key, append=('governors',))['governors'].append(effect['assignment'])
             elif op == 'local-update':
-                self.local_budget['units'][effect['unit_id']].update(copy.deepcopy(effect['value']))
+                self._edit_budget_unit(effect['unit_id']).update(effect['value'])
             elif op == 'local-task-stop':
                 self.local_budget['task_stops'][(effect['scope'], effect['root_generation'])] = effect['reason']
             elif op == 'invocation':
-                self.invocations[effect['invocation_id']] = copy.deepcopy(effect['value'])
+                self.invocations[effect['invocation_id']] = {**effect['value'], 'usage': dict(effect['value']['usage'])}
                 for limit in effect['value']['limits']:
-                    usage = self.usage.setdefault((effect['value']['scope'], limit['metric'], limit['unit']), {'spent': 0, 'reserved': 0})
+                    usage = _edit_entry(self.usage, (effect['value']['scope'], limit['metric'], limit['unit']), {'spent': 0, 'reserved': 0})
                     usage['reserved'] += limit['ceiling']
             elif op == 'invocation-update':
-                self.invocations[effect['invocation_id']].update(copy.deepcopy(effect['value']))
+                self._edit_invocation(effect['invocation_id']).update(effect['value'])
             elif op == 'prepared-packet':
-                self.run_details[effect['run_id']]['prepared_packet'] = copy.deepcopy(effect['value'])
+                _edit_entry(self.run_details, effect['run_id'])['prepared_packet'] = effect['value']
             elif op == 'semantic-capture':
-                self.run_details[effect['run_id']]['semantic_capture'] = copy.deepcopy(effect['value'])
+                _edit_entry(self.run_details, effect['run_id'])['semantic_capture'] = effect['value']
+                failure = effect['value'].get('error')
+                if (isinstance(failure, str) and failure.startswith('Structured output rejected: ')
+                        and self.run_states[effect['run_id']] == 'quarantined'):
+                    details = _edit_entry(self.run_details, effect['run_id'])
+                    context = self.resolve(details['context'], 'context')
+                    invocation = self.invocations[effect['value']['invocation_id']]
+                    assignment = context['assignment']
+                    key = (assignment['version_id'], invocation['phase'])
+                    rejected = {'assignment': assignment,
+                                'context': details['context'],
+                                'diagnostic': loads(failure.removeprefix('Structured output rejected: ')),
+                                'invocation_id': effect['value']['invocation_id'],
+                                'raw_return_blob_id': effect['value']['raw_return_blob_id']}
+                    _edit_list(self.structured_return_failures, key).append(rejected)
             elif op == 'procedure-step':
-                self.procedure_steps.setdefault(effect['procedure']['version_id'], {})[effect['step']] = copy.deepcopy(effect)
+                _edit_entry(self.procedure_steps, effect['procedure']['version_id'], {})[effect['step']] = effect
                 self._admit_event({'kind': 'procedure-step', **{key: value for key, value in effect.items() if key != 'op'}})
             elif op == 'procedure':
-                self.procedures[(effect['assignment']['version_id'], effect['scope'])] = copy.deepcopy(effect['decision_ref'])
+                self.procedures[(effect['assignment']['version_id'], effect['scope'])] = effect['decision_ref']
             elif op == 'execution-plan':
-                self.execution_plans[(effect['assignment']['version_id'], effect['scope'])] = copy.deepcopy(effect['decision_ref'])
+                self.execution_plans[(effect['assignment']['version_id'], effect['scope'])] = effect['decision_ref']
             elif op == 'consumed-basis':
-                self.consumed_basis[effect['assignment']['version_id']] = copy.deepcopy(effect['basis'])
+                self.consumed_basis[effect['assignment']['version_id']] = effect['basis']
             elif op == 'search-step':
                 key = effect['attempt']['version_id']
                 self.search_steps[key] = self.search_steps.get(key, 0) + 1
@@ -4771,7 +5208,7 @@ class State:
                 for dependency in effect['dependencies']:
                     self.resolve(dependency['ref'])
                 self._index_version(identifier, value)
-                self.provenance[identifier] = {**copy.deepcopy(provenance), 'origin': message['sender'], 'context': message['context'], 'sequence': len(self.transactions) + 1}
+                self.provenance[identifier] = {**provenance, 'origin': message['sender'], 'context': message['context'], 'sequence': len(self.transactions) + 1}
                 if authority is not None:
                     self.provenance[identifier]['authority'] = {
                         'purpose': authority['purpose'], 'key_id': authority['key_id']}
@@ -4792,6 +5229,14 @@ class State:
                 identifier = message_id(semantic)
                 self.messages[identifier] = _freeze(semantic)
                 self._admit_event({'kind': effect['kind'], 'payload': effect['payload'], 'message_id': identifier})
+                if effect['kind'] == 'relay':
+                    episode = self.episodes[effect['payload']['episode']['version_id']]
+                    if 'structured_return' in episode:
+                        _edit_entry(self.episodes, episode['root']['version_id'])['operational_relay'] = {'message': identifier, 'to_layer': effect['payload']['to_layer']}
+                if effect['kind'] == 'owner-resolution':
+                    episode = self._episode(effect['payload']['escalation'])
+                    if 'structured_return' in episode:
+                        _edit_entry(self.episodes, episode['root']['version_id'])['operational_resolution'] = effect['decision_ref']
                 if effect['kind'] == 'revision-lineage':
                     replacement = effect['payload']['replacement']
                     scope = self.resolve(replacement, 'assignment')['use_scope']
@@ -4921,7 +5366,7 @@ def _transaction_shape(state, transaction):
             raise ValueError('transaction identity')
     except (ValueError, AttributeError) as error:
         raise ERROR('P_INTEGRITY', 'Canonical transaction identity required') from error
-    if any(item['transaction_id'] == transaction['transaction_id'] for item in state.transactions):
+    if transaction['transaction_id'] in state._transaction_ids:
         raise ERROR('P_INTEGRITY', 'Repeated transaction identity')
     try:
         actual_hash = _transaction_hash(transaction)
@@ -4977,14 +5422,24 @@ def _decode_authority(transaction):
 
 
 def _append_transaction(state, transaction, message, effects, authority):
+    admitted = _freeze(transaction)
+    data = admitted['operations'][0]['data']
+    # Replay accepts NFC-equivalent wire spellings. Project validated values
+    # while sharing the persisted objects whenever their spelling is exact.
+    message = data['message'] if message == data['message'] else _freeze(message)
+    effects = data['effects'] if effects == data['effects'] else _freeze(effects)
     key = (message['scope'], _owner_key(message['sender']), message['request_id'])
     if key in state.requests:
         raise ERROR('P_IDEMPOTENCY', 'Committed request cannot be applied twice')
     state._apply(effects, message, {}, authority)
-    state.messages[message['message_id']] = _freeze(message)
-    state.head = transaction['hash']
-    state.transactions.append(_freeze(transaction))
-    state.requests[key] = _freeze({'message_id': message['message_id'], 'receipt': _receipt(transaction)})
+    state.messages[message['message_id']] = message
+    state.head = admitted['hash']
+    state.return_artifact = admitted['return_artifact']
+    state.transactions.append(admitted)
+    state._transaction_ids[admitted['transaction_id']] = admitted['sequence']
+    receipt = _freeze(_receipt(admitted))
+    state.requests[key] = _freeze({'message_id': message['message_id'], 'receipt': receipt})
+    return receipt
 
 
 def _verify_transaction(state, transaction, live=False):
@@ -5025,7 +5480,7 @@ def _verify_transaction(state, transaction, live=False):
     _append_transaction(state, transaction, message, effects, authority)
 
 
-def replay(transactions, engagement=None, proof_verifier=None, blob_reader=None):
+def replay(transactions, engagement=None, proof_verifier=None, blob_reader=None, *, checkpoint=False):
     """Reconstruct the sole local-writer journal and genuine L0 decisions.
 
     Args:
@@ -5033,6 +5488,7 @@ def replay(transactions, engagement=None, proof_verifier=None, blob_reader=None)
         engagement: Required engagement, inferred only from a nonempty first transaction.
         proof_verifier: Retired callback contract; any supplied callback is rejected.
         blob_reader: Internal exact material reader, never a provenance provider.
+        checkpoint: Retain ordered replay indexes suitable for stable reader projections.
     Returns:
         Independently verified State using the sole effect derivation engine.
     Raises:
@@ -5040,7 +5496,8 @@ def replay(transactions, engagement=None, proof_verifier=None, blob_reader=None)
     """
     if proof_verifier is not None:
         raise ERROR('P_ORIGIN', 'Caller-supplied authority validators are not supported')
-    state = State(engagement or (transactions[0]['engagement'] if transactions else None), blob_reader)
+    state = State(engagement or (transactions[0]['engagement'] if transactions else None), blob_reader,
+                  checkpoint=checkpoint)
     for transaction in transactions:
         _verify_transaction(state, transaction, live=False)
     return state
@@ -5114,9 +5571,7 @@ class Store:
         self.path, self.engagement = Path(path).absolute(), engagement
         self.material = self.path.parent / (self.path.name + '.blobs')
         self._checkpoint = None
-
-    def _clone(self, state):
-        return state._fork()
+        self._reader_lock = threading.RLock()
 
     @staticmethod
     def _stamp(info):
@@ -5172,18 +5627,39 @@ class Store:
             # Publication requires a durable row and removal of its intent.
             end = pending_offset
         checkpoint = self._checkpoint
-        if not pending and checkpoint is not None and checkpoint[0] == stamp:
+        same_bytes = checkpoint is not None and checkpoint[0] == stamp
+        if same_bytes and checkpoint[3] == end and not (pending and recover):
             return checkpoint[1]
-        raw = self._read_span(fd, 0, end)
+        sink = getattr(self, 'telemetry', None)
+        started = sink.begin() if sink is not None else None
+        predecessor = checkpoint[3] if checkpoint else 0
+        digest = hashlib.sha256()
+        if checkpoint and end >= predecessor:
+            if same_bytes:
+                digest = checkpoint[2].copy()
+            else:
+                # An external descriptor change can affect any accepted byte.
+                for offset in range(0, predecessor, 1024 * 1024):
+                    digest.update(self._read_span(fd, offset, min(1024 * 1024, predecessor - offset)))
+        suffix = (checkpoint and end >= predecessor and digest.digest() == checkpoint[2].digest())
+        if not suffix:
+            predecessor = 0
+            digest = hashlib.sha256()
+        raw = self._read_span(fd, predecessor, end - predecessor) if end > predecessor else b''
         if self._stamp(os.fstat(fd)) != stamp:
             raise ERROR('P_INTEGRITY', 'Journal changed while its verified snapshot was read')
-        digest = hashlib.sha256(raw)
-        if checkpoint and end >= checkpoint[0][2] and hashlib.sha256(raw[:checkpoint[0][2]]).digest() == checkpoint[2].digest():
-            state = self._clone(checkpoint[1])
-            for transaction in _parse_transactions(raw[checkpoint[0][2]:]):
+        digest.update(raw)
+        if suffix:
+            source = 'suffix'
+            accepted = checkpoint[1]
+            state = accepted._stage() if raw else accepted
+            for transaction in _parse_transactions(raw):
                 _verify_transaction(state, transaction, live=False)
         else:
-            state = replay(_parse_transactions(raw), self.engagement, blob_reader=self._blob)
+            source = 'full'
+            state = replay(_parse_transactions(raw), self.engagement, blob_reader=self._blob, checkpoint=True)
+        if started is not None:
+            sink.record('journal_verify', started_ns=started, source=source, status='ok')
         if pending and recover:
             if end != stamp[2]:
                 os.ftruncate(fd, end)
@@ -5191,8 +5667,12 @@ class Store:
             self._pending_path.unlink()
             self._sync_directory()
             stamp = self._stamp(os.fstat(fd))
-        if not pending or recover:
-            self._checkpoint = (stamp, state, digest)
+        if suffix and raw:
+            # If publication itself is interrupted, reconstruct from the journal.
+            self._checkpoint = None
+            state._publish(accepted)
+            state = accepted
+        self._checkpoint = (stamp, state, digest, end)
         return state
 
     def _append(self, fd, encoded, expected_stamp):
@@ -5269,30 +5749,56 @@ class Store:
         return raw
 
     def read(self):
-        """Return a detached snapshot with read-only admitted historical records.
+        """Return a stable, locally editable projection of the verified head.
 
         Returns:
             State derived from the verified prefix and any newly verified suffix;
-            admitted JSON descendants reject mutation (deepcopy creates proposals),
-            and entity visibility is enforced by its dispatcher packet. A new Store
-            verifies the full history, while unchanged prefixes are reused only
-            while exact accepted bytes remain unchanged.
+            admitted records remain immutable and local changes are private.
+            Reader admission does not traverse the verified indexes or journal.
         Raises:
             ProtocolError: History or its externally enrolled proofs fail verification.
         """
-        if not self.path.parent.exists():
-            return State(self.engagement, self._blob)
-        with store_lock(self.path, wait=True, shared=True):
-            try:
-                with operator.regular_descriptor(self.path) as fd:
-                    return self._clone(self._verified_file(fd))
-            except FileNotFoundError:
-                if self.path.exists():
-                    raise
-                if self._pending_path.exists():
-                    raise ERROR('P_INTEGRITY', 'Append intent has no governed journal')
-                self._checkpoint = None
+        sink = getattr(self, 'telemetry', None)
+        started = sink.begin() if sink is not None else None
+        lock_wait_ns = verify_ns = projection_ns = None
+        status, source = 'error', None
+        try:
+            if not self.path.parent.exists():
+                status, source = 'ok', 'empty'
                 return State(self.engagement, self._blob)
+            # Shared journal locks admit multiple readers. Only one reader may
+            # replay a suffix into this Store's checkpoint and pin its result.
+            with store_lock(self.path, wait=True, shared=True), self._reader_lock:
+                if started is not None:
+                    lock_wait_ns = sink.elapsed(started)
+                try:
+                    with operator.regular_descriptor(self.path) as fd:
+                        verify_started = sink.begin() if started is not None else None
+                        previous = self._checkpoint if started is not None else None
+                        verified = self._verified_file(fd)
+                        if verify_started is not None:
+                            verify_ns = sink.elapsed(verify_started)
+                            source = ('checkpoint' if previous is self._checkpoint and previous is not None
+                                      else 'refreshed' if previous is not None else 'cold')
+                        projection_started = sink.begin() if started is not None else None
+                        result = verified._reader()
+                        if projection_started is not None:
+                            projection_ns = sink.elapsed(projection_started)
+                        status = 'ok'
+                        return result
+                except FileNotFoundError:
+                    if self.path.exists():
+                        raise
+                    if self._pending_path.exists():
+                        raise ERROR('P_INTEGRITY', 'Append intent has no governed journal')
+                    self._checkpoint = None
+                    status, source = 'ok', 'empty'
+                    return State(self.engagement, self._blob)
+        finally:
+            if started is not None:
+                sink.record('store_read', started_ns=started, status=status, source=source,
+                            lock_wait_ns=lock_wait_ns, verify_ns=verify_ns, clone_ns=0,
+                            projection_ns=projection_ns)
 
     def submit_invocation_completion(self, build_message):
         """Build an observed host completion under exclusive current-state ownership.
@@ -5317,15 +5823,28 @@ class Store:
         """
         return self._submit(raw_message, authority_proof)
 
-    def _submit(self, raw_message, authority_proof=None, *, completion=None):
+    def _record_native_read(self, invocation_id, prepare):
+        # The callback may look up current facts under the writer lock. Only a
+        # validated read acknowledgement is allowed to publish a delta.
+        return self._submit(None, native_read=prepare, invocation_id=invocation_id)
+
+    def _submit(self, raw_message, authority_proof=None, *, completion=None, native_read=None, invocation_id=None):
         message = None
+        sink = getattr(self, 'telemetry', None) if completion is not None or native_read is not None else None
+        validate_started = validate_ns = write_started = write_ns = transaction_id = None
+        status = 'error'
+        read_started = sink.begin() if sink is not None and native_read is not None else None
+        lock_wait_ns = verify_ns = read_ns = None
+        source = None
         try:
-            if completion is None:
+            if completion is None and native_read is None:
                 message = _parse_message(raw_message)
                 if message['sender']['kind'] == 'assignment':
                     raise ERROR('P_ORIGIN', 'Direct entity ingestion is unsupported; use its captured issued RunReturn')
             self.path.parent.mkdir(parents=True, exist_ok=True)
-            with store_lock(self.path, wait=completion is not None):
+            with store_lock(self.path, wait=completion is not None or native_read is not None):
+                if read_started is not None:
+                    lock_wait_ns = sink.elapsed(read_started)
                 with ExitStack() as opened:
                     try:
                         fd = opened.enter_context(operator.regular_descriptor(self.path, os.O_RDWR | os.O_APPEND))
@@ -5334,33 +5853,58 @@ class Store:
                             raise ERROR('P_INTEGRITY', 'Append intent has no governed journal')
                         fd = None
                         self._checkpoint = None
-                        accepted = State(self.engagement, self._blob)
+                        accepted = State(self.engagement, self._blob, checkpoint=True)
                     else:
+                        verify_started = sink.begin() if read_started is not None else None
+                        previous = self._checkpoint if verify_started is not None else None
                         accepted = self._verified_file(fd, recover=True)
+                        if verify_started is not None:
+                            verify_ns = sink.elapsed(verify_started)
+                            read_ns = sink.elapsed(read_started)
+                            source = ('locked_checkpoint' if previous is self._checkpoint and previous is not None
+                                      else 'locked_refreshed' if previous is not None else 'locked_cold')
+                    state = accepted._stage()
                     if completion is not None:
-                        prepared = completion(accepted)
+                        prepared = completion(state)
                         if prepared.get('status') == 'already_committed':
                             return prepared
                         message = _parse_message(prepared)
                         if (message['sender']['kind'] != 'controller' or message['message_type'] != 'control_event'
                                 or message['payload'].get('event') != 'invocation_finished'):
                             raise ERROR('P_SCOPE', 'Current-state submission requires an observed host completion')
+                    if native_read is not None:
+                        state.return_artifact = None
+                        state.validation_artifacts = []
+                        state.validation_replay_artifacts = None
+                        prepared = native_read(state)
+                        if prepared is None:
+                            return {'status': 'already_committed', 'receipt': None, 'error': None}
+                        message = _parse_message(prepared)
+                        if (message['sender']['kind'] != 'controller'
+                                or message['message_type'] != 'control_event'
+                                or message['payload'].get('event') != 'broker_observed'):
+                            raise ERROR('P_SCOPE', 'Read submission requires an observed broker acknowledgement')
                     key = (message['scope'], _owner_key(message['sender']), message['request_id'])
                     committed = accepted.requests.get(key)
                     if committed is not None:
                         if committed['message_id'] != message['message_id']:
                             raise ERROR('P_IDEMPOTENCY', 'Committed request key reused for different content')
-                        return {'status': 'already_committed', 'receipt': copy.deepcopy(committed['receipt']), 'error': None}
-                    state = self._clone(accepted)
+                        return {'status': 'already_committed', 'receipt': _detach_json(committed['receipt']), 'error': None}
+                    validate_started = sink.begin() if sink is not None else None
                     at = int(time.time() * 1000)
                     proof_raw = None if authority_proof is None else wire.proof_bytes(authority_proof)[0]
                     human = _verify_human(message, proof_raw, state._profile(message), at, live=True,
                                           target=str(self.path))
                     origin = _local_origin(message, human)
-                    state.return_artifact = None
-                    state.validation_artifacts = []
-                    state.validation_replay_artifacts = None
+                    if native_read is None:
+                        state.return_artifact = None
+                        state.validation_artifacts = []
+                        state.validation_replay_artifacts = None
                     effects = state.derive(message, origin, at, human, live=True)
+                    if native_read is not None and (
+                            len(effects) != 1 or effects[0]['op'] != 'broker-ack'
+                            or effects[0]['operation'] != 'read'):
+                        raise ERROR('P_SCOPE', 'Read submission must produce exactly one read acknowledgement')
                     transaction = {'format': 9, 'protocol': PROTOCOL, 'engagement': self.engagement,
                         'sequence': len(state.transactions) + 1, 'previous': state.head,
                         'transaction_id': str(uuid.uuid4()), 'timestamp': at,
@@ -5375,19 +5919,31 @@ class Store:
                     _transaction_shape(accepted, serialized)
                     if canonical(serialized) != canonical(transaction):
                         raise ERROR('P_INTEGRITY', 'Serialized transition differs from its exact validated representation')
-                    _append_transaction(state, serialized, message, effects, human)
+                    receipt = _append_transaction(state, serialized, message, effects, human)
+                    if validate_started is not None:
+                        validate_ns = sink.elapsed(validate_started)
+                        write_started = sink.begin()
                     if fd is None:
                         fd = opened.enter_context(operator.regular_descriptor(
                             self.path, os.O_CREAT | os.O_EXCL | os.O_RDWR | os.O_APPEND))
                         predecessor_stamp = self._stamp(os.fstat(fd))
                         digest = hashlib.sha256()
                     else:
-                        predecessor_stamp, _, prior_digest = self._checkpoint
+                        predecessor_stamp, _, prior_digest, _ = self._checkpoint
                         digest = prior_digest.copy()
                     digest.update(encoded)
                     self._append(fd, encoded, predecessor_stamp)
-                    self._checkpoint = (self._stamp(os.fstat(fd)), state, digest)
-                    return {'status': 'committed', 'receipt': _receipt(serialized), 'error': None}
+                    # Publish only after the append is durable. Interruption
+                    # during in-memory publication invalidates the checkpoint.
+                    self._checkpoint = None
+                    state._publish(accepted)
+                    stamp = self._stamp(os.fstat(fd))
+                    self._checkpoint = (stamp, accepted, digest, stamp[2])
+                    if write_started is not None:
+                        write_ns = sink.elapsed(write_started)
+                        transaction_id = serialized['transaction_id']
+                    status = 'committed'
+                    return {'status': 'committed', 'receipt': _detach_json(receipt), 'error': None}
         except ERROR as error:
             return {'status': 'rejected', 'receipt': None, 'error': {'code': error.code, 'message': str(error),
                 'message_id': message.get('message_id') if message else None,
@@ -5400,6 +5956,21 @@ class Store:
             return {'status': 'rejected', 'receipt': None, 'error': {'code': 'P_INTEGRITY',
                 'message': 'Governed history, L0 authority or exact material unavailable',
                 'message_id': None, 'request_id': None, 'field': None}}
+        finally:
+            if read_started is not None:
+                sink.record('store_read', invocation_id=invocation_id, source=source, clone_ns=0,
+                            operation='read', lock_wait_ns=lock_wait_ns, verify_ns=verify_ns,
+                            status='ok' if read_ns is not None else 'error',
+                            duration_ns=read_ns if read_ns is not None else sink.elapsed(read_started))
+            if validate_started is not None:
+                identity = invocation_id if native_read is not None else message['payload']['invocation_id']
+                sink.record('fabric_validate', invocation_id=identity, transaction_id=transaction_id,
+                            status='ok' if validate_ns is not None else status,
+                            duration_ns=validate_ns if validate_ns is not None else sink.elapsed(validate_started))
+                if write_started is not None:
+                    sink.record('fabric_commit', invocation_id=identity, transaction_id=transaction_id,
+                                status=status,
+                                duration_ns=write_ns if write_ns is not None else sink.elapsed(write_started))
 
     def evaluate(self, subject, scope='default'):
         """Return internal exact-version assessment; for the local operator; this grants no permission.

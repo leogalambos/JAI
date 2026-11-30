@@ -6,6 +6,7 @@ import base64
 from concurrent.futures import ThreadPoolExecutor
 import json
 import io
+import os
 import re
 from pathlib import Path
 import sys
@@ -19,6 +20,7 @@ import jsonschema
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / '.ai/runtime/tools'))
 from governed_dispatch import DispatchError
 import governed_native as native
+import governed_invocations
 import governed_native_provider as provider
 import governed_layered as layered
 import governed_semantic as semantic
@@ -26,12 +28,12 @@ import operator_actions as operator
 import lifecycle as lc
 
 
-def _session(tmp_path):
+def _session(tmp_path, carrier='codex'):
     store = lc.Store(tmp_path / 'batch.jsonl', 'native-batch')
     limits = [{'metric': 'elapsed_ms', 'unit': 'ms', 'ceiling': 60000}]
     deadline = int(time.time() * 1000) + 180000
     result = provider.bootstrap(store, b'Explain a bounded backup service.',
-        b'Identify restore requirements and uncertainty.', 'codex', 'backup', limits, deadline)
+        b'Identify restore requirements and uncertainty.', carrier, 'backup', limits, deadline)
     session = native.NativeSession(store, result['config'])
     entry = session.workflow.entry('default', 'backup', limits, deadline)
     return session, entry['assignment']
@@ -146,7 +148,9 @@ def test_native_selection_and_work_contracts_are_phase_scoped_and_semantically_i
     validator = jsonschema.Draft202012Validator(schema)
     assert not validator.is_valid(skeleton)
     value = {'format': 'jai.semantic-return/1', 'results': [_choice(packet)]}
-    assert validator.is_valid(value)
+    assert not validator.is_valid(value)
+    assert validator.is_valid({**value, 'results': [{**value['results'][0],
+                                                     'selection_receipt': '0' * 64}]})
     assert 'invocation_id' not in view and 'invocation' not in view['requests']
     session.start(issued['invocation_id'], 'codex', 'controlled-phase-contract', {'observed': 'Controlled offline start.'})
     session.complete(issued['invocation_id'], json.dumps(value), {'observed': 'Controlled offline selection.'})
@@ -214,6 +218,70 @@ def test_native_unknown_stop_retains_physical_uncertainty_until_actual_confirmat
     session.stop(invocation, {'state': 'terminated', 'observed': 'Controlled actual terminal observation.'})
     assert session.status(invocation)['state'] == 'cancelled'
     assert session.store.read().invocations[invocation]['reservation_released'] is True
+
+
+@pytest.mark.parametrize('carrier', ['codex', 'claude'])
+def test_two_confirmed_deadlines_pause_only_the_current_native_mandate(tmp_path, monkeypatch, carrier):
+    """Retain the exact physical stops across cold recovery without a semantic verdict."""
+    clock = [time.time()]
+    monkeypatch.setattr(time, 'time', lambda: clock[0])
+    session, assignment = _session(tmp_path, carrier)
+
+    def issue(active, elapsed=1.1):
+        issued = active.issue_batch([{'assignment': assignment, 'phase': 'selection'}], bound_ms=1000)
+        invocation = issued['invocation_id']
+        active.prepare(invocation)
+        active.start(invocation, carrier, invocation, {'observed': 'Controlled provider start.'})
+        clock[0] += elapsed
+        return invocation
+
+    expired_capture = {'state': 'terminated', 'provider_reason': 'deadline-expired',
+                       'output_observed': False}
+    early = issue(session, elapsed=0.1)
+    session.stop(early, expired_capture)
+    with_output = issue(session)
+    session.stop(with_output, {**expired_capture, 'output_observed': True})
+    first = issue(session)
+    session.stop(first, {**expired_capture, 'state': 'unknown'})
+    assert session.status(first)['state'] == 'uncertain'
+    active = session.local_budget_status(assignment)
+    assert active['pending'][0]['invocation_id'] == first
+    session.stop(first, expired_capture)
+    assert session.local_budget_status(assignment)['state'] == 'active'
+
+    reopened = native.NativeSession(lc.Store(session.store.path, session.store.engagement),
+                                    session.workflow.dispatcher.config)
+    second = issue(reopened)
+    reopened.stop(second, expired_capture)
+    paused = reopened.local_budget_status(assignment)
+    assert paused['state'] == 'paused'
+    assert paused['remaining_ms'] > 0
+    assert paused['reworks_used'] == 0
+    assert paused['pending'] == []
+    assert [item['invocation_id'] for item in paused['deadline_timeouts']] == [first, second]
+    assert [item['phase'] for item in paused['deadline_timeouts']] == ['selection', 'selection']
+    with pytest.raises((DispatchError, lc.ERROR)):
+        reopened.issue_batch([{'assignment': assignment, 'phase': 'selection'}], bound_ms=1000)
+
+    instruction = reopened.store.put_blob(b'Retry this bounded native mandate.')
+    reopened.extend_local_budget(paused['unit_id'], paused['revision'], 5000, instruction)
+    ready = reopened.local_budget_status(assignment)
+    assert ready['remaining_ms'] == paused['remaining_ms'] + 5000
+    assert not ready.get('deadline_timeouts')
+    third = issue(reopened)
+    reopened.stop(third, expired_capture)
+    assert reopened.local_budget_status(assignment)['state'] == 'active'
+
+
+@pytest.mark.parametrize(('capture', 'confirmed'), [
+    ({'state': 'terminated', 'provider_reason': 'deadline-expired', 'output_observed': False}, True),
+    ({'state': 'terminated', 'provider_reason': 'deadline-expired', 'output_observed': True}, False),
+    ({'state': 'unknown', 'provider_reason': 'deadline-expired', 'output_observed': False}, False),
+    ({'state': 'terminated', 'transport': 'codex-app-server', 'turn_status': 'interrupted',
+      'provider_error': {'category': 'deadlineExpired'}}, False),
+])
+def test_is_deadline_stop_requires_terminal_no_output(capture, confirmed):
+    assert governed_invocations.is_deadline_stop(capture) is confirmed
 
 
 def _controlled_result(session, assignment, phase, produce, selection=None, *, carrier='codex'):
@@ -289,7 +357,7 @@ def test_layer_procedure_issues_only_questions_with_selected_prerequisites(tmp_p
                 prior, = [member['assignment'] for member, assignment in zip(offered['members'], assignments)
                           if assignment['owner']['question'] == 'how']
                 old_why, = bindings['prerequisite-why']
-                changed = state._fork()
+                changed = state._stage()
                 accepted = dict(state.resolve(old_why, 'product'), limitations=['Controlled replacement evidence.'])
                 manifest = lc.record_manifest(session.store.engagement, 'default', old_why['logical_id'],
                                               'product', accepted)
@@ -309,9 +377,16 @@ def test_layer_procedure_issues_only_questions_with_selected_prerequisites(tmp_p
                 assert rebound['superseded_assignments'] == [prior]
                 assert replacement in rebound['triggers'] and old_why not in rebound['triggers']
                 controller, _ = session.workflow.dispatcher._controller(changed, 'default')
+                captured = []
+
+                def capture(message):
+                    captured.append(message)
+                    return {'status': 'already_committed', 'receipt': None, 'error': None}
+
                 with monkeypatch.context() as isolated:
-                    isolated.setattr(session.workflow.dispatcher, '_submit', lambda message: message)
-                    message = session.workflow._commit_procedure_step(changed, procedure, rebound)['completion']
+                    isolated.setattr(session.workflow.dispatcher, '_submit', capture)
+                    session.workflow._commit_procedure_step(changed, procedure, rebound)
+                message, = captured
                 effects = changed._control(message, controller, message['issued_at_ms'], True)
                 cancelled = next(effect['subjects'] for effect in effects if effect['op'] == 'cancel')
                 assert changed._point(prior, 'default') in cancelled
@@ -806,14 +881,15 @@ def test_native_host_commands_keep_one_uniform_closed_invocation_contract(tmp_pa
     assert responses[4]['result'] == {'closed': True}
 
 
-def _role_result(session, packet, conditional_question=None):
-    state = session.store.read()
+def _role_result(session, packet, conditional_question=None, *, state=None):
+    if packet['execution']['phase'] == 'selection':
+        return _choice(packet)
+    if state is None:
+        state = session.store.read()
     assigned = state.resolve(packet['assignment'], 'assignment')
     role = assigned['responsibility']
     base = {'member': packet['member_key'], 'kind': role,
             'logical_id': 'controlled:' + packet['context']['logical_id']}
-    if packet['execution']['phase'] == 'selection':
-        return _choice(packet)
     if role == 'setter' and assigned['owner']['work_kind'] == 'integration':
         return {**base, 'materials': [{'text': 'Synthetic layer framing for offline runtime progression.'}],
             'criteria': [{'id': 'boundary', 'requirement': assigned['criteria'],
@@ -852,11 +928,22 @@ def _role_result(session, packet, conditional_question=None):
             'evidence': [], 'limitations': ['Synthetic transport fixture only.']}
 
 
-def _finish_offered(session, offered, conditional_question=None, display_summary=None):
+def _finish_offered(session, offered, conditional_question=None, display_summary=None, *, omitted_receiving_proof=False):
     invocation = offered['invocation_id']
     packets = [member['packet'] for member in offered['prepared']['members']]
     session.start(invocation, 'codex', invocation, {'observed': 'Controlled offline native-tool fixture.'})
-    results = [_role_result(session, packet, conditional_question) for packet in packets]
+    started = session.store.read() if packets[0]['execution']['phase'] == 'work' else None
+    results = [_role_result(session, packet, conditional_question, state=started) for packet in packets]
+    if omitted_receiving_proof:
+        for result in results:
+            assert result['kind'] == 'receiver'
+            result.update(verdict='information_required', findings=[{
+                'logical_id': result['logical_id'] + ':missing-review',
+                'criterion': 'boundary', 'observation': 'Selected integration review omitted from delivery.',
+                'missing_evidence': 'integration_review',
+                'materials': [{'text': 'The receiving packet lacks the selected proof.'}],
+                'evidence': [], 'limitations': [],
+            }])
     if display_summary is not None:
         for result in results:
             if result['kind'] in {'author', 'integrator'}:
@@ -865,8 +952,9 @@ def _finish_offered(session, offered, conditional_question=None, display_summary
     completed = session.complete(invocation, json.dumps({'format': 'jai.semantic-return/1', 'results': results}),
                                 {'observed': 'Controlled offline terminal native-tool fixture.'})
     assert completed['status'] == 'returned'
-    assert all(session.store.read().run_states[packet['run_id']] == 'returned' for packet in packets)
-    return packets
+    returned = session.store.read()
+    assert all(returned.run_states[packet['run_id']] == 'returned' for packet in packets)
+    return packets, returned
 
 
 def _synthetic_contract():
@@ -928,9 +1016,10 @@ def test_scoped_authoring_contract_is_pinned_and_readable_by_each_question_role(
                 with pytest.raises((ValueError, lc.ERROR)):
                     session.request(invocation, member,
                         {'id': 'denied-' + unavailable, 'operation': 'read', 'handle': unavailable})
+        state = session.store.read()
         completed = session.complete(invocation,
             json.dumps({'format': 'jai.semantic-return/1',
-                        'results': [_role_result(session, packet) for packet in packets]}),
+                        'results': [_role_result(session, packet, state=state) for packet in packets]}),
             {'fixture': 'Controlled terminal authoring flow.'})
         assert completed['status'] == 'returned'
         if scoped_roles == {'setter', 'author', 'reviewer'}:
@@ -992,12 +1081,13 @@ def test_replay_preserves_legacy_quarantine_for_summary_field(tmp_path, monkeypa
         pytest.fail('The controlled engagement did not reach author work.')
     invocation = offered['invocation_id']
     packets = [member['packet'] for member in offered['prepared']['members']]
-    results = [_role_result(session, packet) for packet in packets]
+    state = session.store.read()
+    results = [_role_result(session, packet, state=state) for packet in packets]
     results[-1]['display_summary'] = 'Previously unknown field.'
     raw = json.dumps({'format': 'jai.semantic-return/1', 'results': results})
     session.start(invocation, 'codex', invocation, {'fixture': 'Controlled legacy start.'})
     with monkeypatch.context() as legacy:
-        legacy.setattr(semantic, 'capture_codec', lambda envelope: semantic.CODEC)
+        legacy.setattr(semantic, 'capture_codec', lambda envelope, *, receiving_evidence=True: semantic.CODEC)
         completed = session.complete(invocation, raw, {'fixture': 'Controlled legacy terminal capture.'})
     assert completed['status'] == 'returned'
 
@@ -1029,7 +1119,7 @@ def test_invalid_review_member_leaves_sibling_answers_selected_and_integration_w
     question = assignment['owner']['question']
     invocation = offered['invocation_id']
     session.start(invocation, 'codex', invocation, {'fixture': 'Controlled review batch start.'})
-    results = [_role_result(session, packet) for packet in packets]
+    results = [_role_result(session, packet, state=state) for packet in packets]
     del results[-1]['verdict']
     raw = json.dumps({'format': 'jai.semantic-return/1', 'results': results})
     assert session.complete(invocation, raw, {'fixture': 'Controlled review batch return.'})['status'] == 'returned'
@@ -1063,6 +1153,88 @@ def test_invalid_review_member_leaves_sibling_answers_selected_and_integration_w
     final_rows = {row['dimension']: row for row in session.checkpoint()['progress']}
     assert all(final_rows[name]['result_ref'] == reference for name, reference in siblings.items())
     assert final_rows[question]['disposition'] == 'selected'
+
+
+@pytest.mark.parametrize('corrected', [True, False])
+def test_structured_reviewer_repairs_composite_criterion_or_pauses(tmp_path, corrected):
+    from governed_structured_output import project_codex_schema
+
+    session = _layer_session(tmp_path, aggregate_limit_ms=None)
+    for _ in range(16):
+        offered = session.next()
+        assert offered['status'] == 'invoke'
+        schema = next(iter(provider.member_output_schemas(
+            offered['prepared']['model_view'], session.store._blob).values()))
+        jsonschema.Draft202012Validator.check_schema(project_codex_schema(schema))
+        packets = [member['packet'] for member in offered['prepared']['members']]
+        state = session.store.read()
+        if (packets[0]['execution']['phase'] == 'work'
+                and state.resolve(packets[0]['assignment'], 'assignment')['responsibility'] == 'reviewer'):
+            break
+        _finish_offered(session, offered)
+    else:
+        pytest.fail('Did not reach the exact reviewer work mandate.')
+    results = [_role_result(session, packet, state=state) for packet in packets]
+    results[0]['verdict'] = 'rework_required'
+    results[0]['findings'] = [{
+        'logical_id': 'structured-finding', 'criterion_id': 'unit',
+        'observation': 'The answer omits a measurable boundary.',
+        'display_summary': 'A measurable boundary is missing.',
+        'materials': [{'text': 'The boundary lacks a measurable threshold.'}],
+        'evidence': [], 'limitations': []}]
+    results[0]['findings'][0]['criterion_id'] = 'unit / another'
+
+    def complete(step, payload_results, projection=False):
+        invocation = step['invocation_id']
+        payload = {'format': provider.STRUCTURED_OUTPUT, 'results': payload_results}
+        session.start(invocation, 'codex', invocation, {'fixture': 'Observed independent start.'})
+        raw = json.dumps(payload)
+        capture = {'structured_output': provider.STRUCTURED_OUTPUT}
+        if projection:
+            capture['structured_projection'] = 'codex-strict/1'
+            jsonschema.validate(payload, project_codex_schema(step['prepared']['output_schema']))
+        session.complete(invocation, raw, capture)
+        assert session.store.read().invocations[invocation]['raw_return_blob_id'] == lc.blob(raw.encode())
+
+    complete(offered, results)
+    state = session.store.read()
+    assert [state.run_states[packet['run_id']] for packet in packets] == ['quarantined'] + ['returned'] * 5
+    repair = session.next()
+    assert repair['status'] == 'invoke'
+    retry_packet, = [item['packet'] for item in repair['prepared']['members']]
+    assert packets[0]['assignment'] == retry_packet['assignment']
+    assert packets[0]['assessment_basis'] == retry_packet['assessment_basis']
+    view, = repair['prepared']['model_view']['members']
+    assert view['repair_input'] == results[0]
+    assert any('/results/0/findings/0/criterion_id' in rule and '"allowed":["unit"]' in rule
+               for rule in view['mandatory'])
+    results[0]['member'] = retry_packet['member_key']
+    if corrected:
+        results[0]['findings'][0]['criterion_id'] = 'unit'
+        jsonschema.validate({'format': provider.STRUCTURED_OUTPUT, 'results': results[:1]},
+                            repair['prepared']['output_schema'])
+        results[0]['findings'][0]['materials'] = [{'json_text': '{"measurable":false}'}]
+    complete(repair, results[:1], projection=corrected)
+    state = session.store.read()
+    if not corrected:
+        assert state.run_states[retry_packet['run_id']] == 'quarantined'
+        paused = session.next()
+        assert paused['status'] == 'paused'
+        notice, = paused['structured_return_notices']
+        assert [item['diagnostic']['allowed'] for item in notice['rejected']] == [['unit'], ['unit']]
+        return
+    assert state.run_states[retry_packet['run_id']] == 'returned'
+    finding = next(record['content']['record'] for record in state.versions.values()
+                   if record['logical_id'] == 'structured-finding')
+    assignment = state.resolve(packets[0]['assignment'], 'assignment')
+    assert finding['related'] == [
+        {'slot_id': 'subject', 'refs': [packets[0]['assessment_basis']['subject']]},
+        {'slot_id': 'criterion:unit', 'refs': [assignment['criteria']]}]
+    assert session.store._blob(finding['material'][0]) == b'{"measurable":false}'
+    reopened = layered.LayeredSession.open(session.locator)
+    assert reopened.store.read().head == state.head
+    assert any(event['kind'] == 'review' and event['payload']['verdict'] == 'rework_required'
+               for event in state.events)
 
 
 def test_procedure_proposal_cannot_commit_after_another_writer_advances(tmp_path):
@@ -1103,16 +1275,64 @@ def test_layered_complete_local_triads_and_adjacent_receiving_without_bookkeepin
     target.write_bytes(instruction)
     monkeypatch.setattr(provider, 'ROOT', fixture_root)
     session = _layer_session(tmp_path, aggregate_limit_ms=None)
+    dispatcher = type(session.workflow.dispatcher)
+    deliver = dispatcher._receiving_integration_review
+    failed_offers = set()
+
+    def omit_original(dispatch, state, point):
+        if point['ref']['version_id'] not in failed_offers:
+            return None
+        return deliver(dispatch, state, point)
+
+    monkeypatch.setattr(dispatcher, '_receiving_integration_review', omit_original)
     seen = []
     summary = 'The office service boundary covers individual files.'
-    for ordinal in range(96):
+    for ordinal in range(106):
         offered = session.next()
         if offered['status'] == 'waiting':
             break
         assert offered['status'] == 'invoke', (ordinal, offered)
         owner = offered['prepared']['model_view']['members'][0]['owner']
-        packets = _finish_offered(session, offered, display_summary=summary if owner['layer'] == 1 else None)
-        state = session.store.read()
+        prepared = offered['prepared']['members'][0]['packet']
+        receiver_work = (offered['prepared']['model_view']['members'][0]['responsibility'] == 'receiver'
+                         and prepared['execution']['phase'] == 'work')
+        omitted = receiver_work and 'integration_review' not in prepared['assessment_basis']
+        packets, state = _finish_offered(session, offered, display_summary=summary if owner['layer'] == 1 else None,
+                                         omitted_receiving_proof=omitted)
+        if omitted:
+            failed_offers.add(prepared['assessment_basis']['subject']['version_id'])
+            if len(failed_offers) == 1:
+                original = next(event['payload']['assessment'] for event in reversed(state.events)
+                                if event['kind'] == 'handoff_acceptance')
+                procedure = next(ref for ref in state.procedures.values()
+                                 if state.procedure_steps.get(ref['version_id'], {}).get('receiver_entry', {})
+                                 .get('resolved') == [prepared['assignment']])
+                recovery = state.procedure_next(procedure)
+                assert recovery['step'] == 'receiver_evidence_repair'
+                _, handoff, _, proof = recovery['triggers']
+                assert recovery['triggers'][2] == original
+                assert state.procedure_next(procedure, live=False)['waiting'] == 'owner_required'
+                expired = state._stage()
+                lc._edit_entry(expired._use_changes, expired._key(proof), {})['use_until_ms'] = 1
+                assert expired.procedure_next(procedure)['waiting'] == 'receiving_evidence_unavailable'
+                assert expired._status(handoff)['validity'] == state._status(handoff)['validity']
+                # Check general and mixed information requests against the same omitted packet.
+                # The fork changes diagnostic records only and never writes the real history.
+                assessment = state.resolve(original, 'assessment')
+                marked, = assessment['findings']
+                finding = state.resolve(marked, 'product')
+                unmarked = {key: value for key, value in finding.items() if key != 'missing_evidence'}
+                branch = state._stage()
+                manifest = lc.record_manifest(state.engagement, 'default', 'unmarked-information', 'product', unmarked)
+                identifier = lc.version_id(manifest)
+                branch._index_version(identifier, manifest)
+                branch.provenance[identifier] = state.provenance[marked['version_id']]
+                unrelated = branch._reference(identifier)
+                existing = state.versions[original['version_id']]
+                for findings in ([unrelated], [marked, unrelated]):
+                    branch._index_version(original['version_id'], {**existing, 'content': {
+                        **existing['content'], 'record': {**assessment, 'findings': findings}}})
+                    assert branch.procedure_next(procedure)['waiting'] == 'owner_required'
         assignment = state.resolve(packets[0]['assignment'], 'assignment')
         if assignment['responsibility'] == 'receiver' and packets[0]['execution']['phase'] == 'work':
             sending_layer = assignment['owner']['layer'] - 1
@@ -1124,13 +1344,14 @@ def test_layered_complete_local_triads_and_adjacent_receiving_without_bookkeepin
                      state.resolve(packet['assignment'], 'assignment')['responsibility'])
                     for packet in packets)
     else:
-        pytest.fail('Six-layer progression exceeded 96 physical steps: ' + repr(session.checkpoint()))
+        pytest.fail('Six-layer progression exceeded 106 physical steps: ' + repr(session.checkpoint()))
     state = session.store.read()
     assert seen.count(('work', 'author')) == 36
     assert seen.count(('work', 'reviewer')) == 36
     assert seen.count(('work', 'integrator')) == 6
     assert seen.count(('work', 'integration_reviewer')) == 6
-    assert seen.count(('work', 'receiver')) == 5
+    assert seen.count(('work', 'receiver')) == 10
+    assert len(failed_offers) == 5
     # Initial L1 coordinator was configured by _layer_session; no semantic
     # owner turns are needed for mechanical assignment/proof/basis operations.
     assert seen.count(('work', 'setter')) == 36 + 5
@@ -1156,10 +1377,14 @@ def test_layered_complete_local_triads_and_adjacent_receiving_without_bookkeepin
     integration = {row['layer']: row for row in progress if row['dimension'] is None}
     assert all(integration[layer]['disposition'] == 'accepted' for layer in range(1, 6))
     assert integration[6]['disposition'] == 'reviewed'
+    proofs_by_subject = {}
+    for proof in state.proofs.values():
+        proofs_by_subject.setdefault(proof['subject']['version_id'], []).append(proof)
     for reference in [ref for ref, _ in answers] + list(bundles.values()):
         assert state._governing_input(state._point(reference), live=False)
-        proofs = [proof for proof in state.proofs.values() if proof['subject'] == reference]
+        proofs = proofs_by_subject.get(reference['version_id'], [])
         assert len(proofs) == 1
+        assert proofs[0]['subject'] == reference
         assessment = state.resolve(proofs[0]['proof'], 'assessment')
         assert assessment['verdict'] == 'supported'
         assert state._status(proofs[0]['proof'], proofs[0]['proof_use_scope']) == {
@@ -1190,12 +1415,38 @@ def test_layered_complete_local_triads_and_adjacent_receiving_without_bookkeepin
         assert any(proof['subject'] in binding['refs'] for binding in receiver['inputs'])
         assert state._governing_input(state._point(proof['subject']), live=False)
     assert all(value['state'] == 'returned' for value in state.invocations.values())
+    receiving_repairs = [steps['receiver_evidence_repair']
+                         for steps in state.procedure_steps.values() if 'receiver_evidence_repair' in steps]
+    assert len(receiving_repairs) == 5
+    for step in receiving_repairs:
+        _, handoff, original, review = step['triggers']
+        prior = state.resolve(original, 'assessment')
+        assert prior['verdict'] == 'information_required' and prior['subject'] == handoff
+        assert len(prior['findings']) == 1
+        assert state._status(prior['findings'][0])['validity'] != 'invalid'
+        assert state._governing_input(state._point(review), live=False)
     final = state.evaluate(bundles[6])
     assert final['qualified'] and not final['accepted'] and not final['release_eligible']
     head = state.head
     replayed = lc.Store(session.store.path, session.store.engagement).read()
     assert replayed.head == head
     assert replayed.evaluate(bundles[6]) == final
+    from governed_telemetry_report import report
+    timeline = session.store.path.with_suffix('.telemetry.jsonl')
+    rows = [json.loads(line) for line in timeline.read_text().splitlines()]
+    projection = report(replayed, rows, observation='controlled-native-fixture')
+    assert all(cell['current_result_ids'] for cell in projection['matrix'])
+    assert projection['summary']['accepted_handoffs'] == 5
+    assert projection['summary']['causes']['technical_handoff_repair'] == 5
+    assert all(len(edge['offers'][0]['retained_answer_ids']) == 6 for edge in projection['handoffs'])
+    assert projection['summary']['repeated_physical_turns'] == 5
+    assert projection['summary']['critical_path']['runs']
+    assert any(turn['durations_ns']['context_prepare'] is not None for turn in projection['turns'])
+    destination = os.environ.get('JAI_TEST_LAYERED_TELEMETRY_REPORT')
+    if destination:
+        path = Path(destination)
+        path.write_text(json.dumps(projection, indent=2) + '\n', encoding='utf-8')
+        path.with_suffix('.events.jsonl').write_text(timeline.read_text(), encoding='utf-8')
 
 
 def test_layered_conditional_review_routes_actual_owner_without_positive_transfer(tmp_path):
@@ -1205,9 +1456,9 @@ def test_layered_conditional_review_routes_actual_owner_without_positive_transfe
     for _ in range(16):
         offered = session.next()
         assert offered['status'] == 'invoke', offered
-        packets = _finish_offered(session, offered, conditional)
+        packets, state = _finish_offered(session, offered, conditional)
         if any(packet['execution']['phase'] == 'work'
-               and session.store.read().resolve(packet['assignment'], 'assignment')['responsibility'] == 'reviewer'
+               and state.resolve(packet['assignment'], 'assignment')['responsibility'] == 'reviewer'
                for packet in packets):
             reviewed = True
             break
@@ -1345,7 +1596,7 @@ def test_local_procedure_applies_entitled_specialist_only_to_its_exact_author(
                 break
             assert product in next(slot['refs'] for slot in assignment['inputs']
                                    if slot['slot_id'] == 'assessed-subject')
-        response = _role_result(session, packet)
+        response = _role_result(session, packet, state=state)
         selecting_reviewer = (assignment['responsibility'] == 'reviewer'
                               and packet['execution']['phase'] == 'selection')
         if semantic_profile and selecting_reviewer and not reject_reviewer:
@@ -1674,7 +1925,7 @@ def test_profiled_workflow_native_entry_preserves_carrier_and_exact_work(
                         pins = execution['workflow_selection']['binding']['contract']['contracts']
                         assert [pin['id'] for pin in pins] == binding['contract_ids']
                         assert [pin['digest'] for pin in pins] == [lc._hash(item) for item in required]
-                        response = _role_result(session, packet)
+                        response = _role_result(session, packet, state=cold)
                         native = cold.run_details[cold.resolve(member['context'], 'context')['run_id']]['native']
                         manifest = {'context': member['context'], 'manifest_hash': native['manifest_hash']}
                         workforce = lc.loads(workforce_bytes)
@@ -1714,7 +1965,7 @@ def test_profiled_workflow_native_entry_preserves_carrier_and_exact_work(
                 elif assignment['owner'] == owner and assignment['responsibility'] == 'author':
                     response['specialties'] = [binding['producer_role']]
             else:
-                response = _role_result(session, packet)
+                response = _role_result(session, packet, state=state)
             session.start(invocation, carrier, invocation, {'fixture': 'Offline progression'})
             completed = session.complete(invocation, json.dumps({'format': 'jai.semantic-return/1',
                 'results': [response]}), {'fixture': 'Offline return'})
@@ -1878,3 +2129,86 @@ def test_classified_installed_role_limits_carrier_and_broker(tmp_path, monkeypat
         reopened.request(invocation, member['member_key'], {
             'id': 'guessed-reference', 'operation': 'read', 'handle': f'role-reference:{slug}:{reference}',
         })
+
+
+def test_reconfigured_question_delivers_compact_exact_repair_context(tmp_path):
+    """Retain the exact prior assessment and findings in a fresh author turn."""
+    session = _layer_session(tmp_path, aggregate_limit_ms=None)
+    conditional = 'what'
+    for _ in range(16):
+        offered = session.next()
+        packets = [member['packet'] for member in offered['prepared']['members']]
+        state = session.store.read()
+        if (packets[0]['execution']['phase'] == 'work'
+                and state.resolve(packets[0]['assignment'], 'assignment')['responsibility'] == 'reviewer'):
+            break
+        _finish_offered(session, offered)
+    else:
+        pytest.fail('Did not reach the first question reviews.')
+
+    results = [_role_result(session, packet, conditional, state=state) for packet in packets]
+    finding_text = 'Supply the exact restore boundary.'
+    affected, = [result for result in results if result.get('verdict') == 'supported_with_conditions']
+    affected['findings'] = [{
+        'logical_id': 'controlled-conditional-finding', 'criterion': 'unit',
+        'observation': 'The answer lacks the restore boundary.',
+        'display_summary': 'Restore boundary missing.',
+        'materials': [{'text': finding_text}], 'evidence': [], 'limitations': [],
+    }]
+    invocation = offered['invocation_id']
+    session.start(invocation, 'codex', invocation, {'observed': 'Controlled offline review fixture.'})
+    result = session.complete(invocation, json.dumps({'format': 'jai.semantic-return/1', 'results': results}),
+                              {'observed': 'Controlled offline terminal review fixture.'})
+    assert result['status'] == 'returned'
+    state = session.store.read()
+    prior, = [event['payload']['assessment'] for event in state.events if event['kind'] == 'review'
+              and state.resolve(event['payload']['assessment'], 'assessment')['conditions']]
+    assessment = state.resolve(prior, 'assessment')
+
+    _finish_offered(session, session.next())
+    _finish_offered(session, session.next())
+    repair = session.next()
+    member, = repair['prepared']['members']
+    view, = repair['prepared']['model_view']['members']
+    state = session.store.read()
+    revised = state.resolve(member['assignment'], 'assignment')
+    assert revised['responsibility'] == 'author'
+    assert revised['owner']['question'] == conditional
+    assert revised['criteria'] != assessment['criteria']
+    from governed_telemetry_report import report
+    assert report(state, [])['summary']['causes']['substantive_rework'] == 1
+    basis = member['packet']['repair_basis']
+    assert basis['historical']
+    assert [item['ref'] for item in basis['candidates']] == [assessment['subject']]
+    assert [item['ref'] for item in basis['reviews']] == [prior]
+    assert [item['ref'] for item in basis['findings']] == assessment['findings']
+    assert not state._status(assessment['subject'])['applicable']
+    assert all(item['ref'] != assessment['subject'] for item in member['packet']['manifest'])
+
+    def read_resource(descriptor):
+        return session.store._blob(descriptor['handle'].removeprefix('resource:'))
+
+    inputs = json.loads(read_resource(view['resources']['inputs']))
+    assert inputs['criteria']['ref'] == revised['criteria']
+    assert inputs['criteria']['material']
+    assert 'records' not in inputs
+    assert json.loads(read_resource(inputs['discovery']))['records']
+    assert inputs['historical_reviews'][0]['ref'] == prior
+    finding, = inputs['historical_findings']
+    assert finding['related'][1]['slot_id'] == 'criterion:unit'
+    assert all('data' not in material for material in finding['material'])
+    assert finding_text.encode() in [read_resource(material['resource']) for material in finding['material']]
+    assert any('Start with the scoped repair context' in rule for rule in view['mandatory'])
+    restored = layered.LayeredSession.open(session.locator)
+    assert restored.prepare(repair['invocation_id'])['model_view'] == repair['prepared']['model_view']
+    invocation = repair['invocation_id']
+    restored.start(invocation, 'codex', invocation, {'observed': 'Controlled offline repair fixture.'})
+    resource = next(material['resource'] for material in finding['material']
+                    if read_resource(material['resource']) == finding_text.encode())
+    reply = restored.request(invocation, member['member_key'],
+        {'id': 'read-located-finding', 'operation': 'read', 'handle': resource['handle']})
+    assert base64.b64decode(reply['result']['data']) == finding_text.encode()
+    with pytest.raises(DispatchError, match='outside the exact input manifest'):
+        restored.request(invocation, member['member_key'],
+            {'id': 'guess-unbound-material', 'operation': 'read',
+             'handle': 'resource:' + restored.store.put_blob(b'Unrelated full-history material.')})

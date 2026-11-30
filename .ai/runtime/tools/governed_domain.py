@@ -131,7 +131,7 @@ class GovernedDomain:
                 output_token = {**token, 'contract_id': contract_id}
                 if isinstance(contract_id, str) and presented == output_token:
                     context = self._state.resolve(token['context'], 'context')
-                    selection = self._state.context_execution(context, live=False).get('workflow_selection')
+                    selection = self._state.context_execution(context, live=False, editable=False).get('workflow_selection')
                     contract = (selection or {}).get('binding', {}).get('contract', {})
                     if contract_id in {item['id'] for item in contract.get('contracts', [])}:
                         result.append((value, output_token, manifest, assignment))
@@ -245,7 +245,7 @@ class GovernedDomain:
                 if not reviewer and 'workflow_scope' in assignment['routing']:
                     key = actual_token['context']['version_id']
                     if key not in self._workflow_producers:
-                        execution = self._state.context_execution(context, live=False)
+                        execution = self._state.context_execution(context, live=False, editable=False)
                         selection = execution['workflow_selection']
                         slug, = execution['specialties']
                         binding = selection['binding']
@@ -282,7 +282,7 @@ class GovernedDomain:
                 if found is None or found[1] is not reviewer:
                     return []
                 context = self._state.resolve(token['context'], 'context')
-                return self._state.context_execution(context, live=False)['specialties']
+                return self._state.context_execution(context, live=False, editable=False)['specialties']
         except (ValueError, OSError, KeyError, TypeError):
             return []
 

@@ -202,7 +202,12 @@ class Dispatcher:
         return {'kind': 'controller', 'id': context['issued_to']}, reference
 
     def _control(self, context_ref, event, total=0, result_blob=None, observed=None, audit=None, observation=None, request_id=None):
-        state = self.store.read()
+        message = self._control_message(self.store.read(), context_ref, event, total, result_blob, observed,
+                                        audit, observation, request_id)
+        return self._submit(message)
+
+    def _control_message(self, state, context_ref, event, total=0, result_blob=None, observed=None,
+                         audit=None, observation=None, request_id=None):
         context = state.resolve(context_ref, 'context')
         controller, controller_context = self._controller(state, context_ref['scope'])
         now = int(time.time() * 1000)
@@ -233,7 +238,7 @@ class Dispatcher:
             message['payload'].pop('return_blob_id')
             message['payload']['reason'] = 'Host execution ended without an admissible captured return'
         message['message_id'] = wire.message_id(message)
-        return self._submit(message)
+        return message
 
     def _submit(self, message, authority_proof=None):
         # The local runtime records its actual control flow; only an explicit
@@ -245,7 +250,9 @@ class Dispatcher:
         return response
 
     def _current(self, context_ref, issued=False):
-        state = self.store.read()
+        return self._current_on(self.store.read(), context_ref, issued)
+
+    def _current_on(self, state, context_ref, issued=False):
         context = state.resolve(context_ref, 'context')
         if context['assignment'] is None:
             raise DispatchError('P_SCOPE', 'Only an issued leaf context can execute')
@@ -279,8 +286,35 @@ class Dispatcher:
             # the next observation rather than stamped as already assessed.
             self._journal_seen = observed
 
+    def _receiving_integration_review(self, state, handoff_use):
+        """Resolve the current selected integration review for a receiver's exact handoff use."""
+        product = state.resolve(handoff_use['ref'], 'product')
+        profile = state.resolve(product['profile'], 'profile')
+        required = [item for item in profile['obligations']
+                    if item['owner'] == product['owner'] and item['role'] == 'integration_review'
+                    and item['subject_kind'] == 'bundle']
+        if not required:
+            return None
+        bundles = [ref for slot in product['related'] if slot['slot_id'] == 'bundle'
+                   for ref in slot['refs']]
+        if len(bundles) != 1 or len(required) != 1:
+            raise lc.ERROR('P_PROOF', 'Receiving work requires one offered bundle and integration review slot')
+        bundle, = bundles
+        scope = handoff_use['use_scope']
+        slot = {'kind': 'proof', 'subject': bundle, 'role': 'integration_review',
+                'slot_id': required[0]['slot_id']}
+        selected = state.proofs.get(lc._proof_key(scope, slot))
+        if selected is None:
+            raise lc.ERROR('P_PROOF', 'Offered bundle has no selected integration review in the receiving basis')
+        proof, proof_scope = selected['proof'], selected['proof_use_scope']
+        assessment = state.resolve(proof, 'assessment')
+        if assessment['assessment_kind'] != 'integration':
+            raise lc.ERROR('P_PROOF', 'Selected review does not assess bundle integration')
+        state._current_positive_support(bundle, scope, proof, proof_scope, live=True)
+        return state._point(proof, proof_scope)
+
     def _assemble(self, state, context_ref, context, assignment):
-        execution = state.context_execution(context, live=True)
+        execution = state.context_execution(context, live=True, editable=False)
         policy_ref = execution['policy_use']['ref']
         authoring_blob = execution['snapshot']['descriptor'].get('authoring_contract_blob_id')
         references = [(context_ref, context_ref['scope']), (context['assignment'], assignment['use_scope'])]
@@ -289,6 +323,23 @@ class Dispatcher:
                           if path in {'/profile', '/criteria', '/procedure_task/procedure'} or path.startswith(('/inputs/', '/inherited/')))
         references.extend((effect['tool_policy'], assignment['use_scope']) for effect in context['effects'] if effect['tool_policy'] is not None)
         readable = [ref for effect in context['effects'] if effect['operation'] == 'read' for ref in effect['targets']]
+        assessment_basis = None
+        if execution['phase'] == 'work' and assignment['responsibility'] in {'reviewer', 'integration_reviewer', 'receiver'}:
+            slot = 'incoming_handoff' if assignment['responsibility'] == 'receiver' else 'assessed-subject'
+            subjects = [ref for binding in assignment['inputs'] if binding['slot_id'] == slot for ref in binding['refs']]
+            if len(subjects) != 1:
+                raise DispatchError('P_CONTEXT', 'A review requires its one exact assigned subject')
+            subject, = subjects
+            closure = state.assessment_closure(subject, context['assignment'])
+            assessment_basis = {'subject': subject, 'closure': closure,
+                                'hash': hashlib.sha256(lc.canonical(closure)).hexdigest()}
+            if assignment['responsibility'] == 'receiver':
+                review = self._receiving_integration_review(state, state._subject_use(subject, assignment))
+                if review is not None:
+                    references.append((review['ref'], review['use_scope']))
+                    readable.append(review['ref'])
+                    # The canonical closure is also used to replay earlier assessments.
+                    assessment_basis['integration_review'] = review
         manifest, attachments, handles = [], [], {}
         for reference, use_scope in references:
             if reference['logical_id'].startswith(routing.QUESTION_KNOWLEDGE_PREFIX):
@@ -373,14 +424,13 @@ class Dispatcher:
         feedback = state.assignment_feedback(assignment, live=True)
         if feedback:
             packet['historical_feedback'] = feedback
-        if execution['phase'] == 'work' and assignment['responsibility'] in {'reviewer', 'integration_reviewer', 'receiver'}:
-            slot = 'incoming_handoff' if assignment['responsibility'] == 'receiver' else 'assessed-subject'
-            subjects = [ref for binding in assignment['inputs'] if binding['slot_id'] == slot for ref in binding['refs']]
-            if len(subjects) != 1:
-                raise DispatchError('P_CONTEXT', 'A review requires its one exact assigned subject')
-            closure = state.assessment_closure(subjects[0], context['assignment'])
-            packet['assessment_basis'] = {'subject': subjects[0], 'closure': closure,
-                                          'hash': hashlib.sha256(lc.canonical(closure)).hexdigest()}
+        if execution['phase'] == 'work' and assignment['responsibility'] in {
+                'author', 'reviewer', 'integrator', 'integration_reviewer'}:
+            repair = self._repair_basis(state, assignment, feedback)
+            if repair:
+                packet['repair_basis'] = repair
+        if assessment_basis is not None:
+            packet['assessment_basis'] = assessment_basis
         if execution['phase'] == 'work' and assignment['responsibility'] == 'setter':
             packet['current_procedure'] = copy.deepcopy(state.procedures.get((context['assignment']['version_id'], assignment['use_scope'])))
             packet['owned_returns'] = self._owned_returns(state, context['assignment'], assignment, context['ready_basis'])
@@ -393,7 +443,59 @@ class Dispatcher:
             raise DispatchError('P_BUDGET', 'Declared inputs exceed the bounded process transport')
         return packet, handles
 
-    def _historical_record(self, state, reference):
+    def _repair_basis(self, state, assignment, feedback):
+        """Expose reviewed predecessor material as scoped historical work context."""
+        reviews = {item['ref']['version_id']: item
+                   for revision in feedback for item in revision['assessments']}
+        findings = {item['ref']['version_id']: item
+                    for revision in feedback for item in revision['findings']}
+        task = assignment.get('procedure_task')
+        if task is not None:
+            plan = state.resolve(task['procedure'])['message']['payload']
+            previous = plan.get('previous')
+            if previous is not None:
+                old = state.resolve(previous)['message']['payload']
+                if old['assignment'] != plan['assignment']:
+                    raise DispatchError('P_SCOPE', 'Revision context requires the same exact procedure owner')
+                role = 'reviewer' if old['kind'] == 'question' else 'integration_reviewer'
+                step = state.procedure_steps.get(previous['version_id'], {}).get(role)
+                if step is not None:
+                    reviewer, = step['resolved']
+                    # The completed predecessor reviewer has one receipt. Recent
+                    # events normally contain it when preparing a fresh repair.
+                    for event in reversed(state.events):
+                        if event['kind'] != 'review':
+                            continue
+                        ref = event['payload']['assessment']
+                        record = state.resolve(ref, 'assessment')
+                        if record['assignment'] != reviewer:
+                            continue
+                        reviews.setdefault(ref['version_id'], {'ref': ref, 'record': record})
+                        for finding in record['findings']:
+                            if finding['version_id'] not in findings:
+                                findings[finding['version_id']] = self._historical_record(state, finding, inline=False)
+                        break
+        if not reviews:
+            return None
+        candidates = {}
+        exact_reviews = []
+        for item in reviews.values():
+            record = item['record']
+            subject = record['subject']
+            if subject['version_id'] not in candidates:
+                candidates[subject['version_id']] = self._historical_record(state, subject, inline=False)
+            exact_reviews.append({'ref': item['ref'], 'subject': subject,
+                                  'criteria': record['criteria'], 'verdict': record['verdict'],
+                                  'findings': record['findings'], 'conditions': record['conditions']})
+        compact_findings = []
+        for item in findings.values():
+            materials = [{'blob_id': part['blob_id'], 'status': part.get('status', 'available')}
+                         for part in item['material']]
+            compact_findings.append({**item, 'material': materials})
+        return {'historical': True, 'candidates': list(candidates.values()),
+                'reviews': exact_reviews, 'findings': compact_findings}
+
+    def _historical_record(self, state, reference, *, inline=True):
         body = copy.deepcopy(state.resolve(reference))
         material = []
         for identifier in body.get('material', []):
@@ -411,8 +513,10 @@ class Dispatcher:
             except ValueError:
                 material.append({'blob_id': identifier, 'status': 'integrity_failure'})
             else:
-                material.append({'blob_id': identifier, 'status': 'available',
-                                 'data': base64.b64encode(raw).decode('ascii')})
+                part = {'blob_id': identifier, 'status': 'available'}
+                if inline:
+                    part['data'] = base64.b64encode(raw).decode('ascii')
+                material.append(part)
         return {'ref': reference, 'record': body, 'historical': True, 'material': material}
 
     def _handling_facts(self, state, handling):
@@ -420,6 +524,16 @@ class Dispatcher:
         facts = {'episode': handling['episode'], 'task': handling['task'],
                  'package': self._historical_record(state, handling['package']),
                  'conflicts': [], 'inputs': []}
+        episode = state._episode(handling['episode'])
+        if 'structured_return' in episode:
+            facts['affected_uses'] = copy.deepcopy(episode['members'])
+            if handling['task'] == 'resolve':
+                relay = episode.get('operational_relay')
+                identifier = relay['message'] if relay is not None else episode['structured_return']['opening_message']
+                original = state.messages[identifier]
+                origin = state.resolve(package['assignment'], 'assignment')
+                facts['operational_relay'] = {'original_message': identifier,
+                    'original_origin': original['sender'], 'route': origin['routing']['policy']}
         seen = set()
         conflicts = next((item['refs'] for item in package['related'] if item['slot_id'] == 'conflicts'), [])
         inputs = list(lc._references(package.get('inputs', [])))
@@ -938,7 +1052,7 @@ class Dispatcher:
         state, context, assignment = self._current(context_ref, issued=True)
         if not set(context['ready_basis']) <= set(state.ready_basis(context['assignment'])):
             raise DispatchError('P_CONTEXT', 'Captured ready facts changed before delivery')
-        self.execution = state.context_execution(context, live=True)
+        self.execution = state.context_execution(context, live=True, editable=False)
         packet, self.handles = self._assemble(state, context_ref, context, assignment)
         self.allowed_blobs = {item['blob_id'] for item in packet['attachments']}
         self.allowed_blobs.update(material['blob_id'] for returned in packet.get('owned_returns', [])

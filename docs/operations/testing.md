@@ -142,6 +142,13 @@ analysis complements explicit resource knowledge; it cannot prove the absence
 of all runtime dependencies. Unknown changes deliberately widen execution.
 Use `--list` to review scope changes before accepting a new mapping.
 
+The Python development selector can associate a reviewed test body with its
+exact pytest node through `isolated_dependency_nodes` in the catalog. Declare
+only test bodies whose dependencies do not affect fixtures or importing consumers.
+Imports and setup outside those bodies still select the entire module and its
+consumers. Changing the test file itself also selects the module. Full and
+control profiles use their usual scope.
+
 Source validation CI runs the Python control profile and built native contract
 checks. Desktop CI runs selected desktop and reader controls in addition to
 building actual assets. Manual native-reader qualification remains explicit.

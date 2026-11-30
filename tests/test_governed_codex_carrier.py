@@ -65,6 +65,58 @@ def test_worker_thread_rejects_unconfirmed_network_denial(worker_peer):
     peer.call.assert_called_once()
 
 
+@pytest.mark.parametrize(('terminal', 'text', 'status', 'category'), [
+    ({'status': 'completed'}, '{"findings":[{"criterion_id":"SYNTHETIC-A","material":null}]}',
+     'passed', None),
+    ({'status': 'completed'}, '{"findings":[{"criterion_id":"SYNTHETIC-A / SYNTHETIC-B","material":null}]}',
+     'unsupported', 'schemaNotEnforced'),
+    ({'status': 'failed', 'error': {'codexErrorInfo': {'httpConnectionFailed': {'httpStatusCode': 401}}}},
+     '', 'unavailable', 'httpConnectionFailed'),
+    ({'status': 'failed', 'error': {'message': 'Invalid schema for response format'}},
+     '', 'unsupported', 'schemaRejected'),
+])
+def test_structured_probe_uses_closed_nested_schema(worker_peer, terminal, text, status, category):
+    peer, started, inventory = worker_peer
+    thread = started['thread']['id']
+    peer.call.side_effect = [started, inventory, {'turn': {'id': 'probe-turn'}}]
+    peer.receive.return_value = {'method': 'turn/completed', 'params': {
+        'threadId': thread, 'turn': {'id': 'probe-turn', **terminal, 'items': [
+            {'type': 'agentMessage', 'phase': 'final_answer', 'id': 'final', 'text': text}]}}}
+    result = carrier._structured_probe(peer, 12, 'test-model', 'low')
+    assert (result['status'], result.get('category')) == (status, category)
+    method, params, *_ = peer.call.call_args.args
+    assert method == 'turn/start'
+    assert params['effort'] == 'low'
+    assert 'SYNTHETIC-A / SYNTHETIC-B' in params['input'][0]['text']
+    assert params['outputSchema']['additionalProperties'] is False
+
+
+def test_structured_qualification_cache_is_scoped_and_transient_failures_are_not_cached(monkeypatch):
+    peer = Mock(structured_capabilities={}, interface_version='v1')
+    probe = Mock(side_effect=[{'status': 'passed'}, {'status': 'unavailable', 'category': 'CarrierDeadline'},
+                              {'status': 'unsupported', 'category': 'schemaRejected'}])
+    monkeypatch.setattr(carrier, '_structured_probe', probe)
+    base, changed = {'model': 'selected', 'reasoning_effort': 'low'}, {'model': 'selected'}
+    carrier._require_structured(peer, base, None)
+    carrier._require_structured(peer, base, None)
+    assert probe.call_count == 1
+    with pytest.raises(carrier.StructuredCapabilityError) as transient:
+        carrier._require_structured(peer, changed, None)
+    assert transient.value.diagnostic['status'] == 'unavailable'
+    for _ in range(2):
+        with pytest.raises(carrier.StructuredCapabilityError) as failure:
+            carrier._require_structured(peer, changed, None)
+        assert failure.value.diagnostic == {'status': 'unsupported', 'category': 'schemaRejected',
+                                           'interface': 'turn/start.outputSchema', 'version': 'v1',
+                                           'model': 'selected'}
+    assert probe.call_count == 3
+    other = Mock(structured_capabilities={}, interface_version='v2')
+    probe.side_effect = None
+    probe.return_value = {'status': 'passed'}
+    carrier._require_structured(other, base, None)
+    assert probe.call_count == 4
+
+
 class AppServer:
     """Owned fake stdio peer with explicit response and interruption boundaries."""
 
@@ -86,6 +138,8 @@ class AppServer:
         self.final = {'id': 'item-exact', 'type': 'agentMessage', 'phase': 'final_answer', 'text': self.raw}
         self.history = []
         self.role_reads = ()
+        self.prepare_roles = None if malformed else ['software-engineer']
+        self.confirm_selection = lambda receipt: receipt
 
     def call(self, method, params, deadline, observe=None):
         self.methods.append(method)
@@ -104,6 +158,7 @@ class AppServer:
             return {'thread': {'id': self.thread, 'turns': self.history}}
         assert method == 'turn/start' and params['threadId'] == self.thread
         assert params['input'][0]['text'].encode('utf-8') == self.prompt.encode('utf-8')
+        assert params['outputSchema'] == carrier.structured.project_codex_schema(self.prepared['output_schema'])
         text = {'type': 'text', 'text': self.prompt}
         turn = {'id': self.turn, 'status': self.status,
                 'items': [{'type': 'userMessage', 'content': [text]}, self.final]}
@@ -122,6 +177,10 @@ class AppServer:
             self.frames.append({'id': identifier, 'method': 'item/tool/call', 'params': {
                 **ids, 'tool': carrier.TOOL, 'arguments': {'request': {
                     'id': role, 'operation': 'read_role_instruction', 'role': role}}}})
+        if self.prepare_roles is not None:
+            self.frames.append({'id': 40, 'method': 'item/tool/call', 'params': {
+                **ids, 'tool': carrier.TOOL, 'arguments': {'request': {
+                    'id': 'prepare', 'operation': 'prepare_selection', 'roles': self.prepare_roles}}}})
         self.frames.extend([
             {'method': 'item/completed', 'params': {**ids, 'item': {
                 'id': 'commentary', 'type': 'agentMessage', 'phase': 'commentary', 'text': 'ignored'}}},
@@ -137,6 +196,16 @@ class AppServer:
 
     def send(self, frame, deadline):
         self.sent.append(frame)
+        if frame['id'] != 40 or not frame['result']['success']:
+            return
+        metadata = json.loads(frame['result']['contentItems'][0]['text'])
+        if 'selection_receipt' in metadata:
+            value = json.loads(self.raw)
+            receipt = self.confirm_selection(metadata['selection_receipt'])
+            if receipt is not None:
+                value['results'][0]['selection_receipt'] = receipt
+            self.raw = json.dumps(value, ensure_ascii=False)
+            self.final['text'] = self.raw
 
     def deny(self, frame, deadline):
         if 'id' in frame:
@@ -150,6 +219,50 @@ def ready(tmp_path):
     directory = tmp_path / 'receipts'
     directory.mkdir()
     return session, offered, directory
+
+
+def test_carrier_pauses_unqualified_structured_dispatch_before_work(ready, monkeypatch):
+    session, offered, directory = ready
+    peer = Mock(spec=carrier.Stdio)
+    diagnostic = {'interface': 'turn/start.outputSchema', 'version': 'test-app-server',
+                  'model': 'test-model', 'status': 'unsupported', 'category': 'schemaNotEnforced'}
+    qualify = Mock(side_effect=carrier.StructuredCapabilityError(diagnostic))
+    monkeypatch.setattr(carrier, '_require_structured', qualify)
+    published = []
+    assert carrier.drive_parallel(session, peer, directory, 1, published.append) == 2
+    qualify.assert_called_once()
+    peer.call.assert_not_called()
+    assert session.status(offered['invocation_id'])['state'] == 'prepared'
+    assert published[-1]['diagnostic'] == diagnostic
+    assert published[-1]['reason'] == 'structured-output-capability'
+    assert list(directory.iterdir()) == []
+
+
+def test_carrier_preserves_terminal_schema_rejection_diagnostic(ready, monkeypatch):
+    session, offered, directory = ready
+    peer = AppServer(directory, offered['prepared'], status='failed')
+    original = peer.call
+
+    def respond(method, *args, **kwargs):
+        result = original(method, *args, **kwargs)
+        if method == 'turn/start':
+            peer.history[0]['error'] = {'message': 'Invalid output schema: private upstream detail'}
+        return result
+
+    monkeypatch.setattr(peer, 'call', respond)
+    notices = []
+    assert carrier.drive_parallel(session, peer, directory, 1, notices.append) == 2
+    invocation = offered['invocation_id']
+    assert session.status(invocation)['state'] == 'cancelled'
+    assert peer.methods.count('turn/start') == 1
+    assert notices[-1]['diagnostic'] == {
+        'category': 'schemaRejected', 'turn_status': 'failed', 'version': 'unknown',
+        'model': offered['prepared']['invocation']['arguments'].get('model') or 'inherit',
+        'interface': 'turn/start.outputSchema', 'status': 'unsupported-exact-schema',
+    }
+    assert carrier.carry(session, invocation, peer, directory)['diagnostic']['version'] == 'unknown'
+    assert peer.methods.count('turn/start') == 1
+    assert 'private upstream detail' not in json.dumps(notices)
 
 
 def test_operator_progress_is_bounded_and_keeps_stdout_clear(monkeypatch, capsys):
@@ -192,6 +305,159 @@ def test_carrier_binds_tools_and_admits_exact_final_once(ready, capsys):
     assert capsys.readouterr().err == ''
     assert session.store.read().head == head
     assert peer.methods == ['thread/start', 'mcpServerStatus/list', 'turn/start']
+
+
+@pytest.mark.parametrize('early', [False, True])
+def test_provider_observations_capture_boundaries_and_cumulative_tokens(ready, monkeypatch, early):
+    """Track attributable frames and the latest cumulative usage once per invocation."""
+    from governed_telemetry import Telemetry
+
+    session, offered, directory = ready
+    invocation = offered['invocation_id']
+    peer = AppServer(directory, offered['prepared'])
+    original = peer.call
+    path = directory / 'controlled-telemetry.jsonl'
+    session.telemetry = Telemetry(path)
+    ticks = iter(range(1_000, 2_000, 10))
+    monkeypatch.setattr(carrier.time, 'monotonic_ns', lambda: next(ticks))
+    monkeypatch.setattr(carrier.time, 'time_ns', lambda: 100_000)
+
+    def call(method, params, deadline, observe=None):
+        result = original(method, params, deadline, observe)
+        if method == 'turn/start':
+            if early:
+                observe({'method': 'item/completed', 'params': {
+                    'threadId': peer.thread, 'turnId': peer.turn, 'item': {
+                        'id': 'early', 'type': 'agentMessage', 'phase': 'commentary', 'text': 'private'}}})
+            for total in (8, 10):
+                peer.frames.insert(-1, {'method': 'thread/tokenUsage/updated', 'params': {
+                    'threadId': peer.thread, 'turnId': peer.turn,
+                    'tokenUsage': {'total': {'inputTokens': 4, 'outputTokens': total - 4,
+                                             'totalTokens': total}, 'last': {'totalTokens': 2}}}})
+        return result
+
+    monkeypatch.setattr(peer, 'call', call)
+    assert carrier.carry(session, invocation, peer, directory)['status'] == 'returned'
+    rows = [json.loads(line) for line in path.read_text().splitlines()]
+    first, = [row for row in rows if row['event'] == 'provider_first']
+    last, = [row for row in rows if row['event'] == 'provider_last']
+    usage, = [row for row in rows if row['event'] == 'provider_usage']
+    assert first['phase'] == ('progress' if early else 'turn_acknowledged')
+    assert last['phase'] == 'terminal'
+    assert first['observed_monotonic_ns'] < last['observed_monotonic_ns']
+    assert first['observed_wall_ns'] == last['observed_wall_ns'] == 100_000
+    assert usage['total_tokens'] == 10 and usage['output_tokens'] == 6
+    assert usage['cumulative'] is True and usage['invocation_id'] == invocation
+    assert any(row['event'] == 'broker_boundary' and row['duration_ns'] > 0 for row in rows)
+    assert all('text' not in row and 'prompt' not in row for row in rows)
+
+
+@pytest.mark.parametrize('read_role', ['business-analyst', 'business-case-analyst'])
+def test_carrier_rejects_selection_without_exact_catalogue_read(ready, read_role):
+    """A different or nonexistent role read cannot qualify an exact selection."""
+    session, offered, directory = ready
+    peer = AppServer(directory, offered['prepared'])
+    peer.role_reads = (read_role,)
+    peer.prepare_roles = None
+    invocation = offered['invocation_id']
+    carrier.carry(session, invocation, peer, directory)
+    assignment = offered['members'][0]['assignment']
+    fresh = layered.LayeredSession.open(session.locator).store.read()
+    assert (assignment['version_id'], 'default') not in fresh.execution_plans
+    context = fresh.invocations[invocation]['members'][0]['context']
+    run_id = fresh.resolve(context, 'context')['run_id']
+    assert fresh.run_states[run_id] == 'quarantined'
+
+
+@pytest.mark.parametrize('roles, final_roles, receipt_change, diagnosis', [
+    (['software-engineer'], ['software-engineer'], lambda receipt: receipt, None),
+    (['software-engineer', 'business-analyst'], ['business-analyst', 'software-engineer'],
+     lambda receipt: receipt, None),
+    (['software-engineer'], ['software-engineer'], lambda receipt: None, 'selection-receipt-missing'),
+    (['software-engineer'], ['software-engineer'], lambda receipt: '0' * 64, 'selection-receipt-invalid'),
+    (['software-engineer', 'business-analyst'], ['software-engineer'],
+     lambda receipt: receipt, 'selection-receipt-mismatch'),
+    (['software-engineer', '?'], ['software-engineer'], lambda receipt: receipt, 'selection-receipt-missing'),
+    pytest.param(None, None, lambda receipt: receipt, None, id='seventeen-eligible-roles'),
+])
+def test_carrier_prepares_selection_in_one_broker_call(ready, roles, final_roles, receipt_change, diagnosis):
+    """Bind the returned staffing to the exact fully prepared choice in this turn."""
+    session, offered, directory = ready
+    peer = AppServer(directory, offered['prepared'])
+    if roles is None:
+        run, _ = session._member(offered['invocation_id'], 'member:0', running=False)
+        roles = final_roles = list(carrier._role_choices(run.execution)[:17])
+        assert len(roles) == 17
+    peer.role_reads = ()
+    peer.prepare_roles = roles
+    peer.confirm_selection = receipt_change
+    body = json.loads(peer.raw)
+    body['results'][0]['specialties'] = final_roles
+    peer.raw = peer.final['text'] = json.dumps(body)
+    carrier.carry(session, offered['invocation_id'], peer, directory)
+    reply = next(frame['result'] for frame in peer.sent if frame['id'] == 40)
+    assert reply['success'] is ('?' not in roles)
+    assignment = offered['members'][0]['assignment']
+    state = session.store.read()
+    assert ((assignment['version_id'], 'default') in state.execution_plans) is (diagnosis is None)
+    if diagnosis:
+        rejected, = state.structured_return_failures[(assignment['version_id'], 'selection')]
+        assert rejected['diagnostic']['rule'] == diagnosis
+    if reply['success']:
+        receipt, *instructions = reply['contentItems']
+        metadata = json.loads(receipt['text'])
+        assert metadata['selection_ready'] == roles
+        assert len(metadata['selection_receipt']) == 64
+        assert len(instructions) == len(roles)
+        assert all(item['text'] for item in instructions)
+
+
+def test_carrier_reports_ineligible_role_and_prepares_fresh_staffing_on_repair(ready):
+    """An infrastructure agent ID is not a choice to preserve during repair."""
+    session, offered, directory = ready
+    peer = AppServer(directory, offered['prepared'])
+    peer.role_reads = ()
+    invalid = 'agent-evidence-rationale-reviewer'
+    peer.prepare_roles = [invalid]
+    body = json.loads(peer.raw)
+    body['results'][0]['specialties'] = [invalid]
+    peer.raw = peer.final['text'] = json.dumps(body)
+    carrier.carry(session, offered['invocation_id'], peer, directory)
+    rejection = next(frame['result'] for frame in peer.sent if frame['id'] == 40)
+    assert json.loads(rejection['contentItems'][0]['text'])['error']['code'] == 'P_SELECTION_ROLE'
+    assignment = offered['members'][0]['assignment']
+    failed, = session.store.read().structured_return_failures[(assignment['version_id'], 'selection')]
+    assert failed['diagnostic']['rule'] == 'selection-role-ineligible'
+    assert failed['diagnostic']['path'] == '/results/0/specialties/0'
+
+    retry = session.next()
+    view = retry['prepared']['model_view']['members'][0]
+    assert 'repair_input' not in view
+    assert any('Select afresh from the exact eligible professional catalogue' in text
+               for text in view['mandatory'])
+    peer = AppServer(directory, retry['prepared'])
+    peer.thread += '-repair'
+    carrier.carry(session, retry['invocation_id'], peer, directory)
+    assert (assignment['version_id'], 'default') in session.store.read().execution_plans
+
+
+def test_carrier_admission_requires_observed_selection_projection(ready, monkeypatch):
+    """A bound new carrier turn cannot complete as an unstructured selection."""
+    session, offered, directory = ready
+    original_complete = session.complete
+
+    def omit_projection(invocation, raw, capture):
+        capture = {key: value for key, value in capture.items()
+                   if key not in {'structured_output', 'structured_projection'}}
+        return original_complete(invocation, raw, capture)
+
+    monkeypatch.setattr(session, 'complete', omit_projection)
+    carrier.carry(session, offered['invocation_id'], AppServer(directory, offered['prepared']), directory)
+    assignment = offered['members'][0]['assignment']
+    state = layered.LayeredSession.open(session.locator).store.read()
+    assert (assignment['version_id'], 'default') not in state.execution_plans
+    rejected, = state.structured_return_failures[(assignment['version_id'], 'selection')]
+    assert rejected['diagnostic']['rule'] == 'selection-transport-mismatch'
 
 
 @pytest.mark.parametrize('point', ['after_send', 'after_ack'])
@@ -268,7 +534,7 @@ def test_carrier_replaces_unused_staged_thread_and_replays_cached_terminal(ready
     peer = AppServer(directory, offered['prepared'])
     observe = carrier._observe_live
     with monkeypatch.context() as patch:
-        def interrupted(*args):
+        def interrupted(*args, **kwargs):
             raise carrier.CarrierError('Before dispatch')
         patch.setattr(carrier, '_observe_live', interrupted)
         with pytest.raises(carrier.CarrierError, match='Before dispatch'):
@@ -647,6 +913,9 @@ def test_dynamic_broker_schema_advertises_exact_closed_read():
     assert not validator.is_valid({**valid, 'request': {'operation': 'read', 'handle': 'catalogue'}})
     assert not validator.is_valid({**valid, 'request': {**valid['request'], 'path': '/synthetic'}})
     assert not validator.is_valid({**valid, 'request': {'id': 'return', 'operation': 'return', 'value': {}}})
+    search = {'id': 'search-1', 'operation': 'search_roles', 'query': 'business analyst'}
+    assert validator.is_valid({'request': search})
+    assert not validator.is_valid({'request': {**search, 'query': 'x' * 129}})
 
 @pytest.mark.parametrize('raw', [b'cafe\xcc\x81\n', b'\xff'])
 def test_read_relay_preserves_exact_text_or_binary_encoding(raw):
@@ -684,6 +953,14 @@ def test_selection_context_groups_exact_grants_and_preserves_full_catalogue(read
     assert request_schema['properties']['request']['anyOf'][-1]['properties']['role'] == {
         'type': 'string', 'minLength': 1}
     assert carrier._tool()['inputSchema'] is request_schema
+    def search(query):
+        return carrier._response(session, invocation, member, {'tool': carrier.TOOL, 'arguments': {
+            'request': {'id': 'find-role', 'operation': 'search_roles', 'query': query}}})['result']
+
+    assert search('Business Analyst')['matches'][0]['slug'] == 'business-analyst'
+    assert search('business-case-analyst') == {'matches': [], 'more_matches': False}
+    assert search('analyst')['more_matches']
+    assert len(search('analyst')['matches']) == 12
     for slug in ('software-engineer', 'business-analyst', 'systems-analyst'):
         reply = carrier._response(session, invocation, member, {'tool': carrier.TOOL, 'arguments': {
             'request': {'id': 'instruction-' + slug, 'operation': 'read_role_instruction', 'role': slug}}})
@@ -777,6 +1054,7 @@ class ParallelServer:
                 assert observe is not None
                 observe(self.receive(deadline))
                 observe(self.receive(deadline))
+                observe(self.receive(deadline))
             return {'thread': {'id': f'thread-{self.thread_count}', 'environments': []},
                     'approvalPolicy': 'never', 'sandbox': {'type': 'readOnly', 'networkAccess': False}}
         if method == 'mcpServerStatus/list':
@@ -834,12 +1112,30 @@ class ParallelServer:
                                         'params': {**ids, 'tool': carrier.TOOL, 'arguments': {
                                             'request': {'id': broker_id, 'operation': 'read', 'handle': handle}}}})
             if thread != self.omit_final:
+                try:
+                    result = json.loads(history['items'][-1]['text'])['results'][0]
+                except ValueError:
+                    result = {}
+                if result.get('specialties'):
+                    request_id = 'prepare-' + thread
+                    self.frames.append({'method': 'item/tool/call', 'id': request_id, 'params': {
+                        **ids, 'tool': carrier.TOOL, 'arguments': {'request': {
+                            'id': request_id, 'operation': 'prepare_selection',
+                            'roles': result['specialties']}}}})
                 self.frames.append({'method': 'item/completed', 'params': {**ids, 'item': history['items'][-1]}})
             self.frames.append({'method': 'turn/completed', 'params': {**ids, 'turn': history}})
         return self.frames.pop(0)
 
     def send(self, frame, deadline):
         self.sent.append(frame)
+        if isinstance(frame['id'], str) and frame['id'].startswith('prepare-'):
+            reply = frame['result']
+            assert reply['success']
+            metadata = json.loads(reply['contentItems'][0]['text'])
+            final = self.calls[frame['id'].removeprefix('prepare-')]['history']['items'][-1]
+            value = json.loads(final['text'])
+            value['results'][0]['selection_receipt'] = metadata['selection_receipt']
+            final['text'] = json.dumps(value)
 
     def deny(self, frame, deadline):
         if 'id' in frame:
@@ -1029,6 +1325,8 @@ def test_parallel_driver_preserves_confirmation_boundary_on_expiry(ready, monkey
     """Continue ready work only after a confirmed terminal observation of the expired turn."""
     session, first, directory = ready
     rpc = ParallelServer(directory, session)
+    telemetry = []
+    monkeypatch.setattr(carrier, 'observe', lambda owner, name, **data: telemetry.append((name, data)))
     confirmed = confirmation != 'absent'
     rpc.interrupt_terminal = confirmation in {'immediate', 'scheduler-deadline'}
     real_time = time.monotonic
@@ -1092,6 +1390,14 @@ def test_parallel_driver_preserves_confirmation_boundary_on_expiry(ready, monkey
     assert carrier.drive_parallel(session, rpc, directory, 2, results.append) == (0 if confirmed else 2)
     assert rpc.methods.count('turn/start') == (3 if confirmed else 2)
     assert session.status(first['invocation_id'])['state'] == ('cancelled' if confirmed else 'running')
+    timeout, = [data for name, data in telemetry if name == 'provider_timeout'
+                and data['invocation_id'] == first['invocation_id']]
+    assert timeout['termination'] == 'unconfirmed'
+    assert timeout['last_phase'] and timeout['observed_monotonic_ns'] >= 0
+    states = [data['status'] for name, data in telemetry if name in {'provider_terminal', 'provider_reconcile'}
+              and data['invocation_id'] == first['invocation_id']]
+    assert states == {'delayed': ['reconcile', 'interrupted'], 'absent': ['reconcile']}.get(
+        confirmation, ['interrupted'])
     assert rpc.interrupts == [{'threadId': 'thread-1', 'turnId': 'turn-1'}]
     assert session.status(rpc.calls['thread-2']['invocation'])['state'] == 'returned'
     late, = [item for item in rpc.sent if item['id'] == 901]
@@ -1119,6 +1425,20 @@ def test_parallel_driver_preserves_confirmation_boundary_on_expiry(ready, monkey
     expired, = [item for item in results if item.get('diagnostic', {}).get('category') == 'deadlineExpired']
     assert expired['invocation_id'] == first['invocation_id']
     assert results[-1] == {'status': 'waiting'}
+
+
+@pytest.mark.parametrize('final_observed', [False, True])
+def test_expiry_capture_distinguishes_interruption_with_observed_output(ready, final_observed):
+    session, first, directory = ready
+    rpc = ParallelServer(directory, session)
+    live = carrier.carry(session, first['invocation_id'], rpc, directory, route=lambda _: False)
+    turn = rpc.calls[live.receipt['thread']]['history']
+    terminal = {**turn, 'status': 'interrupted', 'items': turn['items'] if final_observed else turn['items'][:1]}
+    result = carrier._stop_observed(session, live.invocation, live.receipt, live.path, terminal, expired=True)
+    assert result['status'] == 'cancelled'
+    capture = json.loads(live.path.read_text())['capture']
+    assert capture['provider_reason'] == 'deadline-expired'
+    assert capture['output_observed'] is final_observed
 
 
 def test_parallel_driver_routes_sibling_completion_during_thread_start(ready):

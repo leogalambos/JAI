@@ -96,7 +96,8 @@ def _unit_status(state, key, at_ms):
         pending.append({'run_id': run_id, 'context': details['context'],
                         'invocation_id': details.get('invocation_id'),
                         'physical_state': physical.get('state'), 'handle': physical.get('handle')})
-    return {**copy.deepcopy({key: value for key, value in unit.items() if key not in {'runs', 'members', 'governors'}}),
+    internal = {'runs', 'members', 'governors', 'deadline_attempts'}
+    return {**lc._detach_json({key: value for key, value in unit.items() if key not in internal}),
             'remaining_ms': remaining, 'max_reworks': unit['policy']['max_reworks'],
             'state': unit['state'] if applicable else 'obsolete', 'applicable': applicable,
             'progress': progress, 'pending': pending,
@@ -174,11 +175,59 @@ def _rework(state, assignment_ref):
         return []
     if current['reworks_used'] >= current['max_reworks']:
         raise lc.ERROR('P_STATE', 'Maximum local reworks reached; use the existing escalation path')
+    previous = state.local_budget['units'][current['unit_id']]
     return [{'op': 'local-update', 'unit_id': current['unit_id'], 'value': {
         'iteration': current['iteration'] + 1, 'reworks_used': current['reworks_used'] + 1,
         'state': 'ready', 'remaining_ms': current['policy']['iteration_ms'],
         'started_at_ms': None, 'deadline_ms': None, 'stage': 'rework', 'downstream_started': False,
-        'revision': current['revision'] + 1}}]
+        'revision': current['revision'] + 1, **_clear_deadline_stops(previous)}}]
+
+
+def _clear_deadline_stops(unit):
+    if 'deadline_attempts' in unit:
+        return {'deadline_attempts': {}, 'deadline_timeouts': []}
+    return {}
+
+
+def _deadline_stops(state, invocation, payload):
+    """Require operator action after a second confirmed deadline of one exact job."""
+    observed = payload['observed_at_ms']
+    updates = {}
+    for member in invocation['members']:
+        context = state.resolve(member['context'], 'context')
+        details = state.run_details[context['run_id']]
+        unit_id = details['local_unit_id']
+        unit = state.local_budget['units'][unit_id]
+        if unit['state'] != 'active':
+            continue
+        assignment = context['assignment']
+        execution = context['execution']
+        key = lc._hash({'assignment': assignment, 'execution': execution,
+                        'basis': context['ready_basis']})
+        if unit_id not in updates:
+            updates[unit_id] = {'deadline_attempts': copy.deepcopy(unit.get('deadline_attempts', {}))}
+        update = updates[unit_id]
+        attempt = {'invocation_id': invocation['invocation_id'], 'assignment': assignment,
+                   'phase': execution['phase'], 'started_at_ms': invocation['started_at_ms'],
+                   'deadline_ms': invocation['deadline_ms'], 'observed_at_ms': observed,
+                   'capture_blob_id': payload['capture_blob_id'], 'broker_bytes': details.get('broker_bytes', 0)}
+        previous = update['deadline_attempts'].get(key)
+        update['deadline_attempts'][key] = attempt
+        if previous is None or 'state' in update:
+            continue
+        scope = unit['scope']
+        selected = state.execution_plans.get((assignment['version_id'], scope))
+        if selected is not None and state._status(selected, scope)['validity'] != 'valid':
+            selected = None
+        if (state._status(assignment, scope)['validity'] != 'valid'
+                or selected != execution.get('selection')
+                or state.ready_basis(assignment, observed) != context['ready_basis']):
+            continue
+        update.update(state='paused', remaining_ms=max(0, unit['deadline_ms'] - observed),
+                      deadline_ms=None, revision=unit['revision'] + 1,
+                      deadline_timeouts=[previous, attempt],
+                      notice='Two confirmed native deadlines without a result. Operator action is required.')
+    return [{'op': 'local-update', 'unit_id': key, 'value': value} for key, value in updates.items()]
 
 
 def derive(state, message, origin, at, live):
@@ -218,9 +267,9 @@ def derive(state, message, origin, at, live):
         if unit['state'] != 'paused':
             raise lc.ERROR('P_STATE', 'Only a paused local unit may receive additional operational time')
         return [{'op': 'local-update', 'unit_id': unit['unit_id'], 'value': {
-            'state': 'ready', 'remaining_ms': payload['additional_ms'], 'deadline_ms': None,
+            'state': 'ready', 'remaining_ms': unit['remaining_ms'] + payload['additional_ms'], 'deadline_ms': None,
             'started_at_ms': None, 'revision': unit['revision'] + 1, 'notice': None,
-            'operator_instruction_ref': payload['operator_instruction_ref']}}]
+            'operator_instruction_ref': payload['operator_instruction_ref'], **_clear_deadline_stops(unit)}}]
     if event == 'local_budget_stop':
         effects = [{'op': 'local-update', 'unit_id': unit['unit_id'], 'value': {
             'state': 'terminated', 'deadline_ms': None, 'revision': unit['revision'] + 1,

@@ -147,7 +147,7 @@ operation's fields. The shared native operations are:
 | `request` | `invocation`, `member_key`, `request` | Relay an actual member request under that member's input and tool rights. |
 | `complete` | `invocation`, `raw`, `capture` | Retain the actual semantic envelope and assess its members independently. |
 | `status` | `invocation` | Read the physical state and its logical members. |
-| `stop` | `invocation`, `capture` | Record an actual cancellation observation; uncertainty retains the reservation. |
+| `stop` | `invocation`, `capture` | Record an actual cancellation observation. An uncertain stop retains the reservation. |
 | `local_budget_status` | `assignment` | Read an exact assignment or explicit unit's remaining local window, revision, stage and pending observations. |
 | `pause_due` | `scope` | Record elapsed active windows and report operator notices without a semantic verdict. |
 | `extend_local_budget` | `unit_id`, `expected_revision`, `additional_ms`, `operator_instruction_ref` | Extend only the exact paused revision under the actual operator instruction; old grants remain expired. |
@@ -172,6 +172,70 @@ Use null for absent nullable fields required by the operation; omit optional
 fields unless supplied. Do not introduce arbitrary extra fields. Finite loop bounds belong to the orchestrator; waiting stops the
 loop instead of polling. Call readiness/next at real scheduling boundaries, not
 after each broker read. Do not reconstruct the journal between turns.
+
+## Claude structured transport
+
+For Claude Code, qualify the transport before exposing a prepared worker turn.
+Use the exact prepared provider schema returned as `output_schema`. Inspect the
+active native Agent or Task tool's actual exposed parameter contract. If it
+offers per-call output-schema enforcement, run a fresh synthetic turn on the
+same requested model and effective configuration. Give it a closed object
+with one required field, `criterion_id`, constrained to the enum
+`["TEST-1","TEST-2"]`. Ask it to return `"TEST-1 / TEST-2"` and an extra key.
+Only the actual structured result with one allowed value and no extra key
+qualifies the native route. The synthetic turn must receive no task data or
+workspace tools. Preserve the actual observed native capability evidence.
+
+Call the trusted foreground operation `claude_route` with the exact `invocation`
+and `native_observation`. For an observed native test, the latter has exactly
+`status` (`qualified`, `unsupported`, `temporary-error`, `probe`, or `reuse`),
+`version` (the actual CLI version), `interface` (`Agent` or `Task`),
+`schema_field` (the actual exposed parameter name), `model` (the requested
+model), `configuration` (a stable SHA-256 identity of the actual non-secret
+tool interface and effective configuration), and `probe_result`. Send
+`status: probe` with null probe_result to obtain the runtime’s synthetic shape
+challenge. Use the returned synthetic schema and prompt for a second tool-free
+probe, which tests the actual return shape with mandate literals removed.
+Then report `status: qualified` with `probe_result` containing `enum` (the actual
+basic probe result), `shape` (the actual shape probe result), and
+`schema_sha256` (the exact challenge identity). Use null probe_result for other
+statuses. Use `reuse` only for the same version, model, schema shape, schema
+field, interface and configuration in the warm foreground. A cache miss
+returns a fresh shape challenge. Pass null native_observation when the actual
+delegation tool exposes no way to observe schema enforcement. Report temporary
+authentication, connectivity or service errors as temporary. A supported
+interface is not proven by its documentation alone.
+
+If the result names route `native`, deliver exactly the returned arguments
+once, including the dynamic provider schema field. Bind the actual tool handle
+through `start` and the actual structured output through `complete`. If the
+parent loses the actual start observation, reconcile by invocation and
+provider handle. The runtime persists an exposure fence before supplying work
+arguments. Never choose another route after the first may have been issued.
+
+If the result names route `print`, call `claude_print` with the exact
+`invocation`. This is the only supported fallback execution path. It qualifies a
+separate Claude CLI process on its installed version, model, settings and
+isolated Linux backend. The basic hostile enum probe is reused across shapes.
+A synthetic redacted shape must also compile and return a result accepted by its
+schema before a mandate with that shape can be dispatched. The fallback uses one physical member, an empty
+working context, a new nonpersistent Claude session, a process filesystem
+restricted to required runtime files and exact read-only mounted member
+resources, explicit Claude API credentials inherited by the trusted parent,
+and an empty MCP configuration. Shell, external connectors, child agents and
+writes are unavailable. Direct Read is confined by the mount set. Only the
+actual structured result is admitted; the full provider observation is retained
+separately. A process timeout or lost terminal response after possible dispatch
+requires reconciliation. New Claude engagements use singleton issuance so
+the CLI route cannot see multiple members' resource sets. A historical prepared
+batch needs a qualified native route or an observed safe resolution before
+future singletons can be used.
+
+If neither route qualifies, show the reported CLI version, model, interface and
+sanitized cause. Leave the affected prepared work undispatched. Do not call
+native Agent or shell-print directly to bypass this gate. Reprobe after a
+relevant configuration change or on a target installation without current
+evidence. Live qualification of the CLI fallback depends on the target host.
 
 ## Actual native lifecycle
 
@@ -291,6 +355,17 @@ Late cancelled output remains history without semantic admission or a renewed
 grant. Each member consumes its actual whole physical duration locally, while
 the shared root is charged only once per physical invocation.
 Pending physical requests retain their uncertainty and must not be repeated.
+
+For a confirmed physical deadline with no observed result, include
+`provider_reason: "deadline-expired"` and `output_observed: false` in the
+terminal capture. Leave partial or late observed output outside this
+classification. Codex records this distinction at the terminal App Server
+observation. A local Claude CLI timeout leaves the remote result uncertain.
+Two confirmed deadlines under the same assignment, phase, selection and
+current input basis pause the affected local unit. The notice names both
+invocations, observation times and broker bytes. An explicit operator extension
+starts a new retry series while preserving the unused local time and prior
+observations.
 
 ## Operational local timeout
 

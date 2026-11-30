@@ -284,6 +284,14 @@
       "category": "integration",
       "rationale": "Audit observes exact Gen2 facts without granting or rewriting anything. Conservative integration classification: filesystem, process, runtime or repository resources may participate."
     },
+    "tests/test_governed_claude_transport.py": {
+      "category": "integration",
+      "rationale": "Synthetic Claude native and print provider observations qualify confinement and structured output before exact invocation admission."
+    },
+    "tests/test_governed_structured_output.py": {
+      "category": "contract",
+      "rationale": "The Codex strict projection retains the governed output constraints and lossless material values."
+    },
     "tests/test_governed_codex_carrier.py": {
       "category": "integration",
       "rationale": "Controlled App Server frames exercise exact singleton Store admission, broker binding, and restart recovery."
@@ -478,6 +486,14 @@
     "tests/test_governed_store_lock.py": {
       "category": "integration",
       "rationale": "A killed writer releases native ownership without deleting lock sentinels. Conservative integration classification: filesystem, process, runtime or repository resources may participate."
+    },
+    "tests/test_governed_telemetry.py": {
+      "category": "integration",
+      "rationale": "Controlled clocks and a real append-only metadata sink exercise host boundaries without changing journal authority."
+    },
+    "tests/test_governed_telemetry_report.py": {
+      "category": "integration",
+      "rationale": "Reports Layered timing and causes from real admitted Store history and controlled observation rows."
     },
     "tests/test_governed_transport_layers.py": {
       "category": "e2e",
@@ -739,7 +755,16 @@
       "rationale": "Selection framework real filesystem/CLI checks; pure helper cases override explicitly."
     }
   },
+  "isolated_dependency_nodes": {
+    "tests/test_installer.py::InstallerProjectionTests::test_codex_layered_launcher_and_runtime_are_installed_together": "The exact carrier byte comparison occurs inside one test body. Consumers of the installer test module's helpers do not consume this assertion.",
+    "tests/test_governed_layered.py::test_structured_native_repair_is_targeted_and_bounded_across_resume": "The carrier supplies the receipt for this recovery test. Other consumers of the layered test module use shared fixtures and runtime entry points.",
+    "tests/test_governed_layered.py::test_rejected_lower_layer_returns_are_routed_to_adjacent_owner": "The carrier supplies receipt evidence for this exact adjacent-owner path.",
+    "tests/test_test_selection.py::test_carrier_only_change_selects_exact_consumers_without_installer_helper_cascade": "The carrier source path is a selector input for this regression only."
+  },
   "control": {
+    "tests/test_governed_native_provider.py::test_assessment_schema_uses_only_assigned_criterion_ids": "Exact assigned criterion enum and compound-reference rejection.",
+    "tests/test_governed_layered.py::test_structured_native_repair_is_targeted_and_bounded_across_resume": "Exact repair, durable escalation, cold resume and bounded recovery under actual signed owner impact.",
+    "tests/test_governed_layered.py::test_rejected_lower_layer_returns_are_routed_to_adjacent_owner": "Ineligible role rejections advance to an entitled adjacent resolution mandate.",
     "tests/test_governed_delivery_protocol.py::test_published_positive_shapes_are_accepted_offline": "Published wire positive shapes accepted by offline schema consumer.",
     "tests/test_governed_delivery_protocol.py::test_closed_contract_rejects_each_invalid_shape": "Closed wire contracts reject invalid producer shapes.",
     "tests/test_governed_delivery_protocol.py::test_message_identities_bind_context_payload_recipient_and_order": "Wire identity binds context, payload, intended recipient and ordering.",
@@ -770,6 +795,18 @@
     "tests/test_test_selection.py::test_native_pytest_marker_selection_and_explicit_decorator_override": "Real pytest marker filtering applies catalog control tags and explicit level overrides."
   },
   "node_tags": {
+    "tests/test_governed_native_provider.py::test_assessment_schema_uses_only_assigned_criterion_ids": {
+      "category": "contract",
+      "tags": ["control"]
+    },
+    "tests/test_governed_layered.py::test_structured_native_repair_is_targeted_and_bounded_across_resume": {
+      "category": "integration",
+      "tags": ["control"]
+    },
+    "tests/test_governed_layered.py::test_rejected_lower_layer_returns_are_routed_to_adjacent_owner": {
+      "category": "integration",
+      "tags": ["control"]
+    },
     "tests/test_governed_delivery_protocol.py::test_published_positive_shapes_are_accepted_offline": {
       "category": "contract",
       "tags": [
@@ -1181,6 +1218,18 @@
         "tests/test_governed_transport_layers.py"
       ],
       "reason": "Wire schema and semantic/runtime and six-layer transport consumers."
+    },
+    {
+      "paths": [
+        ".ai/runtime/tools/governed_telemetry.py",
+        ".ai/runtime/tools/governed_telemetry_report.py"
+      ],
+      "tests": [
+        "tests/test_governed_telemetry.py",
+        "tests/test_governed_telemetry_report.py",
+        "tests/test_governed_native_batches.py"
+      ],
+      "reason": "The metadata sink and read-only report share the native Layered progression and telemetry boundaries."
     },
     {
       "paths": [

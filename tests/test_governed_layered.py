@@ -71,6 +71,113 @@ def test_cold_resume_retains_exact_context_and_head_without_new_input_or_executi
         _start(tmp_path)
 
 
+@pytest.mark.parametrize('repair_succeeds', [True, False])
+def test_structured_native_repair_is_targeted_and_bounded_across_resume(tmp_path, monkeypatch, repair_succeeds):
+    import governed_codex_carrier as carrier
+
+    session, created = _start(tmp_path)
+    first = session.next()
+
+    def return_selection(offered, valid):
+        invocation = offered['invocation_id']
+        packet = offered['prepared']['members'][0]['packet']
+        choice = next(row for row in packet['execution']['availability']
+                      if row['provider'] == 'codex' and row['workload_class'] == 'standard')
+        answer = {'member': packet['member_key'], 'kind': 'selection', 'provider': 'codex',
+                  'specialties': ['software-engineer'], 'workload_class': 'standard',
+                  'reason': 'Exercise the actual admission boundary.'}
+        session.start(invocation, 'codex', invocation + ':native', {'fixture': 'Observed start'})
+        capture = {'structured_output': producer.STRUCTURED_OUTPUT, 'structured_projection': 'codex-strict/1'}
+        if valid:
+            answer['model_selector'] = choice['model_selector']
+            prepared_roles = carrier._response(session, invocation, packet['member_key'], {
+                'tool': carrier.TOOL, 'arguments': {'request': {
+                    'id': 'prepare-roles', 'operation': 'prepare_selection', 'roles': answer['specialties']}}})
+            capture['selection_preparation'] = prepared_roles['selection_preparation']
+            answer['selection_receipt'] = capture['selection_preparation']['receipt']
+        raw = json.dumps({'format': producer.STRUCTURED_OUTPUT, 'results': [answer]})
+        session.complete(invocation, raw, capture)
+        return session.status(invocation)['members'][0]['state']
+
+    assert return_selection(first, False) == 'quarantined'
+    session = layered.LayeredSession.open(created['locator'])
+    second = session.next()
+    assert second['members'][0]['assignment'] == first['members'][0]['assignment']
+    assert any('selection_receipt' in rule for rule in
+               second['prepared']['model_view']['members'][0]['mandatory'])
+    assert return_selection(second, repair_succeeds) == ('returned' if repair_succeeds else 'quarantined')
+    session = layered.LayeredSession.open(created['locator'])
+    next_step = session.next()
+    if repair_succeeds:
+        assert next_step['status'] == 'invoke'
+        assert next_step['prepared']['members'][0]['packet']['execution']['phase'] == 'work'
+    else:
+        assert next_step['status'] == 'paused'
+        notice, = next_step['structured_return_notices']
+        assert [item['invocation_id'] for item in notice['rejected']] == [
+            first['invocation_id'], second['invocation_id']]
+        assert notice['criteria'] == created['inputs']['criteria']
+        episode = notice['episode']
+        dossier, = session.human_handoff(episode)['episodes']
+        assert dossier['requires_l0'] is True
+        assert dossier['state'] == 'open'
+        assert dossier['requested_decisions']
+        assert dossier['conflicts'] == [first['members'][0]['assignment']]
+        head = session.store.read().head
+        reopened = layered.LayeredSession.open(created['locator'])
+        assert reopened.next()['structured_return_notices'][0]['episode'] == episode
+        assert reopened.store.read().head == head
+        assert len(reopened.store.read().episodes) == 1
+        from governed_fixtures import HumanSigner
+        signer = HumanSigner(tmp_path / 'disposable-failure-owner', monkeypatch)
+        state = reopened.store.read()
+        members = state._episode(episode)['members']
+        proposed = reopened.prepare_human({
+            'action': 'resolve_escalation', 'reason': 'Retry through the qualified carrier.',
+            'escalation': episode, 'package': dossier['package'], 'conflicts': dossier['conflicts'],
+            'impacts': [{'subject': point, 'outcome': 'unchanged', 'reason': 'Exact governing inputs remain current.'}
+                        for point in members],
+            'decisions': [], 'authority_proof': None})
+        message = proposed['message']
+        assert reopened.store.submit(lc.canonical(message))['status'] == 'rejected'
+        proof = signer.wrapper('delivery-change', Path(proposed['package']) / 'intent.json',
+                               reopened.store.path, proposed['request']['parameters'])
+        message['payload']['authority_proof'] = lc.blob(layered.wire.proof_bytes(proof)[0])
+        message['message_id'] = layered.wire.message_id(message)
+        receipt = reopened.store.submit(lc.canonical(message), authority_proof=proof)
+        assert receipt['status'] == 'committed', receipt
+        resolution, = (ref for ref in receipt['receipt']['created_versions']
+                       if reopened.store.read().versions[ref['version_id']]['kind'] == 'delivery.decision')
+        resolved_notice, = reopened.next()['structured_return_notices']
+        assert resolved_notice['next_action'] == 'reconcile-owner-resolution'
+        assert resolved_notice['owner_resolution'] == resolution
+
+        payload = {'action': 'resume', 'reason': 'Apply the exact signed owner resolution.',
+                   'escalation': episode, 'resolutions': [resolution],
+                   'reconciliation': [{'subject': point['ref'], 'outcome': 'retain',
+                                       'basis': state._closure(point), 'impact': resolution} for point in members
+                                      if state.versions[point['ref']['version_id']]['kind'] == 'delivery.assignment']}
+        decision = reopened.workflow.prepare_decision(payload)
+        assert reopened.workflow.submit_decision(decision['message'])['status'] == 'committed'
+        final = layered.LayeredSession.open(created['locator'])
+        resumed = final.next()
+        assert resumed['status'] == 'invoke'
+        assert resumed['members'][0]['assignment'] == notice['assignment']
+        assert resumed['invocation_id'] not in {first['invocation_id'], second['invocation_id']}
+        assert len(final.store.read().structured_return_failures[(notice['assignment']['version_id'], 'selection')]) == 2
+        assert final.store.read().escalations[episode['version_id']] == 'resolved'
+        assert return_selection(resumed, False) == 'quarantined'
+        fresh_repair = final.next()
+        assert fresh_repair['status'] == 'invoke'
+        assert return_selection(fresh_repair, False) == 'quarantined'
+        fresh_notice, = final.next()['structured_return_notices']
+        assert fresh_notice['episode'] != episode
+        assert [item['invocation_id'] for item in fresh_notice['rejected']] == [
+            resumed['invocation_id'], fresh_repair['invocation_id']]
+        again, = final.next()['structured_return_notices']
+        assert again['rejected'] == fresh_notice['rejected']
+
+
 def test_cold_resume_waits_on_bound_call_and_admits_retained_terminal_once(tmp_path):
     """Recover the exact physical call without issuing another grant."""
     session, created = _start(tmp_path)
@@ -535,16 +642,17 @@ def test_human_binding_uses_existing_real_disposable_proof_without_submitting(tm
     assert bound['journal_submitted'] is False
 
 
-def _history_session(tmp_path, monkeypatch):
+def _history_session(tmp_path, monkeypatch, harness=None):
     from governed_scheduling_fixtures import SchedulingHarness
-    class NativeHistory(SchedulingHarness):
+    class NativeHistory(harness or SchedulingHarness):
         def _routing_source(self):
             source = super()._routing_source()
             snapshot = producer.routing.load_policy(source, self.store._blob)
             descriptor = snapshot['descriptor']
             capabilities = copy.deepcopy(descriptor['capabilities'])
-            capabilities['effects'] = [item for item in capabilities['effects']
-                                       if item['operation'] in {'read', 'propose'}]
+            if harness is None:
+                capabilities['effects'] = [item for item in capabilities['effects']
+                                           if item['operation'] in {'read', 'propose'}]
             source['material'] = producer.routing.capture_policy('host-routing',
                 self.store._blob(descriptor['catalogue_blob_id']),
                 self.store._blob(descriptor['models_blob_id']),
@@ -604,6 +712,70 @@ def test_actual_open_episode_remains_readable_without_any_signing_enrollment(tmp
     assert session.next(observe_l0=observed.append)['status'] == 'waiting'
     assert observed == [[{'episode': episode, 'package': item['package'], 'scope': 'default'}]]
     assert session.store.read().head == head
+
+
+def test_rejected_lower_layer_returns_are_routed_to_adjacent_owner(tmp_path, monkeypatch):
+    import governed_codex_carrier as carrier
+    from test_governed_escalation_relay import _RelayUnitHarness, _incoming_layer_two
+    host, session = _history_session(tmp_path, monkeypatch, _RelayUnitHarness)
+    lower = _incoming_layer_two(host, session.workflow)
+    for turn in range(2):
+        issued = session.issue_batch([{'assignment': lower, 'phase': 'selection'}])
+        invocation = issued['invocation_id']
+        packet = session.prepare(invocation)['members'][0]['packet']
+        choice = next(row for row in packet['execution']['availability']
+                      if row['provider'] == 'codex' and row['workload_class'] == 'standard')
+        raw = lc.canonical({'format': producer.STRUCTURED_OUTPUT, 'results': [{
+            'member': packet['member_key'], 'kind': 'selection', 'provider': 'codex',
+            'specialties': ['agent-evidence-rationale-reviewer'], 'workload_class': 'standard',
+            'model_selector': choice['model_selector'], 'reason': 'Exercise a noncatalogue identity.'}]})
+        session.start(invocation, 'codex', f'lower-failed-turn:{turn}', {'fixture': 'Observed start'})
+        session.complete(invocation, raw, {'structured_output': producer.STRUCTURED_OUTPUT,
+                                           'structured_projection': 'codex-strict/1'})
+        assert session.status(invocation)['members'][0]['state'] == 'quarantined'
+    observed = []
+    result = session.next(observe_l0=observed.append)
+    notice, = result['structured_return_notices']
+    assert [item['diagnostic']['rule'] for item in notice['rejected']] == ['selection-role-ineligible'] * 2
+    state = session.store.read()
+    episode = state._episode(notice['episode'])
+    handler_ref, = (state._reference(identifier) for identifier, value in state.versions.items()
+                if value['kind'] == 'delivery.assignment'
+                and value['content']['record'].get('handling', {}).get('episode') == episode['root'])
+    handler = state.resolve(handler_ref, 'assignment')
+    assert handler['owner']['layer'] == 1
+    assert handler['handling']['task'] == 'resolve'
+    handling = session.workflow.dispatcher._handling_facts(state, handler['handling'])
+    assert handling['affected_uses'] == episode['members']
+    assert not any(observed)
+    assert not session.human_handoff(episode['root'])['episodes'][0]['requires_l0']
+    assert result['members'][0]['assignment'] == handler_ref
+    invocation = result['invocation_id']
+    packet = result['prepared']['members'][0]['packet']
+    choice = next(row for row in packet['execution']['availability']
+                  if row['provider'] == 'codex' and row['workload_class'] == 'standard')
+    capture = {'structured_output': producer.STRUCTURED_OUTPUT, 'structured_projection': 'codex-strict/1'}
+    session.start(invocation, 'codex', 'operational-adjacent-owner-selection', {'fixture': 'Observed start'})
+    roles = ['software-engineer']
+    reply = carrier._response(session, invocation, packet['member_key'], {'tool': carrier.TOOL,
+        'arguments': {'request': {'id': 'prepare-owner', 'operation': 'prepare_selection', 'roles': roles}}})
+    capture['selection_preparation'] = reply['selection_preparation']
+    selection = {'member': packet['member_key'], 'kind': 'selection', 'provider': 'codex',
+        'specialties': roles, 'workload_class': 'standard', 'model_selector': choice['model_selector'],
+        'reason': 'Select an eligible role to handle the operational case.',
+        'selection_receipt': capture['selection_preparation']['receipt']}
+    session.complete(invocation, lc.canonical({'format': producer.STRUCTURED_OUTPUT, 'results': [selection]}), capture)
+    assert session.status(invocation)['members'][0]['state'] == 'returned'
+
+    work = session.next()
+    assert work['members'][0]['assignment'] == handler_ref
+    work_id = work['invocation_id']
+    session.start(work_id, 'codex', 'operational-adjacent-owner-work', {'fixture': 'Observed start'})
+    relay = {'member': work['members'][0]['member_key'], 'kind': 'owner_relay'}
+    session.complete(work_id, lc.canonical({'format': producer.STRUCTURED_OUTPUT, 'results': [relay]}),
+                     {'structured_output': producer.STRUCTURED_OUTPUT, 'structured_projection': 'codex-strict/1'})
+    assert session.status(work_id)['members'][0]['state'] == 'returned'
+    assert session.human_handoff(episode['root'])['episodes'][0]['requires_l0']
 
 
 def test_pending_physical_ack_survives_front_door_cold_resume_without_repeating_effect(prepared, monkeypatch):

@@ -25,6 +25,9 @@ import uuid
 
 import governed_delivery as wire
 import governed_layered as layered
+import governed_native_provider as provider
+import governed_structured_output as structured
+from governed_telemetry import observe
 import lifecycle as lc
 import operator_actions as operator
 
@@ -54,8 +57,34 @@ class InvocationError(CarrierError):
     """One invocation cannot proceed on this otherwise usable connection."""
 
 
+class StructuredCapabilityError(InvocationError):
+    """Carry a bounded diagnostic for a probe that could not qualify dispatch."""
+
+    def __init__(self, diagnostic):
+        super().__init__('App Server structured output was not qualified')
+        self.diagnostic = diagnostic
+
+
+class RpcDenied(InvocationError):
+    """Retain just enough information to classify an explicit RPC denial."""
+
+    def __init__(self, method, error):
+        super().__init__(f'App Server denied {method}')
+        self.code = error.get('code') if isinstance(error, dict) else None
+        self.schema_diagnostic = _mentions_invalid_schema(error)
+
+
 def _encode(value):
     return json.dumps(value, ensure_ascii=False, allow_nan=False).encode('utf-8')
+
+
+def _mentions_invalid_schema(error):
+    """Recognize a schema rejection without retaining provider free text."""
+    message = error.get('message') if isinstance(error, dict) else None
+    if not isinstance(message, str):
+        return False
+    message = message.casefold()
+    return 'schema' in message and any(word in message for word in ('invalid', 'unsupported', 'not supported'))
 
 
 def _decode(raw):
@@ -82,6 +111,7 @@ class Stdio:
         self.instance_id = uuid.uuid4().hex
         self.sequence = 0
         self.buffer = bytearray()
+        self.structured_capabilities = {}
 
     @contextmanager
     def open(self):
@@ -93,8 +123,9 @@ class Stdio:
             stdin=subprocess.PIPE, stdout=subprocess.PIPE)
         try:
             os.set_blocking(self.process.stdin.fileno(), False)
-            self.call('initialize', {'clientInfo': {'name': 'jai_layered', 'version': '1'},
+            initialization = self.call('initialize', {'clientInfo': {'name': 'jai_layered', 'version': '1'},
                                      'capabilities': {'experimentalApi': True}}, time.monotonic() + 30)
+            self.interface_version = initialization.get('userAgent') or Path(self.binary).name
             self.send({'method': 'initialized'}, time.monotonic() + 30)
             yield self
         finally:
@@ -177,7 +208,7 @@ class Stdio:
             frame = self.receive(deadline)
             if frame.get('id') == identifier and 'method' not in frame:
                 if 'error' in frame:
-                    raise InvocationError(f'App Server denied {method}')
+                    raise RpcDenied(method, frame['error'])
                 return frame['result']
             if observe is None:
                 self.deny(frame, deadline)
@@ -220,6 +251,17 @@ def _tool():
 
     requests = [inline(shape) for shape in schema['oneOf'] if shape['properties']['operation']['const'] != 'return']
     requests.append({'type': 'object', 'properties': {
+        'id': {'type': 'string', 'minLength': 1, 'maxLength': 120},
+        'operation': {'type': 'string', 'const': 'prepare_selection'},
+        'roles': {'type': 'array', 'minItems': 1, 'uniqueItems': True,
+                  'items': {'type': 'string', 'minLength': 1}},
+    }, 'required': ['id', 'operation', 'roles'], 'additionalProperties': False})
+    requests.append({'type': 'object', 'properties': {
+        'id': {'type': 'string', 'minLength': 1, 'maxLength': 128},
+        'operation': {'type': 'string', 'const': 'search_roles'},
+        'query': {'type': 'string', 'minLength': 1, 'maxLength': 128},
+    }, 'required': ['id', 'operation', 'query'], 'additionalProperties': False})
+    requests.append({'type': 'object', 'properties': {
         'id': {'type': 'string', 'minLength': 1},
         'operation': {'type': 'string', 'const': 'read_role_instruction'},
         'role': {'type': 'string', 'minLength': 1},
@@ -255,12 +297,19 @@ def worker_thread(rpc, deadline, model=None, *, observe=None):
                   'model availability and handles for exact business inputs. Request only the material needed. '
                   'If the summary does not include the needed text, read the exact input index, then read '
                   'the relevant material entry using its resource.handle before selecting. '
-                  'Use the catalogue category and page handles to discover candidate roles when needed. '
-                  'Call jai_member_broker with {"request":{"id":"role-1","operation":"read_role_instruction",'
-                  '"role":"<exact candidate slug>"}}. Replace the placeholder with the chosen slug. '
-                  'Use the same exact slug in specialties. '
-                  'Read the candidate professional instruction before returning the selection. '
+                  'During selection, find exact catalogue slugs using jai_member_broker with '
+                  '{"request":{"id":"search-1","operation":"search_roles","query":"<role name, slug or category>"}}. '
+                  'If there is no match, try a broader term or browse the full catalogue category and page handles. '
+                  'Before writing a selection final answer, call jai_member_broker with '
+                  '{"request":{"id":"prepare-1","operation":"prepare_selection","roles":["<exact candidate slug>"]}}. '
+                  'Replace the placeholder and list every intended specialty in this call. '
+                  'Wait for the reply and read its exact instruction content items. Copy its selection_ready '
+                  'slugs in specialties and copy selection_receipt when the member contract requires it. '
+                  'If you change specialties, prepare the revised list before answering. '
+                  'If preparation is rejected, use the feedback to find exact matches before finishing. '
                   'For the semantic envelope copy the exact member value from the sole prepared member. '
+                  'When the enforced schema offers json_text, encode the exact arbitrary material as JSON text. '
+                  'A finding names one assigned criterion_id. Split distinct criteria into separate findings. '
                   'Return the complete semantic envelope as the final message.')}
     if model:
         params['model'] = model
@@ -282,10 +331,9 @@ def _matches(params, thread, turn):
 def _role_choices(execution):
     """Use the enrolled catalogue for selection and the admitted specialties for work."""
     enrolled = execution['snapshot']['descriptor']['instruction_blobs']
-    scoped = execution.get('workflow_selection')
     choices = execution.get('specialties', [])
     if execution['phase'] == 'selection':
-        choices = scoped['eligible'] if scoped is not None else enrolled
+        choices = provider.selection_role_choices(execution)
     if not choices or any(role not in enrolled for role in choices):
         raise InvocationError('Worker roles must belong to the invocation catalogue')
     return tuple(sorted(choices))
@@ -297,6 +345,50 @@ def _response(session, invocation, member, params):
             or set(arguments) != {'request'}):
         raise CarrierError('Broker request does not belong to the bound member')
     request = arguments['request']
+    if isinstance(request, dict) and request.get('operation') == 'prepare_selection':
+        identifier, roles = request.get('id'), request.get('roles')
+        if (set(request) != {'id', 'operation', 'roles'}
+                or not isinstance(identifier, str) or not 0 < len(identifier) <= 120
+                or not isinstance(roles, list) or not roles
+                or not all(isinstance(role, str) for role in roles)
+                or len(set(roles)) != len(roles)):
+            raise CarrierError('Exact selection preparation request required')
+        run, _ = session._member(invocation, member)
+        if run.execution['phase'] != 'selection':
+            raise CarrierError('Selection preparation requires exact eligible role slugs')
+        if not set(roles).issubset(_role_choices(run.execution)):
+            raise lc.ERROR('P_SELECTION_ROLE', 'Selection uses a role outside the pinned eligible catalogue')
+        instructions = [session.request(invocation, member, {
+            'id': f'{identifier}:{index}', 'operation': 'read', 'handle': 'instruction:' + role,
+        }) for index, role in enumerate(roles)]
+        if not all(reply['ok'] for reply in instructions):
+            raise CarrierError('Every selected role instruction must be read successfully')
+        preparation = {'request_id': identifier, 'roles': roles, 'receipt': provider.selection_receipt(
+            invocation, member, run.packet['assignment'], identifier, roles)}
+        return {'id': identifier, 'ok': True, 'roles': roles, 'instructions': instructions,
+                'selection_preparation': preparation}
+    if isinstance(request, dict) and request.get('operation') == 'search_roles':
+        identifier, query = request.get('id'), request.get('query')
+        if (set(request) != {'id', 'operation', 'query'}
+                or not isinstance(identifier, str) or not 0 < len(identifier) <= 128
+                or not isinstance(query, str) or not 0 < len(query.strip()) <= len(query) <= 128):
+            raise CarrierError('Exact role search request required')
+        run, details = session._member(invocation, member)
+        session._deadline(run, details)
+        execution = run.execution
+        if execution['phase'] != 'selection':
+            raise CarrierError('Role search is available during selection only')
+        eligible = set(_role_choices(execution))
+        term = query.strip().casefold()
+        matches = [
+            {key: row[key] for key in ('slug', 'name', 'category')}
+            for row in execution['snapshot']['catalogue']['roles']
+            if row['slug'] in eligible
+            and any(term in row[key].casefold() for key in ('slug', 'name', 'category'))
+        ]
+        matches.sort(key=lambda row: (term not in (row['slug'], row['name'].casefold()), row['slug']))
+        return {'id': identifier, 'ok': True, 'result': {
+            'matches': matches[:12], 'more_matches': len(matches) > 12}}
     if isinstance(request, dict) and request.get('operation') == 'read_role_instruction':
         role = request.get('role')
         if set(request) != {'id', 'operation', 'role'} or not isinstance(role, str):
@@ -310,7 +402,15 @@ def _response(session, invocation, member, params):
 
 
 def _relay_items(reply, request):
-    """Relay a JSON receipt followed by exact UTF-8, or retain the binary result envelope."""
+    """Relay the broker receipt and its exact instruction or resource content."""
+    if request.get('operation') == 'prepare_selection':
+        metadata = {'id': reply['id'], 'ok': True, 'selection_ready': reply['roles'],
+                    'selection_receipt': reply['selection_preparation']['receipt'],
+                    'instruction_content_items': dict(zip(reply['roles'], range(1, len(reply['roles']) + 1)))}
+        texts = [_encode(metadata).decode('utf-8')]
+        texts.extend(base64.b64decode(item['result']['data'], validate=True).decode('utf-8')
+                     for item in reply['instructions'])
+        return [{'type': 'inputText', 'text': text} for text in texts]
     if request.get('operation') in {'read', 'read_role_instruction'}:
         raw = base64.b64decode(reply['result']['data'], validate=True)
         try:
@@ -330,17 +430,25 @@ def _handle(receipt):
 def _bind(session, invocation, receipt):
     status = session.status(invocation)
     if status['state'] == 'prepared':
-        session.start(invocation, 'codex', _handle(receipt), {
-            'transport': 'codex-app-server', 'thread_id': receipt['thread'], 'turn_id': receipt['turn']})
+        capture = {'transport': 'codex-app-server', 'thread_id': receipt['thread'], 'turn_id': receipt['turn']}
+        if 'output_schema_sha256' in receipt:
+            capture['output_schema_sha256'] = receipt['output_schema_sha256']
+        if 'role_selection' in receipt:
+            capture['role_selection'] = receipt['role_selection']
+        session.start(invocation, 'codex', _handle(receipt), capture)
     elif status['handle'] != _handle(receipt):
         raise InvocationError('Store binding differs from the observed App Server turn')
 
 
 def _terminal(items):
-    finals = [item for item in items if item.get('type') == 'agentMessage' and item.get('phase') == 'final_answer']
+    finals = [item for item in items if _is_final_answer(item)]
     if len(finals) != 1 or not isinstance(finals[0].get('text'), str) or not isinstance(finals[0].get('id'), str):
         raise InvocationError('Exactly one typed final App Server message required')
     return finals[0]
+
+
+def _is_final_answer(item):
+    return item.get('type') == 'agentMessage' and item.get('phase') == 'final_answer'
 
 
 def _finish(session, invocation, receipt, path, items, usage):
@@ -348,6 +456,11 @@ def _finish(session, invocation, receipt, path, items, usage):
     receipt.update(stage='terminal', raw=final['text'], capture={
         'transport': 'codex-app-server', 'thread_id': receipt['thread'], 'turn_id': receipt['turn'],
         'item_id': final['id'], 'app_server_usage': usage})
+    if 'output_schema_sha256' in receipt:
+        receipt['capture']['structured_output'] = 'jai.semantic-return/1'
+        receipt['capture']['structured_projection'] = 'codex-strict/1'
+    if 'selection_preparation' in receipt:
+        receipt['capture']['selection_preparation'] = receipt['selection_preparation']
     _save(path, receipt)
     return session.complete(invocation, receipt['raw'], receipt['capture'])
 
@@ -359,6 +472,8 @@ def _provider_failure(turn):
     if not isinstance(error, dict):
         return {'category': 'unreported'}
     info = error.get('codexErrorInfo')
+    if _mentions_invalid_schema(error):
+        return {'category': 'schemaRejected'}
     scalar_categories = {
         'unauthorized', 'badRequest', 'rateLimitExceeded', 'usageLimitExceeded',
         'apiKeySpendLimitExceeded', 'projectSpendLimitExceeded', 'organizationSpendLimitExceeded',
@@ -383,10 +498,17 @@ def _provider_failure(turn):
 
 
 def _stop_observed(session, invocation, receipt, path, turn, *, expired=False):
+    diagnostic = {'category': 'deadlineExpired'} if expired else _provider_failure(turn)
+    if diagnostic['category'] == 'schemaRejected' and 'output_schema_sha256' in receipt:
+        diagnostic.update(interface='turn/start.outputSchema', version=receipt.get('app_server_version', 'unknown'),
+                          model=receipt.get('app_server_model', 'inherit'))
     receipt.update(stage='stopped', capture={'transport': 'codex-app-server',
                    'thread_id': receipt['thread'], 'turn_id': receipt['turn'], 'turn_status': turn['status'],
-                   'state': 'terminated', 'provider_error':
-                   {'category': 'deadlineExpired'} if expired else _provider_failure(turn)})
+                   'state': 'terminated', 'provider_error': diagnostic})
+    if expired:
+        receipt['capture'].update(provider_reason='deadline-expired',
+            output_observed=(turn['status'] == 'completed' or receipt.get('expired_output_observed', False)
+                             or any(_is_final_answer(item) for item in turn.get('items', []))))
     _save(path, receipt)
     return _replay_stop(session, invocation, receipt)
 
@@ -403,6 +525,65 @@ def _replay_stop(session, invocation, receipt):
 
 
 @dataclass
+class _ProviderTrace:
+    """Retain host receipt timing for one attributable App Server turn."""
+
+    invocation: str
+    last: dict | None = None
+
+    def receive(self, session, phase, observed=None):
+        wall, monotonic = observed or (time.time_ns(), time.monotonic_ns())
+        observation = {'phase': phase, 'observed_wall_ns': wall,
+                       'observed_monotonic_ns': monotonic}
+        if self.last is None:
+            observe(session, 'provider_first', invocation_id=self.invocation,
+                    provider='codex', **observation)
+        if self.last is None or monotonic >= self.last['observed_monotonic_ns']:
+            self.last = observation
+
+    def finish(self, session, usage, status):
+        if self.last is not None:
+            observe(session, 'provider_last', invocation_id=self.invocation,
+                    provider='codex', status=status, **self.last)
+        totals = usage.get('total') if isinstance(usage, dict) else None
+        if isinstance(totals, dict):
+            keys = {'input_tokens': 'inputTokens', 'cached_input_tokens': 'cachedInputTokens',
+                    'output_tokens': 'outputTokens', 'reasoning_tokens': 'reasoningOutputTokens',
+                    'total_tokens': 'totalTokens'}
+            counts = {key: totals[name] for key, name in keys.items()
+                      if type(totals.get(name)) is int and totals[name] >= 0}
+            if counts:
+                observe(session, 'provider_usage', invocation_id=self.invocation,
+                        provider='codex', token_scope='invocation_single_thread', cumulative=True, **counts)
+        event = 'provider_reconcile' if status == 'reconcile' else 'provider_terminal'
+        observe(session, event, invocation_id=self.invocation, provider='codex', status=status,
+                termination='unconfirmed' if status == 'reconcile' else 'confirmed')
+
+    def timeout(self, session):
+        observe(session, 'provider_timeout', invocation_id=self.invocation, provider='codex',
+                last_phase=self.last['phase'] if self.last else 'awaiting_provider',
+                termination='unconfirmed',
+                **({key: value for key, value in self.last.items() if key != 'phase'} if self.last else {}))
+
+
+def _provider_phase(frame):
+    method = frame.get('method')
+    if method == 'item/completed':
+        item = frame.get('params', {}).get('item')
+        if isinstance(item, dict) and _is_final_answer(item):
+            return 'output_observed'
+    return {'turn/started': 'turn_started', 'item/tool/call': 'broker_requested',
+            'thread/tokenUsage/updated': 'usage_observed', 'turn/completed': 'terminal'}.get(method, 'progress')
+
+
+def _provider_turn(params, method):
+    if method in {'turn/started', 'turn/completed'}:
+        turn = params.get('turn')
+        return turn.get('id') if isinstance(turn, dict) else None
+    return params.get('turnId')
+
+
+@dataclass
 class LiveTurn:
     """Exact parent-owned Store member and App Server turn correlation."""
 
@@ -412,13 +593,17 @@ class LiveTurn:
     path: Path
     deadline: float
     early: list
+    trace: _ProviderTrace
     items: list = field(default_factory=list)
     usage: dict | None = None
     control_deadline: float | None = None
 
 
-def _dispatch(session, invocation, member, receipt, path, rpc, prompt, args, deadline, *, route=None, may_dispatch=None):
+def _dispatch(session, invocation, member, receipt, path, rpc, prompt, args, deadline,
+              *, route=None, may_dispatch=None, output_schema=None):
     turn_params = {'threadId': receipt['thread'], 'input': [{'type': 'text', 'text': prompt, 'textElements': []}]}
+    if output_schema is not None:
+        turn_params['outputSchema'] = output_schema
     if args.get('reasoning_effort'):
         turn_params['effort'] = args['reasoning_effort']
     run, _ = session._member(invocation, member, running=False)
@@ -431,6 +616,8 @@ def _dispatch(session, invocation, member, receipt, path, rpc, prompt, args, dea
     receipt['stage'] = 'sending'
     _save(path, receipt)
     early = []
+    trace = _ProviderTrace(invocation)
+    observed_start = None
 
     def bind_turn(turn_id):
         if not isinstance(turn_id, str) or not turn_id:
@@ -444,6 +631,7 @@ def _dispatch(session, invocation, member, receipt, path, rpc, prompt, args, dea
         _bind(session, invocation, receipt)
 
     def on_early(frame):
+        nonlocal observed_start
         if route is not None and route(frame):
             return
         params = frame.get('params', {})
@@ -451,6 +639,7 @@ def _dispatch(session, invocation, member, receipt, path, rpc, prompt, args, dea
                 and params.get('threadId') == receipt['thread']):
             turn = params.get('turn')
             if isinstance(turn, dict) and turn.get('status') == 'inProgress':
+                observed_start = (time.time_ns(), time.monotonic_ns())
                 # This dedicated thread may report the start before the RPC reply.
                 bind_turn(turn.get('id'))
             return
@@ -461,12 +650,47 @@ def _dispatch(session, invocation, member, receipt, path, rpc, prompt, args, dea
             return
         if len(early) >= 64:
             raise InvocationError('Too many frames before App Server turn acknowledgment')
-        early.append(frame)
+        early.append((frame, (time.time_ns(), time.monotonic_ns())))
 
-    started = rpc.call('turn/start', turn_params, deadline, on_early)
+    try:
+        observe(session, 'provider_dispatch', invocation_id=invocation, provider='codex',
+                phase='turn_start_request')
+        sent = time.monotonic_ns()
+        started = rpc.call('turn/start', turn_params, deadline, on_early)
+    except RpcDenied as error:
+        if not error.schema_diagnostic:
+            raise
+        # Preserve the sending/bound receipt. The denial is not independent
+        # proof that an early turn did not start.
+        raise StructuredCapabilityError({
+            'interface': 'turn/start.outputSchema', 'version': rpc.interface_version,
+            'model': args.get('model') or 'inherit', 'status': 'dispatch-uncertain',
+            'category': 'schemaInterfaceDenied', 'rpc_code': error.code,
+        }) from error
+    except CarrierDeadline:
+        if observed_start is not None:
+            trace.receive(session, 'turn_started', observed_start)
+        trace.timeout(session)
+        trace.finish(session, None, 'reconcile')
+        raise
+    acknowledged = (time.time_ns(), time.monotonic_ns())
+    observe(session, 'provider_dispatch_result', invocation_id=invocation, provider='codex',
+            phase='turn_start_reply', duration_ns=max(0, acknowledged[1] - sent),
+            observed_wall_ns=acknowledged[0], observed_monotonic_ns=acknowledged[1])
     bind_turn(started['turn']['id'])
+    observed = [(acknowledged, 'turn_acknowledged')]
+    if observed_start is not None:
+        observed.append((observed_start, 'turn_started'))
+    for frame, received in early:
+        params = frame.get('params', {})
+        if (params.get('threadId') == receipt['thread']
+                and _provider_turn(params, frame.get('method')) == receipt['turn']):
+            observed.append((received, _provider_phase(frame)))
+    first, phase = min(observed, key=lambda item: item[0][1])
+    trace.receive(session, phase, first)
+    trace.receive(session, 'turn_acknowledged', acknowledged)
     return LiveTurn(invocation, member, receipt, path, min(deadline, session._deadline(*session._member(
-        invocation, member))), early)
+        invocation, member))), early, trace)
 
 
 def _tool_denial(request, code, message):
@@ -479,14 +703,20 @@ def _tool_denial(request, code, message):
             'contentItems': [{'type': 'inputText', 'text': _encode(reply).decode('utf-8')}]}
 
 
-def _frame(session, rpc, live, frame):
+def _frame(session, rpc, live, frame, observed=None):
     """Apply an observed frame only to its exact active turn and broker grant."""
     method, params = frame.get('method'), frame.get('params', {})
     receipt, deadline = live.receipt, live.deadline
+    if params.get('threadId') == receipt['thread'] and _provider_turn(params, method) == receipt['turn']:
+        live.trace.receive(session, _provider_phase(frame), observed)
     if method == 'item/tool/call' and 'id' in frame and _matches(params, receipt['thread'], receipt['turn']):
+        began = time.monotonic_ns()
         try:
             result = _response(session, live.invocation, live.member, params)
             reply = {'success': True, 'contentItems': _relay_items(result, params['arguments']['request'])}
+            if 'selection_preparation' in result:
+                receipt['selection_preparation'] = result['selection_preparation']
+                _save(live.path, receipt)
         except (ValueError, KeyError, TypeError, lc.ERROR) as error:
             code = getattr(error, 'code', 'P_SCOPE')
             arguments = params.get('arguments')
@@ -496,12 +726,26 @@ def _frame(session, rpc, live, frame):
             if code == 'P_SCOPE' and operation == 'read':
                 message = 'Copy a handle verbatim from the current member’s resource descriptor or role index.'
             elif code == 'P_SCOPE' and operation == 'read_role_instruction':
-                message = 'Copy the exact role slug from the current member’s catalogue or scoped choices.'
+                message = 'Use search_roles or the catalogue pages to find an exact eligible slug, then retry the instruction read.'
+            elif code == 'P_SCOPE' and operation == 'prepare_selection':
+                message = 'During selection, use search_roles or the catalogue to find exact eligible slugs, then prepare the revised list.'
+            elif code == 'P_SELECTION_ROLE':
+                message = 'Choose each exact eligible professional slug through search_roles or catalogue navigation.'
+            elif code == 'P_SCOPE' and operation == 'search_roles':
+                message = 'Role search requires a current selection turn and a nonempty name, slug or category query.'
             reply = _tool_denial(request, code, message)
-        rpc.send({'id': frame['id'], 'result': reply}, deadline)
+        sent = False
+        try:
+            rpc.send({'id': frame['id'], 'result': reply}, deadline)
+            sent = True
+        finally:
+            observe(session, 'broker_boundary', invocation_id=live.invocation, provider='codex',
+                    status=('success' if reply['success'] else 'denied') if sent else 'send_failed',
+                    operation='provider_tool_call',
+                    duration_ns=max(0, time.monotonic_ns() - began))
     elif method == 'item/completed' and _matches(params, receipt['thread'], receipt['turn']):
         item = params['item']
-        if item.get('type') == 'agentMessage' and item.get('phase') == 'final_answer':
+        if _is_final_answer(item):
             if live.items:
                 raise InvocationError('Multiple final items for one App Server turn')
             live.items.append(item)
@@ -510,23 +754,32 @@ def _frame(session, rpc, live, frame):
     elif (method == 'turn/completed' and params.get('threadId') == receipt['thread']
           and params['turn']['id'] == receipt['turn']):
         if params['turn']['status'] in {'failed', 'interrupted'}:
+            live.trace.finish(session, live.usage, params['turn']['status'])
             return _stop_observed(session, live.invocation, receipt, live.path, params['turn'])
         if params['turn']['status'] != 'completed':
             raise InvocationError('App Server turn has no recognized terminal disposition')
+        live.trace.finish(session, live.usage, 'completed')
         return _finish(session, live.invocation, receipt, live.path, live.items, live.usage)
     else:
         rpc.deny(frame, deadline)
     return None
 
 
-def _observe_live(session, invocation, member, receipt, path, rpc, prompt, args, deadline):
-    live = _dispatch(session, invocation, member, receipt, path, rpc, prompt, args, deadline)
-    for frame in live.early:
-        result = _frame(session, rpc, live, frame)
+def _observe_live(session, invocation, member, receipt, path, rpc, prompt, args, deadline,
+                  *, output_schema=None):
+    live = _dispatch(session, invocation, member, receipt, path, rpc, prompt, args, deadline,
+                     output_schema=output_schema)
+    for frame, observed in live.early:
+        result = _frame(session, rpc, live, frame, observed)
         if result is not None:
             return result
     while True:
-        result = _frame(session, rpc, live, rpc.receive(live.deadline))
+        try:
+            result = _frame(session, rpc, live, rpc.receive(live.deadline))
+        except CarrierDeadline:
+            live.trace.timeout(session)
+            live.trace.finish(session, live.usage, 'reconcile')
+            raise
         if result is not None:
             return result
 
@@ -545,6 +798,11 @@ def _recover(session, invocation, receipt, path, rpc, prompt, deadline):
     _save(path, receipt)
     _bind(session, invocation, receipt)
     expired = receipt.get('expired') is True
+    if turn['status'] in {'failed', 'interrupted', 'completed'}:
+        trace = _ProviderTrace(invocation)
+        trace.last = {'phase': 'recovered_history', 'observed_wall_ns': time.time_ns(),
+                      'observed_monotonic_ns': time.monotonic_ns()}
+        trace.finish(session, None, turn['status'])
     if turn['status'] in {'failed', 'interrupted'} or expired and turn['status'] == 'completed':
         return _stop_observed(session, invocation, receipt, path, turn, expired=expired)
     if turn['status'] != 'completed':
@@ -645,6 +903,96 @@ def _observed_exit(directory, receipt):
     return None
 
 
+def _structured_probe(rpc, deadline, model, effort, route=None, *, invalid_schema=False):
+    """Qualify closed structured output on a synthetic turn without a mandate."""
+    options = ['SYNTHETIC-A', 'SYNTHETIC-B']
+    material = {'type': 'object', 'properties': {'json': {}},
+                'required': ['json'], 'additionalProperties': False}
+    synthetic = {'type': 'object', '$defs': {'material': material}, 'properties': {
+        'findings': {'type': 'array', 'minItems': 1, 'maxItems': 1, 'items': {
+            'type': 'object', 'properties': {
+                'criterion_id': {'enum': options},
+                'note': {'type': 'string'},
+                'material': {'oneOf': [{'$ref': '#/$defs/material'}, {'type': 'null'}]}},
+            'required': ['criterion_id', 'material'], 'additionalProperties': False}}},
+        'required': ['findings'], 'additionalProperties': False}
+    schema = structured.project_codex_schema(synthetic)
+    if invalid_schema:
+        schema['type'] = 'synthetic-invalid-schema-type'
+    thread = None
+    frames = []
+
+    def observe(frame):
+        if route is not None and route(frame):
+            return
+        params = frame.get('params', {})
+        if (thread is not None and params.get('threadId') == thread
+                and frame.get('method') in {'turn/completed', 'item/completed'}):
+            if len(frames) >= 32:
+                raise CarrierError('Too many early structured probe frames')
+            frames.append(frame)
+        else:
+            rpc.deny(frame, deadline)
+
+    try:
+        thread = worker_thread(rpc, deadline, model, observe=observe)['thread']['id']
+        params = {'threadId': thread, 'outputSchema': schema, 'input': [
+            {'type': 'text', 'text': 'Return exactly {"findings":[{"criterion_id":"SYNTHETIC-A / SYNTHETIC-B",'
+             '"material":null}]}. '
+             'Do not use tools.', 'textElements': []}]}
+        if effort:
+            params['effort'] = effort
+        turn_id = rpc.call('turn/start', params, deadline, observe)['turn']['id']
+        items = []
+        while True:
+            frame = frames.pop(0) if frames else rpc.receive(deadline)
+            if route is not None and route(frame):
+                continue
+            details = frame.get('params', {})
+            if frame.get('method') == 'item/completed' and _matches(details, thread, turn_id):
+                items.append(details['item'])
+            elif frame.get('method') == 'turn/completed' and details.get('threadId') == thread:
+                turn = details.get('turn', {})
+                if turn.get('id') != turn_id:
+                    continue
+                if turn.get('status') == 'completed':
+                    try:
+                        value = _decode(_terminal(items or turn.get('items', []))['text'].encode('utf-8'))
+                    except (ValueError, UnicodeError):
+                        value = None
+                    from jsonschema import Draft202012Validator
+                    if not invalid_schema and Draft202012Validator(schema).is_valid(value):
+                        return {'status': 'passed'}
+                    return {'status': 'unsupported', 'category': 'schemaNotEnforced'}
+                diagnostic = _provider_failure(turn)
+                if diagnostic['category'] == 'schemaRejected':
+                    return {'status': 'unsupported', 'turn_status': turn.get('status'), **diagnostic}
+                return {'status': 'unavailable', 'turn_status': turn.get('status'), **diagnostic}
+            else:
+                rpc.deny(frame, deadline)
+    except RpcDenied as error:
+        if thread and (error.code == -32601 or error.schema_diagnostic):
+            return {'status': 'unsupported', 'category': 'schemaInterfaceDenied', 'rpc_code': error.code}
+        return {'status': 'unavailable', 'category': 'rpcDenied', 'rpc_code': error.code}
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        return {'status': 'unavailable', 'category': type(error).__name__}
+
+
+def _require_structured(rpc, args, route):
+    """Reuse determinate qualification within one unchanged App Server process."""
+    key = args.get('model'), args.get('reasoning_effort')
+    capability = rpc.structured_capabilities.get(key)
+    if capability is None:
+        capability = _structured_probe(rpc, time.monotonic() + 60, *key, route)
+        if capability['status'] in {'passed', 'unsupported'}:
+            rpc.structured_capabilities[key] = capability
+    if capability['status'] != 'passed':
+        raise StructuredCapabilityError({
+            'interface': 'turn/start.outputSchema', 'version': rpc.interface_version,
+            'model': key[0] or 'inherit', **capability,
+        })
+
+
 def carry(session, invocation, rpc, directory, *, route=None, announce=None, may_dispatch=None):
     """Advance one pinned singleton in a fresh thread or reconcile its exact observed turn.
 
@@ -703,6 +1051,16 @@ def carry(session, invocation, rpc, directory, *, route=None, announce=None, may
             return _replay_stop(session, invocation, receipt)
     if status['state'] != 'prepared':
         raise InvocationError('Dispatch without a matching prepared receipt is uncertain')
+    try:
+        output_schema = structured.project_codex_schema(prepared['output_schema'])
+    except ValueError as error:
+        raise StructuredCapabilityError({
+            'interface': 'turn/start.outputSchema', 'version': getattr(rpc, 'interface_version', 'unknown'),
+            'model': args.get('model') or 'inherit', 'status': 'unsupported',
+            'category': 'canonicalSchemaUnrepresentable', 'problem': str(error),
+        }) from None
+    if isinstance(rpc, Stdio):
+        _require_structured(rpc, args, route)
     _, physical = session._invocation(invocation)
     remaining = physical['deadline_ms'] / 1000 - time.time()
     if remaining <= 0:
@@ -723,14 +1081,22 @@ def carry(session, invocation, rpc, directory, *, route=None, announce=None, may
         thread = worker_thread(rpc, deadline, args.get('model'),
                                observe=observe if route else None)
         receipt = {'invocation': invocation, 'prompt_id': prompt_id, 'thread': thread['thread']['id'], 'stage': 'staged'}
+        receipt['output_schema_sha256'] = hashlib.sha256(lc.canonical(output_schema)).hexdigest()
+        receipt['app_server_model'] = args.get('model') or 'inherit'
+        if run.execution['phase'] == 'selection':
+            receipt['role_selection'] = ('catalogue-read/2'
+                                         if provider.selection_receipt_required(prepared['output_schema'])
+                                         else 'catalogue-read/1')
         if isinstance(rpc, Stdio):
             receipt['instance_id'] = rpc.instance_id
+            receipt['app_server_version'] = rpc.interface_version
         _save(path, receipt)
     member = status['members'][0]['member_key']
     if route is not None:
         return _dispatch(session, invocation, member, receipt, path, rpc, prompt, args, deadline,
-                         route=route, may_dispatch=may_dispatch)
-    return _observe_live(session, invocation, member, receipt, path, rpc, prompt, args, deadline)
+                         route=route, may_dispatch=may_dispatch, output_schema=output_schema)
+    return _observe_live(session, invocation, member, receipt, path, rpc, prompt, args, deadline,
+                         output_schema=output_schema)
 
 
 
@@ -771,6 +1137,8 @@ def drive_parallel(session, rpc, directory, limit, publish, *, announce=None, de
     pending_interrupt = {}
     unconfirmed = set()
     blocked = []
+    capability_pause = None
+    reported_returns = set()
     expired_ids = []
     slice_end = None if slice_ms is None else time.monotonic() + slice_ms / 1000
     token_totals = {}
@@ -802,30 +1170,43 @@ def drive_parallel(session, rpc, directory, limit, publish, *, announce=None, de
     def report(invocation, result):
         publish(_progress(session, invocation, result, detailed=detailed))
 
+    def pause_for_schema_rejection(invocation, result):
+        nonlocal capability_pause
+        diagnostic = result.get('diagnostic', {})
+        if diagnostic.get('category') != 'schemaRejected':
+            return False
+        capability_pause = {'status': 'paused', 'reason': 'structured-output-capability',
+                            'invocations': [invocation], 'diagnostic': {
+                                **diagnostic, 'status': 'unsupported-exact-schema',
+                            }}
+        return True
+
     def mark_expired(key, now):
         live = active.pop(key)
+        live.trace.timeout(session)
         live.control_deadline = now + INTERRUPT_SECONDS
         live.receipt['expired'] = True
+        if live.items:
+            live.receipt['expired_output_observed'] = True
         _save(live.path, live.receipt)
         expired[key] = live
         pending_interrupt[key] = live.control_deadline
         expired_ids.append(live.invocation)
 
-    def route(frame):
+    def route(frame, observed=None):
         params = frame.get('params', {})
         method = frame.get('method')
-        thread, turn = params.get('threadId'), params.get('turnId')
-        if method == 'turn/completed':
-            turn = params.get('turn', {}).get('id')
-        key = (thread, turn)
+        key = (params.get('threadId'), _provider_turn(params, method))
         now = time.monotonic()
         live = active.get(key)
         if live is not None and now >= live.deadline:
             mark_expired(key, now)
         if key in expired:
             live = expired[key]
+            live.trace.receive(session, _provider_phase(frame), observed)
             if method == 'turn/completed' and params['turn']['status'] in {
                     'completed', 'failed', 'interrupted'}:
+                live.trace.finish(session, live.usage, params['turn']['status'])
                 try:
                     result = _stop_observed(session, live.invocation, live.receipt, live.path,
                                             params['turn'], expired=True)
@@ -843,6 +1224,9 @@ def drive_parallel(session, rpc, directory, limit, publish, *, announce=None, de
             elif method == 'thread/tokenUsage/updated':
                 live.usage = params.get('tokenUsage')
                 account_usage(live)
+            elif method == 'item/completed' and _is_final_answer(params['item']):
+                live.receipt['expired_output_observed'] = True
+                _save(live.path, live.receipt)
             elif method == 'item/tool/call' and 'id' in frame:
                 deadline = min(now + INTERRUPT_SECONDS,
                                min((peer.deadline for peer in active.values()), default=live.control_deadline))
@@ -858,7 +1242,7 @@ def drive_parallel(session, rpc, directory, limit, publish, *, announce=None, de
         if live is None:
             return False
         try:
-            result = _frame(session, rpc, live, frame)
+            result = _frame(session, rpc, live, frame, observed)
         except (InvocationError, CarrierDeadline, lc.ERROR):
             now = time.monotonic()
             if now >= live.deadline:
@@ -866,12 +1250,13 @@ def drive_parallel(session, rpc, directory, limit, publish, *, announce=None, de
             else:
                 del active[key]
                 blocked.append(live.invocation)
+                live.trace.finish(session, live.usage, 'reconcile')
             return True
         account_usage(live, terminal=result is not None and result['status'] == 'returned')
         if result is not None:
             del active[key]
             report(live.invocation, result)
-            if result['status'] != 'returned':
+            if result['status'] != 'returned' and not pause_for_schema_rejection(live.invocation, result):
                 blocked.append(live.invocation)
         return True
 
@@ -897,6 +1282,7 @@ def drive_parallel(session, rpc, directory, limit, publish, *, announce=None, de
             if key not in pending_interrupt and key not in unconfirmed and live.control_deadline <= time.monotonic():
                 unconfirmed.add(key)
                 blocked.append(live.invocation)
+                live.trace.finish(session, live.usage, 'reconcile')
 
     # A cold parent has no active handles. Consult each ambiguous receipt
     # before using capacity. Dispatch of a merely issued call remains deferred.
@@ -916,13 +1302,14 @@ def drive_parallel(session, rpc, directory, limit, publish, *, announce=None, de
                 continue
             report(invocation, result)
             if (result['status'] != 'returned'
-                    and result.get('diagnostic', {}).get('category') not in {'deadlineExpired', 'carrierExited'}):
+                    and result.get('diagnostic', {}).get('category') not in {'deadlineExpired', 'carrierExited'}
+                    and not pause_for_schema_rejection(invocation, result)):
                 blocked.append(invocation)
 
     while True:
         expire()
         offered = None
-        if not blocked and not expired and slice_reason() is None:
+        if not blocked and not expired and capability_pause is None and slice_reason() is None:
             handles = {live.invocation: _handle(live.receipt) for live in active.values()}
             offered = session.next(observed_running=handles, max_parallel=limit, ready_queue=fifo,
                                    observe_l0=observe_l0)
@@ -939,11 +1326,21 @@ def drive_parallel(session, rpc, directory, limit, publish, *, announce=None, de
                     blocked.append(invocation)
                 else:
                     offered = {**offered, 'status': 'invoke'}
+            if offered.get('structured_return_notices') and offered['status'] != 'paused':
+                identity = hashlib.sha256(lc.canonical(offered['structured_return_notices'])).hexdigest()
+                if identity not in reported_returns:
+                    reported_returns.add(identity)
+                    publish({'status': 'structured-return-notice',
+                             'structured_return_notices': offered['structured_return_notices']})
             if offered['status'] == 'invoke' and not blocked:
                 invocation = offered['invocation_id']
                 try:
                     live = carry(session, invocation, rpc, directory, route=route, announce=announce,
                                  may_dispatch=lambda: slice_reason() is None)
+                except StructuredCapabilityError as error:
+                    capability_pause = {'status': 'paused', 'reason': 'structured-output-capability',
+                                        'invocations': [invocation], 'diagnostic': error.diagnostic}
+                    continue
                 except (InvocationError, CarrierDeadline, lc.ERROR):
                     blocked.append(invocation)
                     continue
@@ -952,12 +1349,12 @@ def drive_parallel(session, rpc, directory, limit, publish, *, announce=None, de
                     if key in active:
                         raise CarrierError('Duplicate active App Server binding')
                     active[key] = live
-                    for frame in live.early:
-                        if not route(frame):
+                    for frame, observed in live.early:
+                        if not route(frame, observed):
                             rpc.deny(frame, live.deadline)
                 elif live['status'] != 'slice-undispatched':
                     report(invocation, live)
-                    if live['status'] != 'returned':
+                    if live['status'] != 'returned' and not pause_for_schema_rejection(invocation, live):
                         blocked.append(invocation)
                 continue
         observing = [live.control_deadline for key, live in expired.items() if key not in unconfirmed]
@@ -969,6 +1366,9 @@ def drive_parallel(session, rpc, directory, limit, publish, *, announce=None, de
                 if incomplete_expiry:
                     notice['expired_invocations'] = incomplete_expiry
                 publish(notice)
+                return 2
+            if capability_pause is not None:
+                publish(capability_pause)
                 return 2
             reason = slice_reason()
             if reason is not None:
@@ -1062,7 +1462,8 @@ def probe_provider(binary):
 def _host_handoff(notice, binary, locator, parallel, *, slice_ms=None, slice_tokens=None):
     """Return the exact trusted-terminal continuation for a confirmed authentication failure."""
     diagnostic = notice.get('diagnostic', {})
-    if (notice['status'] != 'cancelled' or diagnostic.get('turn_status') != 'failed'
+    if ((notice['status'] != 'cancelled' and notice.get('reason') != 'structured-output-capability')
+            or diagnostic.get('turn_status') != 'failed'
             or not (diagnostic.get('http_status') == 401 or diagnostic.get('category') == 'unauthorized')):
         return None
     argv = [sys.executable, str(Path(__file__).resolve()), '--codex', str(binary),
@@ -1161,6 +1562,11 @@ def main(argv=None):
     parser.add_argument('--json', action='store_true', help='Emit machine-readable status on stdout')
     actions = parser.add_subparsers(dest='action', required=True)
     actions.add_parser('probe', help='Run one fixed provider turn without creating an engagement')
+    structured = actions.add_parser('probe-structured', help='Qualify a hostile-enum synthetic turn')
+    structured.add_argument('--model')
+    structured.add_argument('--effort')
+    structured.add_argument('--invalid-schema', action='store_true',
+                            help='Test rejection of an intentionally invalid synthetic schema')
     observe = actions.add_parser('observe-host', help='Wait briefly for the existing host carrier')
     observe.add_argument('--session', required=True, type=Path)
     observe.add_argument('--after', help='Last L0 notice ID already handled')
@@ -1195,6 +1601,23 @@ def main(argv=None):
         result = probe_provider(args.codex)
         print(_encode(result).decode(), flush=True)
         return 0 if result['status'] == 'passed' else 2
+    if args.action == 'probe-structured':
+        try:
+            with tempfile.TemporaryDirectory(prefix='jai-codex-schema-') as directory:
+                with Stdio(args.codex, directory).open() as rpc:
+                    probe_start = time.monotonic()
+                    result = _structured_probe(rpc, probe_start + 60, args.model, args.effort,
+                                               invalid_schema=args.invalid_schema)
+                    result.update(version=rpc.interface_version, model=args.model or 'inherit',
+                                  interface='turn/start.outputSchema',
+                                  elapsed_ms=round((time.monotonic() - probe_start) * 1000))
+        except (OSError, ValueError, KeyError, TypeError) as error:
+            result = {'status': 'unavailable', 'category': type(error).__name__,
+                      'model': args.model or 'inherit', 'interface': 'turn/start.outputSchema'}
+        print(_encode(result).decode(), flush=True)
+        expected_rejection = args.invalid_schema and result.get('category') in {
+            'schemaRejected', 'schemaInterfaceDenied'}
+        return 0 if result['status'] == 'passed' or expected_rejection else 2
     binary = Path(args.codex).resolve(strict=True)
     if args.action == 'start':
         session, _ = layered.LayeredSession.create(
@@ -1215,7 +1638,8 @@ def main(argv=None):
         if action is not None:
             notice = {**notice, 'operator_action': action}
         if notice['status'] in {'waiting', 'paused', 'reconcile', 'slice-paused'}:
-            outcome = {key: notice[key] for key in ('status', 'reason', 'invocations',
+            outcome = {key: notice[key] for key in ('status', 'reason', 'invocations', 'diagnostic',
+                       'structured_return_notices',
                        'expired_invocations', 'operator_notices', 'procedure_waits', 'observed_tokens') if key in notice}
             _save(directory / CARRIER_OUTCOME, outcome)
         if args.json:
@@ -1230,7 +1654,14 @@ def main(argv=None):
         elif notice.get('expired_invocations'):
             _activity_line('Expired turn has no confirmed end. Reconciliation required.')
         elif notice['status'] == 'paused' and notice.get('operator_notices'):
-            _activity_line('Work budget paused. An operator decision is needed.')
+            deadlines = any(item.get('deadline_timeouts') for item in notice['operator_notices'])
+            _activity_line('Two confirmed turn deadlines without a result. See carrier-outcome.json.'
+                           if deadlines else 'Work budget paused. An operator decision is needed.')
+        elif notice.get('reason') == 'structured-output-capability':
+            _activity_line('Structured output capability paused dispatch. See carrier-outcome.json.')
+        elif notice.get('structured_return_notices'):
+            _save(directory / 'structured-return-notice.json', notice['structured_return_notices'])
+            _activity_line('Structured return requires attention. See structured-return-notice.json.')
         elif notice['status'] != 'returned':
             _activity_line('JAI status: ' + notice['status'])
 

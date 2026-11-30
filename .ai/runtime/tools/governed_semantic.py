@@ -21,7 +21,8 @@ FORMAT = 'jai.semantic-return/1'
 CODEC = 'jai.semantic-encoder/2'
 SUMMARY_CODEC = 'jai.semantic-encoder/3'
 FINDING_SUMMARY_CODEC = 'jai.semantic-encoder/4'
-SUPPORTED_CODECS = (CODEC, SUMMARY_CODEC, FINDING_SUMMARY_CODEC)
+RECEIVING_EVIDENCE_CODEC = 'jai.semantic-encoder/5'
+SUPPORTED_CODECS = (CODEC, SUMMARY_CODEC, FINDING_SUMMARY_CODEC, RECEIVING_EVIDENCE_CODEC)
 _SUMMARY_KINDS = ('author', 'integrator')
 
 
@@ -32,14 +33,23 @@ def _has_finding_summary(result):
             and any(isinstance(finding, dict) and 'display_summary' in finding for finding in findings))
 
 
-def capture_codec(envelope):
+def _has_missing_evidence(result):
+    findings = result.get('findings')
+    return (isinstance(findings, list)
+            and any(isinstance(finding, dict) and 'missing_evidence' in finding for finding in findings))
+
+
+def capture_codec(envelope, *, receiving_evidence=True):
     """Return the encoder compatible with an attributed semantic envelope.
 
     Args:
         envelope: Already attributed envelope, or None if attribution failed.
+        receiving_evidence: Recognize new diagnostic findings in live or version-five captures.
     Returns:
-        The encoder supporting the summaries present in the capture.
+        The encoder supporting the optional semantics present in the capture.
     """
+    if receiving_evidence and envelope is not None and any(_has_missing_evidence(result) for result in envelope['results']):
+        return RECEIVING_EVIDENCE_CODEC
     if envelope is not None and any(_has_finding_summary(result) for result in envelope['results']):
         return FINDING_SUMMARY_CODEC
     if envelope is not None and any(result.get('kind') in _SUMMARY_KINDS
@@ -140,7 +150,7 @@ def _declared_references(value, schema, reference, documents, document='decision
     return copy.deepcopy(value)
 
 
-def compile_semantic(packet, value, material_writer, *, codec=None):
+def compile_semantic(packet, value, material_writer, *, codec=None, structured=False):
     """Compile one exact member's actual semantic result into an existing RunReturn.
 
     Args:
@@ -152,6 +162,8 @@ def compile_semantic(packet, value, material_writer, *, codec=None):
             lifecycle CAS identity. Staging is not semantic admission or acceptance.
         codec: Exact recorded encoder when replaying a capture. None selects the
             current encoder for the supplied fields.
+        structured: Whether the terminal provider observation binds the pinned
+            structured output contract and its criterion_id spelling.
     Returns:
         Deterministic schema-valid singleton RunReturn for this member. Inputs are
         unchanged. Professional IDs, materials, display text, criteria and verdicts
@@ -172,17 +184,34 @@ def compile_semantic(packet, value, material_writer, *, codec=None):
         raise ValueError('No unique semantic result for the exact issued member')
     result = matches[0]
     kind = result.get('kind')
+    if structured and kind == 'selection' and 'selection_receipt' in result:
+        # Admission validates the broker proof against the exact turn separately.
+        # The execution decision carries only professional staffing semantics.
+        result = {key: item for key, item in result.items() if key != 'selection_receipt'}
+    if (structured and kind in {'reviewer', 'integration_reviewer', 'receiver'}
+            and isinstance(result.get('findings'), list)):
+        # Both wire names compile to the same exact Store binding. Retain the
+        # historical spelling for captures made before structured transport.
+        result = copy.deepcopy(result)
+        for finding in result['findings']:
+            if isinstance(finding, dict) and 'criterion_id' in finding and 'criterion' not in finding:
+                finding['criterion'] = finding.pop('criterion_id')
     codec = capture_codec(value) if codec is None else codec
     legacy_summary = codec == CODEC and kind in _SUMMARY_KINDS and 'display_summary' in result
-    legacy_finding = codec != FINDING_SUMMARY_CODEC and _has_finding_summary(result)
-    if legacy_summary or legacy_finding or kind not in {'selection', 'setter', 'owner_action', 'author', 'integrator', 'measurement',
+    legacy_finding = codec not in {FINDING_SUMMARY_CODEC, RECEIVING_EVIDENCE_CODEC} and _has_finding_summary(result)
+    missing_evidence = _has_missing_evidence(result)
+    legacy_evidence = missing_evidence and codec != RECEIVING_EVIDENCE_CODEC
+    if missing_evidence and not legacy_evidence and (
+            kind != 'receiver' or result.get('verdict') != 'information_required'):
+        raise ValueError('Missing integration review classification requires an information-required receiver')
+    if legacy_summary or legacy_finding or legacy_evidence or kind not in {'selection', 'setter', 'owner_action', 'owner_relay', 'author', 'integrator', 'measurement',
                     'reviewer', 'integration_reviewer', 'receiver'} or not wire.validator(
                         'semantic-return.schema.json', kind).is_valid(result):
         raise ValueError('Complete closed role-specific semantic return required')
     assignment = _exact(packet, packet['assignment'])
     recipient = _exact(packet, assignment['profile'])['owner']
     expected = 'selection' if packet['execution']['phase'] == 'selection' else assignment['responsibility']
-    if kind != expected and not (kind == 'owner_action' and expected == 'setter'):
+    if kind != expected and not (kind in {'owner_action', 'owner_relay'} and expected == 'setter'):
         raise ValueError('Semantic result differs from the exact issued responsibility')
     aliases = _aliases(packet, assignment)
     records, intents = [], []
@@ -210,6 +239,11 @@ def compile_semantic(packet, value, material_writer, *, codec=None):
         payload.update(action='select_execution', assignment=packet['assignment'], authority_proof=None,
                        previous=previous(result, packet['execution'].get('previous')))
         intent('decision', payload)
+    elif kind == 'owner_relay':
+        relay = (packet.get('handling') or {}).get('operational_relay')
+        if not wire.validator('message.schema.json', 'relay_payload').is_valid(relay):
+            raise ValueError('Operational relay needs the exact adjacent handling mandate')
+        intent('relay', copy.deepcopy(relay))
     elif kind == 'owner_action':
         source_value = result.get('criteria_source')
         if source_value:
@@ -260,6 +294,7 @@ def compile_semantic(packet, value, material_writer, *, codec=None):
                 'material': _materials([*finding['materials'], {'text': finding['observation']}], material_writer),
                 'evidence': references(finding['evidence']), 'related': related,
                 'limitations': copy.deepcopy(finding['limitations']),
+                **({'missing_evidence': finding['missing_evidence']} if 'missing_evidence' in finding else {}),
                 **({'display_summary': finding['display_summary']} if 'display_summary' in finding else {})})
             records.append(product)
             findings.append(product_ref)

@@ -41,6 +41,11 @@ When a window expires, JAI reports the stage, completed work and reworks used;
 the operator can permit more time or stop. These local controls are distinct
 from a mandatory time limit on the entire task.
 
+Two confirmed native deadlines without a result for the same assignment,
+phase and governing basis pause that work for an operator decision. JAI
+retains the attempt records and any remaining time. If provider termination
+is uncertain, JAI reconciles the physical invocation before offering fresh work.
+
 If JAI requests a reserved L0 decision, inspect its proposed effects and use the
 supplied [host signing command](../operations/human-authority.md). Chat approval,
 installation confirmation and provider tool permission are not signed authority.
@@ -95,6 +100,13 @@ That receiving decision is not a substitute for the producing layer's profession
 review. Required dependencies govern progress; an arbitrary layer cannot be
 declared complete by skipping its obligations.
 
+If the receiver reports the missing integration review as its sole finding,
+JAI checks the captured inputs for the omission and verifies that the selected
+review is still current. It can then issue one reassessment of the same handoff.
+The bundle, its review and its underlying answers remain in use while their
+governing inputs and criteria apply. The receiving owner still decides whether
+to accept the handoff.
+
 The native parent assembles compact task-specific contexts. An author and
 reviewer use separate contexts; each receives relevant input sections and
 references to supporting material rather than the entire conversational history.
@@ -107,7 +119,39 @@ launcher can schedule up to six ready turns concurrently when configured.
 The default is one turn at a time. An ambiguous dispatch is reconciled using
 the recorded thread and turn before any further dispatch for that invocation.
 
+JAI qualifies the Codex App Server's per-turn output schema before dispatch.
+The schema binds each result to its issued member and responsibility. Each
+new review finding names one exact assigned criterion in `criterion_id`.
+Use separate findings when an observation concerns several criteria. Gen2
+checks the exact candidate, criteria version and assignment during admission.
+
+On the Claude path, JAI checks the target installation for per-turn structured
+output before dispatch. It prefers a verified native delegation interface.
+The confined CLI fallback requires an explicit model, a qualified Linux
+isolation backend and a single prepared member. If neither interface can be
+verified, JAI reports the interface, version, model and cause and pauses before
+dispatch. A lost start or completion observation requires reconciliation of
+the exact invocation before another route can be used.
+
 ## Revisions and escalation
+
+A rejected structured return is retained with its admission diagnostic. JAI
+offers one targeted repair on the same mandate. A new Codex selection turn
+binds the selected roles to the broker receipt for the exact instruction reads.
+The diagnostic distinguishes an ineligible catalogue role from a missing or
+mismatched receipt.
+
+If the repair also fails, JAI records an operational escalation with the exact
+assignment, criteria, subject where applicable and both rejected return
+references. It routes the case to the adjacent owner or to L0 when an L0
+decision is required. The affected work waits for the owner decision and
+reconciliation. Reopening an already paused engagement uses its recorded
+rejections to open or recover the same case. Reconciliation that retains the
+mandate permits a new bounded attempt while keeping the rejected history.
+An admitted review that calls for substantive rework goes to the owning procedure.
+Native repair turns put the prior candidate, located findings and current
+criteria first. Other entitled inputs remain available through discovery.
+The replacement still requires its own independent assessment.
 
 A lower layer cannot silently edit the meaning supplied by its neighbour.
 It requests clarification or an owner-led revision. The owner publishes a new
@@ -121,6 +165,21 @@ Speculative continuation requires an explicit operator decision about its scope
 and budget; it does not make speculative results accepted evidence.
 
 ## Completion and release
+
+To inspect timing for an existing engagement, run the local read-only report:
+
+```bash
+python3 "$HOME/.ai/it-role-house/tools/governed_telemetry_report.py" \
+  "$ENGAGEMENT_ID" --home "$FABRIC_HOME" --scope default
+```
+
+The report combines verified Fabric records with the private metadata timeline
+beside the journal, when available. It lists the 36 questions, the five
+handoff boundaries, scoped attempts, accepted handoff times and the observed
+causal path. Durations are in nanoseconds. Keep wall-clock observations
+separate from monotonic durations, and treat unavailable intervals as unknown.
+Broker transfer totals and provider token snapshots are cumulative within
+their indicated scope. A physical batch can share one provider measurement.
 
 A completed question is not a completed layer; a completed layer is not a
 released product. Acceptance assesses an exact output and its relevant current

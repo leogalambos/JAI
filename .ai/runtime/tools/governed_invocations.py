@@ -13,6 +13,22 @@ import json
 import lifecycle as lc
 
 
+DEADLINE_STOP_REASON = 'Confirmed native deadline without a result'
+
+
+def is_deadline_stop(capture):
+    """Identify a trusted parent's explicit no-result terminal deadline capture.
+
+    Args:
+        capture: Actual provider or host observation supplied to native stop.
+    Returns:
+        Whether the observation states both deadline expiry and terminal no-result.
+    """
+    return (isinstance(capture, dict) and capture.get('state') == 'terminated'
+            and capture.get('provider_reason') == 'deadline-expired'
+            and capture.get('output_observed') is False)
+
+
 def _controls(state, context, live=True):
     execution = state._context_execution(context, live=live)
     assigned = state.resolve(context['assignment'], 'assignment')
@@ -248,15 +264,33 @@ def _parse_semantic(raw):
 
 
 def _finish(state, message, origin, invocation, at, live):
+    import governed_native_provider as provider
     import governed_semantic
     payload = message['payload']
     codec = payload['codec']
     if (invocation['state'] not in {'running', 'uncertain', 'cancelled'} or 'started_at_ms' not in invocation
             or codec not in governed_semantic.SUPPORTED_CODECS):
         raise lc.ERROR('P_STATE', 'Semantic completion requires the actual running invocation and codec')
-    state._validation_bytes(payload['capture_blob_id'], live)
+    capture_raw = state._validation_bytes(payload['capture_blob_id'], live)
     raw = state._validation_bytes(payload['raw_return_blob_id'], live)
     manifest = lc.loads(state._validation_bytes(invocation['manifest_blob_id'], live))
+    capture = lc.loads(capture_raw)
+    bound_selection_receipt = False
+    if invocation['provider'] == 'codex' and invocation['phase'] == 'selection':
+        first_context = state.resolve(invocation['members'][0]['context'], 'context')
+        binding = state.run_details[first_context['run_id']]['native']
+        start = lc.loads(state._validation_bytes(binding['capture_blob_id'], live))
+        observation = start['provider_observation']
+        bound_selection_receipt = (isinstance(observation, dict)
+                                   and observation.get('role_selection') == 'catalogue-read/2')
+    schemas = {}
+    structured_capture = (isinstance(capture, dict)
+                          and capture.get('structured_output') == provider.STRUCTURED_OUTPUT)
+    if structured_capture or bound_selection_receipt:
+        view = lc.loads(state._validation_bytes(manifest['prompt_blob_id'], live))
+        schemas = provider.member_output_schemas(view, lambda digest: state._validation_bytes(digest, live))
+    codex_projection = (structured_capture and invocation['provider'] == 'codex'
+                        and capture.get('structured_projection') == 'codex-strict/1')
     encoded = {item['member_key']: item for item in payload['encoded_returns']}
     members = {item['member_key']: item for item in manifest['members']}
     if len(encoded) != len(payload['encoded_returns']) or set(encoded) != set(members):
@@ -272,7 +306,9 @@ def _finish(state, message, origin, invocation, at, live):
     except (ValueError, TypeError, KeyError):
         attribution_error = True
         value = None
-    if (live or codec != governed_semantic.CODEC) and codec != governed_semantic.capture_codec(value):
+    receiving_evidence = live or codec == governed_semantic.RECEIVING_EVIDENCE_CODEC
+    if (live or codec != governed_semantic.CODEC) and codec != governed_semantic.capture_codec(
+            value, receiving_evidence=receiving_evidence):
         raise lc.ERROR('P_STATE', 'Semantic completion codec differs from the attributed capture')
     terminal_at = invocation['finished_at_ms'] if invocation['state'] == 'cancelled' else payload['observed_at_ms']
     elapsed = max(0, terminal_at - invocation['started_at_ms'])
@@ -282,8 +318,21 @@ def _finish(state, message, origin, invocation, at, live):
         details = state.run_details[context['run_id']]
         candidate = encoded[key]['return_blob_id']
         reason = encoded[key]['error']
-        if not attribution_error:
+        if not attribution_error or schemas:
             try:
+                semantic_value = value
+                if schemas:
+                    selection_contract = provider.selection_receipt_required(schemas[key])
+                    if bound_selection_receipt and (not codex_projection or not selection_contract):
+                        raise ValueError(provider.STRUCTURED_ERROR + lc.canonical({
+                            'path': '/', 'rule': 'selection-transport-mismatch', 'allowed': [],
+                            'diagnostic': 'Preserve the pinned selection receipt contract through Codex completion.',
+                        }).decode())
+                    if codex_projection and selection_contract:
+                        provider.validate_selection_receipt(
+                            state, context, details, key, value, capture.get('selection_preparation'), live)
+                    semantic_value = provider.validate_member_output(
+                        value, key, schemas[key], codex_projection=codex_projection)
                 if len(raw) > details['prepared_packet']['transport_limits']['packet_bytes']:
                     raise ValueError('Semantic physical frame exceeds the original enrolled member packet bound')
                 packet = lc.loads(state._validation_bytes(member['packet_blob_id'], live))
@@ -292,7 +341,8 @@ def _finish(state, message, origin, invocation, at, live):
                     identity = lc.blob(raw_bytes)
                     inline_material.add(identity)
                     return identity
-                compiled = governed_semantic.compile_semantic(packet, value, captured_material, codec=codec)
+                compiled = governed_semantic.compile_semantic(packet, semantic_value, captured_material,
+                                                               codec=codec, structured=bool(schemas))
                 permitted = set(state._native_packet_facts[context['run_id']]['allowed_blobs'])
                 permitted.update(details.get('broker_allowed_blobs', []))
                 permitted.update(inline_material)
@@ -307,6 +357,10 @@ def _finish(state, message, origin, invocation, at, live):
                     raise ValueError('Encoded member bytes differ from actual semantic result')
             except (ValueError, TypeError, KeyError, lc.ERROR) as error:
                 candidate, reason = None, str(error)
+                if schemas and not reason.startswith(provider.STRUCTURED_ERROR):
+                    reason = provider.STRUCTURED_ERROR + lc.canonical({
+                        'path': '/', 'rule': 'semantic-compilation',
+                        'allowed': [], 'diagnostic': reason}).decode()
         else:
             candidate, reason = None, 'Ambiguous physical semantic attribution'
         local = {**message, 'request_id': message['request_id'] + ':member:' + key,
@@ -323,6 +377,10 @@ def _finish(state, message, origin, invocation, at, live):
                 {'op': 'run', 'run_id': context['run_id'], 'state': 'quarantined'},
                 {'op': 'quarantine', 'run_id': context['run_id'], 'return_blob_id': candidate,
                  'reason': 'Member admission failed: ' + str(error)}]
+            if schemas:
+                reason = provider.STRUCTURED_ERROR + lc.canonical({
+                    'path': '/', 'rule': 'gen2-admission', 'allowed': [],
+                    'diagnostic': str(error)}).decode()
         effects.extend(member_effects)
         effects.append({'op': 'semantic-capture', 'run_id': context['run_id'], 'value': {
             'invocation_id': invocation['invocation_id'], 'member_key': key, 'codec': payload['codec'],
@@ -357,10 +415,17 @@ def _cancel(state, message, invocation, live):
     for member in invocation['members']:
         context = state.resolve(member['context'], 'context')
         details = state.run_details[context['run_id']]
-        observation = {'run_id': context['run_id'], 'observed_at_ms': payload['observed_at_ms'],
-                       'usage': [{'metric': 'elapsed_ms', 'unit': 'ms', 'total': elapsed}]}
-        effects.extend([state._usage_effect(observation, details, True),
+        usage = {'run_id': context['run_id'], 'observed_at_ms': payload['observed_at_ms'],
+                 'usage': [{'metric': 'elapsed_ms', 'unit': 'ms', 'total': elapsed}]}
+        effects.extend([state._usage_effect(usage, details, True),
                         {'op': 'run', 'run_id': context['run_id'], 'state': 'cancelled'}])
+    # The explicit event reason opts new cancellations in without re-deriving
+    # different effects from older observations already committed to the journal.
+    if (payload['reason'] == DEADLINE_STOP_REASON and 'started_at_ms' in invocation
+            and payload['observed_at_ms'] >= invocation['deadline_ms']
+            and is_deadline_stop(observation)):
+        import governed_local_budget
+        effects.extend(governed_local_budget._deadline_stops(state, invocation, payload))
     return effects + [{'op': 'invocation-update', 'invocation_id': invocation['invocation_id'],
         'value': {'state': 'cancelled', 'capture_blob_id': payload['capture_blob_id'],
                   'finished_at_ms': payload['observed_at_ms'], 'reason': payload['reason']}}]

@@ -10,6 +10,30 @@ from governed_fixtures import GovernedHarness, QUESTIONS, lc, routing
 import model_router
 
 
+def test_discovered_knowledge_handles_use_captured_references():
+    """Bind lookup bytes and references to the exact selected role capture."""
+    handle = 'role-reference:software-engineer:guide.md'
+    entries = [{'handle': handle, 'section': 'guide', 'scope': {'task': ['delivery']}}]
+    execution = {'knowledge_discovery': entries, 'snapshot': {'descriptor': {
+        'reference_blobs': {'software-engineer': {'guide.md': 'a' * 64}}}}}
+    handles, payload = routing.discovered_knowledge_handles(execution)
+    assert payload == lc.canonical({'references': entries})
+    assert handles == {routing._DISCOVERY_HANDLE: lc.blob(payload), handle: 'a' * 64}
+
+
+def test_discovered_knowledge_handles_allow_no_discovery():
+    """A turn with an empty selection needs no lookup bytes."""
+    assert routing.discovered_knowledge_handles({'knowledge_discovery': []}) == ({}, None)
+
+
+def test_discovered_knowledge_handles_do_not_invent_missing_capture():
+    """An uncaptured reference cannot produce a readable broker handle."""
+    execution = {'knowledge_discovery': [{'handle': 'role-reference:software-engineer:guide.md'}],
+                 'snapshot': {'descriptor': {'reference_blobs': {}}}}
+    with pytest.raises(KeyError):
+        routing.discovered_knowledge_handles(execution)
+
+
 @pytest.fixture
 def captured(tmp_path, monkeypatch):
     host = GovernedHarness(tmp_path, monkeypatch)

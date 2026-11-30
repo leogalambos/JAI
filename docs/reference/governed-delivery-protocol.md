@@ -127,8 +127,11 @@ permission. There is no migration or compatibility execution route.
 Native semantic envelopes retain wire format `jai.semantic-return/1`. Their
 raw-to-encoded linkage records the exact host encoder in `capture.codec`.
 `jai.semantic-encoder/2` retains its historical validation and encoding rules.
-New attributable captures with an author or integrator `display_summary` use
-`jai.semantic-encoder/3`. Other native captures continue to use encoder 2.
+Attributable captures with an author or integrator `display_summary` use
+`jai.semantic-encoder/3`, and those with a finding summary use
+`jai.semantic-encoder/4`. A receiving finding that identifies an omitted
+integration review uses `jai.semantic-encoder/5`. Captures with none of those
+fields continue to use encoder 2.
 Replay uses the recorded encoder and preserves historical quarantine decisions.
 An unsupported or absent native encoder identity is rejected before recompilation.
 Journal format is 9. Ordinary process JSON returns have no semantic encoder.
@@ -143,6 +146,12 @@ The summary participates in the immutable product identity. Proof,
 admissibility and authority still follow the product's governing material
 and existing rules. Qualified runs supply the requested summary. Historical
 results without the field continue to validate and replay byte for byte.
+
+A receiving assessor can mark an `information_required` finding with
+`missing_evidence: integration_review`. The host checks the exact prepared
+receiver packet and the current selected proof before issuing a reassessment.
+The marker provides the reason for the request. It confers no receiving
+acceptance and cannot replace an integration proof.
 
 Previous closed schemas reject the new field. Before rolling a writer back,
 retain the journal and its blob closure with a compatible reader that

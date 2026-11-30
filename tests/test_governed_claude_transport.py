@@ -1,0 +1,397 @@
+# SPDX-License-Identifier: BSD-4-Clause
+# Copyright (c) 2026 Leo Galambos and the Egothor team
+"""Verify Claude preflight, confinement routing and exact terminal admission with fake providers."""
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / '.ai/runtime/tools'))
+
+import governed_claude_transport as claude
+import governed_layered as layered
+
+SCHEMA = {'type': 'object', 'properties': {'criterion_id': {'enum': ['C1', 'C2']}},
+          'required': ['criterion_id'], 'additionalProperties': False}
+
+
+class Session:
+    def __init__(self, state='prepared'):
+        self.state = state
+        self.calls = []
+        self.store = self
+
+    def status(self, invocation):
+        return {'state': self.state, 'provider': 'claude'}
+
+    def _claude_prepared(self, invocation):
+        self.calls.append(('prepare', invocation))
+        return {'output_schema': SCHEMA, 'invocation': {'arguments': {'prompt': 'PREPARED', 'effort': 'high'}},
+                'model_observation': {'requested': 'claude-test'}, 'members': [{}],
+                'model_view': {'members': [{'tool_ceiling': ['Read'],
+                                             'bounds': {'effective_deadline_ms': 10**15}}]}}
+
+    def claim_claude_dispatch(self, invocation, route):
+        assert self.state == 'prepared'
+        self.calls.append(('claimed', invocation, route))
+        self.state = 'uncertain'
+
+    def start(self, *args):
+        self.calls.append(('start', args))
+        self.state = 'running'
+
+    def complete(self, invocation, semantic, capture):
+        self.calls.append(('complete', invocation, json.loads(semantic), capture))
+        return {'status': 'returned'}
+
+    def stop(self, *args):
+        self.calls.append(('stop', args))
+
+    def put_blob(self, raw):
+        self.calls.append(('blob', raw))
+        return 'stored'
+
+
+def observation(status='qualified', model='claude-test', configuration='a' * 64, schema=SCHEMA):
+    probe = None
+    if status == 'qualified':
+        shape = claude._synthetic_schema(schema)
+        properties = shape['properties']
+        if 'results' in properties:
+            selection = properties['results']['items']
+            role = selection['properties']['specialties']['items']
+            fields = {key: value['const'] for key, value in selection['anyOf'][0]['properties'].items()}
+            fields.update({key: selection['properties'][key]['const'] for key in ('kind', 'member')})
+            fields.update(specialties=[next(iter(role.get('enum', ['synthetic-role'])))], reason='Synthetic review')
+            response = {'format': properties['format']['const'], 'results': [fields]}
+        else:
+            response = {'criterion_id': properties['criterion_id']['enum'][0]}
+        probe = {'enum': {'criterion_id': 'TEST-1'}, 'shape': response,
+                 'schema_sha256': claude._digest(shape)}
+    return {'status': status, 'version': '1.2.3', 'interface': 'Agent', 'model': model,
+            'configuration': configuration, 'schema_field': 'output_schema', 'probe_result': probe}
+
+
+def test_native_route_prefers_exact_schema_and_caches_the_actual_qualification(monkeypatch):
+    transport, session = claude.ClaudeTransport(), Session()
+    monkeypatch.setattr(transport, '_print_capability', lambda *_: pytest.fail('Fallback must not be probed'))
+    assert transport.authorized_start('a', {}) is False
+    routed = transport.route(session, 'a', observation())
+    assert routed['arguments']['output_schema'] == SCHEMA
+    assert routed['arguments']['prompt'] == 'PREPARED'
+    assert transport.authorized_start('a', {}) is True
+    assert transport.route(session, 'a', observation())['status'] == 'reconcile'
+    assert transport.route(Session(), 'b', observation('reuse'))['route'] == 'native'
+    assert claude.ClaudeTransport().route(session, 'a', None)['status'] == 'reconcile'
+    assert transport.run_print(session, 'a')['status'] == 'reconcile'
+
+
+def test_changed_native_configuration_reprobes_and_temporary_failure_halts(monkeypatch):
+    transport, session = claude.ClaudeTransport(), Session()
+    transport.route(session, 'a', observation())
+    fallback = []
+    monkeypatch.setattr(transport, '_print_capability', lambda *args: (
+        fallback.append(args) or {'status': 'unsupported', 'reason': 'fixture'}, None))
+    result = transport.route(Session(), 'b', observation('reuse', configuration='b' * 64))
+    assert result['capability_status'] == 'unverified'
+    assert not fallback
+    assert transport.route(Session(), 'b', observation(configuration='b' * 64))['route'] == 'native'
+    assert transport.route(Session(), 'c', observation('temporary-error'))['status'] == 'paused'
+    assert transport.authorized_start('c', {}) is False
+    assert not fallback
+    assert transport.route(Session('running'), 'b', None)['status'] == 'reconcile'
+    assert not fallback
+
+
+def test_fallback_qualification_uses_explicit_schema_and_reuses_same_cli_identity(monkeypatch, tmp_path):
+    binary = tmp_path / 'claude'
+    backend = tmp_path / 'bwrap'
+    binary.touch()
+    backend.touch()
+    monkeypatch.setattr(claude.shutil, 'which', lambda name: str(tmp_path / name))
+    monkeypatch.setattr(claude, '_credentials', lambda: {'ANTHROPIC_API_KEY': 'secret'})
+    monkeypatch.setattr(claude, '_sandbox_probe', lambda *_: True)
+    monkeypatch.setattr(claude, '_version', lambda *_: '1.2.3')
+    tests = []
+
+    def probe(command, **kwargs):
+        tests.append(command)
+        assert command[command.index('--mcp-config') + 1] == '{"mcpServers":{}}'
+        assert command[command.index('--tools') + 1] == ''
+        assert kwargs['env'] == {'ANTHROPIC_API_KEY': 'secret'}
+        assert 'secret' not in command
+        schema = json.loads(command[command.index('--json-schema') + 1])
+        if schema == claude.PROBE_SCHEMA:
+            assert 'TEST-1 / TEST-2' in kwargs['input'].decode()
+        else:
+            assert schema == claude._synthetic_schema(SCHEMA)
+            assert 'C1' not in json.dumps(schema)
+        output = {'type': 'result', 'subtype': 'success', 'is_error': False,
+                  'structured_output': {'criterion_id': schema['properties']['criterion_id']['enum'][0]}}
+        return subprocess.CompletedProcess(command, 0, json.dumps(output).encode(), b'')
+
+    monkeypatch.setattr(claude.subprocess, 'run', probe)
+    transport, session = claude.ClaudeTransport(), Session()
+    assert transport.route(session, 'a', observation('unsupported'))['route'] == 'print'
+    assert transport.route(session, 'b', None)['route'] == 'print'
+    assert len(tests) == 2
+    binary.write_bytes(b'new version')
+    assert transport.route(session, 'c', None)['route'] == 'print'
+    assert len(tests) == 4
+    assert transport.authorized_start('c', {'transport': 'claude-print'}) is False
+
+
+@pytest.mark.parametrize(('error', 'state'), [
+    (b'HTTP 401 secret', 'temporary-error'), (b'unknown option --json-schema', 'unsupported'),
+    (b'bad result', 'unverified'),
+])
+def test_probe_failure_is_sanitized_and_only_confirmed_unsupported_is_cached(monkeypatch, tmp_path, error, state):
+    monkeypatch.setattr(claude.shutil, 'which', lambda name: str(tmp_path / name))
+    (tmp_path / 'claude').touch()
+    (tmp_path / 'bwrap').touch()
+    monkeypatch.setattr(claude, '_credentials', lambda: {'ANTHROPIC_AUTH_TOKEN': 'secret'})
+    monkeypatch.setattr(claude, '_version', lambda *_: '1.2.3')
+    monkeypatch.setattr(claude, '_sandbox_probe', lambda *_: True)
+    attempts = []
+
+    def run(*args, **kwargs):
+        attempts.append(args)
+        return subprocess.CompletedProcess(args, 1, b'', error)
+
+    monkeypatch.setattr(claude.subprocess, 'run', run)
+    transport, session = claude.ClaudeTransport(), Session()
+    for identifier in ('a', 'b'):
+        response = transport.route(session, identifier, observation('unsupported'))
+        assert response['status'] == 'paused'
+        assert response['capability_status'] == state
+        assert response['version'] == '1.2.3'
+        assert 'secret' not in json.dumps(response)
+    assert len(attempts) == (1 if state == 'unsupported' else 2)
+
+
+@pytest.mark.parametrize('outcome', ['success', 'invalid', 'timeout', 'terminal-error'])
+def test_fallback_binds_actual_process_and_relays_result_to_store_without_redispatch(monkeypatch, outcome):
+    transport, session = claude.ClaudeTransport(), Session()
+    identity = {'status': 'qualified', 'interface': 'claude -p --json-schema',
+                'version': '1.2.3', 'model': 'claude-test'}
+    monkeypatch.setattr(transport, '_print_capability', lambda *_: (identity, ('bwrap', 'claude')))
+    monkeypatch.setattr(claude, '_scoped_assets', lambda *_: [('staged', '/exact/entitled')])
+    monkeypatch.setattr(claude, '_credentials', dict)
+    processes = []
+    telemetry = []
+    monkeypatch.setattr(claude.time, 'time_ns', lambda: 150_000)
+    monkeypatch.setattr(claude.time, 'monotonic_ns', lambda: 250)
+    monkeypatch.setattr(claude, 'observe', lambda owner, name, **data: telemetry.append((name, data)))
+
+    class Process:
+        pid = 203
+        returncode = 0
+
+        def __init__(self, command, **kwargs):
+            processes.append(command)
+            assert command[command.index('--tools') + 1] == 'Read'
+            assert json.loads(command[command.index('--json-schema') + 1]) == SCHEMA
+            assert 'staged' in command and '/exact/entitled' in command
+
+        def communicate(self, prompt=None, timeout=None):
+            if prompt is None:
+                return b'', b''
+            assert prompt == b'PREPARED'
+            if outcome == 'timeout':
+                raise subprocess.TimeoutExpired('claude', 0)
+            output = {'type': 'result', 'subtype': 'success', 'is_error': False,
+                      'structured_output': {'criterion_id': 'C1' if outcome == 'success' else 'C1 / C2'},
+                      'usage': {'input_tokens': 12, 'output_tokens': 2, 'cache_read_input_tokens': 7}}
+            if outcome == 'terminal-error':
+                output.update(subtype='error', is_error=True)
+            return json.dumps(output).encode(), b''
+
+        def kill(self):
+            pass
+
+        def poll(self):
+            return 0
+
+    monkeypatch.setattr(claude.subprocess, 'Popen', Process)
+    assert transport.route(session, 'a', None)['route'] == 'print'
+    result = transport.run_print(session, 'a')
+    assert transport.authorized_start('a', {'transport': 'claude-print'}) is True
+    assert transport.authorized_start('a', {}) is False
+    assert transport.run_print(session, 'a')['status'] == 'reconcile'
+    assert transport.route(session, 'a', None)['status'] == 'reconcile'
+    assert len(processes) == 1
+    assert result['status'] == {
+        'success': 'returned', 'invalid': 'returned', 'timeout': 'reconcile',
+        'terminal-error': 'stopped'}[outcome]
+    assert telemetry[0][0] == 'provider_dispatch'
+    assert telemetry[1] == ('provider_dispatch_result', {
+        'invocation_id': 'a', 'provider': 'claude',
+        'phase': 'print_process_started', 'duration_ns': 0})
+    if outcome == 'timeout':
+        assert [event for event, _ in telemetry[2:]] == ['provider_timeout', 'provider_reconcile']
+        assert telemetry[2][1]['termination'] == 'unconfirmed'
+        assert telemetry[-1][1]['status'] == 'reconcile'
+    else:
+        assert [event for event, _ in telemetry[2:]] == [
+            'provider_first', 'provider_last', 'provider_usage', 'provider_terminal']
+        assert telemetry[2][1]['observed_monotonic_ns'] == telemetry[3][1]['observed_monotonic_ns'] == 250
+        assert telemetry[3][1]['phase'] == 'buffered_terminal'
+        assert telemetry[4][1]['cached_input_tokens'] == 7
+        assert telemetry[4][1]['cumulative'] is True
+    if outcome in {'success', 'invalid'}:
+        name, invocation, value, capture = session.calls[-1]
+        assert name == 'complete'
+        assert invocation == 'a'
+        assert value['criterion_id'] == ('C1' if outcome == 'success' else 'C1 / C2')
+        assert capture['structured_output'] == 'jai.semantic-return/1'
+        assert capture['provider_result_blob_id'] == 'stored'
+
+
+def test_installed_claude_session_rejects_start_without_qualified_route(monkeypatch):
+    session = object.__new__(layered.ClaudeLayeredSession)
+    monkeypatch.setattr(session, '_restoring_claude_start', lambda *_: False)
+    with pytest.raises(ValueError, match='qualified transport'):
+        session.start('exact', 'claude', 'observed', {})
+    monkeypatch.setattr(layered.LayeredSession, 'start', lambda self, *args: args)
+    monkeypatch.setattr(session.claude_transport, 'authorized_start', lambda *args: True)
+    assert session.start('exact', 'claude', 'observed', {})[2] == 'observed'
+
+
+def test_exposure_fence_survives_cold_foreground_and_allows_actual_native_start(tmp_path):
+    session, _ = layered.ClaudeLayeredSession.create(
+        tmp_path, 'claude-exposure', b'Explain restore readiness.', 'claude', 'restore', single_member=True)
+    offered = session.next()
+    invocation = offered['invocation_id']
+    model = offered['prepared']['model_observation']['requested']
+    first = session.claude_route(invocation, observation(model=model, schema=offered['prepared']['output_schema']))
+    assert offered['prepared']['invocation'] == {'tool': 'claude_route'}
+    assert first['route'] == 'native'
+    assert first['arguments']['output_schema'] == offered['prepared']['output_schema']
+    assert session.status(invocation)['state'] == 'uncertain'
+    cold = layered.ClaudeLayeredSession.open(session.locator)
+    assert cold.next()['status'] == 'reconcile'
+    assert cold.claude_route(invocation, None)['status'] == 'reconcile'
+    with pytest.raises(ValueError, match='already exposed'):
+        cold.claim_claude_dispatch(invocation, 'print')
+    cold.start(invocation, 'claude', 'observed-native-handle', {'tool': 'Agent'})
+    assert cold.status(invocation)['handle'] == 'observed-native-handle'
+
+
+def test_single_member_mount_contains_exact_delivered_bytes_only(tmp_path):
+    session, _ = layered.ClaudeLayeredSession.create(
+        tmp_path / 'journal', 'claude-assets', b'Explain restore readiness.', 'claude', 'restore', single_member=True)
+    prepared = session.next()['prepared']
+    member, = prepared['members']
+    manifest = claude.lc.loads(session.store._blob(member['host_delivery']['manifest_blob_id']))
+    independent = session.store.put_blob(b'unrelated private record')
+    stage = tmp_path / 'stage'
+    stage.mkdir()
+    assert claude._scoped_assets(session, prepared, stage) == [
+        (str(stage), str(session.store.material.resolve()))]
+    assert {file.name for file in stage.iterdir()} == {row['blob_id'] for row in manifest['resources']}
+    assert not (stage / independent).exists()
+    for f in stage.iterdir():
+        assert f.read_bytes() == session.store._blob(f.name)
+
+
+def test_real_gen2_admission_quarantines_invalid_native_structured_envelope(tmp_path):
+    session, _ = layered.ClaudeLayeredSession.create(
+        tmp_path, 'claude-admission', b'Explain restore readiness.', 'claude', 'restore', single_member=True)
+    offered = session.next()
+    invocation = offered['invocation_id']
+    prepared = offered['prepared']
+    model = prepared['model_observation']['requested']
+    assert session.claude_route(invocation, observation(model=model, schema=offered['prepared']['output_schema']))['route'] == 'native'
+    session.start(invocation, 'claude', 'fixture-native-handle', {'tool': 'Agent'})
+    [member] = prepared['members']
+    invalid = json.dumps({'format': 'jai.semantic-return/1', 'results': [
+        {'kind': 'selection', 'member': member['member_key'], 'unexpected': True}]})
+    session.complete(invocation, invalid, {'tool': 'Agent', 'status': 'completed'})
+    assert session.status(invocation)['members'][0]['state'] == 'quarantined'
+    stored = session.store.read()
+    assignment = member['assignment']['version_id']
+    [fault] = stored.structured_return_failures[assignment, 'selection']
+    assert fault['invocation_id'] == invocation
+
+
+def test_historical_native_completion_remains_identically_replayable(tmp_path):
+    session, _ = layered.LayeredSession.create(
+        tmp_path, 'claude-old', b'Explain restore readiness.', 'claude', 'restore', single_member=True)
+    offered = session.next()
+    invocation = offered['invocation_id']
+    session.start(invocation, 'claude', 'old-native-handle', {'tool': 'Agent'})
+    capture = {'tool': 'Agent', 'status': 'completed'}
+    original = session.complete(invocation, '{}', capture)
+    cold = layered.ClaudeLayeredSession.open(session.locator)
+    replayed = cold.complete(invocation, '{}', capture)
+    assert replayed['completion']['status'] == 'already_committed'
+    assert replayed['completion']['receipt'] == original['completion']['receipt']
+
+
+def test_foreground_claude_print_routes_only_the_exact_invocation(monkeypatch):
+    session = object.__new__(layered.ClaudeLayeredSession)
+    calls = []
+
+    def dispatch(active, invocation):
+        calls.append((active, invocation))
+        if invocation == 'finished':
+            return {'status': 'reconcile'}
+        if invocation != 'qualified':
+            raise ValueError('Unavailable qualified route')
+        return {'status': 'returned'}
+
+    monkeypatch.setattr(session.claude_transport, 'run_print', dispatch)
+    assert session.claude_print('qualified') == {'status': 'returned'}
+    assert session.claude_print('finished') == {'status': 'reconcile'}
+    with pytest.raises(ValueError, match='qualified route'):
+        session.claude_print('unknown')
+    assert calls == [(session, 'qualified'), (session, 'finished'), (session, 'unknown')]
+
+
+def test_cli_reuses_redacted_shape_but_reprobes_a_different_shape(monkeypatch, tmp_path):
+    monkeypatch.setattr(claude.shutil, 'which', lambda name: str(tmp_path / name))
+    (tmp_path / 'claude').touch()
+    (tmp_path / 'bwrap').touch()
+    monkeypatch.setattr(claude, '_credentials', lambda: {'ANTHROPIC_API_KEY': 'secret'})
+    monkeypatch.setattr(claude, '_sandbox_probe', lambda *_: True)
+    monkeypatch.setattr(claude, '_version', lambda *_: '1.2.3')
+    transport = claude.ClaudeTransport()
+    shapes = []
+
+    def probe(backend, binary, model, effort, schema, prompt):
+        shapes.append(schema)
+        return (('qualified', None) if 'extra' not in schema['properties']
+                else ('unverified', 'The shape failed validation.'))
+
+    monkeypatch.setattr(transport, '_print_probe', probe)
+    first = claude._synthetic_schema(SCHEMA)
+    same = claude._synthetic_schema({**SCHEMA, 'properties': {
+        'criterion_id': {'enum': ['private-A', 'private-B'], 'description': 'private text'}}})
+    extra = claude._synthetic_schema({**SCHEMA, 'properties': {
+        **SCHEMA['properties'], 'extra': {'const': 'private'}}})
+    assert first == same
+    assert not any(secret in json.dumps(extra) for secret in ['private', 'C1', 'C2'])
+    assert extra['additionalProperties'] is False
+    assert transport._print_capability('claude-test', 'high', first)[0]['status'] == 'qualified'
+    assert transport._print_capability('claude-test', 'high', same)[0]['status'] == 'qualified'
+    assert transport._print_capability('claude-test', 'high', extra)[0]['status'] == 'unverified'
+    assert shapes == [claude.PROBE_SCHEMA, first, extra]
+
+
+def test_native_shape_probe_returns_challenge_and_refuses_wrong_digest_or_extra_fields():
+    transport, session = claude.ClaudeTransport(), Session()
+    challenge = transport.route(session, 'shape', observation('probe'))
+    assert challenge['status'] == 'paused'
+    assert challenge['shape_challenge']['schema'] == claude._synthetic_schema(SCHEMA)
+    assert session.state == 'prepared'
+    record = observation()
+    record['probe_result']['schema_sha256'] = '0' * 64
+    assert transport.route(session, 'shape', record)['status'] == 'paused'
+    record = observation()
+    record['probe_result']['shape']['extra'] = True
+    assert transport.route(session, 'shape', record)['status'] == 'paused'
+    assert session.state == 'prepared'
+    assert transport.route(session, 'shape', observation())['route'] == 'native'

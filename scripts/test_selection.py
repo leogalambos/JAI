@@ -41,6 +41,15 @@ def load_catalog(root):
     for node in data.get('control', {}):
         if 'control' not in data.get('node_tags', {}).get(node, {}).get('tags', []):
             raise ValueError(f'Control node lacks control tag: {node}')
+    isolated = data.get('isolated_dependency_nodes', {})
+    if not isinstance(isolated, dict):
+        raise ValueError('Isolated dependency nodes must be a mapping')
+    for node, rationale in isolated.items():
+        module, *names = node.split('::')
+        if (module not in data['modules'] or not names or not names[-1].startswith('test_')
+                or not all(name.isidentifier() for name in names)
+                or not isinstance(rationale, str) or not rationale.strip()):
+            raise ValueError(f'Invalid isolated dependency node: {node}')
     return data
 
 
@@ -79,7 +88,44 @@ def changed_paths(root, base=None):
     return sorted(set((result.stdout + untracked.stdout).decode().strip('\0').split('\0')) - {''})
 
 
-def _source_graph(root):
+def _dependency_names(nodes, excluded=()):
+    """Collect possible local module identities while leaving isolated bodies to their own nodes."""
+    names = set()
+    pending = list(nodes)
+    while pending:
+        node = pending.pop()
+        if node in excluded:
+            continue
+        if isinstance(node, ast.Import):
+            names.update(alias.name.split('.')[-1] for alias in node.names)
+        elif isinstance(node, ast.ImportFrom):
+            names.add((node.module or '').split('.')[-1])
+            names.update(alias.name for alias in node.names)
+        elif isinstance(node, ast.Constant) and isinstance(node.value, str) and node.value.endswith('.py'):
+            # Existing tests also load tools through importlib file locations.
+            names.add(Path(node.value).stem)
+        pending.extend(ast.iter_child_nodes(node))
+    return names
+
+
+def _isolated_bodies(tree, nodes):
+    """Locate declared test bodies, leaving their import-time setup in the module."""
+    definitions = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
+    for node in nodes:
+        owner = tree
+        for name in node.split('::')[1:]:
+            if not isinstance(owner, (ast.Module, ast.ClassDef)):
+                break
+            matches = [item for item in owner.body if isinstance(item, definitions) and item.name == name]
+            if len(matches) != 1:
+                break
+            owner = matches[0]
+        else:
+            if isinstance(owner, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                yield node, owner.body
+
+
+def _source_graph(root, isolated_nodes=()):
     files = set()
     for directory in ('scripts', 'tools', '.ai/runtime/tools', 'tests'):
         files.update((root / directory).rglob('*.py'))
@@ -94,6 +140,9 @@ def _source_graph(root):
     stems = {}
     for p in files:
         stems.setdefault(p.stem, set()).add(p.relative_to(root).as_posix())
+    isolated_modules = {}
+    for node in isolated_nodes:
+        isolated_modules.setdefault(node.split('::')[0], []).append(node)
     dependencies = {}
     for p in files:
         relative = p.relative_to(root).as_posix()
@@ -101,22 +150,17 @@ def _source_graph(root):
             tree = ast.parse(p.read_text(encoding='utf-8'))
         except (SyntaxError, UnicodeError, OSError):
             continue
-        names = set()
-        for node in ast.walk(tree):
-            if isinstance(node, ast.Import):
-                names.update(alias.name.split('.')[-1] for alias in node.names)
-            elif isinstance(node, ast.ImportFrom):
-                names.add((node.module or '').split('.')[-1])
-                names.update(alias.name for alias in node.names)
-            elif isinstance(node, ast.Constant) and isinstance(node.value, str) and node.value.endswith('.py'):
-                # Existing tests also load tools through importlib file locations.
-                names.add(Path(node.value).stem)
-        dependencies[relative] = set().union(*(stems.get(name, set()) for name in names)) if names else set()
+        excluded = set()
+        for node, body in _isolated_bodies(tree, isolated_modules.get(relative, ())):
+            dependencies[node] = {path for name in _dependency_names(body) for path in stems.get(name, ())}
+            excluded.update(body)
+        dependencies[relative] = {path for name in _dependency_names([tree], excluded)
+                                  for path in stems.get(name, ())}
     return dependencies
 
 
 def select_impacted(root, catalog, changed):
-    """Return (test module paths, reason) for changed root-relative inputs.
+    """Return (pytest selectors, reason) for changed root-relative inputs.
 
     Explicit resource rules and the transitive local Python import graph are
     additive. Any unknown input broadens to all maintained Python modules. Empty
@@ -134,7 +178,7 @@ def select_impacted(root, catalog, changed):
             normalized.append(path.resolve().relative_to(root).as_posix())
         except ValueError as exc:
             raise ValueError(f'Changed input escapes checkout: {raw}') from exc
-    graph = _source_graph(root)
+    graph = _source_graph(root, catalog.get('isolated_dependency_nodes', {}))
     selected = set()
     for path in normalized:
         mapped = False
@@ -151,13 +195,15 @@ def select_impacted(root, catalog, changed):
             if expanded == closure:
                 break
             closure = expanded
-        consumers = all_tests & closure
+        consumers = {node for node in closure if node in all_tests or ('::' in node and node in graph)}
         if consumers:
             selected.update(consumers)
             mapped = True
         if not mapped:
             return sorted(all_tests), f'Unknown impact: {path}; complete Python coverage required'
-    return sorted(selected), 'Explicit resource rules plus transitive local Python consumers'
+    # A full module already runs each of its isolated tests.
+    selected = {node for node in selected if '::' not in node or node.split('::')[0] not in selected}
+    return sorted(selected), 'Explicit resource rules plus transitive local Python consumers and isolated test bodies'
 
 
 def maintained_modules(root):

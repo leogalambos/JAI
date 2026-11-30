@@ -14,8 +14,8 @@ class _PacketState:
     def __init__(self, record):
         self.record = record
 
-    def context_execution(self, context, live):
-        return {'policy_use': {'ref': None}, 'snapshot': {'descriptor': {}}}
+    def context_execution(self, context, live, *, editable):
+        return {'phase': 'work', 'policy_use': {'ref': None}, 'snapshot': {'descriptor': {}}}
 
     def resolve(self, reference):
         return self.record
@@ -34,9 +34,10 @@ def test_assembly_translates_missing_material_but_preserves_integrity(tmp_path, 
     runner.store = store
     reference = {'scope': 'default', 'logical_id': 'input', 'version_id': 'a' * 64}
     context = {'assignment': reference, 'effects': [], 'attachments': []}
+    assignment = {'use_scope': 'default', 'responsibility': 'author'}
     state = _PacketState({'material': [identifier]})
     expected = dispatch.DispatchError if condition == 'missing' else lc.ERROR
     with pytest.raises(expected) as failure:
-        runner._assemble(state, reference, context, {'use_scope': 'default'})
+        runner._assemble(state, reference, context, assignment)
     assert failure.value.code == ('P_CONTEXT' if condition == 'missing' else 'P_INTEGRITY')
     assert not store.path.exists()

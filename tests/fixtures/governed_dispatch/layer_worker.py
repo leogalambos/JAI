@@ -130,6 +130,14 @@ products = [(entry, item) for entry, item in published if 'product_kind' in item
 assessments = [(entry, item) for entry, item in published if 'assessment_kind' in item['record']]
 contract_ref = next(item['ref'] for item in packet['manifest'] if item['record'].get('source_role') == 'input')
 contract = _document(contract_ref)
+if packet.get('historical_feedback') and role in {'author', 'reviewer', 'integrator', 'integration_reviewer'}:
+    repair = packet['repair_basis']
+    assert repair['historical']
+    assert {item['ref']['version_id'] for item in repair['candidates']} == {
+        item['subject']['version_id'] for item in repair['reviews']}
+    assert repair['findings']
+    assert all(material['status'] == 'available' and 'data' not in material
+               for item in repair['findings'] for material in item['material'])
 
 if role == 'author':
     generation = '2' if packet.get('historical_feedback') else '1'

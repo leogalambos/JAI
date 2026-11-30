@@ -20,6 +20,8 @@ import execution_stats
 
 import governed_dispatch as dispatch
 import governed_delivery as wire
+import governed_invocations
+import governed_telemetry as telemetry
 import governed_workflow
 import governed_routing as routing
 import lifecycle as lc
@@ -29,17 +31,21 @@ import operator_actions as operator
 class NativeSession:
     """Bind physical native observations to individually governed logical members."""
 
-    def __init__(self, store, config, project=None):
+    def __init__(self, store, config, project=None, *, telemetry_sink=None):
         """Retain the sole warm Store and existing shared broker enrollment.
 
         Args:
             store: Current engagement Store; no second authoritative cache is made.
             config: Explicit existing dispatcher enrollment and finite transport limits.
             project: Optional analytics root; default derives only from a .fabric parent.
+            telemetry_sink: Optional trusted metadata timeline shared with the Store.
         Raises:
             ValueError, OSError: Enrollment or local resources are unavailable.
         """
         self.store = store
+        self.telemetry = telemetry_sink
+        if telemetry_sink is not None:
+            store.telemetry = telemetry_sink
         self.workflow = governed_workflow.Workflow(store, config)
         self._runs = {}
         self.project = Path(project).resolve() if project is not None else (
@@ -145,11 +151,11 @@ class NativeSession:
             raise dispatch.DispatchError('P_ORIGIN', 'An exact issued physical invocation is required')
         return state, state.invocations[invocation]
 
-    def _run(self, context_ref):
+    def _run(self, context_ref, state=None):
         key = context_ref['version_id']
         if key in self._runs:
             return self._runs[key]
-        state = self.store.read()
+        state = self.store.read() if state is None else state
         context = state.resolve(context_ref, 'context')
         details = state.run_details[context['run_id']]
         invocation = state.invocations[details['invocation_id']]
@@ -160,7 +166,7 @@ class NativeSession:
             packet = lc.loads(self.store._blob(member['packet_blob_id']))
             peer.packet_limit = packet['transport_limits']['packet_bytes']
             peer.total_limit = packet['transport_limits']['total_bytes']
-            peer.execution = state.context_execution(context, live=False)
+            peer.execution = state.context_execution(context, live=False, editable=False)
             peer.handles = {item['handle']: lc.canonical(item['record']) for item in packet['manifest']}
             peer.delivered_handles = {item['handle']: item['blob_id'] for item in packet['attachments']}
             peer.intrinsic_handles = routing.instruction_handles(peer.execution, self.store.put_blob)
@@ -192,11 +198,11 @@ class NativeSession:
         peer.packet, peer.context_ref = packet, context_ref
         peer._running_context, peer._journal_seen = context_ref, peer._journal_hint()
         self._runs[key] = peer
-        self._refresh(peer)
+        self._refresh(peer, state)
         return peer
 
-    def _refresh(self, run):
-        state = self.store.read()
+    def _refresh(self, run, state=None):
+        state = self.store.read() if state is None else state
         details = state.run_details[run.packet['run_id']]
         facts = state._native_packet_facts.get(run.packet['run_id'], {})
         run.handles.update({name: state.validation_assets[identifier]
@@ -216,7 +222,7 @@ class NativeSession:
         if assignment['deadline_ms'] is not None:
             remaining = min(remaining, assignment['deadline_ms'] - now)
         return {'as_of_ms': now, 'current_elapsed_ms': elapsed, 'remaining_ms': remaining,
-                'effective_deadline_ms': now + remaining, 'context_limits': copy.deepcopy(details['limits']),
+                'effective_deadline_ms': now + remaining, 'context_limits': [dict(limit) for limit in details['limits']],
                 'local_budget': local}
 
     def local_budget_status(self, assignment):
@@ -329,6 +335,7 @@ class NativeSession:
         return {'invocation_id': invocation, 'state': physical['state'],
                 'provider': physical['provider'], 'handle': physical.get('handle'), 'members': members}
 
+    @telemetry.physical_boundary('context_prepare')
     def prepare(self, invocation):
         """Durably pin the complete immutable presentation before exposing a call intent.
 
@@ -343,6 +350,7 @@ class NativeSession:
         import governed_native_provider
         return governed_native_provider.prepare(self, invocation)
 
+    @telemetry.physical_boundary('invocation_started')
     def start(self, invocation, provider, handle, capture):
         """Bind one actual platform handle to the already prepared physical call.
 
@@ -369,6 +377,102 @@ class NativeSession:
             self._refresh(self._run(member['context']))
         return result
 
+    def _read_request(self, invocation, member_key, request):
+        raw = lc.canonical(request)
+        request_blob = lc.blob(raw)
+        run = response = rejection = None
+        allowed = ()
+        before = transferred = 0
+        replayed = repeated = False
+        sink = self.telemetry
+        started = sink.begin() if sink is not None else None
+        status = 'error'
+
+        def prepare(state):
+            nonlocal run, response, rejection, allowed, before, transferred, replayed, repeated
+            try:
+                physical = state.invocations.get(invocation) if isinstance(invocation, str) else None
+                if physical is None:
+                    raise dispatch.DispatchError('P_ORIGIN', 'An exact issued physical invocation is required')
+                if physical['state'] != 'running':
+                    raise dispatch.DispatchError('P_CONTEXT', 'Member requests require the bound running physical invocation')
+                matches = [item for item in physical['members'] if item['member_key'] == member_key]
+                if len(matches) != 1:
+                    raise dispatch.DispatchError('P_ORIGIN', 'Member was not issued in this physical invocation')
+                run = self._run(matches[0]['context'], state)
+                details = self._refresh(run, state)
+                if len(raw) > run.packet_limit:
+                    raise dispatch.DispatchError('P_BUDGET', 'Member broker frame exceeds its bound')
+                before = transferred = max(run.transferred, details.get('broker_bytes', 0))
+                if sink is not None:
+                    repeated = sink.repeated_read(invocation, member_key, request['handle'])
+                _, context, assignment = run._current_on(state, run.context_ref)
+                if self._budget(state, context, assignment, details)['remaining_ms'] <= 0:
+                    raise dispatch.DispatchError('P_EXPIRED', 'Physical invocation exhausted its finite allowance')
+                previous = details.get('broker_requests', {}).get(request['id'])
+                if previous is not None:
+                    replayed = True
+                    if previous['request_blob_id'] != request_blob:
+                        raise dispatch.DispatchError('P_IDEMPOTENCY', 'Broker identifier reused for different content')
+                    if previous['status'] != 'ack':
+                        raise dispatch.DispatchError('P_UNCERTAIN', 'Physical effect has no recorded outcome; reconcile before retry')
+                    response = lc.loads(state.validation_assets[previous['result_blob_id']])
+                    allowed = tuple(details.get('broker_allowed_blobs', ()))
+                    return None
+                if request['id'] in run.request_ids:
+                    raise dispatch.DispatchError('P_IDEMPOTENCY', 'Unique terminal request identifier required')
+                transferred += len(raw) + 1
+                if transferred > run.total_limit:
+                    raise dispatch.DispatchError('P_BUDGET', 'Member aggregate transport bound exceeded')
+                run._grant(context, assignment, request)
+                try:
+                    result = run._perform_request(request, run.context_ref, run.packet, assignment)
+                    response = {'id': request['id'], 'ok': True, 'result': result}
+                except (dispatch.DispatchError, lc.ERROR) as error:
+                    response = {'id': request['id'], 'ok': False,
+                                'error': {'code': error.code, 'message': str(error)}}
+                raw_response = lc.canonical(response)
+                transferred += len(raw_response) + 1
+                self.store.put_blob(raw)
+                result_blob = self.store.put_blob(raw_response)
+                observation = {'request_blob_id': request_blob, 'packet_bytes': run.packet_limit,
+                               'total_bytes': run.total_limit, 'transferred_bytes': transferred,
+                               'result_blob_id': result_blob}
+                return run._control_message(state, run.context_ref, 'broker_observed', observation=observation)
+            except dispatch.DispatchError as error:
+                rejection = error
+                return None
+
+        try:
+            stored = self.store._record_native_read(invocation, prepare)
+            if rejection is not None:
+                raise rejection
+            if stored['status'] not in {'committed', 'already_committed'}:
+                error = stored['error']
+                raise dispatch.DispatchError(error['code'], 'Host operation was rejected: ' + error['message'])
+            run.transferred = max(run.transferred, transferred)
+            run._last_response_charged = True
+            if replayed:
+                run.allowed_blobs.update(allowed)
+            else:
+                run.request_ids.add(request['id'])
+                run.audit.append({'request': request, 'result': response['result']} if response['ok']
+                                 else {'request': request, 'error': response['error']})
+            if not response['ok']:
+                raise dispatch.DispatchError(response['error']['code'], response['error']['message'])
+            if not replayed and (transferred > run.total_limit or len(lc.canonical(response)) > run.packet_limit):
+                raise dispatch.DispatchError('P_BUDGET', 'Broker response exceeded its aggregate bound')
+            status = 'ok'
+            return response
+        finally:
+            if run is not None:
+                telemetry.observe(self, 'broker_detail', invocation_id=invocation,
+                    run_id=run.packet['run_id'], member_key=member_key, operation='read',
+                    bytes_delta=max(0, run.transferred - before) if not replayed else 0,
+                    broker_bytes=run.transferred, repeated_read=repeated, replayed=replayed,
+                    status=status, started_ns=started)
+
+    @telemetry.physical_boundary('broker')
     def request(self, invocation, member_key, request):
         """Relay one member's actual nonterminal request through its original broker.
 
@@ -382,20 +486,40 @@ class NativeSession:
         Raises:
             ProtocolError, ValueError: Member, current rights, framing or bounds fail.
         """
-        run, details = self._member(invocation, member_key)
         wire.validate(request, 'broker-request.schema.json')
+        if request['operation'] == 'read':
+            return self._read_request(invocation, member_key, request)
+        run, details = self._member(invocation, member_key)
         if request['operation'] == 'return':
             raise dispatch.DispatchError('P_SCHEMA', 'Native terminal results require semantic capture completion')
         raw = lc.canonical(request)
         if len(raw) > run.packet_limit:
             raise dispatch.DispatchError('P_BUDGET', 'Member broker frame exceeds its bound')
-        if request['id'] not in details.get('broker_requests', {}):
-            run.transferred += len(raw) + 1
-            if run.transferred > run.total_limit:
-                raise dispatch.DispatchError('P_BUDGET', 'Member aggregate transport bound exceeded')
-        return {'id': request['id'], 'ok': True,
-                'result': run._request(request, run.context_ref, run.packet, self._deadline(run, details))}
+        before = run.transferred
+        replayed = request['id'] in details.get('broker_requests', {})
+        sink = self.telemetry
+        repeated = False
+        if sink is not None and request['operation'] == 'read':
+            repeated = sink.repeated_read(invocation, member_key, request['handle'])
+        status = 'error'
+        started = sink.begin() if sink is not None else None
+        try:
+            if not replayed:
+                run.transferred += len(raw) + 1
+                if run.transferred > run.total_limit:
+                    raise dispatch.DispatchError('P_BUDGET', 'Member aggregate transport bound exceeded')
+            result = run._request(request, run.context_ref, run.packet, self._deadline(run, details))
+            status = 'ok'
+            return {'id': request['id'], 'ok': True, 'result': result}
+        finally:
+            telemetry.observe(self, 'broker_detail', invocation_id=invocation,
+                run_id=run.packet['run_id'], member_key=member_key, operation=request['operation'],
+                bytes_delta=max(0, run.transferred - before) if not replayed else 0,
+                broker_bytes=run.transferred, repeated_read=repeated, replayed=replayed,
+                status=status, started_ns=started)
 
+
+    @telemetry.physical_boundary('result_admission')
     def complete(self, invocation, raw, capture):
         """Retain one actual semantic capture and atomically assess members independently.
 
@@ -410,6 +534,7 @@ class NativeSession:
             ProtocolError, ValueError, OSError: Changed replay, origin or storage fails.
         """
         import governed_semantic
+        import governed_native_provider as provider
         import content_spec
         state, physical = self._invocation(invocation)
         raw = raw.encode('utf-8') if isinstance(raw, str) else bytes(raw)
@@ -439,16 +564,29 @@ class NativeSession:
         except (ValueError, TypeError, UnicodeError) as error:
             unattributable = str(error)
         codec = governed_semantic.capture_codec(value if not unattributable else None)
+        schemas = {}
+        if capture.get('structured_output') == provider.STRUCTURED_OUTPUT:
+            manifest = lc.loads(self.store._blob(physical['manifest_blob_id']))
+            view = lc.loads(self.store._blob(manifest['prompt_blob_id']))
+            schemas = provider.member_output_schemas(view, self.store._blob)
+        codex_projection = (bool(schemas) and physical['provider'] == 'codex'
+                            and capture.get('structured_projection') == 'codex-strict/1')
         encoded = []
         for member in physical['members']:
             entry = {'member_key': member['member_key'], 'return_blob_id': None, 'error': None}
             try:
+                semantic_value = value
+                if schemas:
+                    semantic_value = provider.validate_member_output(
+                        None if unattributable else value, member['member_key'],
+                        schemas[member['member_key']], codex_projection=codex_projection)
                 if unattributable:
                     raise ValueError(unattributable)
                 run = self._run(member['context'])
                 if len(raw) > run.total_limit:
                     raise dispatch.DispatchError('P_BUDGET', 'Semantic capture exceeds the member transport bound')
-                result = governed_semantic.compile_semantic(run.packet, value, self.store.put_blob, codec=codec)
+                result = governed_semantic.compile_semantic(run.packet, semantic_value, self.store.put_blob,
+                                                             codec=codec, structured=bool(schemas))
                 entry['return_blob_id'] = self.store.put_blob(lc.canonical(result))
             except (ValueError, KeyError, TypeError) as error:
                 entry['error'] = {'code': getattr(error, 'code', 'P_SCHEMA'), 'message': str(error)}
@@ -456,24 +594,51 @@ class NativeSession:
         result = self.workflow.invocation_event(invocation, 'invocation_finished',
             observed_at_ms=int(time.time() * 1000), capture_blob_id=capture_id,
             raw_return_blob_id=raw_id, encoded_returns=encoded, codec=codec)
-        return {'status': self.store.read().invocations[invocation]['state'], 'completion': result}
+        current = self.store.read()
+        if self.telemetry is not None:
+            if result['status'] == 'committed':
+                for member in physical['members']:
+                    context = current.resolve(member['context'], 'context')
+                    self.telemetry.record('fabric_complete', invocation_id=invocation,
+                        run_id=context['run_id'], assignment_id=member['assignment']['version_id'],
+                        member_key=member['member_key'], phase=context['execution']['phase'],
+                        status=current.run_states[context['run_id']],
+                        transaction_id=result['receipt']['transaction_id'])
+            self.telemetry.finish_reads(invocation)
+        return {'status': current.invocations[invocation]['state'], 'completion': result}
 
+    @telemetry.physical_boundary('stop_admission')
     def stop(self, invocation, capture):
         """Record one actual physical stop/cancel observation without inventing termination.
 
         Args:
             invocation: Exact issued, prepared or running physical identity.
             capture: Actual platform observation, or actual host not-dispatched fact.
+                A confirmed deadline with no output can identify itself with
+                provider_reason "deadline-expired" and output_observed false.
         Returns:
             Atomic cancellation receipt; existing unresolved effects remain uncertain.
         Raises:
             ProtocolError, ValueError: State, origin or current cancellation guards fail.
         """
-        self._invocation(invocation)
-        return self.workflow.invocation_event(invocation, 'invocation_cancelled',
+        _, physical = self._invocation(invocation)
+        result = self.workflow.invocation_event(invocation, 'invocation_cancelled',
             observed_at_ms=int(time.time() * 1000),
             capture_blob_id=self.store.put_blob(operator.canonical(capture)),
-            reason='Actual host or platform cancellation observation retained')
+            reason=(governed_invocations.DEADLINE_STOP_REASON if governed_invocations.is_deadline_stop(capture)
+                    else 'Actual host or platform cancellation observation retained'))
+        if self.telemetry is not None and result['status'] == 'committed':
+            fact = capture.get('state')
+            terminal = fact == ('terminated' if 'started_at_ms' in physical else 'not-dispatched')
+            if terminal:
+                self.telemetry.finish_reads(invocation)
+            self.telemetry.record('invocation_stopped', invocation_id=invocation,
+                termination=fact if terminal else 'uncertain',
+                status='cancelled' if terminal else 'uncertain',
+                reason='deadline' if governed_invocations.is_deadline_stop(capture) else 'platform',
+                transaction_id=result['receipt']['transaction_id'])
+        return result
+
 
 def _efficiency_notice(session):
     """Keep optional telemetry failure separate from a committed host operation."""

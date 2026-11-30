@@ -322,7 +322,6 @@ def _execution(models, choice, responsibility=None):
     if selector != choice['model_selector']:
         raise lc.ERROR('P_PROOF', 'Exact captured model choice required')
     if choice['provider'] in {'codex', 'claude'}:
-        model = copy.deepcopy(model)
         model['execution'] = {'provider': choice['provider'], 'transport': 'native-subagent'}
         return selector, model
     if choice['provider'] != 'json-process/1':
@@ -344,13 +343,15 @@ def _execution(models, choice, responsibility=None):
     return selector, model
 
 
-def validate_assignment(assignment, snapshot, policy_id):
+def validate_assignment(assignment, snapshot, policy_id, *, editable=True):
     """Validate global availability without selecting a layer's professionals.
 
     Args:
         assignment: Existing immutable local functional mandate.
         snapshot: Exact captured global capability snapshot.
         policy_id: Profile-enrolled global policy identity.
+        editable: Copy the capability data for mutation. An immutable captured
+            snapshot can provide shared capability data when this is false.
     Returns:
         Global bootstrap and capabilities; no staffing choice is made.
     Raises:
@@ -376,7 +377,8 @@ def validate_assignment(assignment, snapshot, policy_id):
         if capabilities['limits'] and (not bounds or limit['ceiling'] > min(bounds)):
             raise lc.ERROR('P_BUDGET', 'Functional mandate exceeds a genuine global resource ceiling')
     selector, model = _execution(snapshot['models'], descriptor['bootstrap'])
-    return {'bootstrap': copy.deepcopy(descriptor['bootstrap']), 'capabilities': copy.deepcopy(capabilities),
+    return {'bootstrap': dict(descriptor['bootstrap']),
+            'capabilities': lc._detach_json(capabilities) if editable else capabilities,
             'model_selector': selector, 'model': model}
 
 
@@ -462,7 +464,7 @@ def standalone_knowledge_scope(owner, scope, reference, snapshot):
             or discovery and scope['discover_knowledge'] is not True):
         raise lc.ERROR('P_SCOPE', 'Standalone knowledge scope must identify its exact assignment owner and targets')
     paths = snapshot.get('knowledge_task_paths', ())
-    return {'scope_ref': copy.deepcopy(reference),
+    return {'scope_ref': dict(reference),
             'knowledge_targets': [_knowledge_dimensions(
                 value, None, False, target=True, task_paths=paths) for value in values],
             'discover_knowledge': discovery}
@@ -537,7 +539,7 @@ def workflow_eligibility(assignment, snapshot, scope, scope_ref):
         ]
     if discovery:
         evidence['discover_knowledge'] = True
-    return {'eligible': eligible, 'scope_ref': copy.deepcopy(scope_ref), 'binding': evidence}
+    return {'eligible': eligible, 'scope_ref': dict(scope_ref), 'binding': evidence}
 
 
 def _validate_context_sections(descriptor, instructions):
@@ -586,7 +588,7 @@ def _project_instructions(snapshot, specialties, assignment, workflow_selection,
     sections_by_role = snapshot['descriptor'].get('context_sections', {})
     instructions, excluded, discovery = [], {}, {}
     for slug in specialties:
-        instruction = copy.deepcopy(snapshot['instructions'][slug])
+        instruction = dict(snapshot['instructions'][slug])
         sections = sections_by_role.get(slug)
         if not sections:
             instructions.append(instruction)
@@ -681,7 +683,7 @@ def select_execution(assignment, snapshot, choice, *, workflow_selection=None, k
         raise lc.ERROR('P_PROOF', 'Measurement work requires a measurement-capable professional')
     selector, model = _execution(snapshot['models'], choice, assignment['responsibility'])
     instructions, excluded, discovery = _project_instructions(snapshot, specialties, assignment, workflow_selection, knowledge_scope)
-    result = {'specialties': copy.deepcopy(specialties), 'model_selector': selector, 'model': model,
+    result = {'specialties': list(specialties), 'model_selector': selector, 'model': model,
             'instructions': instructions,
             'allowed_operations': sorted(allowed)}
     if excluded:
@@ -689,7 +691,7 @@ def select_execution(assignment, snapshot, choice, *, workflow_selection=None, k
     if discovery and 'read' in allowed:
         result['knowledge_discovery'] = discovery
     if workflow_selection is not None:
-        result['workflow_selection'] = copy.deepcopy(workflow_selection)
+        result['workflow_selection'] = lc._detach_json(workflow_selection)
     return result
 
 

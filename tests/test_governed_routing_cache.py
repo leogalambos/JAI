@@ -58,3 +58,18 @@ def test_warm_policy_reuses_admission_and_returns_unpoisoned_projections(tmp_pat
     assert isolated['allowed_operations'] == ['read']
     assert state.assignment_routing(assignment)['snapshot'] == fresh['snapshot']
     assert host.store.read().assignment_routing(assignment)['snapshot'] == fresh['snapshot']
+
+
+def test_read_only_execution_reuses_the_admitted_snapshot(tmp_path, monkeypatch):
+    """Routing and execution share the exact same immutable cached catalogue."""
+    host = GovernedHarness(tmp_path, monkeypatch, engagement='shared-routing-projection')
+    host.bootstrap()
+    reference, assignment = host.assignment('policy-guard-root', 'setter')
+    context_ref = host.context('policy-guard-selection', reference, assignment, phase='selection', start=False)
+    state = host.store.read()
+    available = state.assignment_routing(assignment, editable=False)
+    execution = state.context_execution(state.resolve(context_ref, 'context'), editable=False)
+    assert execution['snapshot'] is available['snapshot']
+    assert execution['capabilities'] is available['snapshot']['descriptor']['capabilities']
+    with pytest.raises(TypeError):
+        execution['snapshot']['instructions'].clear()

@@ -57,7 +57,7 @@ def test_impact_follows_transitive_imports_and_fixture_consumers_and_unknown_fal
     assert selection.select_impacted(tmp_path, catalog, ['scripts/core.py'])[0] == ['tests/test_a.py']
     assert selection.select_impacted(tmp_path, catalog, ['tests/shared.py'])[0] == ['tests/test_a.py']
     assert selection.select_impacted(tmp_path, catalog, ['tests/test_b.py'])[0] == ['tests/test_b.py']
-    for changed in ('scripts/deleted_unknown.py', 'docs/new.md', 'tests/test_new.py'):
+    for changed in ('scripts/deleted_unknown.py', 'docs/new.md', 'tests/test_new.py', 'tests/test_a.py::missing'):
         selected, reason = selection.select_impacted(tmp_path, catalog, [changed])
         assert set(selected) == set(catalog['modules'])
         assert 'Unknown impact' in reason
@@ -214,6 +214,32 @@ def test_runtime_impact_includes_app_example_corpus_and_qualification_consumers(
     qualification_tests, _ = selection.select_impacted(ROOT, catalog, ['apps/fabric-explorer/qualification/trace.py'])
     assert 'apps/fabric-explorer/qualification/test/test_trace.py' in qualification_tests
     assert len(qualification_tests) < len(catalog['modules'])
+
+
+@pytest.mark.integration
+def test_carrier_only_change_selects_exact_consumers_without_installer_helper_cascade():
+    catalog = selection.load_catalog(ROOT)
+    carrier = '.ai/runtime/tools/governed_codex_carrier.py'
+    installer = 'tests/test_installer.py'
+    layered = 'tests/test_governed_layered.py'
+    expected = {
+        'tests/test_governed_codex_carrier.py',
+        installer + '::InstallerProjectionTests::test_codex_layered_launcher_and_runtime_are_installed_together',
+        layered + '::test_structured_native_repair_is_targeted_and_bounded_across_resume',
+        layered + '::test_rejected_lower_layer_returns_are_routed_to_adjacent_owner',
+        'tests/test_test_selection.py::test_carrier_only_change_selects_exact_consumers_without_installer_helper_cascade',
+    }
+    selected, _ = runner.python_selection(ROOT, catalog, 'development', [carrier])
+    assert set(selected) == expected
+    full, _ = runner.python_selection(ROOT, catalog, 'full', [])
+    assert 'tests/test_governed_native_batches.py' in full
+    mixed, _ = runner.python_selection(ROOT, catalog, 'development', [carrier, installer])
+    assert installer in mixed
+    assert not any(node.startswith(installer + '::') for node in mixed)
+    assert 'tests/test_governed_native_batches.py' in mixed
+    unknown, reason = runner.python_selection(ROOT, catalog, 'development', [carrier, 'unmapped.resource'])
+    assert unknown == full
+    assert 'Unknown impact' in reason
 
 
 @pytest.mark.integration

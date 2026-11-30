@@ -344,6 +344,25 @@
       "type": "object",
       "properties": {
         "event": {
+          "const": "structured_return_escalation"
+        },
+        "assignment": {
+          "$ref": "common.schema.json#/$defs/reference"
+        },
+        "phase": {
+          "enum": ["selection", "work"]
+        },
+        "material": {
+          "$ref": "common.schema.json#/$defs/digest"
+        }
+      },
+      "required": ["event", "assignment", "phase", "material"],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "event": {
           "const": "procedure_step"
         },
         "procedure": {
@@ -495,7 +514,7 @@
           "$ref": "common.schema.json#/$defs/digest"
         },
         "codec": {
-          "enum": ["jai.semantic-encoder/2", "jai.semantic-encoder/3", "jai.semantic-encoder/4"]
+          "enum": ["jai.semantic-encoder/2", "jai.semantic-encoder/3", "jai.semantic-encoder/4", "jai.semantic-encoder/5"]
         },
         "encoded_returns": {
           "type": "array",

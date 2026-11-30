@@ -57,7 +57,7 @@ def test_index_preserves_scope_latest_lineage_decision_order_and_fork_isolation(
         for scope in ['current', 'old']:
             point = {'ref': item, 'use_scope': scope}
             assert state._point_establishments(point) == _scan(state, point)
-    fork = state._fork()
+    fork = state._stage()
     before = copy.deepcopy(state._point_establishments({'ref': subject, 'use_scope': 'current'}))
     fork._selection_event('applicability', 'current', {'kind': 'use'}, subject, 'current', other, {}, None)
     assert state._point_establishments({'ref': subject, 'use_scope': 'current'}) == before

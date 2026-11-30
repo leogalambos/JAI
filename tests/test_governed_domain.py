@@ -642,10 +642,10 @@ def test_scoped_native_producer_attests_the_recorded_workflow_choice(tmp_path, m
         actual = adapter._state.context_execution
         resolutions = []
 
-        def count(context_record, live=True):
+        def count(context_record, live=True, *, editable=True):
             if context_record == context:
                 resolutions.append(True)
-            return actual(context_record, live=live)
+            return actual(context_record, live=live, editable=editable)
 
         monkeypatch.setattr(adapter._state, 'context_execution', count)
         verification = adapter.verify(token)

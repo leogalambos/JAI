@@ -122,7 +122,18 @@ elif assignment['responsibility'] in {'integration_reviewer', 'receiver'}:
     subject = next(item['record'] for item in packet['manifest'] if item['ref'] == basis['subject'])
     receiving = assignment['responsibility'] == 'receiver'
     assert subject['product_kind'] == ('handoff' if receiving else 'bundle') and subject['material']
-    if not receiving:
+    if receiving:
+        offered_bundle, = next(item['refs'] for item in subject['related'] if item['slot_id'] == 'bundle')
+        review = basis['integration_review']
+        assert review['use_scope'] == packet['context']['scope']
+        offered = next(item for item in packet['manifest'] if item['ref'] == review['ref'])
+        exact = broker('read', handle=offered['handle'])
+        assert exact['ok'], exact
+        record = json.loads(base64.b64decode(exact['result']['data']))
+        assert record == offered['record']
+        assert record['assessment_kind'] == 'integration' and record['subject'] == offered_bundle
+        assert record['verdict'] == 'supported'
+    else:
         materials = {attachment['blob_id']: attachment['handle'] for attachment in packet['attachments']}
         report = broker('read', handle=materials[subject['material'][1]])
         facts = json.loads(base64.b64decode(report['result']['data']))

@@ -12,6 +12,8 @@ from __future__ import annotations
 
 import base64
 import copy
+import json
+from jsonschema import Draft202012Validator
 import hashlib
 import json
 import time
@@ -21,6 +23,7 @@ from pathlib import Path
 import agent_runtime
 import governed_delivery as wire
 import governed_routing as routing
+from governed_telemetry import observe
 import lifecycle as lc
 import model_router
 import execution_profiles
@@ -429,6 +432,247 @@ def _project_schema(definition, documents, document='semantic-return.schema.json
     return {'$schema': 'https://json-schema.org/draft/2020-12/schema', **selected, '$defs': definitions}
 
 
+def _assessment_schema(documents, assignment, packet):
+    """Narrow new findings to one exact ID from the assigned criteria source."""
+    semantic = documents['semantic-return.schema.json']
+    criteria = next(item['record']['criteria'] for item in packet['manifest']
+                    if item['ref'] == assignment['criteria'])
+    finding = semantic['$defs']['finding']
+    finding['properties'].pop('criterion')
+    finding['properties']['criterion_id'] = {
+        'type': 'string', 'enum': sorted({row['id'] for row in criteria}),
+        'description': 'One exact assigned criterion ID. Split multi-criterion findings into separate items.'}
+    finding['required'][finding['required'].index('criterion')] = 'criterion_id'
+    if not criteria:
+        # A carried reference may still be assessed by the ordinary Store.
+        for kind in ('reviewer', 'integration_reviewer', 'receiver'):
+            semantic['$defs'][kind]['properties']['findings']['items'] = {'$ref': '#/$defs/reference'}
+
+
+def _owner_action_schemas(decisions):
+    """Return the exact ordinary decision clauses with host-owned proof omitted."""
+    ordinary = {'rework', 'reformulate', 'select', 'invalidate', 'reinstate', 'terminate', 'resolve_escalation'}
+    actions = []
+    for clause in decisions['oneOf']:
+        if clause.get('properties', {}).get('action', {}).get('const') not in ordinary:
+            continue
+        body = copy.deepcopy(clause)
+        body['properties'].pop('authority_proof', None)
+        body['required'] = [name for name in body['required'] if name != 'authority_proof']
+        actions.append(body)
+    return actions
+
+
+def _semantic_owner_refs(value):
+    """Use the same declared reference aliases that the semantic codec accepts."""
+    if isinstance(value, list):
+        return [_semantic_owner_refs(item) for item in value]
+    if not isinstance(value, dict):
+        return value
+    result = {key: _semantic_owner_refs(child) for key, child in value.items()}
+    target = result.get('$ref', '')
+    if target == 'common.schema.json#/$defs/reference':
+        result['$ref'] = '#/$defs/reference'
+    elif target.startswith('#/'):
+        result['$ref'] = 'decision.schema.json' + target
+    return result
+
+
+def member_output_schemas(view, read_blob):
+    """Read the pinned output schemas in member order.
+
+    Args:
+        view: Exact prepared physical model view.
+        read_blob: Reader for the immutable resource identified by its digest.
+    Returns:
+        Mapping from issued member key to its closed output schema.
+    Raises:
+        ValueError, OSError: The pinned schema cannot be decoded or retrieved.
+    """
+    schemas = {}
+    for member in view['members']:
+        resource = member['resources']['member_semantic_contract']
+        if isinstance(resource, int):
+            resource = view['resource_descriptors'][resource]
+        schemas[member['member']] = lc.loads(read_blob(resource['handle'].removeprefix('resource:')))
+    return schemas
+
+
+def _output_schema(session, view):
+    """Restore the exact prepared member schemas and bind their batch positions."""
+    schemas = list(member_output_schemas(view, session.store._blob).values())
+    if len(schemas) == 1:
+        return schemas[0]
+    definitions, items = {}, []
+    for index, schema in enumerate(schemas):
+        prefix = f'member_{index}_'
+        def rename(value):
+            if isinstance(value, list):
+                return [rename(item) for item in value]
+            if isinstance(value, dict):
+                return {key: '#/$defs/' + prefix + child.removeprefix('#/$defs/')
+                        if key == '$ref' else rename(child) for key, child in value.items()}
+            return value
+        definitions.update({prefix + name: rename(body) for name, body in schema['$defs'].items()})
+        items.append(rename(schema['properties']['results']['items']))
+    result = copy.deepcopy(schemas[0])
+    result['$defs'] = definitions
+    result['properties']['results'] = {
+        'type': 'array', 'minItems': len(items), 'maxItems': len(items),
+        'prefixItems': items, 'items': False}
+    return result
+
+
+STRUCTURED_OUTPUT = 'jai.semantic-return/1'
+STRUCTURED_ERROR = 'Structured output rejected: '
+
+
+def selection_role_choices(execution):
+    """Resolve the enrolled professional role IDs from the pinned execution.
+
+    A workflow-scoped execution supplies the mandate's eligible subset.
+    """
+    enrolled = execution['snapshot']['descriptor']['instruction_blobs']
+    scoped = execution.get('workflow_selection')
+    return scoped['eligible'] if scoped is not None else enrolled
+
+
+def selection_receipt(invocation, member, assignment, request_id, roles):
+    """Bind the invocation, member, assignment, request_id and exact roles."""
+    return lc._hash({'invocation': invocation, 'member': member, 'assignment': assignment,
+                     'request_id': request_id, 'roles': sorted(roles)})
+
+
+def selection_receipt_required(schema):
+    """Recognize the proof field in a selection schema pinned before dispatch."""
+    fields = schema.get('properties', {}).get('results', {}).get('items', {})
+    return 'selection_receipt' in fields.get('required', ())
+
+
+def validate_selection_receipt(state, context, details, member, value, preparation, live):
+    """Require confirmation of an eligible choice delivered by the current Codex broker.
+
+    Args:
+        state: Store projection verifying exact broker reads.
+        context: Issued member context and assignment reference.
+        details: Durable run details, including broker acknowledgements.
+        member: Opaque issued member key.
+        value: Actual attributed semantic return.
+        preparation: Exact terminal carrier observation of the broker preparation.
+        live: Whether verification may use live Store reads.
+    Raises:
+        ValueError: An attributed selection lacks its matching successful preparation.
+    """
+    result = next((item for item in (value or {}).get('results', []) if item['member'] == member), None)
+    if result is None or result.get('kind') != 'selection':
+        return  # The pinned schema reports attribution and semantic role errors.
+    roles = result.get('specialties')
+    if not isinstance(roles, list) or not roles or any(not isinstance(role, str) for role in roles):
+        return  # The pinned schema reports malformed specialties.
+
+    def reject(path, rule, message):
+        raise ValueError(STRUCTURED_ERROR + lc.canonical({
+            'path': '/results/0/' + path, 'rule': rule, 'allowed': [], 'diagnostic': message}).decode())
+
+    execution = state._context_execution(context, live)
+    choices = set(selection_role_choices(execution))
+    for index, role in enumerate(roles):
+        if role not in choices:
+            reject(f'specialties/{index}', 'selection-role-ineligible',
+                   'Choose an eligible professional role slug from the pinned catalogue. '
+                   'Infrastructure agent identifiers cannot be used as role slugs.')
+    if 'selection_receipt' not in result:
+        reject('selection_receipt', 'selection-receipt-missing',
+               'Call prepare_selection for all intended specialties and confirm its receipt.')
+    if (not isinstance(preparation, dict) or set(preparation) != {'request_id', 'roles', 'receipt'}
+            or not isinstance(preparation['roles'], list)
+            or not isinstance(preparation['request_id'], str)
+            or not all(isinstance(role, str) for role in preparation['roles'])):
+        reject('selection_receipt', 'selection-receipt-invalid',
+               'Only a receipt from a successful preparation in this exact turn is accepted.')
+    prepared_roles = preparation['roles']
+    expected = selection_receipt(details['invocation_id'], member, context['assignment'],
+                                 preparation['request_id'], prepared_roles)
+    if result['selection_receipt'] != expected or preparation['receipt'] != expected:
+        reject('selection_receipt', 'selection-receipt-invalid',
+               'Confirm the receipt for the exact current invocation and member.')
+    if sorted(roles) != sorted(prepared_roles):
+        reject('specialties', 'selection-receipt-mismatch',
+               'Prepare the revised complete set of specialties before confirming it.')
+    # Preparation records reuse the ordinary broker's immutable request and acknowledgement.
+    for index, role in enumerate(prepared_roles):
+        identifier = f"{preparation['request_id']}:{index}"
+        entry = details.get('broker_requests', {}).get(identifier, {})
+        if entry.get('status') == 'ack' and entry['operation'] == 'read':
+            request, _ = state._broker_request(entry['request_blob_id'], live)
+            if request['handle'] == 'instruction:' + role:
+                response = lc.loads(state._validation_bytes(entry['result_blob_id'], live))
+                if response['ok'] is True:
+                    continue
+        reject('selection_receipt', 'selection-read-unverified',
+               'Every specialty requires its exact successful instruction read in this preparation.')
+
+
+def validate_member_output(value, member, schema, *, codex_projection=False):
+    """Reject invalid attributed output with a stable field diagnostic.
+
+    Args:
+        value: Parsed physical envelope, or None for invalid attribution.
+        member: The exact issued member key to validate independently.
+        schema: The prepared schema for that member.
+        codex_projection: Check the strict provider shape and decode its JSON
+            materials before validating the pinned canonical member schema.
+    Returns:
+        The validated semantic envelope, with only provider transport encoding decoded.
+    Raises:
+        ValueError: The result violates its prepared schema.
+    """
+    if value is None:
+        raise ValueError(STRUCTURED_ERROR + lc.canonical({
+            'path': '/', 'rule': 'attribution', 'allowed': []}).decode())
+    if codex_projection:
+        from governed_structured_output import normalize_codex_return, project_codex_schema
+        validate_member_output(value, member, project_codex_schema(schema))
+        try:
+            value = normalize_codex_return(value, schema)
+        except ValueError as error:
+            raise ValueError(STRUCTURED_ERROR + lc.canonical({
+                'path': getattr(error, 'path', '/'), 'rule': 'json-text',
+                'allowed': ['A string containing one valid JSON value without duplicate keys'],
+                'diagnostic': str(error)}).decode()) from None
+    subset = {**value, 'results': [item for item in value['results'] if item['member'] == member]}
+
+    def leaves(error):
+        if not error.context:
+            yield error
+        for child in error.context:
+            yield from leaves(child)
+
+    errors = [leaf for error in Draft202012Validator(schema).iter_errors(subset) for leaf in leaves(error)]
+    if not errors:
+        return value
+    error = max(errors, key=lambda item: (len(item.absolute_path), item.validator == 'enum',
+                                          len(set(item.schema.get('properties', ())) & set(item.instance))
+                                          if isinstance(item.schema, dict) and isinstance(item.instance, dict) else 0,
+                                          item.validator == 'required',
+                                          tuple(str(part) for part in item.absolute_path),
+                                          str(item.validator)))
+    path = '/' + '/'.join(str(part).replace('~', '~0').replace('/', '~1')
+                          for part in error.absolute_path)
+    if error.validator == 'required':
+        missing = sorted(set(error.validator_value) - set(error.instance))
+        path = path.rstrip('/') + '/' + missing[0].replace('~', '~0').replace('/', '~1')
+    permitted = (error.validator_value if error.validator == 'enum' else
+                 [error.validator_value] if error.validator in {'const', 'type'} else [])
+    if error.validator == 'additionalProperties' and not error.schema.get('patternProperties'):
+        permitted = sorted(error.schema.get('properties', {}))
+        unexpected = sorted(set(error.instance) - set(permitted))
+        if unexpected:
+            path = path.rstrip('/') + '/' + unexpected[0].replace('~', '~0').replace('/', '~1')
+    raise ValueError(STRUCTURED_ERROR + lc.canonical({
+        'path': path, 'rule': error.validator, 'allowed': permitted}).decode())
+
+
 def _delivery_resources(session, run, assignment, profile, response_contract, operators,
                         tools, operations):
     """Snapshot exact navigable delivery resources without enlarging domain rights."""
@@ -531,17 +775,52 @@ def _delivery_resources(session, run, assignment, profile, response_contract, op
         if not isinstance(text, str) or not text.strip():
             raise ValueError('Actual owner task must resolve to nonempty authored text')
         mandate = add('Exact owner-authored local task', text.encode('utf-8'), [owner_record['handle']])
+    basis = packet.get('repair_basis')
+    feedback = packet.get('historical_feedback', [])
+    if basis:
+        feedback = [{**revision, 'findings': [{'ref': item['ref']} for item in revision['findings']]}
+                    for revision in feedback]
     inputs = add('Exact delivered inputs and parts', {
         'records': record_index, 'material': material_index, 'mandate': mandate,
         'owned_returns': [add('Actual owned return ' + str(index), with_material_files(value), actual_sources)
                           for index, value in enumerate(packet.get('owned_returns', []))],
         'current_slots': [add('Actual current slot ' + str(index), value, actual_sources)
                           for index, value in enumerate(packet.get('current_slots', []))],
-        'historical_feedback': add('Historical feedback', packet.get('historical_feedback', []), actual_sources),
+        'historical_feedback': add('Historical feedback', feedback, actual_sources),
         'handling': add('Actual handling basis', with_material_files(packet.get('handling')), actual_sources),
         'assessment_basis': add('Exact assessment subject and closure', packet.get('assessment_basis'), actual_sources),
         'rule': 'All already-entitled neighboring parts are available across question labels. '
                 'The local producer chooses its dependencies; navigation grants no additional read rights.'}, actual_sources)
+    repair = None
+    if basis:
+        def historical_part(item):
+            record = item['record']
+            return {'ref': item['ref'], 'historical': True,
+                    'material': with_material_files(item['material']),
+                    **{key: record[key] for key in ('related', 'display_summary', 'limitations')
+                       if key in record}}
+
+        def current_part(reference):
+            entry = next(item for item in [*record_index, *machine_index]
+                         if item['ref'] == reference)
+            record = next(item['record'] for item in packet['manifest']
+                          if item['handle'] == entry['handle'])
+            return {**entry, 'material': [item for item in material_index
+                                          if item['blob_id'] in record.get('material', [])]}
+
+        assessment = packet.get('assessment_basis')
+        repair = add('Exact scoped repair context', {
+            'mandate': mandate, 'criteria': current_part(assignment['criteria']),
+            'assessment_basis': assessment,
+            **({'current_subject': current_part(assessment['subject'])} if assessment else {}),
+            'historical_candidates': [historical_part(item) for item in basis['candidates']],
+            'historical_reviews': basis['reviews'],
+            'historical_findings': [historical_part(item) for item in basis['findings']],
+            'discovery': inputs,
+            'rule': 'Start with the current task, criteria, and located findings. Read the exact predecessor '
+                    'material relevant to the change and preserve the unaffected content. The discovery '
+                    'index retains all other entitled inputs on demand. Historical evidence does not '
+                    'qualify the replacement or substitute for independent review.'}, actual_sources)
     scoped_profile = {'obligations': copy.deepcopy(response_contract['profile_obligations'])}
     constraints = add('Applicable profile constraints', scoped_profile,
         [item['handle'] for item in packet['manifest'] if item['ref'] == assignment['profile']])
@@ -551,6 +830,10 @@ def _delivery_resources(session, run, assignment, profile, response_contract, op
     documents = {'semantic-return.schema.json': semantic,
                  'decision.schema.json': decisions, 'common.schema.json': common}
     kind = response_contract['semantic_kind']
+    if kind in {'reviewer', 'integration_reviewer', 'receiver'}:
+        if kind != 'receiver':
+            semantic['$defs']['finding']['properties'].pop('missing_evidence')
+        _assessment_schema(documents, assignment, packet)
     definition = copy.deepcopy(semantic['$defs'][kind])
     member_identity = {'const': packet['member_key']}
     definition['properties']['member'] = member_identity
@@ -563,6 +846,11 @@ def _delivery_resources(session, run, assignment, profile, response_contract, op
         else:
             choices['items'] = {'enum': sorted(instructions)} if instructions else False
             choices['maxItems'] = 1
+        if run.execution['model']['execution']['provider'] == 'codex':
+            properties['selection_receipt'] = {
+                'type': 'string', 'minLength': 64, 'maxLength': 64,
+                'description': 'Confirm the receipt returned by prepare_selection for these exact roles.'}
+            definition['required'].append('selection_receipt')
         model_fields = ('provider', 'workload_class', 'model_selector')
         availability = packet['execution']['availability']
         definition['anyOf'] = [
@@ -577,8 +865,24 @@ def _delivery_resources(session, run, assignment, profile, response_contract, op
         procedure_schema['properties']['specification'] = {
             '$ref': 'decision.schema.json#/$defs/' + procedure_kind + '_procedure'}
         procedure_schema.pop('allOf', None)
+    result_definition = definition
+    if kind == 'setter':
+        owner = copy.deepcopy(semantic['$defs']['owner_action'])
+        owner['properties']['member'] = member_identity
+        owner_actions = _owner_action_schemas(decisions)
+        variants = [definition, owner]
+        if (packet.get('handling') or {}).get('operational_relay') is not None:
+            owner_actions = [action for action in owner_actions
+                             if action['properties']['action']['const'] == 'resolve_escalation']
+            relay = copy.deepcopy(semantic['$defs']['owner_relay'])
+            relay['properties']['member'] = member_identity
+            relay['properties']['kind']['description'] = (
+                'Use only if this operational decision needs the next higher owner.')
+            variants = [owner, relay]
+        owner['properties']['decision'] = {'anyOf': _semantic_owner_refs(owner_actions)}
+        result_definition = {'anyOf': variants}
     envelope = {'type': 'object', 'properties': {'format': {'const': 'jai.semantic-return/1'},
-        'results': {'type': 'array', 'minItems': 1, 'maxItems': 1, 'items': definition}},
+        'results': {'type': 'array', 'minItems': 1, 'maxItems': 1, 'items': result_definition}},
         'required': ['format', 'results'], 'additionalProperties': False}
     declarations = add('Closed actual role semantic envelope', _project_schema(envelope, documents), procedure=True)
     procedure_body = {'purpose': response_contract['purpose'], 'mechanics': response_contract['mechanics'],
@@ -593,18 +897,8 @@ def _delivery_resources(session, run, assignment, profile, response_contract, op
                 **{item['handle']: item['ref'] for item in packet['manifest']}},
             rule='Aliases resolve only in declared reference fields. Free text and JSON material stay unchanged.')
         if kind == 'setter':
-            ordinary = {'rework', 'reformulate', 'select', 'invalidate', 'reinstate', 'terminate', 'resolve_escalation'}
-            owner_actions = []
-            for clause in decisions['oneOf']:
-                if clause.get('properties', {}).get('action', {}).get('const') in ordinary:
-                    body = copy.deepcopy(clause)
-                    body['properties'].pop('authority_proof', None)
-                    body['required'] = [name for name in body['required'] if name != 'authority_proof']
-                    owner_actions.append(body)
-            owner_result = copy.deepcopy(semantic['$defs']['owner_action'])
-            owner_result['properties']['member'] = member_identity
             procedure_body['exceptional_owner_action'] = add('Actual ordinary owner decisions', {
-                'result_contract': _project_schema(owner_result, documents),
+                'result_contract': _project_schema(owner, documents),
                 'ordinary_decisions': [_project_schema(body, documents, 'decision.schema.json') for body in owner_actions],
                 'rule': 'Use only for an actual permitted owner decision. The same exact member may use kind owner_action; core authority checks remain decisive.'}, procedure=True)
     snapshot = run.execution['snapshot']
@@ -745,17 +1039,22 @@ def _delivery_resources(session, run, assignment, profile, response_contract, op
                    'meaning': 'limits are original ceilings, not a fresh allowance; remaining_ms is shared-budget time as of preparation. Finish before effective_deadline_ms.'},
         'tool_ceiling': tools, 'governed_operations': operations,
         'mandatory': [*_COMMON_INSTRUCTIONS[:4],
-            'Read the exact local mandate and only business material needed for the current responsibility. '
-            'Request detailed material through its exact input or deferred reference handle. '
-                'The optional_machine_index contains host controls, not required business reading.',
+            ('Start with the scoped repair context in inputs. Consult its discovery index only for '
+             'specific additional evidence needed by the current criteria.' if repair else
+             'Read the exact local mandate and only business material needed for the current responsibility. '
+             'Request detailed material through its exact input or deferred reference handle. '
+             'The optional_machine_index contains host controls, not required business reading.'),
             ('Read candidate professional instructions before choosing exact catalogue slugs.' if kind == 'selection'
                 else 'Read the selected professional instructions and the actual role semantic contract before work.'),
+            *(['Read the exact selected integration review identified by assessment_basis.integration_review '
+               'in the delivered inputs. Assess the offered handoff against its own receiving criteria.']
+              if packet.get('assessment_basis', {}).get('integration_review') else []),
             *(['Read the scoped authoring_contract resource in the procedure before work. ' + authoring_rule
                + ' Use it to derive, document and check decisions without treating its candidate inputs '
                  'as project facts or hard dispatch prerequisites.'] if authoring_rule else []),
             *_COMMON_INSTRUCTIONS[4:]],
         'resources': {'procedure': procedure, 'member_semantic_contract': declarations,
-                      'inputs': inputs, 'constraints': constraints,
+                      'inputs': repair or inputs, 'constraints': constraints,
                       'workforce': workforce, 'optional_machine_index': optional_machine,
                       **({'catalogue': catalogue} if catalogue else {}),
                       **({'selection_context': selection_context} if selection_context else {})},
@@ -806,7 +1105,8 @@ def prepare(session, invocation):
             resources fail. Preparation never launches a model or grants acceptance.
     """
     state, physical = session._invocation(invocation)
-    if physical.get('manifest_blob_id'):
+    restored = bool(physical.get('manifest_blob_id'))
+    if restored:
         manifest = lc.loads(session.store._blob(physical['manifest_blob_id']))
         prompt_raw = session.store._blob(manifest['prompt_blob_id'])
         view = lc.loads(prompt_raw)
@@ -837,6 +1137,38 @@ def prepare(session, invocation):
             operators.update(item['agent'] for item in projections)
             member_view, _, member_delivery = _delivery_resources(session, run, assignment,
                 profile, contract, projections, tools, operations)
+            rejected = state._structured_failures(member['assignment'], execution['phase'])
+            if len(rejected) == 1:
+                prior = rejected[0]
+                diagnostic = prior['diagnostic']
+                member_view['mandatory'].append(
+                    'Targeted return repair. Correct the previous rejection while preserving '
+                    'the exact assignment and its professional meaning. Diagnostic: '
+                    + lc.canonical(diagnostic).decode())
+                selection_proof_failure = execution['phase'] == 'selection' and (
+                    diagnostic['rule'].startswith('selection-')
+                    or diagnostic.get('diagnostic') == 'Selected roles require exact catalogue instruction reads in this turn')
+                if selection_proof_failure:
+                    member_view['mandatory'].append(
+                        'Select afresh from the exact eligible professional catalogue. Search or navigate '
+                        'for eligible slugs, call prepare_selection for the full choice, and confirm the '
+                        'current turn receipt. The rejected choice supplies no valid staffing or read proof.')
+                else:
+                    old_call = state.invocations[prior['invocation_id']]
+                    old_member = next(item for item in old_call['members'] if item['context'] == prior['context'])
+                    raw = session.store._blob(prior['raw_return_blob_id'])
+                    try:
+                        prior_envelope = json.loads(raw)
+                        prior_result, = [item for item in prior_envelope['results']
+                                         if item['member'] == old_member['member_key']]
+                        if len(lc.canonical(prior_result)) <= 16384:
+                            member_view['repair_input'] = prior_result
+                            member_view['mandatory'].append(
+                                'The repair_input is rejected data from this same mandate. Preserve its actual '
+                                'findings where supported and use the current member key for the corrected result.')
+                    except (ValueError, KeyError, TypeError, UnicodeError):
+                        # Unattributable bytes must not disclose another batch member.
+                        pass
             packet_blob = session.store.put_blob(lc.canonical(run.packet))
             members.append({'member_key': member['member_key'], 'context': member['context'],
                 'assignment': member['assignment'], 'packet': copy.deepcopy(run.packet),
@@ -845,7 +1177,8 @@ def prepare(session, invocation):
             deliveries.append({'member_key': member['member_key'], **member_delivery})
             views.append({'member': member['member_key'], **{key: member_view[key] for key in (
                 'owner', 'responsibility', 'phase', 'purpose', 'bounds', 'tool_ceiling',
-                'governed_operations', 'mandatory', 'resources')}})
+                'governed_operations', 'mandatory', 'resources')},
+                **({'repair_input': member_view['repair_input']} if 'repair_input' in member_view else {})})
         kind = 'selection' if physical['phase'] == 'selection' else physical['responsibility']
         semantic = lc.loads((wire.PACKAGE / 'semantic-return.schema.json').read_bytes())
         fields = [name for name in semantic['$defs'][kind]['required'] if name not in {'member', 'kind'}]
@@ -862,6 +1195,9 @@ def prepare(session, invocation):
                        if kind in {'author', 'integrator'} else '') +
                     ('For each new finding, include display_summary with the observed gap in 1–160 Unicode characters. '
                      if kind in {'reviewer', 'integration_reviewer', 'receiver'} else '') +
+                    ('If the exact selected integration review is the only missing handoff evidence, return information_required '
+                     'and one finding marked missing_evidence: integration_review. Leave other findings unmarked. '
+                     if kind == 'receiver' else '') +
                     'Return one result per preissued member using that member’s member_semantic_contract. '
                     + ('Use the separately delivered exceptional_owner_action contract for an actual permitted owner action. '
                        if kind == 'setter' else '') +
@@ -904,7 +1240,10 @@ def prepare(session, invocation):
             if preference is not None:
                 observations.append({'member': member['member_key'], **execution_profiles.routing_observation(
                     preference, physical['responsibility'], choice['workload_class'], selected)})
+    observe(session, 'context_pin', invocation_id=invocation, provider=provider,
+            restored=restored, context_bytes=len(prompt_raw), count=len(members))
     return {'invocation_id': invocation, 'provider': provider, 'members': members,
+        'output_schema': _output_schema(session, view),
         'routing_observations': observations,
         'professional_constraint_verification': 'Routing comparison alone does not verify professional constraints or served-model identity.',
         'model_view': view,

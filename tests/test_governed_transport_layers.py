@@ -1,26 +1,26 @@
 # SPDX-License-Identifier: BSD-4-Clause
 # Copyright (c) 2026 Leo Galambos and the Egothor team
-"""One real transport-only L1–L6 history, with a first-hop execution checkpoint.
+"""One real transport-only L1–L6 history, with checkpoints at layer entry.
 
 Run this module in one pytest process to share its module-scoped history between
 both nodes. These are interface/ownership checks, not six complete architectures.
 Every chooser, producer, independent review and receiving entity executes in P04.
-The first measured hop took 216.7 seconds; 80 native phases already exceed a
-20-minute constant-rate projection, before journal growth. The fixture declares
-a finite two-hour total allowance. Individual child phases remain bounded by
-their existing one-minute limit; production timeouts are unchanged.
+The fixture declares a finite two-hour total allowance, and individual child
+phases use their existing one-minute limit.
 """
 import copy
 import hashlib
 import json
 from pathlib import Path
 import time
+from types import SimpleNamespace
 
 import pytest
 
 from governed_fixtures import GovernedHarness, lc, delivery
 from governed_stage_checkpoint import save_checkpoint
 from test_governed_dispatch import _ElapsedHarness, _execution
+import governed_native_provider
 import governed_workflow
 
 
@@ -32,6 +32,33 @@ def _enrolled(path):
     return {'provider': 'json-process/1', 'argv': ['/usr/bin/python3', '/worker/main.py'],
             'files': [{'path': str(path.resolve()), 'name': 'main.py',
                        'sha256': hashlib.sha256(path.read_bytes()).hexdigest()}]}
+
+
+def _check_receiving_native_presentation(workflow, context_ref):
+    dispatcher = workflow.dispatcher
+    state, context, assignment, packet, _, _ = dispatcher._prepare_common(context_ref)
+    packet['member_key'] = 'member:0'
+    run = SimpleNamespace(packet=packet, execution=dispatcher.execution)
+    profile = state.resolve(assignment['profile'], 'profile')
+    contract = governed_native_provider._response_contract(packet, assignment, profile)
+    budget = state.local_budget_status(context['assignment'])
+    session = SimpleNamespace(store=workflow.store,
+                              _budget=lambda *args: {'local_budget': budget})
+    view, _, _ = governed_native_provider._delivery_resources(session, run, assignment,
+                                                              profile, contract, [], [], [])
+
+    def read(descriptor):
+        return lc.loads(workflow.store._blob(descriptor['handle'].removeprefix('resource:')))
+
+    inputs = read(view['resources']['inputs'])
+    basis = read(inputs['assessment_basis'])
+    proof = basis['integration_review']
+    record = next(item for item in inputs['records']
+                  if item['ref'] == proof['ref'] and item['use_scope'] == proof['use_scope'])
+    parts = read(record['parts'])
+    assert read(parts['assessment_kind']) == 'integration'
+    assert read(parts['verdict']) == 'supported'
+    assert any('assessment_basis.integration_review' in item for item in view['mandatory'])
 
 
 class _TransportHarness(_ElapsedHarness):
@@ -78,6 +105,8 @@ class _Scenario:
         self.host.control_duration_ms = 300000
         self.host.bootstrap()
         self.current_layer = 1
+        self.workflows = {}
+        self.workers = [_enrolled(WORKER), _enrolled(CHOOSER)]
         workflow = self.workflow(1)
         entry = workflow.entry('default', 'service-controls',
             [{'metric': 'elapsed_ms', 'unit': 'ms', 'ceiling': 2 * 60 * 60 * 1000}],
@@ -89,6 +118,8 @@ class _Scenario:
         self.measured_usage = 0
 
     def workflow(self, layer):
+        if layer in self.workflows:
+            return self.workflows[layer]
         paths = {name: self.directory / ('output-L' + str(layer)) / name
                  for name in ('owned', 'foreign-same', 'foreign-layer')}
         for path in paths.values():
@@ -96,25 +127,33 @@ class _Scenario:
         owner = self.host.owner(layer=layer, work_kind='integration')
         other = self.host.owner(layer=layer % 6 + 1, work_kind='integration')
         foreign = self.host.owner(layer=layer, work_kind='integration', work_item='foreign-service')
-        config = {'protocol': 'jai.host-dispatch/1', 'workers': [_enrolled(WORKER), _enrolled(CHOOSER)],
+        config = {'protocol': 'jai.host-dispatch/1', 'workers': self.workers,
             'destinations': [{'handle': 'owned-output', 'owner': owner, 'root': str(paths['owned'])},
                              {'handle': 'foreign-output', 'owner': foreign, 'root': str(paths['foreign-same'])},
                              {'handle': 'foreign-layer-output', 'owner': other, 'root': str(paths['foreign-layer'])}],
             'tools': [], 'limits': {'packet_bytes': 1000000, 'total_bytes': 4000000}}
-        return governed_workflow.Workflow(self.host.store, config)
+        workflow = governed_workflow.Workflow(self.host.store, config)
+        self.workflows[layer] = workflow
+        return workflow
 
-    def step(self, reference, layer):
+    def step(self, reference, layer, *, checkpoint=False, check_native_receiving=False):
         workflow = self.workflow(layer)
-        save_checkpoint(self.host.directory / 'stage-checkpoint.json', self.host,
-            workflow, reference, stage='L' + str(layer) + ':' + reference['logical_id'],
-            refs={'coordinator': self.coordinator,
-                  'completed_bundles': [item['bundle'] for item in self.layers.values()]})
+        if checkpoint:
+            save_checkpoint(self.host.directory / 'stage-checkpoint.json', self.host,
+                workflow, reference, stage='L' + str(layer) + ':' + reference['logical_id'],
+                refs={'coordinator': self.coordinator,
+                      'completed_bundles': [item['bundle'] for item in self.layers.values()]})
         selected = workflow.run(reference, 'selection')
         assert selected['completion']['status'] == 'committed', selected
         choices = [ref for ref in selected['completion']['receipt']['created_versions']
                    if ref['logical_id'].startswith('decision:')]
         assert len(choices) == 1
-        result = workflow.run(reference, 'work', selection=choices[0])
+        if check_native_receiving:
+            issued = workflow.issue(reference, 'work', selection=choices[0])
+            _check_receiving_native_presentation(workflow, issued['context'])
+            result = workflow.dispatcher.dispatch(issued['context'])
+        else:
+            result = workflow.run(reference, 'work', selection=choices[0])
         assert result['completion']['status'] == 'committed', result
         self.native_phases += 2
         self.measured_usage += selected['usage_ms'] + result['usage_ms']
@@ -131,7 +170,7 @@ class _Scenario:
             layer = self.current_layer
             started = time.monotonic()
             coordinator = self.coordinator
-            references = self.step(coordinator, layer)
+            references = self.step(coordinator, layer, checkpoint=True)
             integrator = self.created(references, 'transport-integrator-L' + str(layer))
             bundle = self.created(self.step(integrator, layer), 'transport-bundle-L' + str(layer))
             reviewer = self.created(self.step(coordinator, layer), 'transport-integration_reviewer-L' + str(layer))
@@ -162,8 +201,22 @@ class _Scenario:
                 proposal = state.local_entry(offered, 'receiver')
                 assert proposal['record']['owner'] == self.host.owner(layer=layer + 1, work_kind='integration')
                 assert proposal['record']['routing'] == {'policy': self.host.routing_policy}
+                if layer == 1:
+                    dispatcher = self.workflow(layer + 1).dispatcher
+                    review = dispatcher._receiving_integration_review(state, offered)
+                    assert review == {'ref': assessment, 'use_scope': 'default'}
+                    unavailable = state._stage()
+                    selected_key = next(key for key, selected in unavailable.proofs.items()
+                                        if selected['proof'] == assessment)
+                    del unavailable.proofs[selected_key]
+                    with pytest.raises(lc.ERROR, match='no selected integration review'):
+                        dispatcher._receiving_integration_review(unavailable, offered)
+                    unavailable.proofs[selected_key] = state.proofs[selected_key]
+                    unavailable.states[unavailable._key(review)] = {'validity': 'revoked', 'applicable': False}
+                    with pytest.raises(lc.ERROR, match='applicable positive exact review'):
+                        dispatcher._receiving_integration_review(unavailable, offered)
                 receiving = self.workflow(layer + 1).local_entry(offered, 'receiver')['assignment']
-                accepted = self.created(self.step(receiving, layer + 1),
+                accepted = self.created(self.step(receiving, layer + 1, check_native_receiving=layer == 1),
                                        'transport-review-L' + str(layer + 1) + '-receiving')
                 self.step(coordinator, layer)
                 entry = self.workflow(layer + 1).local_entry(offered, 'setter', acceptance=accepted)

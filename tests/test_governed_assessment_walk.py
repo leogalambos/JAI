@@ -45,7 +45,7 @@ def test_accepted_assignment_checks_are_memoized_per_assessment_without_history_
         current._assignment_requirements(record)
         current._assignment_requirements(copy.deepcopy(record))
 
-    original_states = copy.deepcopy(state.states)
+    original_states = copy.deepcopy(dict(state.states))
     assess(state)
     assert len(checked) == 1
     assert reads == walks == Counter()

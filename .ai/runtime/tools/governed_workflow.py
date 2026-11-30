@@ -12,6 +12,7 @@ import time
 import uuid
 
 import governed_dispatch
+import governed_telemetry as telemetry
 import governed_delivery as wire
 import lifecycle as lc
 import operator_actions as operator
@@ -65,7 +66,7 @@ class Workflow:
         """
         state = self.store.read()
         assignment = state.resolve(assignment_ref, 'assignment')
-        available = state.assignment_routing(assignment, live=True)
+        available = state.assignment_routing(assignment, live=True, editable=False)
         snapshot = available['snapshot']
         return {'assignment': assignment_ref, 'owner': assignment['owner'],
                 'state': state.assignment_states[assignment_ref['version_id']], 'policy_use': available['policy_use'],
@@ -118,7 +119,7 @@ class Workflow:
                 record['input_uses'].append({'at': path, 'use_scope': policy['use_scope'] if reference == policy['ref'] else content['use_scope'] if content is not None and reference == content['ref'] else scope})
             elif path == '/routing/policy':
                 record['input_uses'].append({'at': path, 'use_scope': policy['use_scope']})
-        availability = state.assignment_routing(record, live=True)
+        availability = state.assignment_routing(record, live=True, editable=False)
         for template in availability['capabilities']['effects']:
             record['effects'].append({**template, 'owner': owner,
                                       'targets': [] if template['operation'] == 'propose' else list(inputs)})
@@ -293,8 +294,34 @@ class Workflow:
             'causes': [], 'attachments': [], 'payload': {'event': 'procedure_step',
                 'procedure': procedure_ref, 'step': expected['step'], 'triggers': expected['triggers']}}
         message['message_id'] = wire.message_id(message)
-        return {'procedure': procedure_ref, 'step': expected['step'],
-                'completion': self.dispatcher._submit(message)}
+        completion = self.dispatcher._submit(message)
+        if completion['status'] == 'committed':
+            telemetry.observe(self.store, 'procedure_step', scope=assignment['use_scope'],
+                procedure_id=procedure_ref['version_id'], layer=assignment['owner']['layer'],
+                question=assignment['owner']['question'], step=expected['step'],
+                triggers=[ref['version_id'] for ref in expected['triggers']],
+                resolved=[ref['version_id'] for ref in completion['receipt']['created_versions']],
+                transaction_id=completion['receipt']['transaction_id'])
+        return {'procedure': procedure_ref, 'step': expected['step'], 'completion': completion}
+
+    def _commit_structured_return_escalation(self, state, reference, phase):
+        """Submit the exact recorded failure dossier through the controller."""
+        assignment = state.resolve(reference, 'assignment')
+        scope = assignment['use_scope']
+        controller, context = self.dispatcher._controller(state, scope)
+        policy = state.resolve(assignment['profile'], 'profile')
+        material = self.store.put_blob(lc.canonical(state._structured_escalation_facts(reference, phase)))
+        now = int(time.time() * 1000)
+        message = {'protocol': wire.PROTOCOL, 'message_type': 'control_event', 'message_id': lc.ZERO,
+            'request_id': 'structured-escalation:' + material, 'correlation_id': reference['logical_id'],
+            'engagement': self.store.engagement, 'scope': scope, 'sender': controller,
+            'recipient': controller, 'context': context, 'profile': assignment['profile'],
+            'expected_head': state.head, 'issued_at_ms': now,
+            'expires_at_ms': now + policy['max_request_duration_ms'], 'causes': [], 'attachments': [],
+            'payload': {'event': 'structured_return_escalation', 'assignment': reference,
+                        'phase': phase, 'material': material}}
+        message['message_id'] = wire.message_id(message)
+        return self.dispatcher._submit(message)
 
     def invocation_event(self, invocation_id, event, **payload):
         """Record an exact physical event, returning an identical retry receipt.
@@ -416,6 +443,15 @@ class Workflow:
         message['message_id'] = wire.message_id(message)
         completion = self.dispatcher._submit(message)
         current = self.store.read().invocations[identifier]
+        if completion['status'] == 'committed' and getattr(self.store, 'telemetry', None) is not None:
+            for member in members:
+                record = member['record']
+                self.store.telemetry.record('invocation_issued', invocation_id=identifier,
+                    run_id=record['run_id'], assignment_id=record['assignment']['version_id'],
+                    layer=record['owner']['layer'], question=record['owner']['question'],
+                    responsibility=record['purpose'], phase=record['execution']['phase'],
+                    basis_id=lc._hash(record['ready_basis']), scope=first['use_scope'],
+                    provider=current['provider'], deadline_ms=current['deadline_ms'])
         return {'invocation_id': identifier, 'members': copy.deepcopy(current['members']),
                 'receipt': completion['receipt']}
 

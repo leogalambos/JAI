@@ -109,7 +109,7 @@ def test_active_assessment_fork_reassesses_changed_holds_without_copying_walk(tm
     def assess(current):
         assert current.evaluate(subject, host.scope)['qualified']
         current._assessment_walk['scratch'] = AssessmentScratch()
-        changed = current._fork()
+        changed = current._stage()
         assert changed._assessment_walk is None
         changed.holds[point] = {'episode': None, 'grant': None}
         assert not changed.evaluate(subject, host.scope)['qualified']

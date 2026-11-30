@@ -31,7 +31,7 @@ def test_pending_root_qualification_respects_exact_use_barriers(tmp_path, monkey
         state.events.append({'kind': 'selection', 'category': 'basis', 'scope': scope,
                              'slot': {'kind': 'basis', 'owner': state.resolve(candidate)['owner'],
                                       'slot_id': 'retired'}, 'subject': candidate})
-    before = copy.deepcopy((state.states, state.selections, state.decisions))
+    before = copy.deepcopy((dict(state.states), dict(state.selections), dict(state.decisions)))
     result = state.evaluate(candidate, scope, live=False)
     assert result['qualified'] == (barrier == 'none'), result
     assert not result['accepted']

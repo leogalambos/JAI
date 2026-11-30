@@ -152,6 +152,15 @@ def resolve(provider, workload_class, override=None):
     return resolve_snapshot(registry, provider, workload_class)
 
 
+def _model_mapping(value):
+    """Detach the selected model mapping and its bounded JSON options."""
+    if isinstance(value, dict):
+        return {key: _model_mapping(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [_model_mapping(item) for item in value]
+    return value
+
+
 def resolve_snapshot(registry, provider, workload_class):
     """Resolve an explicit immutable registry without ambient overrides.
 
@@ -171,7 +180,7 @@ def resolve_snapshot(registry, provider, workload_class):
         raise ValueError(f"unsupported provider {provider}")
     if workload_class not in registry["workload_classes"]:
         raise ValueError(f"unknown workload class {workload_class}")
-    mapping = copy.deepcopy(registry["providers"][provider]["classes"][workload_class])
+    mapping = _model_mapping(registry["providers"][provider]["classes"][workload_class])
     return mapping["model_selector"], mapping
 
 

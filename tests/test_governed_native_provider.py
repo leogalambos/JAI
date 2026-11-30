@@ -9,6 +9,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+from unittest.mock import Mock
 
 import pytest
 
@@ -17,6 +18,118 @@ sys.path.insert(0, str(ROOT / '.ai/runtime/tools'))
 import governed_native as native
 import governed_native_provider as provider
 import lifecycle as lc
+
+
+def test_selection_role_choices_respects_only_the_pinned_workflow_scope():
+    execution = {'snapshot': {'descriptor': {'instruction_blobs': {'first': '1', 'second': '2'}}}}
+    assert set(provider.selection_role_choices(execution)) == {'first', 'second'}
+    execution['workflow_selection'] = {'eligible': ['second']}
+    assert provider.selection_role_choices(execution) == ['second']
+    execution['workflow_selection']['eligible'] = []
+    assert not provider.selection_role_choices(execution)
+
+
+def test_selection_receipt_binds_identity_and_exact_role_set():
+    assert provider.selection_receipt('turn', 'member', {'version': '1'}, 'request', ['a', 'b']) == (
+        provider.selection_receipt('turn', 'member', {'version': '1'}, 'request', ['b', 'a']))
+    assert provider.selection_receipt('turn', 'member', {'version': '1'}, 'request', ['a']) != (
+        provider.selection_receipt('other-turn', 'member', {'version': '1'}, 'request', ['a']))
+    assert provider.selection_receipt('turn', 'member', {'version': '1'}, 'request', ['a']) != (
+        provider.selection_receipt('turn', 'member', {'version': '2'}, 'request', ['a']))
+
+
+def test_selection_receipt_required_applies_only_to_new_pinned_selection_contracts():
+    assert not provider.selection_receipt_required({})
+    fields = {'required': ['specialties']}
+    schema = {'properties': {'results': {'items': fields}}}
+    assert not provider.selection_receipt_required(schema)
+    fields['required'].append('selection_receipt')
+    assert provider.selection_receipt_required(schema)
+
+
+@pytest.mark.parametrize('reads, rule', [
+    ({'prepare:0': 'first', 'prepare:1': 'second'}, None),
+    ({'prepare:0': 'first'}, 'selection-read-unverified'),
+    ({'prepare:0': 'first', 'prepare:1': 'first'}, 'selection-read-unverified'),
+])
+def test_validate_selection_receipt_requires_all_exact_broker_acknowledgements(reads, rule):
+    roles = ['first', 'second']
+    context = {'assignment': {'version': 'v'}}
+    receipt = provider.selection_receipt('invocation', 'member', context['assignment'], 'prepare', roles)
+    details = {'invocation_id': 'invocation', 'broker_requests': {
+        identifier: {'status': 'ack', 'operation': 'read',
+                     'request_blob_id': role, 'result_blob_id': role}
+        for identifier, role in reads.items()}}
+    state = Mock()
+    state._context_execution.return_value = {
+        'snapshot': {'descriptor': {'instruction_blobs': dict.fromkeys(roles)}}}
+    state._broker_request.side_effect = lambda role, live: ({'handle': 'instruction:' + role}, b'')
+    state._validation_bytes.return_value = b'{"ok":true}'
+    value = {'results': [{'member': 'member', 'kind': 'selection',
+                          'specialties': roles, 'selection_receipt': receipt}]}
+    preparation = {'request_id': 'prepare', 'roles': roles, 'receipt': receipt}
+    if rule is None:
+        provider.validate_selection_receipt(state, context, details, 'member', value, preparation, False)
+    else:
+        with pytest.raises(ValueError, match=rule):
+            provider.validate_selection_receipt(state, context, details, 'member', value, preparation, False)
+
+
+def test_exact_member_schema_reports_compound_and_missing_criterion(tmp_path):
+    _, _, session, issued = _start(tmp_path)
+    prepared = provider.prepare(session, issued['invocation_id'])
+    schemas = provider.member_output_schemas(prepared['model_view'], session.store._blob)
+    key, = schemas
+    assert prepared['output_schema'] == schemas[key]
+    with pytest.raises(OSError):
+        provider.member_output_schemas(prepared['model_view'], lambda digest: (tmp_path / digest).read_bytes())
+
+
+@pytest.mark.parametrize('criterion,rule', [('HOW-C02', None), ('HOW-C02 / HOW-C03', 'enum'),
+                                             ('unknown', 'enum'), (None, 'required')])
+def test_assessment_schema_uses_only_assigned_criterion_ids(criterion, rule):
+    documents = {name: lc.loads((provider.wire.PACKAGE / name).read_bytes()) for name in (
+        'semantic-return.schema.json', 'decision.schema.json', 'common.schema.json')}
+    provider._assessment_schema(documents, {'criteria': 'assigned'}, {'manifest': [
+        {'ref': 'assigned', 'record': {'criteria': [{'id': 'HOW-C02'}, {'id': 'HOW-C03'}]}}]})
+    result = copy.deepcopy(documents['semantic-return.schema.json']['$defs']['reviewer'])
+    schema = provider._project_schema({'type': 'object', 'properties': {
+        'results': {'type': 'array', 'items': result}}}, documents)
+    finding = {'logical_id': 'finding', 'observation': 'Observed ambiguity.',
+               'materials': [{'text': 'Observed ambiguity.'}], 'evidence': [], 'limitations': []}
+    if criterion is not None:
+        finding['criterion_id'] = criterion
+    envelope = {'results': [{'member': 'member:0', 'kind': 'reviewer', 'logical_id': 'review',
+        'verdict': 'rework_required', 'findings': [finding], 'conditions': [], 'rationale': 'Because.'}]}
+    if rule is None:
+        provider.validate_member_output(envelope, 'member:0', schema)
+        return
+    with pytest.raises(ValueError, match=provider.STRUCTURED_ERROR) as caught:
+        provider.validate_member_output(envelope, 'member:0', schema)
+    diagnostic = json.loads(str(caught.value).removeprefix(provider.STRUCTURED_ERROR))
+    assert diagnostic['path'] == '/results/0/findings/0/criterion_id'
+    assert diagnostic['rule'] == rule
+    if rule == 'enum':
+        assert diagnostic['allowed'] == ['HOW-C02', 'HOW-C03']
+
+
+def test_projected_json_material_rejects_invalid_bytes_at_the_field():
+    documents = {name: lc.loads((provider.wire.PACKAGE / name).read_bytes()) for name in (
+        'semantic-return.schema.json', 'decision.schema.json', 'common.schema.json')}
+    definition = documents['semantic-return.schema.json']['$defs']['author']
+    schema = provider._project_schema({
+        'type': 'object', 'properties': {'results': {'type': 'array', 'items': definition}},
+        'required': ['results'], 'additionalProperties': False}, documents)
+    result = {'member': 'member:0', 'kind': 'author', 'logical_id': 'result',
+              'materials': [{'json_text': '{"malformed":'}], 'evidence': [], 'limitations': []}
+    with pytest.raises(ValueError, match=provider.STRUCTURED_ERROR) as caught:
+        provider.validate_member_output({'results': [result]}, 'member:0', schema, codex_projection=True)
+    parsed = json.loads(str(caught.value).removeprefix(provider.STRUCTURED_ERROR))
+    assert parsed['path'] == '/results/0/materials/0/json_text'
+    assert parsed['rule'] == 'json-text'
+    result['materials'] = [{'json': {'shouldUseProviderRepresentation': True}}]
+    with pytest.raises(ValueError, match=provider.STRUCTURED_ERROR):
+        provider.validate_member_output({'results': [result]}, 'member:0', schema, codex_projection=True)
 
 
 def _start(tmp_path, active='codex', model_config=None):
@@ -109,6 +222,9 @@ def test_prepare_uses_existing_projection_and_exact_supported_call_intent(tmp_pa
                  'reason': 'Scoped requirements.'}
     def envelope(*results):
         return {'format': 'jai.semantic-return/1', 'results': list(results)}
+    if active == 'codex':
+        assert not validator.is_valid(envelope(selection))
+        selection['selection_receipt'] = '0' * 64  # Shape only; admission checks the actual broker receipt.
     assert validator.is_valid(envelope(selection))
     assert not validator.is_valid(envelope({**selection, 'member': 'member:unknown'}))
     specialties = schema['properties']['results']['items']['properties']['specialties']['items']

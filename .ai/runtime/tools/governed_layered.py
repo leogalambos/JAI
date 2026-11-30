@@ -21,6 +21,7 @@ import uuid
 
 import governed_delivery as wire
 import governed_native as native
+import governed_telemetry as telemetry
 import governed_native_provider as provider
 import lifecycle as lc
 import operator_actions as operator
@@ -228,7 +229,7 @@ def capture_project_inputs(paths):
 class LayeredSession(native.NativeSession):
     """Drive native phases without replacing the governed workflow or its state."""
 
-    def __init__(self, store, config, locator, *, single_member=False):
+    def __init__(self, store, config, locator, *, single_member=False, telemetry_sink=None):
         """Keep one warm Store and a nonauthoritative enrollment locator.
 
         Args:
@@ -236,10 +237,12 @@ class LayeredSession(native.NativeSession):
             config: Explicit current host enrollment, validated by Dispatcher.
             locator: Machine-generated locator path for a later cold resume.
             single_member: Require one exact Store grant per physical invocation.
+            telemetry_sink: Optional injected host timeline; defaults to the journal sibling.
         Raises:
             ValueError, OSError: Enrollment or journal is unavailable or invalid.
         """
-        super().__init__(store, config)
+        sink = telemetry_sink if telemetry_sink is not None else telemetry.Telemetry(store.path.with_suffix('.telemetry.jsonl'))
+        super().__init__(store, config, telemetry_sink=sink)
         self.locator = Path(locator).resolve()
         self.single_member = single_member
 
@@ -374,6 +377,7 @@ class LayeredSession(native.NativeSession):
             self.workflow.entry(message['scope'], message['correlation_id'],
                 profile['scheduling']['control_limits'], profile['scheduling']['initial_deadline_ms'])
 
+    @telemetry.planning_boundary
     def next(self, scope='default', speculation=None, *, observed_running=None, max_parallel=1, ready_queue=None, observe_l0=None):
         """Reconcile exposed calls before advancing an owner procedure or issuing work.
 
@@ -469,7 +473,8 @@ class LayeredSession(native.NativeSession):
                 if 'step' in step:
                     pending = reference, step
                     break
-                if (step.get('waiting') in {'question_order_conflict', 'question_prerequisites'}
+                if (step.get('waiting') in {'question_order_conflict', 'question_prerequisites',
+                                            'receiving_evidence_unavailable'}
                         or step.get('reason') == 'integrated_question_basis_changed'):
                     procedure_waits.append(step)
             if pending is None:
@@ -481,8 +486,22 @@ class LayeredSession(native.NativeSession):
                 raise lc.ERROR('P_CONTEXT', 'Ordinary procedure progress did not establish its declared step')
             if observe_l0 is not None:
                 observe_l0(_l0_notices(state, scope))
+        before = state.head
+        state, structured_notices = self._route_structured_returns(state, scope)
+        if observe_l0 is not None and state.head != before:
+            observe_l0(_l0_notices(state, scope))
         facts = state.readiness(scope, speculation)
-        ready = [item for item in facts if item['ready']]
+        blocked = {(notice['assignment']['version_id'], notice['phase']) for notice in structured_notices}
+        ready = [item for item in facts if item['ready']
+                 and (item['assignment']['version_id'], item['phase']) not in blocked]
+        if self.telemetry is not None and self.telemetry.begin() is not None:
+            for item in ready:
+                ref = item['assignment']
+                assignment = state.resolve(ref, 'assignment')
+                self.telemetry.ready(assignment_id=ref['version_id'], phase=item['phase'],
+                    basis_id=lc._hash(item['basis']), layer=assignment['owner']['layer'],
+                    question=assignment['owner']['question'], responsibility=assignment['responsibility'],
+                    scope=scope)
         if ready_queue is not None:
             by_id = {item['assignment']['version_id']: item for item in ready}
             retained = {identifier: None for identifier in ready_queue if identifier in by_id}
@@ -491,19 +510,76 @@ class LayeredSession(native.NativeSession):
             ready = [by_id[identifier] for identifier in ready_queue]
         selected = ready[0] if ready else None
         if selected is None:
-            return {'status': 'paused' if notices else 'waiting', 'readiness': facts,
+            return {'status': 'paused' if notices or structured_notices else 'waiting', 'readiness': facts,
                     'inflight': _inflight(state, scope), 'operator_notices': notices,
+                    **({'structured_return_notices': structured_notices} if structured_notices else {}),
                     **({'procedure_waits': procedure_waits} if procedure_waits else {})}
         members = [selected]
         if not self.single_member:
             traits = state.invocation_traits(selected['assignment'], selected['phase'], selected['selection'])
-            members = [item for item in facts if item['ready'] and (item is selected or state.invocation_traits(
+            members = [item for item in ready if (item is selected or state.invocation_traits(
                 item['assignment'], item['phase'], item['selection']) == traits)]
         jobs = [{'assignment': item['assignment'], 'phase': item['phase'],
                  'selection': item['selection'], 'speculation': speculation} for item in members]
         issued = self.issue_batch(jobs)
         return {'status': 'invoke', **issued, 'prepared': self.prepare(issued['invocation_id']),
-                'operator_notices': notices}
+                'operator_notices': notices,
+                **({'structured_return_notices': structured_notices} if structured_notices else {})}
+
+    def _route_structured_returns(self, state, scope):
+        """Route exhausted current phases without reissuing rejected work."""
+        notices = []
+        for identifier, phase in sorted(state.structured_return_failures):
+            reference = state._reference(identifier)
+            if len(state._structured_failures(reference, phase)) < 2:
+                continue
+            assignment = state.resolve(reference, 'assignment')
+            if (assignment['use_scope'] != scope
+                    or state._status(reference, scope) != {'validity': 'valid', 'applicable': True}
+                    or state.consumed_basis.get(identifier) == state.ready_basis(reference)):
+                continue
+            notice = state._structured_escalation_facts(reference, phase)
+            episode = state.structured_return_episodes.get((identifier, phase))
+            layer = assignment['owner']['layer']
+            if episode is None or state.escalations[episode['version_id']] == 'resolved':
+                busy = any(item['scope'] == scope and item['layer'] == layer
+                           and state.escalations[item['root']['version_id']] == 'open'
+                           for item in state.episodes.values())
+                if not busy and state.assignment_states[identifier] == 'open':
+                    self.workflow._commit_structured_return_escalation(state, reference, phase)
+                    state = self.store.read()
+                    episode = state.structured_return_episodes[(identifier, phase)]
+                else:
+                    episode = None
+            notice['episode'] = episode
+            notice['next_action'] = 'inspect-escalation' if episode else 'await-available-escalation-route'
+            notices.append(copy.deepcopy(notice))
+
+        for notice in notices:
+            if notice['episode'] is None:
+                continue
+            episode = state._episode(notice['episode'])
+            if state.escalations[episode['root']['version_id']] != 'open':
+                continue
+            resolution = episode.get('operational_resolution')
+            if resolution is not None:
+                notice['owner_resolution'] = resolution
+                notice['next_action'] = 'reconcile-owner-resolution'
+                continue
+            if _requires_l0(state, episode):
+                continue
+            expires = episode['control_until_ms']
+            if expires is not None and expires <= int(time.time() * 1000):
+                notice['next_action'] = 'operator-review-expired-escalation-control-window'
+                continue
+            relay = episode.get('operational_relay')
+            proposal = state.handling_entry(episode['root'], 'resolve', relay['to_layer'] if relay else None)
+            record = proposal['record']
+            manifest = lc.record_manifest(state.engagement, scope, proposal['logical_id'], 'assignment', record)
+            if lc.version_id(manifest) not in state.versions:
+                self.workflow._record(scope, record['profile'], {'record_type': 'assignment', **proposal})
+                state = self.store.read()
+        return state, notices
 
     def issue_batch(self, jobs, bound_ms=None, invocation_id=None):
         """Apply the enrolled carrier constraint before issuing native grants.
@@ -653,7 +729,10 @@ class LayeredSession(native.NativeSession):
             result.append({'episode': item['root'], 'package': item['current'],
                 'state': state.escalations.get(item['root']['version_id']),
                 'conflicts': conflicts, 'affected_uses': item['members'],
-                'requested_decisions': message['payload']['requested_decisions'] if message else [],
+                'requested_decisions': (message['payload']['requested_decisions'] if message else
+                                        item.get('structured_return', {}).get('requested_decisions', [])),
+                **({'owner_resolution': item['operational_resolution']}
+                   if 'operational_resolution' in item else {}),
                 'material': materials, 'requires_l0': human})
         readiness = {'required_purpose': 'delivery-change', 'available': False,
                      'reason': 'No open escalation requiring L0'}
@@ -754,6 +833,136 @@ class LayeredSession(native.NativeSession):
         import governed_records
         return governed_records.build_proposal(self._run(context).packet, record_type, logical_id, fields, uses)
 
+
+
+class ClaudeLayeredSession(LayeredSession):
+    """Require a qualified transport for the installed Claude foreground host."""
+
+    @property
+    def claude_transport(self):
+        """Return the process-local qualification and claim state."""
+        if not hasattr(self, '_claude_transport'):
+            from governed_claude_transport import ClaudeTransport
+            self._claude_transport = ClaudeTransport()
+        return self._claude_transport
+
+    def _claude_prepared(self, invocation):
+        return super().prepare(invocation)
+
+    def prepare(self, invocation):
+        """Return the exact prepared observation with provider arguments withheld.
+
+        Args:
+            invocation: The exact issued physical call.
+        Returns:
+            Pinned setup and model metadata for capability qualification. Claude
+            work arguments are released by an eligible claude_route operation.
+        """
+        prepared = self._claude_prepared(invocation)
+        if prepared['provider'] == 'claude':
+            prepared['invocation'] = {'tool': 'claude_route'}
+        return prepared
+
+    def claude_route(self, invocation, native_observation):
+        """Qualify the exact prepared invocation before exposing work arguments.
+
+        Args:
+            invocation: Exact current physical invocation.
+            native_observation: Actual trusted native probe observation or null.
+        Returns:
+            An enforceable provider route or a sanitized pause/reconciliation.
+        """
+        return self.claude_transport.route(self, invocation, native_observation)
+
+    def claude_print(self, invocation):
+        """Start and collect one previously qualified confined CLI invocation.
+
+        Args:
+            invocation: Exact prepared physical invocation qualified for print.
+        Returns:
+            Store admission or reconciliation evidence.
+        """
+        return self.claude_transport.run_print(self, invocation)
+
+    def claim_claude_dispatch(self, invocation, route):
+        """Fence actual exposure before returning native args or launching Claude.
+
+        Args:
+            invocation: Exact prepared physical call authorized by the foreground.
+            route: Qualified native or print transport.
+        Raises:
+            ProtocolError: The exact call is already exposed or no longer eligible.
+        """
+        if route not in {'native', 'print'}:
+            raise ValueError('Unknown Claude dispatch route')
+        capture = {'state': 'uncertain', 'transport': 'claude-' + route,
+                   'phase': 'authorized-dispatch-exposure'}
+        blob = self.store.put_blob(lc.canonical(capture))
+
+        def build(state):
+            physical = state.invocations[invocation]
+            now = int(time.time() * 1000)
+            if physical['state'] != 'prepared' or physical['provider'] != 'claude':
+                raise lc.ERROR('P_CONTEXT', 'Claude dispatch already exposed or no longer prepared')
+            if physical['deadline_ms'] <= now:
+                raise lc.ERROR('P_EXPIRED', 'Claude dispatch expired before exposure')
+            return self.workflow._invocation_event_message(state, invocation, 'invocation_cancelled', {
+                'observed_at_ms': now, 'capture_blob_id': blob,
+                'reason': 'Qualified Claude route exposed. Reconcile if the start observation is missing.'})
+
+        result = self.workflow.dispatcher._submit(build(self.store.read()))
+        if result['status'] != 'committed':
+            raise lc.ERROR('P_CONTEXT', 'Claude dispatch exposure was not committed by this caller')
+
+    def _restoring_claude_start(self, invocation):
+        _, physical = self._invocation(invocation)
+        if physical['state'] != 'uncertain' or 'started_at_ms' in physical:
+            return False
+        capture = lc.loads(self.store._blob(physical['capture_blob_id']))
+        return (capture.get('phase') == 'authorized-dispatch-exposure'
+                and capture.get('transport') in {'claude-native', 'claude-print'})
+
+    def start(self, invocation, provider, handle, capture):
+        """Bind a Claude start only after capability qualification.
+
+        Args:
+            invocation: Exact prepared physical invocation.
+            provider: Name of the actual provider.
+            handle: Actual provider handle observed by the trusted parent.
+            capture: Actual start observation from the trusted parent.
+        Returns:
+            Store start receipt.
+        Raises:
+            ProtocolError: A new Claude dispatch lacks a qualified foreground claim.
+        """
+        if provider == 'claude':
+            if (not self.claude_transport.authorized_start(invocation, capture)
+                    and not self._restoring_claude_start(invocation)):
+                raise lc.ERROR('P_CONTEXT', 'Claude invocation requires a qualified transport before dispatch')
+            capture = {**capture, 'structured_output': 'jai.semantic-return/1'}
+        return super().start(invocation, provider, handle, capture)
+
+    def complete(self, invocation, raw, capture):
+        """Apply shared exact-schema admission to every Claude terminal return.
+
+        Args:
+            invocation: Exact bound physical invocation.
+            raw: Actual semantic output bytes or text.
+            capture: Actual terminal provider observation.
+        Returns:
+            Store completion and receipt through the existing native protocol.
+        """
+        state, physical = self._invocation(invocation)
+        if physical['provider'] == 'claude':
+            member = physical['members'][0]
+            run_id = state.resolve(member['context'], 'context')['run_id']
+            binding = state.run_details[run_id].get('native')
+            if binding is not None:
+                start = lc.loads(self.store._blob(binding['capture_blob_id']))
+                observation = start['provider_observation']
+                if isinstance(observation, dict) and observation.get('structured_output') == 'jai.semantic-return/1':
+                    capture = {**capture, 'structured_output': 'jai.semantic-return/1'}
+        return super().complete(invocation, raw, capture)
 
 def bind_human(package, receipt):
     """Bind an actual external public receipt without submitting an authority act.
@@ -867,7 +1076,8 @@ def main(argv=None):
         return 0
     config = lc.loads(operator.regular(args.config)) if args.config else None
     if args.command == 'start':
-        session, created = LayeredSession.create(args.home, args.engagement,
+        session_type = ClaudeLayeredSession if args.provider == 'claude' else LayeredSession
+        session, created = session_type.create(args.home, args.engagement,
             operator.regular(args.task), args.provider, args.work_item, args.deadline_ms,
             args.limit_ms, operator.regular(args.criteria) if args.criteria else None,
             config, args.model_config, local_budget={'iteration_ms': args.iteration_ms, 'max_reworks': args.max_reworks},
@@ -879,13 +1089,18 @@ def main(argv=None):
             workflow_scopes=tuple(operator.regular(path) for path in args.workflow_scope),
             knowledge_scopes=tuple(operator.regular(path) for path in args.knowledge_scope),
             project_inputs=capture_project_inputs(args.input),
-            authoring_contract=operator.regular(args.authoring_contract) if args.authoring_contract else None)
+            authoring_contract=operator.regular(args.authoring_contract) if args.authoring_contract else None,
+            single_member=args.provider == 'claude')
         result = {'created': created, 'next': session.next(), 'checkpoint': session.checkpoint()}
     else:
-        session = LayeredSession.open(args.session, config)
+        session = ClaudeLayeredSession.open(args.session, config)
         result = {'checkpoint': session.checkpoint()}
     print(json.dumps({'id': 'startup', 'ok': True, 'result': result}, ensure_ascii=False), flush=True)
-    return native.serve(session, sys.stdin.buffer, sys.stdout, OPERATIONS)
+    operations = OPERATIONS
+    if isinstance(session, ClaudeLayeredSession):
+        operations = {**operations, 'claude_route': ('invocation', 'native_observation'),
+                      'claude_print': ('invocation',)}
+    return native.serve(session, sys.stdin.buffer, sys.stdout, operations)
 
 
 if __name__ == '__main__':
