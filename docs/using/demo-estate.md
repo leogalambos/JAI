@@ -48,7 +48,7 @@ Completing an exercise does not establish readiness for a production engagement.
 ## Recommended sequence
 
 `/demo setup` copies every bundled project. The introductory tour uses
-`invoice-service`, `policy-docs` and `acme-pay`. Use `/demo scenario` to
+`invoice-service`, `policy-docs` and `acme-pay`. The [payment diagnosis](../demonstrations/payment-diagnosis/index.md) and [money experiment](../demonstrations/money-representation/index.md) use separate copies of invoice-service. Use `/demo scenario` to
 prepare a pack from the separate walkthrough catalogue. The [Partner Payments API demonstration run](../demonstrations/partner-payments/index.md) shows how JAI worked through the bundled `acme-pay` inputs.
 
 Treat the following as a tour of separate exercises, not one prescribed engagement history. In particular, a later `/layered` exercise does not retrospectively govern earlier `/sabsa` authoring. Choose the arrangement using [Methodical workflows](methodical-workflows.md); follow the [worked cases](../examples/how-to-use-JAI/index.md) for coherent end-to-end engagements. Use Claude slash commands below or the corresponding Codex `$workflow-<name>` skills in the provider conversation.

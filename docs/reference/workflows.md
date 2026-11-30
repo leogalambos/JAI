@@ -21,7 +21,7 @@ For catalogue design and worked cases, see [Designing specialist workflows](../a
 | [Production change](../workflow-library/production-change.md) | A change must reach production: a feature, a fix, an infrastructure change or a configuration change. | The change in production, recorded, with a proven way back. |
 | [Incident to permanent fix](../workflow-library/incident-to-problem.md) | A service degrades or fails. | Service restored, cause removed, and a control changed so the class of failure does not recur. |
 | [Vulnerability to remediation](../workflow-library/vulnerability-to-remediation.md) | A vulnerability is reported, discovered by scanning, or published by a vendor. | The exposure removed or consciously accepted, with evidence either way. |
-| [Inherited codebase takeover](../workflow-library/codebase-takeover.md) | The organisation acquires, inherits or repatriates a system nobody present built. | A reviewed, measured, supportable system with a sequenced improvement plan. |
+| [Inherited codebase takeover](../workflow-library/codebase-takeover.md) · [Demonstration](../demonstrations/codebase-takeover/index.md) | The organisation acquires, inherits or repatriates a system nobody present built. | A reviewed, measured, supportable system with a sequenced improvement plan. |
 | [Access request to periodic review](../workflow-library/access-request-to-review.md) | Someone needs access, changes role, or leaves. | Access that is appropriate, evidenced, and removed when no longer needed. |
 | [Data product delivery](../workflow-library/data-product-delivery.md) | A business area needs a trusted dataset, metric or report. | A governed, documented, monitored data product with an owner. |
 | [AI system from idea to approved production use](../workflow-library/ai-system-approval.md) | A business area wants to deploy a model or an AI-assisted workflow. | An AI system classified, assessed, monitored, and accountable to a named human. |
@@ -30,8 +30,8 @@ For catalogue design and worked cases, see [Designing specialist workflows](../a
 | [Design to operational readiness](../workflow-library/design-to-operational-readiness.md) | A solution design is becoming build/release ready and must prove it can be operated safely before go-live. | The receiving service organisation explicitly accepts an evidenced, supportable and recoverable service. |
 | [Migration and cutover](../workflow-library/migration-and-cutover.md) | A project must move data/services from a current state to a target state through a controlled production cutover. | Migration completes with reconciled data, controlled rollback boundaries, operational acceptance and owned residual defects. |
 | [Organisational change and adoption](../workflow-library/organisational-change-and-adoption.md) | Technology or process change requires people to work differently for the intended outcome to materialise. | Affected cohorts are ready, adopt the new behaviour and produce evidence that supports the intended business benefit. |
-| [Semantic artefact to enterprise publication](../workflow-library/semantic-to-enterprise-publication.md) | A specialist artefact is substantively complete and requires enterprise-grade publication. | A released audience-specific publication whose semantic content is traceable to the approved source and has passed semantic and publication gates. |
-| [Architecture model to repository governance](../workflow-library/architecture-model-to-repository-governance.md) | A project/domain architecture needs to become a governed enterprise repository model and published view set. | Canonical model facts, cross-project dependencies, Open Exchange interchange and published views are consistent, reviewable and traceable to named owners. |
+| [Semantic artefact to enterprise publication](../workflow-library/semantic-to-enterprise-publication.md) · [Demonstration](../demonstrations/enterprise-publication/index.md) | A specialist artefact is substantively complete and requires enterprise-grade publication. | A released audience-specific publication whose semantic content is traceable to the approved source and has passed semantic and publication gates. |
+| [Architecture model to repository governance](../workflow-library/architecture-model-to-repository-governance.md) · [Demonstration](../demonstrations/architecture-interchange/index.md) | A project/domain architecture needs to become a governed enterprise repository model and published view set. | Canonical model facts, cross-project dependencies, Open Exchange interchange and published views are consistent, reviewable and traceable to named owners. |
 | [Service retirement and decommission](../workflow-library/service-retirement-and-decommission.md) | A service, application, platform or technology component is approved for retirement, replacement or exit. | The component is retired without hidden dependencies, unmanaged data/access, stale records or unowned residual obligations, and the retirement benefit is measured. |
 | [Cyber incident / breach to recovery](../workflow-library/cyber-incident-breach-to-recovery.md) | A suspected or confirmed cyber incident may affect systems, data, customers, regulatory obligations or business operations. | The incident is contained and eradicated, evidence is preserved, recovery is accepted by the business, notification decisions are traceable, and control remediation is closed or owned. |
 | [Resilience validation](../workflow-library/resilience-validation.md) | A critical service or architecture needs evidence that resilience, RTO/RPO and dependency assumptions work under realistic failure. | Business criticality, dependencies and recovery objectives are validated through exercised failure scenarios, findings are remediated and retested, and residual resilience risk is accepted by the correct authority. |
@@ -281,7 +281,7 @@ For catalogue design and worked cases, see [Designing specialist workflows](../a
 
 ## Inherited codebase takeover
 
-**Workflow key:** `codebase-takeover`.
+**Workflow key:** `codebase-takeover`. See the [ordinary takeover demonstration](../demonstrations/codebase-takeover/index.md).
 
 **Start when:** The organisation acquires, inherits or repatriates a system nobody present built.
 
@@ -633,7 +633,7 @@ For catalogue design and worked cases, see [Designing specialist workflows](../a
 
 ## Architecture model to repository governance
 
-**Workflow key:** `architecture-model-to-repository-governance`.
+**Workflow key:** `architecture-model-to-repository-governance`. The [architecture repository demonstration](../demonstrations/architecture-interchange/index.md) covers baseline validation, two views and locally verified exchange.
 
 **Start when:** A project/domain architecture needs to become a governed enterprise repository model and published view set.
 

@@ -9,6 +9,8 @@ ACME has acquired maintenance responsibility for a supplier-built booking portal
 These names and circumstances are fictional. They illustrate common public
 operating practices, not an account of an actual ACME engagement.
 
+The [inherited codebase takeover demonstration](../demonstrations/codebase-takeover/index.md) records an ordinary Codex exercise using this brief and pinned Conflux source.
+
 ## Prepare a project workspace
 
 Create a new directory named `acme-portal-takeover/` with `input/`,

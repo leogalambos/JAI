@@ -4,6 +4,9 @@
 
 **Operator:** provide reviewed semantic inputs, specify the business decision, intended audience, archetype and formats. Request `/publish ...` in Claude or `$workflow-publish ...` in Codex; ask for mandatory-content coverage, omissions, rendered output locations and visual-QA evidence. The operator does **not** run `publication.py` or `projection.py` as separate manual steps. **Behind the scenes:** the provider agent creates/checks the artifact and projection contracts, invokes the renderer under its permissions and gathers the actual QA result. A generated file, a renderer self-test and an authorised publication are different statuses; unresolved claims and required human approvals must remain visible. See [deliverables](../using/deliverables.md) and the [developer reference](../reference/runtime-tools-detailed.md).
 
+
+See the [Enterprise decision publication demonstration](../demonstrations/enterprise-publication/index.md) for exact-source review and a local board paper and operations handout.
+
 ## Typed artefact taxonomy
 
 SABSA also has a domain-native document path through `/sabsa document` (Claude) or `$workflow-sabsa document` (Codex). Its six narrative viewpoint profiles combine authored semantic chapters, complete specifications and typed business traceability; they can emit Markdown, controlled LaTeX/PDF and Word. Editable CSV catalogues use a separate export/validate/import exchange around canonical local entries. The generic `/publish` projection contracts described below should not be confused with the SABSA renderer's own snapshot and draft checks. See [SABSA documents and catalogues](sabsa-ea.md#latex-documents-and-editable-csv-catalogues).

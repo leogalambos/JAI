@@ -113,6 +113,8 @@ semantic_identity_authority: JAI
 
 That means the repository is authoritative for architecture-domain projection state, lifecycle, views, relationships and related EA governance; it does not create a second global identity for an object that already exists in JAI/SABSA semantics.
 
+The [repository views and exchange demonstration](../demonstrations/architecture-interchange/index.md) illustrates baseline validation and the scope of local exchange verification.
+
 === "Claude Code"
 
     ```text

@@ -64,7 +64,7 @@ This creates three practice workspaces under `~/it-role-demo/`.
 
 | Demo | Purpose | Useful commands |
 | --- | --- | --- |
-| `invoice-service` | Small Python billing service with deliberate defects. | `/analyse`, `/criteria`, `/review`, `/rework`, `/diagnose`, `/develop`, `/layered` |
+| `invoice-service` | Small Python billing service with deliberate defects. See the [payment diagnosis](../demonstrations/payment-diagnosis/index.md) and [money experiment](../demonstrations/money-representation/index.md). | `/analyse`, `/criteria`, `/review`, `/rework`, `/diagnose`, `/develop`, `/layered` |
 | `policy-docs` | Security policy library with deliberate content and governance defects. | `/analyse`, `/review`, `/rework`, `/govern` |
 | `acme-pay` | Fictional client notes and RFP material for SABSA and solution work. See the [Partner Payments API demonstration run](../demonstrations/partner-payments/index.md). | `/sabsa`, `/publish`, `/layered` |
 

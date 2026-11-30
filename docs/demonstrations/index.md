@@ -1,5 +1,10 @@
 # Demonstration runs
 
-These examples follow actual runbook exercises. Each includes the assignment and inputs, a record of operator interaction in English, an executive summary with review outcomes, and the final product as browsable web pages.
+These examples follow actual runbook exercises. Each includes the assignment and inputs, the operator interaction in English, and an executive summary with review outcomes. Product pages present the available deliverable or the brief and evidence from a blocked exercise.
 
 - [Partner payments API · SABSA](partner-payments/index.md)
+- [Inherited codebase takeover](codebase-takeover/index.md)
+- [Intermittent payment authorization](payment-diagnosis/index.md) · diagnosis complete, correction blocked
+- [Money representation experiment](money-representation/index.md)
+- [Enterprise decision publication](enterprise-publication/index.md)
+- [Architecture repository views and exchange](architecture-interchange/index.md)

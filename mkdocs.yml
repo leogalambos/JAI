@@ -168,6 +168,42 @@ nav:
                   - "Service management architecture": demonstrations/partner-payments/service-management.md
                   - "Traceability, matrix and open issues": demonstrations/partner-payments/assurance.md
                   - "Architecture registers": demonstrations/partner-payments/registers.md
+          - Inherited codebase takeover:
+              - Overview: demonstrations/codebase-takeover/index.md
+              - Assignment and inputs: demonstrations/codebase-takeover/assignment.md
+              - Operator interaction: demonstrations/codebase-takeover/interaction.md
+              - Executive summary: demonstrations/codebase-takeover/summary.md
+              - Product:
+                  - Takeover assessment and ownership proposal: demonstrations/codebase-takeover/product.md
+          - Intermittent payment authorization:
+              - Overview: demonstrations/payment-diagnosis/index.md
+              - Assignment and inputs: demonstrations/payment-diagnosis/assignment.md
+              - Operator interaction: demonstrations/payment-diagnosis/interaction.md
+              - Executive summary: demonstrations/payment-diagnosis/summary.md
+              - Product:
+                  - Diagnosis and correction gate: demonstrations/payment-diagnosis/product.md
+          - Money representation experiment:
+              - Overview: demonstrations/money-representation/index.md
+              - Assignment and inputs: demonstrations/money-representation/assignment.md
+              - Operator interaction: demonstrations/money-representation/interaction.md
+              - Executive summary: demonstrations/money-representation/summary.md
+              - Product:
+                  - Experiment and trial decision: demonstrations/money-representation/product.md
+          - Enterprise decision publication:
+              - Overview: demonstrations/enterprise-publication/index.md
+              - Assignment and inputs: demonstrations/enterprise-publication/assignment.md
+              - Operator interaction: demonstrations/enterprise-publication/interaction.md
+              - Executive summary: demonstrations/enterprise-publication/summary.md
+              - Product:
+                  - Board decision paper: demonstrations/enterprise-publication/product.md
+                  - Operations handout: demonstrations/enterprise-publication/operations.md
+          - Architecture repository views and exchange:
+              - Overview: demonstrations/architecture-interchange/index.md
+              - Assignment and inputs: demonstrations/architecture-interchange/assignment.md
+              - Operator interaction: demonstrations/architecture-interchange/interaction.md
+              - Executive summary: demonstrations/architecture-interchange/summary.md
+              - Product:
+                  - Baseline views and interchange: demonstrations/architecture-interchange/product.md
       - Commented task walkthroughs:
           - Start here: examples/index.md
           - Commercial and investment:

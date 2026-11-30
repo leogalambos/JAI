@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 300" width="680" height="300" role="img" aria-labelledby="label description">
+  <title id="label">Scheduling baseline application and portfolio dependency</title>
+  <desc id="description">Booking API v1 serves Portal across project boundaries. The target Booking API has no Serving relationship in the baseline.</desc>
+  <defs>
+    <marker id="direction" markerWidth="10" markerHeight="10" refX="9" refY="4" orient="auto">
+      <path d="M0 0 L9 4 L0 8 Z" fill="#204766"/>
+    </marker>
+  </defs>
+  <rect width="680" height="300" rx="12" fill="#f4f7fb"/>
+  <g font-family="Arial, sans-serif" fill="#142638">
+    <text x="38" y="45" font-size="22" font-weight="bold">Scheduling</text>
+    <text x="440" y="45" font-size="22" font-weight="bold">Portal project</text>
+    <rect x="38" y="72" width="210" height="72" rx="8" fill="#fff" stroke="#204766" stroke-width="2"/>
+    <text x="56" y="103" font-size="21" font-weight="bold">Booking API v1</text>
+    <text x="56" y="128" font-size="16">Application service</text>
+    <rect x="440" y="72" width="202" height="72" rx="8" fill="#fff" stroke="#204766" stroke-width="2"/>
+    <text x="458" y="103" font-size="21" font-weight="bold">Portal</text>
+    <text x="458" y="128" font-size="16">Application component</text>
+    <line x1="250" y1="109" x2="437" y2="109" stroke="#204766" stroke-width="2.5" marker-end="url(#direction)"/>
+    <text x="344" y="96" text-anchor="middle" font-size="17">Serving · active</text>
+    <rect x="38" y="184" width="210" height="72" rx="8" fill="#fff" stroke="#204766" stroke-width="2"/>
+    <text x="56" y="215" font-size="21" font-weight="bold">Booking API</text>
+    <text x="56" y="240" font-size="16">Application service</text>
+    <text x="275" y="222" font-size="16">No Serving relationship in this baseline</text>
+  </g>
+</svg>

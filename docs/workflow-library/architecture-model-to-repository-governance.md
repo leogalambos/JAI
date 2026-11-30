@@ -1,5 +1,7 @@
 # Architecture model to repository governance
 
+The [architecture repository demonstration](../demonstrations/architecture-interchange/index.md) covers baseline validation, two views and locally verified exchange.
+
 ## Trigger
 
 A project/domain architecture needs to become a governed enterprise repository model and published view set.

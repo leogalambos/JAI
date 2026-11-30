@@ -227,6 +227,8 @@ often save hours.
 **Try it.** In
 `~/it-role-demo/invoice-service`, one at a time:
 
+The [payment diagnosis demonstration](../demonstrations/payment-diagnosis/index.md) records the intermittent test case and its correction gate.
+
 === "Claude Code"
 
     ```
@@ -441,6 +443,9 @@ Publish a reviewed semantic artifact into enterprise-ready views without changin
 4. Apply the Publication Gate after the Semantic Gate.
 5. Preserve the semantic SHA-256 in generated outputs for traceability.
 
+
+See the [Enterprise decision publication demonstration](../demonstrations/enterprise-publication/index.md) for exact-source review and a local board paper and operations handout.
+
 === "Claude Code"
 
     ```
@@ -465,6 +470,8 @@ Maintain the scoped EA-domain projection repository, exchange ArchiMate models, 
 **Syntax.** `/repository <init|validate|import|export|views|portfolio|impact|decommission> ...`
 
 The JSON repository is authoritative only for the EA-domain projection; JAI owns global semantic identity. ArchiMate Open Exchange is an explicit interchange boundary. Stable IDs are preserved across views and exchange.
+
+The [repository views and exchange demonstration](../demonstrations/architecture-interchange/index.md) records an observed baseline validation, operator viewpoint choice and local Open Exchange check.
 
 === "Claude Code"
 
@@ -518,6 +525,8 @@ for current syntax and the research contract.
 
 **Try it.** In
 `~/it-role-demo/invoice-service`:
+
+See the [executed money representation experiment](../demonstrations/money-representation/index.md) for sealed criteria, independent assessment and the operator’s choice.
 
 === "Claude Code"
 

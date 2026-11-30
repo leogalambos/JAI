@@ -1,5 +1,8 @@
 # Semantic artefact to enterprise publication
 
+
+See the [Enterprise decision publication demonstration](../demonstrations/enterprise-publication/index.md) for exact-source review and a local board paper and operations handout.
+
 ## Trigger
 
 A specialist artefact is substantively complete and requires enterprise-grade publication.

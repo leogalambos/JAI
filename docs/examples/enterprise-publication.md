@@ -9,6 +9,9 @@ ACME must turn an architecture decision into a readable management publication. 
 These names and circumstances are fictional. They illustrate common public
 operating practices, not an account of an actual ACME engagement.
 
+
+See the [Enterprise decision publication demonstration](../demonstrations/enterprise-publication/index.md) for exact-source review and a local board paper and operations handout.
+
 ## Prepare a project workspace
 
 Create a new directory named `acme-decision-publication/` with `input/`,

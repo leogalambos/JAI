@@ -221,7 +221,7 @@ Codex invoke `$workflow-demo` with `setup`. They are copied to
 
    | Project | What it is | Use it with |
    | --- | --- | --- |
-   | `invoice-service` | A small Python billing service, with a short git history and deliberate flaws | `/analyse` · `/criteria` · `/review` · `/rework` · `/develop` · `/govern` · `/research` · `/layered` |
+   | `invoice-service` | A small Python billing service, with a short git history and deliberate flaws · [Payment diagnosis](../demonstrations/payment-diagnosis/index.md) · [Money experiment](../demonstrations/money-representation/index.md) | `/analyse` · `/criteria` · `/review` · `/rework` · `/develop` · `/govern` · `/research` · `/layered` |
    | `policy-docs` | A security policy library with deliberate flaws | `/analyse` · `/review` · `/rework` · `/govern` |
    | `acme-pay` | Notes and an RFP extract about a fictional potential client. See the [Partner Payments API demonstration run](../demonstrations/partner-payments/index.md). | `/sabsa` |
 
@@ -774,6 +774,8 @@ verifies.
 
 **Try it.** In `~/it-role-demo/invoice-service`, one at a time:
 
+See the [Payment diagnosis demonstration](../demonstrations/payment-diagnosis/index.md).
+
 === "Claude Code"
 
     ```
@@ -902,6 +904,8 @@ the result against the plan.
 At most three experiments per question.
 
 **Try it.** In `~/it-role-demo/invoice-service`:
+
+See the [Money representation experiment](../demonstrations/money-representation/index.md).
 
 === "Claude Code"
 
@@ -1143,6 +1147,9 @@ permission. Ordinary draft preparation and its existing QA remain available.
 **Try it.** Publish an architecture decision or review pack that has
 already passed semantic review:
 
+
+See the [Enterprise decision publication demonstration](../demonstrations/enterprise-publication/index.md) for exact-source review and a local board paper and operations handout.
+
 === "Claude Code"
 
     ```
@@ -1194,6 +1201,8 @@ syntax and limits, or the public manual's `docs/capabilities/sabsa-ea.md`
 section "Portable ArchiMate 3.2" for the complete operator procedure.
 
 **Try it.**
+
+The [repository views and exchange demonstration](../demonstrations/architecture-interchange/index.md) records an observed baseline validation, operator viewpoint choice and local Open Exchange check.
 
 === "Claude Code"
 

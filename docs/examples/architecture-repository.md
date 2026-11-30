@@ -11,6 +11,8 @@ The outcome is a validated repository change with stable identity and a
 reviewable impact view. A diagram is a projection of a model; editing an
 interchange file is not a substitute for governing the canonical model.
 
+The [architecture repository demonstration](../demonstrations/architecture-interchange/index.md) shows a separate local baseline validation, viewpoint decision and verified exchange.
+
 ## Prepare the project
 
 Create a new `acme-architecture-repository/` directory with `inputs/`,

@@ -9,6 +9,8 @@ ACME's invoice service sometimes rejects a valid payment authorization. Alice ma
 The names and circumstances are fictional examples of common operating
 practice. They do not describe an actual customer or executed engagement.
 
+The [executed payment diagnosis](../demonstrations/payment-diagnosis/index.md) shows a local invoice-service diagnosis and the operator’s decision to leave correction blocked.
+
 ## Prepare a project workspace
 
 Create `acme-invoice-diagnosis/` with `input/`, `working/` and `output/`.

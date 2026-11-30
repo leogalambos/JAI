@@ -1,5 +1,7 @@
 # Inherited codebase takeover
 
+See the [ordinary takeover demonstration](../demonstrations/codebase-takeover/index.md) for a source review and governance assessment with unresolved handover prerequisites.
+
 ## Trigger
 
 The organisation acquires, inherits or repatriates a system nobody present built.

@@ -16,7 +16,7 @@ detailed page with role hand-offs, gates and an operating prompt.
 | Your task | Start here |
 | --- | --- |
 | Deliver a new product, data product or AI system | [Commented task walkthroughs](../examples/index.md), then the matching delivery chain in the workflow reference. |
-| Assess or improve an inherited system | [Inherited codebase](../examples/inherited-codebase.md) or the relevant assessment case. |
+| Assess or improve an inherited system | [Inherited codebase walkthrough](../examples/inherited-codebase.md) and [executed demonstration](../demonstrations/codebase-takeover/index.md). |
 | Migrate an existing network to Zero Trust, design a new one or assess an existing estate | [Zero Trust readiness paths](../workflow-library/design-to-operational-readiness.md#zero-trust-and-cloud-readiness). Choose migration, greenfield or independent assessment according to the starting evidence. |
 | Prepare Terraform or assess or migrate AWS, Azure or Google Cloud infrastructure | [Terraform and cloud readiness paths](../workflow-library/design-to-operational-readiness.md#zero-trust-and-cloud-readiness). Provide the exact target and intended use. |
 | Promote an artifact through AWS, Azure or Google Cloud CI/CD | [Cloud delivery paths](../workflow-library/production-change.md#cloud-delivery-paths). Supply the reviewed artifact digest, deployment target and approval evidence. |

@@ -28,12 +28,12 @@ the most impressive output format:
 - You need to assess an existing deployed system: use the
   [security assessment](how-to-use-JAI/security-assessment.md).
 - A test fails intermittently: use
-  [incident diagnosis](incident-diagnosis.md).
+  [incident diagnosis](incident-diagnosis.md) and the [executed demonstration](../demonstrations/payment-diagnosis/index.md).
 - Your team must receive a new service: compare
   [service onboarding](service-onboarding.md) with
   [operational readiness](operational-readiness.md).
 - You need to understand unfamiliar source before committing to changes:
-  use [codebase takeover](inherited-codebase.md).
+  use [codebase takeover](inherited-codebase.md). See the [executed demonstration](../demonstrations/codebase-takeover/index.md).
 
 The coverage table below maps 24 enterprise workflows to a
 primary walkthrough. Five additional guides cover proposal, SABSA,
@@ -184,7 +184,7 @@ unavailable rendering or runtime checks NOT_EXECUTED.
 | `production-change` | [Prepare a production change](production-change.md) | Reviewed change packet; no authority to execute production commands. |
 | `incident-to-problem` | [Diagnose an intermittent defect](incident-diagnosis.md) | Local reproduction and bounded correction; production impact remains separately evidenced. |
 | `vulnerability-to-remediation` | [Remediate a dependency](vulnerability-remediation.md) | Applicability and a local patch; no automatic estate scan or deployment. |
-| `codebase-takeover` | [Take over inherited code](inherited-codebase.md) | Evidence-based takeover; does not justify an unsolicited rewrite. |
+| `codebase-takeover` | [Take over inherited code](inherited-codebase.md) · [Demonstration](../demonstrations/codebase-takeover/index.md) | Evidence-based takeover; does not justify an unsolicited rewrite. |
 | `access-request-to-review` | [Review service access](access-review.md) | Entitlement assessment; human certification and access changes remain separate. |
 | `data-product-delivery` | [Deliver a data product](data-product-delivery.md) | Purpose, quality and ownership; no invented data or operating results. |
 | `ai-system-approval` | [Prepare an AI-system decision](ai-system-approval.md) | Evidence and approval packet; AI output cannot grant deployment approval. |
@@ -193,8 +193,8 @@ unavailable rendering or runtime checks NOT_EXECUTED.
 | `design-to-operational-readiness` | [Assess operational readiness](operational-readiness.md) | Launch evidence and receiving conditions; no automatic go-live decision. |
 | `migration-and-cutover` | [Plan a cloud migration](cloud-migration.md) | Cutover and recovery preparation; execution requires its own authorization. |
 | `organisational-change-and-adoption` | [Introduce a working practice](adoption.md) | Learning and feedback; attendance does not prove effective adoption. |
-| `semantic-to-enterprise-publication` | [Publish an enterprise document](enterprise-publication.md) | Approved semantic snapshot and registered profile; rendering is not approval. |
-| `architecture-model-to-repository-governance` | [Maintain an architecture repository](architecture-repository.md) | Stable model identity and review; diagrams do not establish new model facts. |
+| `semantic-to-enterprise-publication` | [Publish an enterprise document](enterprise-publication.md) · [Demonstration](../demonstrations/enterprise-publication/index.md) | Approved semantic snapshot and registered profile; rendering is not approval. |
+| `architecture-model-to-repository-governance` | [Maintain an architecture repository](architecture-repository.md) · [Demonstration](../demonstrations/architecture-interchange/index.md) | Stable model identity and review; diagrams do not establish new model facts. |
 | `service-retirement-and-decommission` | [Retire a service](service-retirement.md) | Dependencies and records obligations; shutdown is not permission to delete. |
 | `cyber-incident-breach-to-recovery` | [Coordinate cyber recovery](cyber-incident.md) | Bounded recovery and evidence; no unsolicited offensive activity. |
 | `resilience-validation` | [Prepare a resilience exercise](resilience-validation.md) | Exercise scope and observations; tabletop discussion is not a recovery measurement. |

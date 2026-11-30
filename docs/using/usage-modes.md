@@ -35,6 +35,8 @@ recommend one. For example:
 > establish review criteria and assess its condition; propose repairs only after
 > the independent assessment.
 
+The [takeover demonstration](../demonstrations/codebase-takeover/index.md) shows the review and resulting ownership proposal.
+
 The [workflow catalogue](../reference/workflows.md) lists the enterprise
 chains, their outcomes and detailed procedures. Each procedure selects relevant
 specialists from the same [complete role catalogue](../reference/roles.md).
