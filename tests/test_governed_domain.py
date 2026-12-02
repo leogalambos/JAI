@@ -119,6 +119,8 @@ class DomainHarness(GovernedHarness):
                 'logical_id': proposal_value['logical_id'],
                 'materials': [{'blob': identifier} for identifier in record['material']],
                 'evidence': record['evidence'], 'limitations': record['limitations']}
+            if 'display_summary' in record:
+                result['display_summary'] = record['display_summary']
         else:
             assessment = next(item for item in proposals if item['record_type'] == 'assessment')
             record = assessment['record']
@@ -161,7 +163,7 @@ def _manifest(host, context):
     return {'context': context, 'manifest_hash': state.run_details[body['run_id']]['native']['manifest_hash']}
 
 
-def _qualified(host, suffix='source', model_factory=None, review_factory=None, sidecar=False, question='how', inputs=None, reviewer_actor='independent-domain-reviewer', select_basis=True, additional_models=None):
+def _qualified(host, suffix='source', model_factory=None, review_factory=None, sidecar=False, question='how', inputs=None, reviewer_actor='independent-domain-reviewer', select_basis=True, additional_models=None, display_summary=None):
     actor = host.setup_author(suffix=suffix,question=question,inputs=inputs)
     token = {'context': actor['author_context'], 'logical_id': suffix}
     model = {'title': 'Controlled source', 'audience': ['internal'],
@@ -175,7 +177,7 @@ def _qualified(host, suffix='source', model_factory=None, review_factory=None, s
     if sidecar:
         material.append(host.material('{"supporting_note":"Unrelated JSON must not shadow the actual identity body."}'))
         material.append(host.material('# Supporting Markdown\nOpaque supporting material remains available.\n'))
-    subject, body = host.product(suffix, actor, material=material)
+    subject, body = host.product(suffix, actor, material=material, display_summary=display_summary)
     host.commit(host.submission(actor, subject, body))
     prepared = host.prepare_review(actor, subject, suffix=suffix + '-review',actor_id=reviewer_actor)
     review_token = {'context': prepared['context'], 'logical_id': suffix + '-review-detail'}
@@ -267,9 +269,11 @@ def _receiving(host, subject, model, qa, *, catalog=None, handoff_id='semantic-t
     return acceptance, {principal: [selected['receiving_role']]}, old_finding
 
 
-def test_exact_native_material_and_selected_review_identity_reject_foreign_tokens(tmp_path, monkeypatch):
+@pytest.mark.parametrize('display_summary', [None, 'Controlled source for exact domain use.'])
+def test_exact_native_material_and_selected_review_identity_reject_foreign_tokens(
+        tmp_path, monkeypatch, display_summary):
     host = _fixture(tmp_path, monkeypatch)
-    subject, token, model, review_token, review = _qualified(host, sidecar=True)
+    subject, token, model, review_token, review = _qualified(host, sidecar=True, display_summary=display_summary)
     adapter = domain.GovernedDomain(host.store, [{'ref': subject, 'use_scope': host.scope}])
     original_read = host.store.read
     reads = []
@@ -325,6 +329,20 @@ def test_exact_native_material_and_selected_review_identity_reject_foreign_token
         assert adapter.verify(token)['principal'] == maker['principal']
     with pytest.raises(ValueError):
         domain.GovernedDomain(host.store, [])
+
+
+def test_budget_overrun_uses_exact_run_contributing_to_publication(tmp_path, monkeypatch):
+    host = _fixture(tmp_path, monkeypatch)
+    subject, token, _, _, _ = _qualified(host)
+    state = host.store.read()
+    run_id = state.resolve(token['context'], 'context')['run_id']
+    failed_id = 'cancelled-prior-attempt'
+    state.run_details[failed_id] = state.run_details[run_id]
+    state.run_states[failed_id] = 'cancelled'
+    state._admit_event({'kind': 'budget-overrun', 'run_id': failed_id})
+    assert state.evaluate(subject, host.scope)['qualified']
+    state._admit_event({'kind': 'budget-overrun', 'run_id': run_id})
+    assert not state.evaluate(subject, host.scope)['qualified']
 
 
 def test_current_publication_changes_do_not_inherit_permissions_or_mutate_history(tmp_path, monkeypatch):

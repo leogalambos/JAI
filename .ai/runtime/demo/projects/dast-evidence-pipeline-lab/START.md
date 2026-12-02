@@ -11,3 +11,5 @@ exercise and do not establish observed results or authority.
 - `inputs/candidate.json`
 - `inputs/policy.json`
 - `inputs/reports.csv`
+
+Read [the decision context](inputs/decision-context.md) before commissioning the deliverable.

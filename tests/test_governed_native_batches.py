@@ -150,7 +150,7 @@ def test_native_selection_and_work_contracts_are_phase_scoped_and_semantically_i
     value = {'format': 'jai.semantic-return/1', 'results': [_choice(packet)]}
     assert not validator.is_valid(value)
     assert validator.is_valid({**value, 'results': [{**value['results'][0],
-                                                     'selection_receipt': '0' * 64}]})
+                                                     'selection_receipt': '0' * 16}]})
     assert 'invocation_id' not in view and 'invocation' not in view['requests']
     session.start(issued['invocation_id'], 'codex', 'controlled-phase-contract', {'observed': 'Controlled offline start.'})
     session.complete(issued['invocation_id'], json.dumps(value), {'observed': 'Controlled offline selection.'})
@@ -297,9 +297,14 @@ def _controlled_result(session, assignment, phase, produce, selection=None, *, c
 
 def _layer_session(tmp_path, local_budget=None, aggregate_limit_ms=60000, *, single_member=False,
                    question_dependencies=None, sabsa_row_mode=None, operator_dependencies=None, carrier='codex',
-                   knowledge_scopes=(), authoring_contract=None):
+                   knowledge_scopes=(), authoring_contract=None, result_spec=None):
+    task = b'Define a bounded backup service.'
+    if result_spec is not None:
+        task = lc.canonical({'protocol': 'jai.layered-task/1', 'task': task.decode(),
+                             'result': {'contract_id': result_spec['artifact_id'],
+                                        'context': result_spec['context']}})
     session, created = layered.LayeredSession.create(tmp_path, 'layer-batch',
-        b'Define a bounded backup service.', carrier, 'backup',
+        task, carrier, 'backup',
         None if aggregate_limit_ms is None else int(time.time() * 1000) + 180000,
         aggregate_limit_ms, b'Identify the business boundary, restore requirements and uncertainty.',
         local_budget=local_budget, single_member=single_member, sabsa_row_mode=sabsa_row_mode,
@@ -928,12 +933,17 @@ def _role_result(session, packet, conditional_question=None, *, state=None):
             'evidence': [], 'limitations': ['Synthetic transport fixture only.']}
 
 
-def _finish_offered(session, offered, conditional_question=None, display_summary=None, *, omitted_receiving_proof=False):
+def _finish_offered(session, offered, conditional_question=None, display_summary=None, *,
+                    omitted_receiving_proof=False, bound_integrator=False, final_artifact=None):
     invocation = offered['invocation_id']
     packets = [member['packet'] for member in offered['prepared']['members']]
     session.start(invocation, 'codex', invocation, {'observed': 'Controlled offline native-tool fixture.'})
     started = session.store.read() if packets[0]['execution']['phase'] == 'work' else None
     results = [_role_result(session, packet, conditional_question, state=started) for packet in packets]
+    if final_artifact is not None:
+        result, = results
+        assert result['kind'] == 'integrator'
+        result['materials'] = [{'json': final_artifact}]
     if omitted_receiving_proof:
         for result in results:
             assert result['kind'] == 'receiver'
@@ -949,8 +959,32 @@ def _finish_offered(session, offered, conditional_question=None, display_summary
             if result['kind'] in {'author', 'integrator'}:
                 assert 'Include display_summary' in offered['prepared']['model_view']['return']['rule']
                 result['display_summary'] = display_summary
-    completed = session.complete(invocation, json.dumps({'format': 'jai.semantic-return/1', 'results': results}),
-                                {'observed': 'Controlled offline terminal native-tool fixture.'})
+    capture = {'observed': 'Controlled offline terminal native-tool fixture.'}
+    if bound_integrator:
+        result, = results
+        assert result['kind'] == 'integrator'
+        schema = offered['prepared']['output_schema']
+        envelope = {'format': provider.STRUCTURED_OUTPUT,
+                    'results': [{**result, 'display_summary': result.get('display_summary', 'Integrate six answers.')}]}
+        from governed_structured_output import project_codex_schema
+        from jsonschema import Draft202012Validator
+        validator = Draft202012Validator(project_codex_schema(schema))
+        assert not validator.is_valid(envelope)
+        assert not validator.is_valid({**envelope, 'results': [{**envelope['results'][0], 'answers': []}]})
+        result['answers'] = provider.ASSIGNED_REVIEWED_ANSWERS
+        result.setdefault('display_summary', 'Integrate six answers.')
+        assert validator.is_valid({'format': provider.STRUCTURED_OUTPUT, 'results': results})
+        assignment = next(item['record'] for item in packets[0]['manifest']
+                          if item['ref'] == packets[0]['assignment'])
+        assigned = provider.assigned_reviewed_answers(assignment)
+        for check in (Draft202012Validator(schema), validator):
+            for refs in (assigned, [packets[0]['assignment']]):
+                duplicate = {**result, 'related': [{'slot_id': 'answers', 'refs': refs}]}
+                assert not check.is_valid({**envelope, 'results': [duplicate]})
+            additional = {**result, 'related': [{'slot_id': 'supporting_answers', 'refs': assigned}]}
+            assert check.is_valid({**envelope, 'results': [additional]})
+        capture.update(structured_output=provider.STRUCTURED_OUTPUT, structured_projection='codex-strict/1')
+    completed = session.complete(invocation, json.dumps({'format': 'jai.semantic-return/1', 'results': results}), capture)
     assert completed['status'] == 'returned'
     returned = session.store.read()
     assert all(returned.run_states[packet['run_id']] == 'returned' for packet in packets)
@@ -1258,10 +1292,116 @@ def test_procedure_proposal_cannot_commit_after_another_writer_advances(tmp_path
     assert session.workflow.advance(first)['completion']['status'] == 'committed'
 
 
+def _result_artifact(spec):
+    fixtures = {'object': {'detail': 'Actual controlled observation.'},
+                'array': [{'detail': 'Actual controlled observation.'}],
+                'string': 'Actual controlled observation.'}
+    fields = {field: fixtures[unit['datatype']] for unit in spec['blueprint']['semantic_units']
+              if unit['category'] in {'required_information', 'conditional_information'}
+              and unit.get('applicability') is True for field in unit['semantic_fields']}
+    return {'contract_id': spec['artifact_id'], 'compiled_spec_hash': spec['compiled_spec_hash'],
+            'context': spec['context'], 'artifact_id': 'controlled-report', 'semantic_units': fields}
+
+
+def test_required_l6_artifact_is_pinned_before_dispatch(tmp_path):
+    import content_spec
+    spec = content_spec.ContentSpec(provider.ROOT).resolve('research-scientist:3')
+    task = 'Produce the specified research JSON.'
+    intent = lc.canonical({'protocol': 'jai.layered-task/1', 'task': task,
+                           'result': {'contract_id': spec['artifact_id'], 'context': spec['context']}})
+    session, created = layered.LayeredSession.create(
+        tmp_path, 'required-artifact', intent, 'codex', 'source-artifact', single_member=True)
+    offered = session.next()
+    packet, = (item['packet'] for item in offered['prepared']['members'])
+    session.start(offered['invocation_id'], 'codex', offered['invocation_id'], {'observed': 'Controlled fixture.'})
+    state = session.store.read()
+    assignment = state.resolve(created['entry']['assignment'], 'assignment')
+    request, = [ref for ref in assignment['inherited'] if ref['logical_id'] == 'request']
+    raw, = state.resolve(request, 'source')['material']
+    assert session.store._blob(raw) == task.encode()
+    requirement, = [ref for ref in assignment['inherited'] if ref['logical_id'] == 'native-result-contract']
+    identity, compiled = state.resolve(requirement, 'source')['material']
+    assert lc.loads(session.store._blob(compiled)) == spec
+    actual = _result_artifact(spec)
+    assert all(actual[key] == value for key, value in lc.loads(session.store._blob(identity)).items())
+    context = packet['context']
+    actual['producer'] = {'context_manifest': {'context': context, 'manifest_hash': packet['manifest_hash']},
+                          'attestation': {'context': context, 'logical_id': 'controlled-result'}}
+    material = session.store.put_blob(lc.canonical(actual))
+    state._require_result_material({'material': [material]}, assignment, True, 'controlled-result', context)
+    narrative = session.store.put_blob(b'A report will be produced later.')
+    wrong = session.store.put_blob(lc.canonical({**actual, 'compiled_spec_hash': '0' * 64}))
+    stub = session.store.put_blob(lc.canonical({**actual, 'semantic_units': {'scope': 'Placeholder scope.'}}))
+    unattributed = session.store.put_blob(lc.canonical(_result_artifact(spec)))
+    for rejected in ([narrative], [wrong], [stub], [unattributed], [material, material]):
+        with pytest.raises(lc.ERROR, match='actual semantic JSON artifact'):
+            state._require_result_material({'material': rejected}, assignment, True, 'controlled-result', context)
+    forged = {**spec, 'compiled_spec_hash': '0' * 64}
+    with pytest.raises(ValueError, match='installed registered contract'):
+        layered.LayeredSession.create(
+            tmp_path, 'invalid-result-contract', b'Fixture.', 'codex', 'fixture', result_spec=forged)
+    ambiguous = lc.canonical({'protocol': 'jai.layered-task/1', 'task': task, 'result': {}})
+    with pytest.raises(ValueError, match='requires a registered contract and context'):
+        layered.LayeredSession.create(tmp_path, 'invalid-parent-intent', ambiguous, 'codex', 'fixture')
+
+
+def test_bounded_question_resumes_and_exports_without_creating_layer_work(tmp_path):
+    session, _ = layered.LayeredSession.create(
+        tmp_path, 'bounded-question', b'Prepare and independently assess one source artifact.',
+        'codex', 'source-artifact', single_member=True, entry_question='what')
+    session = layered.LayeredSession.open(session.locator)
+    phases = []
+    expected_producer = None
+    model = {'contract_id': 'synthetic-fixture', 'semantic_units': {'scope': 'Controlled material'}}
+    for _ in range(6):
+        offered = session.next()
+        assert offered['status'] == 'invoke'
+        member, = offered['prepared']['model_view']['members']
+        assert member['owner']['question'] == 'what'
+        phases.append(member['responsibility'])
+        if member['phase'] == 'work' and member['responsibility'] in {'author', 'reviewer'}:
+            work = _projected_json(session, member['resources']['procedure'])
+            packet = offered['prepared']['members'][0]['packet']
+            assert work['context_manifest'] == {'context': packet['context'],
+                                                'manifest_hash': packet['manifest_hash']}
+        if member['phase'] == 'work' and member['responsibility'] == 'author':
+            invocation = offered['invocation_id']
+            packet, = (item['packet'] for item in offered['prepared']['members'])
+            session.start(invocation, 'codex', invocation, {'observed': 'Controlled source fixture.'})
+            authored = _role_result(session, packet)
+            authored['materials'] = [{'json': model}]
+            expected_producer = {'logical_id': authored['logical_id'], 'context_manifest': work['context_manifest']}
+            returned = session.complete(invocation, json.dumps({
+                'format': 'jai.semantic-return/1', 'results': [authored]}),
+                {'observed': 'Controlled exact return.'})
+            assert returned['status'] == 'returned'
+            continue
+        if member['phase'] == 'work' and member['responsibility'] == 'reviewer':
+            import content_spec
+            assert list(work['reviewed_semantic_hashes'].values()) == [content_spec.canonical_hash(model)]
+            assert work['subject_producer'] == expected_producer
+        _finish_offered(session, offered)
+    assert phases == ['setter', 'setter', 'author', 'author', 'reviewer', 'reviewer']
+    stopped = session.next()
+    assert stopped['status'] == 'waiting'
+    result, = stopped['completed_results']
+    assert result['layer'] == 1
+    package = session.export_result(tmp_path / 'question-result', 'source-artifact', layer=1)
+    assert package['subject'] == result['subject'] and package['qualified']
+    assert package['material']
+    import governed_domain
+    adapter = governed_domain.GovernedDomain(session.store, [package['subject']])
+    assert adapter.publication_status(model, operation='draft')['eligible']
+    assert not adapter.publication_status(model, operation='release')['eligible']
+
+
 def test_layered_complete_local_triads_and_adjacent_receiving_without_bookkeeping_models(tmp_path, monkeypatch):
     """Synthetic role returns exercise all six runtime layers, not model quality."""
     # Catalogue completeness has its own tests. This flow uses one complete real
     # specialty and unchanged instruction bytes through the actual enrollment.
+    import content_spec
+    library = content_spec.ContentSpec(provider.ROOT)
+    spec = library.resolve('research-scientist:3')
     catalogue = lc.loads((provider.ROOT / 'roles.json').read_bytes())
     role = next(row for row in catalogue['roles'] if row['slug'] == 'software-engineer')
     original_skills = (provider.ROOT.parent / 'skills' if (provider.ROOT.parent / 'skills').is_dir()
@@ -1273,8 +1413,9 @@ def test_layered_complete_local_triads_and_adjacent_receiving_without_bookkeepin
     target = fixture_root / 'skills' / role['skill'] / 'references' / (role['slug'] + '.md')
     target.parent.mkdir(parents=True)
     target.write_bytes(instruction)
+    (fixture_root / 'content').symlink_to(library.base, target_is_directory=True)
     monkeypatch.setattr(provider, 'ROOT', fixture_root)
-    session = _layer_session(tmp_path, aggregate_limit_ms=None)
+    session = _layer_session(tmp_path, aggregate_limit_ms=None, result_spec=spec)
     dispatcher = type(session.workflow.dispatcher)
     deliver = dispatcher._receiving_integration_review
     failed_offers = set()
@@ -1297,8 +1438,28 @@ def test_layered_complete_local_triads_and_adjacent_receiving_without_bookkeepin
         receiver_work = (offered['prepared']['model_view']['members'][0]['responsibility'] == 'receiver'
                          and prepared['execution']['phase'] == 'work')
         omitted = receiver_work and 'integration_review' not in prepared['assessment_basis']
+        bound_integrator = (offered['prepared']['model_view']['members'][0]['responsibility'] == 'integrator'
+                            and prepared['execution']['phase'] == 'work' and owner['layer'] == 1)
+        final_artifact = (_result_artifact(spec) if owner['layer'] == 6
+                          and prepared['execution']['phase'] == 'work'
+                          and offered['prepared']['model_view']['members'][0]['responsibility'] == 'integrator' else None)
         packets, state = _finish_offered(session, offered, display_summary=summary if owner['layer'] == 1 else None,
-                                         omitted_receiving_proof=omitted)
+                                         omitted_receiving_proof=omitted, bound_integrator=bound_integrator,
+                                         final_artifact=final_artifact)
+        if bound_integrator:
+            bundle, = [event['payload']['candidate'] for event in state.events if event['kind'] == 'submission'
+                       and state.resolve(event['payload']['candidate'], 'product')['assignment'] == prepared['assignment']]
+            assignment = state.resolve(prepared['assignment'], 'assignment')
+            expected = provider.assigned_reviewed_answers(assignment)
+            assert len(expected) == 6
+            record = state.resolve(bundle, 'product')
+            links, = [relation['refs'] for relation in record['related'] if relation['slot_id'] == 'answers']
+            assert links == expected
+            view = offered['prepared']['model_view']['members'][0]
+            given = _projected_json(session, view['resources']['inputs'])['reviewed_answers']
+            assert {item['ref']['version_id'] for item in given} == {ref['version_id'] for ref in expected}
+            cold = layered.LayeredSession.open(session.locator)
+            assert cold.store.read().resolve(bundle, 'product')['related'] == record['related']
         if omitted:
             failed_offers.add(prepared['assessment_basis']['subject']['version_id'])
             if len(failed_offers) == 1:
@@ -1334,6 +1495,28 @@ def test_layered_complete_local_triads_and_adjacent_receiving_without_bookkeepin
                         **existing['content'], 'record': {**assessment, 'findings': findings}}})
                     assert branch.procedure_next(procedure)['waiting'] == 'owner_required'
         assignment = state.resolve(packets[0]['assignment'], 'assignment')
+        if assignment['responsibility'] == 'integration_reviewer':
+            view = offered['prepared']['model_view']['members'][0]
+            delivery = _projected_json(session, view['resources']['inputs'])
+        if assignment['responsibility'] == 'integration_reviewer' and prepared['execution']['phase'] == 'selection':
+            assert 'reviewed_answers' not in delivery
+            assert not any('inputs.reviewed_answers' in instruction for instruction in view['mandatory'])
+        if assignment['responsibility'] == 'integration_reviewer' and prepared['execution']['phase'] == 'work':
+            assert any('the receiver would have to infer' in line for line in view['mandatory']) == (owner['layer'] == 6)
+            basis, = [binding['refs'] for binding in assignment['inputs'] if binding['slot_id'] == 'reviewed_answers']
+            subject = prepared['assessment_basis']['subject']
+            bundle = state.resolve(subject, 'product')
+            integrator = state.resolve(bundle['assignment'], 'assignment')
+            assert len(basis) == 6 and basis == next(
+                binding['refs'] for binding in integrator['inputs'] if binding['slot_id'] == 'reviewed_answers')
+            assert set(ref['version_id'] for ref in basis) <= {
+                item['ref']['version_id'] for item in prepared['manifest']}
+            entitled = delivery['reviewed_answers']
+            assert {item['question'] for item in entitled} == set(provider.QUESTIONS)
+            assert {item['ref']['version_id'] for item in entitled} == {ref['version_id'] for ref in basis}
+            for item in entitled:
+                assert [resource['handle'] for resource in item['material']] == [
+                    'resource:' + identifier for identifier in state.resolve(item['ref'], 'product')['material']]
         if assignment['responsibility'] == 'receiver' and packets[0]['execution']['phase'] == 'work':
             sending_layer = assignment['owner']['layer'] - 1
             sender = next(row for row in session.checkpoint()['progress']
@@ -1363,6 +1546,47 @@ def test_layered_complete_local_triads_and_adjacent_receiving_without_bookkeepin
         (layer, question) for layer in range(1, 7) for question in provider.QUESTIONS}
     bundles = {body['owner']['layer']: ref for ref, body in products if body['product_kind'] == 'bundle'}
     assert set(bundles) == set(range(1, 7))
+    work_item = state.resolve(bundles[6], 'product')['owner']['work_item']
+    assert offered['completed_results'] == [
+        {'work_item': work_item, 'layer': 6, 'subject': {'ref': bundles[6], 'use_scope': 'default'}}]
+    destination = tmp_path / 'final-result'
+    with pytest.raises(ValueError, match='Expected one completed L6'):
+        session.export_result(destination, 'unknown-work-item')
+    assert not destination.exists()
+    with pytest.raises(ValueError, match='Result layer'):
+        session.export_result(destination, work_item, layer=0)
+    earlier = session.export_result(tmp_path / 'first-layer-result', work_item, layer=1)
+    assert earlier['layer'] == 1
+    assert earlier['subject'] == {'ref': bundles[1], 'use_scope': 'default'}
+    exported = session.export_result(destination, work_item)
+    assert exported['subject'] == {'ref': bundles[6], 'use_scope': 'default'}
+    assert exported['qualified'] and not exported['release_eligible']
+    artifact, = [lc.loads(session.store._blob(row['blob_id'])) for row in exported['material']]
+    from governed_domain import GovernedDomain
+    assert GovernedDomain(session.store, [exported['subject']]).verify(artifact['producer']['attestation'])
+    assert lc.loads((destination / 'result.json').read_bytes()) == exported
+    for row in exported['material']:
+        assert (destination / row['path']).read_bytes() == session.store._blob(row['blob_id'])
+    assert session.export_result(destination, work_item) == exported
+    conflict = destination / exported['material'][0]['path']
+    conflict.write_bytes(b'Conflicting file.')
+    with pytest.raises(ValueError, match='conflicts with an existing file'):
+        session.export_result(destination, work_item)
+    assert conflict.read_bytes() == b'Conflicting file.'
+    evaluate = lc.State.evaluate
+
+    def unqualified_result(state, subject, *args, **kwargs):
+        basis = evaluate(state, subject, *args, **kwargs)
+        if subject == bundles[6]:
+            return {**basis, 'qualified': False, 'accepted': False, 'release_eligible': False,
+                    'reasons': [{'code': 'P_PROOF', 'message': 'Current proof is unavailable.'}]}
+        return basis
+
+    with monkeypatch.context() as qualification:
+        qualification.setattr(lc.State, 'evaluate', unqualified_result)
+        diagnostic = session.export_result(tmp_path / 'completed-but-unqualified', work_item)
+    assert not diagnostic['qualified'] and not diagnostic['release_eligible']
+    assert diagnostic['qualification_reasons'][0]['code'] == 'P_PROOF'
     assert all((body.get('display_summary') == summary) == (body['owner']['layer'] == 1)
                for _, body in answers)
     assert state.resolve(bundles[1], 'product')['display_summary'] == summary
@@ -2131,8 +2355,9 @@ def test_classified_installed_role_limits_carrier_and_broker(tmp_path, monkeypat
         })
 
 
-def test_reconfigured_question_delivers_compact_exact_repair_context(tmp_path):
-    """Retain the exact prior assessment and findings in a fresh author turn."""
+@pytest.mark.parametrize('reuse', ['candidate', 'finding', 'foreign'])
+def test_reconfigured_question_delivers_compact_exact_repair_context(tmp_path, reuse):
+    """Expose scoped historical evidence and allow only the predecessor in a repair result."""
     session = _layer_session(tmp_path, aggregate_limit_ms=None)
     conditional = 'what'
     for _ in range(16):
@@ -2145,6 +2370,11 @@ def test_reconfigured_question_delivers_compact_exact_repair_context(tmp_path):
         _finish_offered(session, offered)
     else:
         pytest.fail('Did not reach the first question reviews.')
+
+    review_view = offered['prepared']['model_view']
+    assert all(any('every applicable assigned criterion' in rule
+                   and 'all located gaps' in rule for rule in reviewer['mandatory'])
+               for reviewer in review_view['members'])
 
     results = [_role_result(session, packet, conditional, state=state) for packet in packets]
     finding_text = 'Supply the exact restore boundary.'
@@ -2194,6 +2424,8 @@ def test_reconfigured_question_delivers_compact_exact_repair_context(tmp_path):
     assert 'records' not in inputs
     assert json.loads(read_resource(inputs['discovery']))['records']
     assert inputs['historical_reviews'][0]['ref'] == prior
+    assert 'each prior finding' in inputs['rule']
+    assert 'affected criteria' in inputs['rule']
     finding, = inputs['historical_findings']
     assert finding['related'][1]['slot_id'] == 'criterion:unit'
     assert all('data' not in material for material in finding['material'])
@@ -2212,3 +2444,30 @@ def test_reconfigured_question_delivers_compact_exact_repair_context(tmp_path):
         restored.request(invocation, member['member_key'],
             {'id': 'guess-unbound-material', 'operation': 'read',
              'handle': 'resource:' + restored.store.put_blob(b'Unrelated full-history material.')})
+    predecessor, = inputs['historical_candidates']
+    historical, = predecessor['material']
+    response = restored.request(invocation, member['member_key'],
+        {'id': 'read-predecessor', 'operation': 'read', 'handle': historical['resource']['handle']})
+    assert base64.b64decode(response['result']['data']) == read_resource(historical['resource'])
+    identifiers = {'candidate': historical['blob_id'],
+                   'finding': finding['material'][0]['blob_id'],
+                   'foreign': restored.store.put_blob(b'Unrelated full-history material.')}
+    result = _role_result(restored, member['packet'], state=restored.store.read())
+    result['display_summary'] = 'Preserve the predecessor and supply the restore boundary.'
+    result['materials'] = [{'blob': identifiers[reuse]}, {'text': 'Replacement restore boundary.'}]
+    capture = {'structured_output': provider.STRUCTURED_OUTPUT, 'structured_projection': 'codex-strict/1'}
+    body = json.dumps({'format': provider.STRUCTURED_OUTPUT, 'results': [result]})
+    assert restored.complete(invocation, body, capture)['status'] == 'returned'
+    cold = layered.LayeredSession.open(restored.locator)
+    observed, = cold.status(invocation)['members']
+    assert observed['state'] == ('returned' if reuse == 'candidate' else 'quarantined')
+    if reuse == 'candidate':
+        state = cold.store.read()
+        product, = [event['payload']['candidate'] for event in state.events if event['kind'] == 'submission'
+                    and state.resolve(event['payload']['candidate'], 'product')['assignment'] == member['assignment']]
+        assert state.resolve(product, 'product')['material'] == [
+            historical['blob_id'], lc.blob(b'Replacement restore boundary.')]
+    else:
+        state = cold.store.read()
+        failure, = state.structured_return_failures[(member['assignment']['version_id'], 'work')]
+        assert 'outside this exact member input' in failure['diagnostic']['diagnostic']

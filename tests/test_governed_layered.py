@@ -94,7 +94,7 @@ def test_structured_native_repair_is_targeted_and_bounded_across_resume(tmp_path
                 'tool': carrier.TOOL, 'arguments': {'request': {
                     'id': 'prepare-roles', 'operation': 'prepare_selection', 'roles': answer['specialties']}}})
             capture['selection_preparation'] = prepared_roles['selection_preparation']
-            answer['selection_receipt'] = capture['selection_preparation']['receipt']
+            answer['selection_receipt'] = capture['selection_preparation']['receipt'][:16]
         raw = json.dumps({'format': producer.STRUCTURED_OUTPUT, 'results': [answer]})
         session.complete(invocation, raw, capture)
         return session.status(invocation)['members'][0]['state']
@@ -476,11 +476,18 @@ def test_work_view_reports_consumed_selection_budget_and_original_deadline(tmp_p
     assert resumed.prepare(issued['invocation_id'])['model_view']['members'][0]['bounds'] == bounds
 
 
-def test_gateway_criteria_and_six_local_setter_mandates_admit_through_native_return(tmp_path):
+@pytest.mark.parametrize('criteria_case', ['valid', 'reject', 'recover'])
+def test_gateway_criteria_and_six_local_setter_mandates_admit_through_native_return(
+        tmp_path, monkeypatch, criteria_case):
     session, created = _start(tmp_path)
     offered = _working(session)
     packet = offered['prepared']['members'][0]['packet']
     parent = session.store.read().resolve(packet['assignment'], 'assignment')
+    available = session.store.read().criteria_requirement_versions(parent)
+    assert created['inputs']['request']['version_id'] in available
+    assert packet['assignment']['version_id'] not in available
+    assert session.store.read().criteria_requirement_versions(
+        {**parent, 'inputs': [], 'inherited': []}) == set()
     session.start(offered['invocation_id'], 'codex', 'gateway-fixture', {'fixture': 'Controlled actual owner.'})
     semantic = {'member': packet['member_key'], 'kind': 'setter', 'logical_id': 'gateway-local-criteria',
         'materials': [{'text': 'Identify the authorized updater and explicitly report unknowns.'}],
@@ -492,6 +499,32 @@ def test_gateway_criteria_and_six_local_setter_mandates_admit_through_native_ret
                 'question_tasks': {question: 'Resolve ' + question + ' for this service.' for question in producer.QUESTIONS},
                 'integration_task': 'Integrate the six actual answers.',
                 'review_task': 'Review their integration.', 'interface_criterion': 'C1'}}}
+    if criteria_case != 'valid':
+        malformed = copy.deepcopy(semantic)
+        malformed['criteria'][0]['requirement'] = {'alias': 'assignment'}
+        if criteria_case == 'reject':
+            result = session.complete(offered['invocation_id'],
+                json.dumps({'format': 'jai.semantic-return/1', 'results': [malformed]}),
+                {'fixture': 'Unusable exact criterion reference.'})
+            state = session.store.read()
+            assert result['status'] == 'returned'
+            assert (packet['assignment']['version_id'], 'default') not in state.procedures
+            assert state.run_states[packet['run_id']] == 'quarantined'
+            return
+        with monkeypatch.context() as legacy:
+            legacy.setattr(lc.State, '_check_criteria_requirements', lambda *args: None)
+            session.complete(offered['invocation_id'],
+                json.dumps({'format': 'jai.semantic-return/1', 'results': [malformed]}),
+                {'fixture': 'Historical setter return admitted before early validation.'})
+        session = layered.LayeredSession.open(created['locator'])
+        state = session.store.read()
+        predecessor = state.procedures[(packet['assignment']['version_id'], 'default')]
+        recovery = state.procedure_next(predecessor)
+        assert recovery == {'waiting': 'owner_required', 'reason': 'procedure_criteria_outside_assigned_inputs',
+                            'procedure': predecessor}
+        offered = session.next()
+        assert offered['members'][0]['assignment'] == packet['assignment']
+        session.start(offered['invocation_id'], 'codex', 'gateway-repair', {'fixture': 'Current owner repair.'})
     result = session.complete(offered['invocation_id'],
         json.dumps({'format': 'jai.semantic-return/1', 'results': [semantic]}), {'fixture': 'Actual controlled return.'})
     assert result['status'] == 'returned'
@@ -763,7 +796,7 @@ def test_rejected_lower_layer_returns_are_routed_to_adjacent_owner(tmp_path, mon
     selection = {'member': packet['member_key'], 'kind': 'selection', 'provider': 'codex',
         'specialties': roles, 'workload_class': 'standard', 'model_selector': choice['model_selector'],
         'reason': 'Select an eligible role to handle the operational case.',
-        'selection_receipt': capture['selection_preparation']['receipt']}
+        'selection_receipt': capture['selection_preparation']['receipt'][:16]}
     session.complete(invocation, lc.canonical({'format': producer.STRUCTURED_OUTPUT, 'results': [selection]}), capture)
     assert session.status(invocation)['members'][0]['state'] == 'returned'
 

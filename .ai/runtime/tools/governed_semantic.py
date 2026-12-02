@@ -196,6 +196,14 @@ def compile_semantic(packet, value, material_writer, *, codec=None, structured=F
         for finding in result['findings']:
             if isinstance(finding, dict) and 'criterion_id' in finding and 'criterion' not in finding:
                 finding['criterion'] = finding.pop('criterion_id')
+    assignment = _exact(packet, packet['assignment'])
+    if structured and kind == 'integrator' and result.get('answers') == provider.ASSIGNED_REVIEWED_ANSWERS:
+        answers = provider.assigned_reviewed_answers(assignment)
+        if answers is None:
+            raise ValueError('Assigned answers require an exact six-answer integration mandate')
+        if any(isinstance(link, dict) and link.get('slot_id') == 'answers' for link in result.get('related', [])):
+            raise ValueError('The answers relationship is already bound by the exact integration assignment')
+        result = {**result, 'answers': answers}
     codec = capture_codec(value) if codec is None else codec
     legacy_summary = codec == CODEC and kind in _SUMMARY_KINDS and 'display_summary' in result
     legacy_finding = codec not in {FINDING_SUMMARY_CODEC, RECEIVING_EVIDENCE_CODEC} and _has_finding_summary(result)
@@ -208,7 +216,6 @@ def compile_semantic(packet, value, material_writer, *, codec=None, structured=F
                     'reviewer', 'integration_reviewer', 'receiver'} or not wire.validator(
                         'semantic-return.schema.json', kind).is_valid(result):
         raise ValueError('Complete closed role-specific semantic return required')
-    assignment = _exact(packet, packet['assignment'])
     recipient = _exact(packet, assignment['profile'])['owner']
     expected = 'selection' if packet['execution']['phase'] == 'selection' else assignment['responsibility']
     if kind != expected and not (kind in {'owner_action', 'owner_relay'} and expected == 'setter'):
@@ -313,7 +320,15 @@ def compile_semantic(packet, value, material_writer, *, codec=None, structured=F
                 'subject': subject, 'criteria': assignment['criteria'], 'verdict': result['verdict'],
                 'findings': findings, 'conditions': conditions})
     else:
-        material = _materials(result['materials'], material_writer)
+        materials = result['materials']
+        if kind == 'integrator' and assignment['owner']['layer'] == 6 and any(
+                item['ref']['logical_id'] == 'native-result-contract' for item in packet['manifest']):
+            producer = {'context_manifest': {'context': packet['context'], 'manifest_hash': packet['manifest_hash']},
+                        'attestation': {'context': packet['context'], 'logical_id': result['logical_id']}}
+            materials = [{'json': {**item['json'], 'producer': producer}}
+                         if isinstance(item.get('json'), dict) and 'contract_id' in item['json']
+                         else item for item in materials]
+        material = _materials(materials, material_writer)
         evidence = references(result.get('evidence', []))
         related = []
         if kind == 'integrator':

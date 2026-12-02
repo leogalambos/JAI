@@ -4,5 +4,25 @@
   "initial_languages": 8,
   "invoice_terms_days": 30,
   "pilot_weeks": 6,
-  "open_item": "out-of-hours support coverage"
+  "open_item": "out-of-hours support coverage",
+  "fictional_pricing_assumptions": {
+    "supplier_platform_cost_eur_per_month": 1800,
+    "pilot_fixed_environment_cost_eur": 2400,
+    "delivery_contingency_fraction": 0.12,
+    "payment_basis": "EUR excluding tax",
+    "support_options": [
+      {
+        "coverage": "business hours",
+        "operator_days_per_month": 4
+      },
+      {
+        "coverage": "extended hours by arrangement",
+        "operator_days_per_month": 8,
+        "partner_monthly_cost_eur": 1600
+      }
+    ],
+    "capacity_rule": "Use roles.csv as the available monthly capacity and labour cost basis. Report any shortfall and named dependency.",
+    "comparison_rule": "Compare one-wave and staged delivery over the same pilot and first twelve operating months. Show setup and running costs separately.",
+    "uncertainty": "Obtain the sponsor decision on required support coverage. Price both cases and state the margin and service implications."
+  }
 }

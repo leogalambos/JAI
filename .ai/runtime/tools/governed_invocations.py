@@ -330,7 +330,8 @@ def _finish(state, message, origin, invocation, at, live):
                         }).decode())
                     if codex_projection and selection_contract:
                         provider.validate_selection_receipt(
-                            state, context, details, key, value, capture.get('selection_preparation'), live)
+                            state, context, details, key, value, capture.get('selection_preparation'), live,
+                            length=provider.selection_receipt_length(schemas[key]))
                     semantic_value = provider.validate_member_output(
                         value, key, schemas[key], codex_projection=codex_projection)
                 if len(raw) > details['prepared_packet']['transport_limits']['packet_bytes']:

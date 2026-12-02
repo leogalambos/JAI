@@ -83,7 +83,7 @@ def test_same_model_sabsa_review_is_blocked_before_work_even_when_effort_differs
     assert 'different effort' in response['error']['message'].lower() and 'insufficient' in response['error']['message']
     assert not any(value.get('responsibility') == 'reviewer' for value in host.store.read().invocations.values())
     message = response['error']['message']
-    assert 'gpt-6.1-sol' in message and 'gpt-6-astra' in message
+    assert 'gpt-6.2-sol' in message and 'gpt-6-astra' in message
     assert 'same pending reviewer assignment' in message
     assert 'registry-declared only' in message and 'Changing a profile does not repair' in message
     # The rejected selection has not consumed or replaced a review work choice.
@@ -107,7 +107,7 @@ def test_generic_profession_can_use_same_model_with_independent_actor_context(tm
     response, selection = _choose(host, review, record, 'standard')
     assert response['status'] == 'committed'
     issued = _issue(session, review, selection)
-    assert session.prepare(issued['invocation_id'])['invocation']['arguments']['model'] == 'gpt-6.1-sol'
+    assert session.prepare(issued['invocation_id'])['invocation']['arguments']['model'] == 'gpt-6.2-sol'
 
 
 @pytest.mark.parametrize('model', ['inherit', 'unknown'])

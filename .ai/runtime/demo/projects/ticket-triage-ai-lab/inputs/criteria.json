@@ -6,5 +6,17 @@
     "per-class recall",
     "override rate"
   ],
-  "note": "Tiny starter dataset. Expand separately before any claim of generalisable performance."
+  "note": "Synthetic qualification cases support a local supervised-pilot exercise. They do not measure production performance.",
+  "qualification": {
+    "training_source": "tickets.csv train rows",
+    "smoke_source": "tickets.csv test rows",
+    "holdout_source": "qualification-tickets.csv",
+    "minimum_auto_routed_precision_for_each_enabled_class": 0.8,
+    "minimum_recall_on_all_truth_rows_for_each_enabled_class": 0.65,
+    "minimum_truth_examples_per_enabled_class": 12,
+    "manual_fallback": "All abstentions and predictions outside the enabled classes remain in human triage.",
+    "hold_condition": "A class that misses a threshold remains human-routed. Failed oversight evidence prevents assisted routing.",
+    "shadow_only_when": "The exact revision can be observed independently, but evidence is insufficient to enable at least one class.",
+    "evaluation_rule": "Freeze rules, candidate and abstention policy before reading holdout labels. Do not tune on qualification results."
+  }
 }

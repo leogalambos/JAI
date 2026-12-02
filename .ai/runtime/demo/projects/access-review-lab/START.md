@@ -34,3 +34,5 @@ or revocation is authorised, write the change and audit event atomically.
 Capture before/after queries, rejected-request evidence and independent
 certification. Use AR3 in a separate leaver exercise. Reserve AR2 and any
 vaulting or session monitoring for an approved PAM lab with actual evidence.
+
+Read [the decision context](inputs/decision-context.md) before commissioning the deliverable.

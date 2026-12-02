@@ -78,7 +78,7 @@ class Workflow:
                            for workload, mapping in specification['classes'].items()]}
 
     def entry(self, scope, work_item, limits, deadline_ms):
-        """Create only the deterministic L1 layer gateway from current L0 facts.
+        """Create the deterministic L1 gateway or the enrolled bounded question.
 
         Args:
             scope: Existing L0-approved engagement use scope.
@@ -94,7 +94,9 @@ class Workflow:
         _, controller_context = self.dispatcher._controller(state, scope)
         profile_ref = state.resolve(controller_context, 'context')['profile']
         profile = state.resolve(profile_ref, 'profile')
-        owner = {'layer': 1, 'work_kind': 'integration', 'question': None, 'work_item': work_item}
+        question = state._entry_question(scope)
+        owner = {'layer': 1, 'work_kind': 'integration' if question is None else 'question',
+                 'question': question, 'work_item': work_item}
         if not any(item['owner'] == owner for item in profile['obligations']):
             raise lc.ERROR('P_SCOPE', 'The profile must declare this L1 layer gateway')
         inputs = [reference for (selected_scope, _), reference in state.sources.items()
@@ -111,7 +113,10 @@ class Workflow:
                                                'profile': profile_ref, 'policy': policy})).hexdigest()
         record = {'owner': owner, 'responsibility': 'setter', 'assigned_actor': 'layer-entry:' + identity,
                   'profile': profile_ref, 'routing': {'policy': policy['ref']}, 'inherited': inputs,
-                  'inputs': [{'slot_id': 'l0:' + reference['logical_id'], 'refs': [reference]} for reference in inputs],
+                  'inputs': [{'slot_id': (f'L1:{work_item}:{question}-input'
+                                         if question is not None and reference == criteria[0]
+                                         else 'l0:' + reference['logical_id']),
+                              'refs': [reference]} for reference in inputs],
                   'criteria': criteria[0], 'effects': [], 'limits': copy.deepcopy(limits),
                   'deadline_ms': deadline_ms, 'use_scope': scope, 'issued_under': None, 'input_uses': []}
         for path, reference in lc._reference_paths(record):

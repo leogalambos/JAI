@@ -1009,6 +1009,9 @@ class State:
         record = self.resolve(assignment_ref, 'assignment')
         at = int(time.time() * 1000) if at_ms is None else at_ms
         facts = {'assignment:' + assignment_ref['version_id']}
+        procedure = self.procedures.get((assignment_ref['version_id'], record['use_scope']))
+        if procedure is not None and self._procedure_criteria_need_repair(record, procedure):
+            facts.add('unusable-procedure:' + procedure['version_id'])
         for point in self._dependencies(record):
             facts.add('input:' + point['use_scope'] + ':' + point['ref']['version_id'])
         for identifier, value in self.versions.items():
@@ -1657,8 +1660,8 @@ class State:
                 content = governed_sabsa.validate_product(self, record, message['scope'], live)
             if record['product_kind'] == 'finding':
                 self._finding(record, assignment)
-            if record['product_kind'] == 'bundle':
-                self._product_requirements(record, live)
+            if record['product_kind'] == 'bundle' and owner['layer'] == 6:
+                self._require_result_material(record, assignment, live, logical_id, message['context'])
             if record['product_kind'] == 'final_result':
                 self._terminal_requirements(record, message['issued_at_ms'])
         elif record_type == 'assessment':
@@ -2020,7 +2023,19 @@ class State:
             return subject['owner'].get('layer') == setter['layer'] and subject['owner'].get('work_item') == setter['work_item']
         return False
 
-    def _root_basis(self, record, scope):
+    def _entry_question(self, scope, live=True):
+        """Resolve the narrow root option from the exact bootstrapped source."""
+        reference = self.sources.get((scope, 'native-entry-question'))
+        if reference is None:
+            return None
+        source = self.resolve(reference, 'source')
+        identifier, = source['material']
+        question = self._validation_bytes(identifier, live).decode('utf-8')
+        if question not in ROW_QUESTIONS:
+            raise ERROR('P_SCOPE', 'Invalid bounded native entry question')
+        return question
+
+    def _root_basis(self, record, scope, live):
         policy_use = self.capability_policy(record['profile'])
         current = [reference for (selected_scope, _), reference in self.sources.items()
                    if selected_scope == scope and self.resolve(reference, 'source')['source_role'] != 'policy']
@@ -2032,6 +2047,10 @@ class State:
         flat = [ref for binding in bindings for ref in binding['refs']]
         profile = self.resolve(record['profile'], 'profile')
         criteria = [ref for ref in current if self.resolve(ref, 'source')['source_role'] == 'criteria']
+        entry_question = self._entry_question(scope, live)
+        if entry_question is not None and (record['owner']['work_kind'] != 'question'
+                                           or record['owner']['question'] != entry_question):
+            raise ERROR('P_SCOPE', 'The enrolled native entry permits only its bounded question')
         if (record['issued_under'] is not None or record['responsibility'] != 'setter'
                 or record['owner']['layer'] != 1 or record['use_scope'] != scope
                 or not any(item['owner'] == record['owner'] for item in profile['obligations'])
@@ -2117,7 +2136,7 @@ class State:
         if record['issued_under'] is None:
             if not authority or authority['purpose'] != 'delivery-change':
                 raise ERROR('P_SCOPE', 'Deterministic root restoration requires exact human authorization')
-            self._root_basis(record, self.scope)
+            self._root_basis(record, self.scope, live)
             latest = max(self._root_versions(record), key=lambda item: self.provenance[item[0]]['sequence'])
             if latest[0] != reference['version_id']:
                 raise ERROR('P_STATE', 'Only the latest exact root generation instance may be restored')
@@ -2170,7 +2189,7 @@ class State:
                 if logical_id != expected['logical_id'] or canonical(record) != canonical(expected['record']):
                     raise ERROR('P_SCOPE', 'External work addresses a layer, not its internal staff or method')
                 return
-            self._root_basis(record, message['scope'])
+            self._root_basis(record, message['scope'], live)
             previous = self._root_versions(record)
             receipts = [binding for binding in record['inputs'] if binding['slot_id'] == 'root_reinstatement']
             if not previous:
@@ -2706,12 +2725,43 @@ class State:
         criteria = self.resolve(record['criteria'], 'source')
         if criteria['source_role'] != 'criteria' or not criteria['criteria']:
             raise ERROR('P_PROOF', 'Exact nonempty criteria source is required')
+        self._check_criteria_requirements(record, criteria)
+
+    def criteria_requirement_versions(self, record):
+        """Find the exact requirement versions supported by an assignment.
+
+        Args:
+            record: An assignment with inherited references and scoped input bindings.
+        Returns:
+            Version IDs from direct inheritance and the causal closure of assigned inputs.
+        """
         available = {ref['version_id'] for ref in record['inherited']}
+        seen = set()
         for item in record['inputs']:
             for ref in item['refs']:
-                available.update(parent['ref']['version_id'] for parent in self._closure(ref, record['use_scope']))
+                pending = [self._key(self._point(ref, record['use_scope']))]
+                while pending:
+                    point = pending.pop()
+                    if point in seen:
+                        continue
+                    seen.add(point)
+                    available.add(point[1])
+                    pending.extend(self._key(parent) for parent in self.reliance.get(point, ()))
+        return available
+
+    def _check_criteria_requirements(self, record, criteria):
+        available = self.criteria_requirement_versions(record)
         if any(item['requirement']['version_id'] not in available for item in criteria['criteria']):
             raise ERROR('P_PROOF', 'Criteria cannot detach inherited requirements from assigned inputs')
+
+    def _procedure_criteria_need_repair(self, assignment, procedure):
+        """Identify a previously configured procedure that cannot issue its first child."""
+        if self.procedure_steps.get(procedure['version_id']):
+            return False
+        plan = self.resolve(procedure, 'decision')['message']['payload']
+        criteria = self.resolve(plan['criteria'], 'source')
+        available = self.criteria_requirement_versions(assignment)
+        return any(item['requirement']['version_id'] not in available for item in criteria['criteria'])
 
     @_within_assessment
     def assessment_closure(self, subject, assignment):
@@ -3489,6 +3539,23 @@ class State:
                 if type(item['byte_length']) is not int or item['byte_length'] != len(raw_resource):
                     raise ERROR('P_IDENTITY', 'Captured presentation resource length differs from its bytes')
                 presentation[item['handle']] = item['blob_id']
+            repair = packet.get('repair_basis') or {}
+            if execution['phase'] == 'work' and repair.get('reuse_candidate_material') is True:
+                assignment = self.resolve(context['assignment'], 'assignment')
+                kind = {'author': 'answer', 'integrator': 'bundle'}.get(assignment['responsibility'])
+                if kind is not None:
+                    # Historical packet facts predate this opt-in. Keep their original
+                    # admission outcomes when replaying an already verified journal.
+                    for candidate in repair['candidates']:
+                        record = self.resolve(candidate['ref'], 'product')
+                        if record['owner'] != assignment['owner'] or record['product_kind'] != kind:
+                            continue
+                        for material in candidate['material']:
+                            identifier = material['blob_id']
+                            if (material['status'] == 'available' and identifier in record['material']
+                                    and presentation.get('resource:' + identifier) == identifier):
+                                allowed.add(identifier)
+                    facts['allowed_blobs'] = sorted(allowed)
             facts['presentation_handles'] = presentation
             facts['host_delivery'] = delivery
             handles.update(presentation)
@@ -3704,13 +3771,14 @@ class State:
                    else {'phase': phase, 'selection': selection}}
         return governed_invocations._controls(self, context)
 
-    def procedure_next(self, procedure_ref, live=True, *, replay_step=None):
+    def procedure_next(self, procedure_ref, live=True, *, replay_step=None, replay_triggers=None):
         """Derive one ordinary owner-policy step from actual local deliveries.
 
         Args:
             procedure_ref: Exact current immutable configure_procedure decision.
             live: Require current dependencies for a newly executed step.
             replay_step: Exact recorded step when deriving a historical transaction.
+            replay_triggers: Exact recorded triggers identifying the historical step shape.
         Returns:
             A deterministic step descriptor, or waiting/owner-required facts.
         Raises:
@@ -3727,6 +3795,9 @@ class State:
                 or not self._current_inputs(parent, live)):
             raise ERROR('P_CONTEXT', 'Only the current applicable owner procedure may advance')
         self._assignment_requirements(parent, live)
+        if live and self._procedure_criteria_need_repair(parent, procedure_ref):
+            return {'waiting': 'owner_required', 'reason': 'procedure_criteria_outside_assigned_inputs',
+                    'procedure': procedure_ref}
         steps = self.procedure_steps.get(procedure_ref['version_id'], {})
         children = [(self._reference(key), value['content']['record']) for key, value in self.versions.items()
                     if value['kind'] == 'delivery.assignment'
@@ -3781,8 +3852,10 @@ class State:
                     break
             if blocked:
                 return {'waiting': 'question_prerequisites', 'questions': blocked, 'procedure': procedure_ref}
+            legacy_review = (not live and replay_step == 'integration_reviewer'
+                             and replay_triggers is not None and len(replay_triggers) == 2)
             return self._procedure_layer(procedure_ref, parent, children, steps, live, dependencies is not None,
-                                         live or replay_step == 'receiver_evidence_repair')
+                                         live or replay_step == 'receiver_evidence_repair', legacy_review)
         authors = [(ref, record) for ref, record in children if record['responsibility'] == 'author']
         if not authors:
             return {'step': 'author', 'triggers': [procedure_ref],
@@ -3835,7 +3908,8 @@ class State:
                     and self._governing_input(self._point(ref, scope), live)}
         return list(selected.values())
 
-    def _procedure_layer(self, procedure_ref, parent, children, steps, live, dependency_aware, repair_enabled):
+    def _procedure_layer(self, procedure_ref, parent, children, steps, live, dependency_aware, repair_enabled,
+                         legacy_review=False):
         plan = self.resolve(procedure_ref)['message']['payload']
         scope = parent['use_scope']
         profile = self.resolve(parent['profile'], 'profile')
@@ -3861,8 +3935,15 @@ class State:
         bundle = bundles[0]
         reviewers = [ref for ref, record in children if record['responsibility'] == 'integration_reviewer']
         if not reviewers:
-            return {'step': 'integration_reviewer', 'triggers': [procedure_ref, bundle],
-                'assignment': self._procedure_child(procedure_ref, 'integration_reviewer', '/review_task', candidate=bundle)}
+            # The integrator's exact input basis is what the reviewer must be able to inspect.
+            # Historical two-trigger steps assigned only the bundle.
+            bindings = [] if legacy_review else [
+                binding for binding in self.resolve(integrators[0], 'assignment')['inputs']
+                if binding['slot_id'] == 'reviewed_answers']
+            return {'step': 'integration_reviewer',
+                'triggers': [procedure_ref, bundle, *(ref for binding in bindings for ref in binding['refs'])],
+                'assignment': self._procedure_child(procedure_ref, 'integration_reviewer', '/review_task',
+                                                    candidate=bundle, bindings=bindings)}
         reviews = [event['payload']['assessment'] for event in self.events if event['kind'] == 'review'
                    and self.resolve(event['payload']['assessment'])['assignment'] == reviewers[0]]
         if len(reviews) != 1:
@@ -4014,7 +4095,8 @@ class State:
 
     def _procedure_step(self, message, origin, live):
         payload = message['payload']
-        expected = self.procedure_next(payload['procedure'], live, replay_step=payload['step'])
+        expected = self.procedure_next(payload['procedure'], live, replay_step=payload['step'],
+                                       replay_triggers=payload['triggers'])
         if payload['step'] != expected.get('step') or payload['triggers'] != expected.get('triggers'):
             raise ERROR('P_CONFLICT', 'Procedure step must match its exact current rule and actual triggers')
         plan = self.resolve(payload['procedure'])['message']['payload']
@@ -4302,6 +4384,60 @@ class State:
                 and item['owner']['work_item'] == owner['work_item']}
 
     @_within_assessment
+    def _require_result_material(self, record, assignment, live, logical_id, context_ref):
+        """Check the exact terminal JSON artifact against its admitted startup contract."""
+        reference = next((ref for ref in assignment['inherited']
+                          if ref['logical_id'] == 'native-result-contract'), None)
+        if reference is None:
+            return
+        context = self.resolve(context_ref, 'context')
+        native = self.run_details.get(context['run_id'], {}).get('native')
+        if not native:
+            raise ERROR('P_PROOF', 'L6 result contract requires an attributable native return')
+        manifest = {'context': context_ref, 'manifest_hash': native['manifest_hash']}
+        producer = {'context_manifest': manifest, 'attestation': {'context': context_ref, 'logical_id': logical_id}}
+        import content_lint
+        import content_spec
+        requirement_id, spec_id = self.resolve(reference, 'source')['material']
+        expected = loads(self._validation_bytes(requirement_id, live))
+        spec = loads(self._validation_bytes(spec_id, live))
+        required = [(field, unit['datatype'])
+                    for unit in spec['blueprint']['semantic_units']
+                    if unit['category'] in {'required_information', 'conditional_information'}
+                    and unit.get('applicability') is True
+                    for field in unit.get('semantic_fields', [])]
+        matches = 0
+        issues = set()
+        for identifier in record['material']:
+            raw = self._validation_bytes(identifier, live)
+            try:
+                model = json.loads(raw, object_pairs_hook=content_spec._pairs)
+            except (UnicodeError, ValueError):
+                continue
+            if not isinstance(model, dict) or model.get('contract_id') != expected['contract_id']:
+                continue
+            mismatched = [key for key, value in expected.items() if model.get(key) != value]
+            if not isinstance(model.get('artifact_id'), str) or not model['artifact_id'].strip():
+                mismatched.append('artifact_id')
+            if model.get('producer') != producer:
+                mismatched.append('producer')
+            if not isinstance(model.get('semantic_units'), dict) or not model['semantic_units']:
+                mismatched.append('semantic_units')
+            else:
+                for field, datatype in required:
+                    value = content_lint._field(model, field)
+                    if not content_lint._typed(value, datatype) or not content_lint._substantive(value):
+                        mismatched.append('semantic_units.' + field)
+            if mismatched:
+                issues.update(mismatched)
+            else:
+                matches += 1
+        if matches != 1:
+            detail = ('multiple matching artifacts' if matches else
+                      'missing or invalid fields: ' + ', '.join(sorted(issues)) if issues else
+                      'no JSON artifact has contract_id ' + expected['contract_id'])
+            raise ERROR('P_PROOF', 'L6 requires one actual semantic JSON artifact matching the enrolled result contract: ' + detail)
+
     def _complete_bundle(self, bundle, live):
         profile = self.resolve(bundle['profile'], 'profile')
         if self._question_work(profile, bundle['owner']) != {'what', 'why', 'how', 'who', 'where', 'when'}:
@@ -4385,6 +4521,8 @@ class State:
                     or criteria['owner'] != assignment['owner']
                     or criteria.get('origin') != {'kind': 'assignment', 'ref': payload['assignment']}):
                 raise ERROR('P_SCOPE', 'Procedure requires actual locally authored criteria and its exact owner kind')
+            if live:
+                self._check_criteria_requirements(assignment, criteria)
             if not wire.validator('decision.schema.json', expected_kind + '_procedure').is_valid(payload['specification']):
                 raise ERROR('P_SCHEMA', 'Procedure specification must match its exact owner kind')
             if expected_kind == 'layer':
@@ -4749,7 +4887,7 @@ class State:
         self.resolve(subject)
         reasons, evidence, proofs, established, dispositions = [], [], [], [], []
         context_refs, assessed, active, checked_grants = [], set(), set(), set()
-        producers = set()
+        producers, contributing_runs = set(), set()
 
         def issue(code, text):
             item = {'code': code, 'message': text}
@@ -4808,7 +4946,13 @@ class State:
                 visit(parent)
             for event in self._point_establishments(point):
                 governing(event, point)
-            actual_authority = self.provenance.get(reference['version_id'], {}).get('authority')
+            provenance = self.provenance.get(reference['version_id'], {})
+            captured_context = provenance.get('context')
+            if captured_context is not None:
+                context = self.resolve(captured_context, 'context')
+                if context['assignment'] is not None:
+                    contributing_runs.add(context['run_id'])
+            actual_authority = provenance.get('authority')
             if actual_authority is not None and key not in checked_grants:
                 checked_grants.add(key)
                 try:
@@ -4866,6 +5010,11 @@ class State:
         conflicts = []
         for event in self.events:
             if event.get('kind') == 'budget-overrun':
+                # Keep the usage incident, but a terminal attempt that supplied
+                # no governing record cannot taint a different admitted return.
+                if (self.run_states.get(event['run_id']) in {'cancelled', 'quarantined'}
+                        and event['run_id'] not in contributing_runs):
+                    continue
                 run = self.run_details[event['run_id']]
                 assigned = self.resolve(run['context'], 'context')['assignment']
                 if assigned['version_id'] in producers or self._point(assigned, self.resolve(assigned, 'assignment')['use_scope']) in context_refs:

@@ -239,7 +239,8 @@ def render_xlsx(m,out,theme):
     sheets.append(('Summary',summary))
     for i,s in enumerate(m['sections'],1):
         t=s.get('table') or {}
-        if s.get('body'): sheets.append((f'Content {i}',[['Section','Content'],[s['heading'],s['body']]]))
+        content = [part for part in [s.get('body'), *s.get('bullets', [])] if part]
+        if content: sheets.append((f'Content {i}',[['Section','Content']]+[[s['heading'],part] for part in content]))
         if t.get('headers'): sheets.append(((s['heading'][:28] or f'Section{i}'),[t['headers']]+t.get('rows',[])))
         if s.get('diagram'):sheets.append((f'Diagram {i}',[['Diagram topology']]+[[line] for line in diagram_lines(s['diagram'])]))
     types=['''<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>''']
@@ -302,7 +303,8 @@ def render_svg(m,out,theme):
     if m.get('semantic_units'):
         text=Path(out).read_text(encoding='utf-8')
         original_height=int(re.search(r'height="(\d+)"',text).group(1))
-        lines=[line for section in m.get('sections',[]) for paragraph in ([section.get('heading','')]+str(section.get('body','')).splitlines()) for line in (textwrap.wrap(paragraph,width=100,replace_whitespace=False,drop_whitespace=False) or [''])]
+        lines=[line for paragraph in markdown_text(m).splitlines()
+               for line in (textwrap.wrap(paragraph,width=100,replace_whitespace=False,drop_whitespace=False) or [''])]
         height=original_height+50+22*len(lines)
         text=re.sub(r'height="\d+"',f'height="{height}"',text,count=1)
         text=re.sub(r'viewBox="0 0 (\d+) \d+"',lambda match:f'viewBox="0 0 {match.group(1)} {height}"',text,count=1)

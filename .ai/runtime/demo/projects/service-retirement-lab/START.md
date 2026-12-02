@@ -14,3 +14,5 @@ exercise and do not establish observed results or authority.
 - `inputs/replacement-status.md`
 - `inputs/service-inventory.md`
 - `inputs/service-state.json`
+
+Read [the decision context](inputs/decision-context.md) before commissioning the deliverable.

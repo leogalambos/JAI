@@ -14,3 +14,5 @@ exercise and do not establish observed results or authority.
 - `inputs/incident-events.csv`
 - `inputs/response-authority.md`
 - `inputs/timeline.csv`
+
+Read [the decision context](inputs/decision-context.md) before commissioning the deliverable.

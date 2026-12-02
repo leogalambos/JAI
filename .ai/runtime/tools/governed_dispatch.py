@@ -493,7 +493,9 @@ class Dispatcher:
                          for part in item['material']]
             compact_findings.append({**item, 'material': materials})
         return {'historical': True, 'candidates': list(candidates.values()),
-                'reviews': exact_reviews, 'findings': compact_findings}
+                'reviews': exact_reviews, 'findings': compact_findings,
+                **({'reuse_candidate_material': True}
+                   if assignment['responsibility'] in {'author', 'integrator'} else {})}
 
     def _historical_record(self, state, reference, *, inline=True):
         body = copy.deepcopy(state.resolve(reference))

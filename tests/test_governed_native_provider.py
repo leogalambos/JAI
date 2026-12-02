@@ -47,12 +47,13 @@ def test_selection_receipt_required_applies_only_to_new_pinned_selection_contrac
     assert provider.selection_receipt_required(schema)
 
 
+@pytest.mark.parametrize('length', [64, 16])
 @pytest.mark.parametrize('reads, rule', [
     ({'prepare:0': 'first', 'prepare:1': 'second'}, None),
     ({'prepare:0': 'first'}, 'selection-read-unverified'),
     ({'prepare:0': 'first', 'prepare:1': 'first'}, 'selection-read-unverified'),
 ])
-def test_validate_selection_receipt_requires_all_exact_broker_acknowledgements(reads, rule):
+def test_validate_selection_receipt_requires_all_exact_broker_acknowledgements(reads, rule, length):
     roles = ['first', 'second']
     context = {'assignment': {'version': 'v'}}
     receipt = provider.selection_receipt('invocation', 'member', context['assignment'], 'prepare', roles)
@@ -66,13 +67,13 @@ def test_validate_selection_receipt_requires_all_exact_broker_acknowledgements(r
     state._broker_request.side_effect = lambda role, live: ({'handle': 'instruction:' + role}, b'')
     state._validation_bytes.return_value = b'{"ok":true}'
     value = {'results': [{'member': 'member', 'kind': 'selection',
-                          'specialties': roles, 'selection_receipt': receipt}]}
+                          'specialties': roles, 'selection_receipt': receipt[:length]}]}
     preparation = {'request_id': 'prepare', 'roles': roles, 'receipt': receipt}
     if rule is None:
-        provider.validate_selection_receipt(state, context, details, 'member', value, preparation, False)
+        provider.validate_selection_receipt(state, context, details, 'member', value, preparation, False, length=length)
     else:
         with pytest.raises(ValueError, match=rule):
-            provider.validate_selection_receipt(state, context, details, 'member', value, preparation, False)
+            provider.validate_selection_receipt(state, context, details, 'member', value, preparation, False, length=length)
 
 
 def test_exact_member_schema_reports_compound_and_missing_criterion(tmp_path):
@@ -130,6 +131,57 @@ def test_projected_json_material_rejects_invalid_bytes_at_the_field():
     result['materials'] = [{'json': {'shouldUseProviderRepresentation': True}}]
     with pytest.raises(ValueError, match=provider.STRUCTURED_ERROR):
         provider.validate_member_output({'results': [result]}, 'member:0', schema, codex_projection=True)
+
+
+def test_prepared_setter_rejects_unassigned_requirement_alias(tmp_path):
+    from governed_structured_output import project_codex_schema
+    from jsonschema import Draft202012Validator
+
+    store, created, session, issued = _start(tmp_path)
+    invocation = issued['invocation_id']
+    selection = session.prepare(invocation)['members'][0]
+    availability = next(item for item in selection['packet']['execution']['availability']
+                        if item['provider'] == 'codex' and item['workload_class'] == 'standard')
+    session.start(invocation, 'codex', invocation, {'observed': 'Controlled selection.'})
+    chosen = {'member': selection['member_key'], 'kind': 'selection',
+              'specialties': ['requirements-engineer'], 'provider': 'codex', 'workload_class': 'standard',
+              'model_selector': availability['model_selector'], 'reason': 'Scope the requested service.'}
+    completed = session.complete(invocation, json.dumps({'format': 'jai.semantic-return/1', 'results': [chosen]}),
+                                 {'observed': 'Controlled selection finished.'})
+    assert completed['status'] == 'returned'
+    assignment = selection['assignment']
+    selected = store.read().execution_plans[(assignment['version_id'], 'default')]
+    issued = session.issue_batch([{'assignment': assignment, 'phase': 'work', 'selection': selected}])
+    prepared = session.prepare(issued['invocation_id'])
+    member, = prepared['members']
+    request = created['sources']['request']
+    request_handle = next(item['handle'] for item in member['packet']['manifest'] if item['ref'] == request)
+    result = {'member': member['member_key'], 'kind': 'setter', 'logical_id': 'scoped-criteria',
+              'materials': [{'text': 'Scoped backup criteria.'}],
+              'criteria': [{'id': 'boundary', 'requirement': {'alias': request_handle},
+                            'statement': 'Describe the service boundary.', 'evidence_slots': []}],
+              'inherited': [], 'procedure': {'kind': 'layer', 'reason': 'Scope the work.',
+                  'specification': {'framing': 'Describe the backup service.',
+                      'question_tasks': {question: 'Resolve ' + question for question in provider.QUESTIONS},
+                      'integration_task': 'Combine the answers.', 'review_task': 'Review the exact result.',
+                      'interface_criterion': 'boundary'}}}
+    envelope = {'format': 'jai.semantic-return/1', 'results': [result]}
+    schema = prepared['output_schema']
+    for output_schema in (schema, project_codex_schema(schema)):
+        validator = Draft202012Validator(output_schema)
+        result['criteria'][0]['requirement'] = {'alias': request_handle}
+        assert validator.is_valid(envelope)
+        result['criteria'][0]['requirement'] = request
+        assert validator.is_valid(envelope)
+        result['criteria'][0]['requirement'] = {'alias': 'assignment'}
+        assert not validator.is_valid(envelope)
+    with pytest.raises(ValueError, match=provider.STRUCTURED_ERROR) as caught:
+        provider.validate_member_output(envelope, member['member_key'], schema, codex_projection=True)
+    diagnostic = json.loads(str(caught.value).removeprefix(provider.STRUCTURED_ERROR))
+    assert diagnostic['path'] == '/results/0/criteria/0/requirement/alias'
+    assert diagnostic['rule'] == 'enum'
+    assert request_handle in diagnostic['allowed']
+    assert 'assignment' not in diagnostic['allowed']
 
 
 def _start(tmp_path, active='codex', model_config=None):
@@ -213,6 +265,7 @@ def test_prepare_uses_existing_projection_and_exact_supported_call_intent(tmp_pa
     contract = prompt['members'][0]['resources']['member_semantic_contract']
     schema = lc.loads(store._blob(contract['handle'].removeprefix('resource:')))
     Draft202012Validator.check_schema(schema)
+    assert provider.selection_receipt_length(schema) == (16 if active == 'codex' else None)
     validator = Draft202012Validator(schema)
     availability = next(item for item in member['packet']['execution']['availability']
                         if item['provider'] == active and item['workload_class'] == 'standard')
@@ -224,11 +277,24 @@ def test_prepare_uses_existing_projection_and_exact_supported_call_intent(tmp_pa
         return {'format': 'jai.semantic-return/1', 'results': list(results)}
     if active == 'codex':
         assert not validator.is_valid(envelope(selection))
-        selection['selection_receipt'] = '0' * 64  # Shape only; admission checks the actual broker receipt.
+        selection['selection_receipt'] = '0' * 16  # Shape only; admission checks the actual broker receipt.
     assert validator.is_valid(envelope(selection))
     assert not validator.is_valid(envelope({**selection, 'member': 'member:unknown'}))
     specialties = schema['properties']['results']['items']['properties']['specialties']['items']
-    assert specialties['type'] == 'string' and 'enum' not in specialties
+    if active == 'codex':
+        from governed_structured_output import project_codex_schema
+        projected = project_codex_schema(schema)
+        projected_validator = Draft202012Validator(projected)
+        choices = projected['$defs'][specialties['$ref'].removeprefix('#/$defs/')]
+        enrolled = provider.selection_role_choices(store.read().context_execution(
+            store.read().resolve(member['context'], 'context'), live=True))
+        assert set(choices['enum']) == set(enrolled)
+        assert projected_validator.is_valid(envelope(selection))
+        invalid = envelope({**selection, 'specialties': ['enterprise-publication-editor']})
+        assert not validator.is_valid(invalid)
+        assert not projected_validator.is_valid(invalid)
+    else:
+        assert specialties['type'] == 'string' and 'enum' not in specialties
     catalogue = prompt['members'][0]['resources']['catalogue']
     assert 'category' in catalogue['description']
     assert not validator.is_valid(envelope(selection, selection))
@@ -284,7 +350,7 @@ def test_deterministic_transport_packaging_never_rewrites_producer_content(tmp_p
     intents = [{'message_type': 'decision', 'recipient': {'kind': 'controller', 'id': 'native-controller'},
         'payload': {'action': 'select_execution', 'assignment': issued['members'][0]['assignment'],
             'specialties': ['software-engineer'], 'provider': 'codex', 'workload_class': 'standard',
-            'model_selector': 'gpt-6.1-sol', 'reason': 'Actual producer selection test.', 'previous': None, 'authority_proof': None}}]
+            'model_selector': 'gpt-6.2-sol', 'reason': 'Actual producer selection test.', 'previous': None, 'authority_proof': None}}]
     value = provider.producer_return(packet, records, intents)
     assert value == {'assignment': issued['members'][0]['assignment'], 'context': issued['members'][0]['context'],
                      'records': [], 'intents': intents}

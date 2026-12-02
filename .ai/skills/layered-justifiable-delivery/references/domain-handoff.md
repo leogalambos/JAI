@@ -13,7 +13,8 @@ through six layers or label a consequential result ordinary to bypass its gates.
 2. Invoke the canonical `layered-justifiable-delivery` skill through the active
    provider's existing native mechanism. The user-facing entry is `/layered` in
    Claude and `$workflow-layered` in Codex. The parent captures the actual task
-   and uses the active provider's transport internally. For Claude Code use the
+   and uses the active provider's transport internally. Resolve and carry the
+   final product using the native parent task intent for every implicit handoff. For Claude Code use the
    common foreground `governed_layered.py` runtime with `--provider claude`.
    For Codex App Server use the Codex carrier. When the engagement requests
    governed SABSA, pass through the selected row mode, per-layer overrides

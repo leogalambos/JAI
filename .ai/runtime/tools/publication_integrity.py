@@ -83,7 +83,15 @@ def verify_content(pub, man, directory, trusted_executions=None, authority=None)
                 if value!=expected_value or sha(value)!=mapping.get('value_hash'): probs.append('mandatory semantic fidelity mismatch: '+field)
                 section_index=mapping.get('rendered_section')
                 sections=pub.get('sections',[])
-                if not isinstance(section_index,int) or not 0<=section_index<len(sections) or sections[section_index].get('body')!=json.dumps(value,sort_keys=True,ensure_ascii=False,indent=2): probs.append('mandatory rendered semantic fidelity mismatch: '+field)
+                section=sections[section_index] if type(section_index) is int and 0<=section_index<len(sections) else {}
+                if mapping.get('presentation') in {'reader-text/1','reader-structure/1'}:
+                    from projection import reader_section
+                    faithful=section==reader_section(field,value,presentation=mapping['presentation'])
+                elif 'presentation' not in mapping:
+                    faithful=section.get('body')==json.dumps(value,sort_keys=True,ensure_ascii=False,indent=2)
+                else:
+                    faithful=False
+                if not faithful: probs.append('mandatory rendered semantic fidelity mismatch: '+field)
         if pub.get('contract_id')!=source['contract_id'] or pub.get('context')!=source.get('context'): probs.append('publication binding/context mismatch')
         probs.extend(check(pub,man))
     except (OSError,ValueError,KeyError,TypeError) as exc:

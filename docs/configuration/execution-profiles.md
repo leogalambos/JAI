@@ -35,7 +35,7 @@ inactive until selected or otherwise opted into.
 | --- | --- | --- |
 | Active choice and mode | `workload`; `routing_mode: workload`, source `bundled` | `standard`; `routing_mode: profile`, with the selection source |
 | Model routing | The selected workload's registry mapping; no uniform role model is forced. | Setter, author and reviewer prefer `standard` / `medium`; justified alternative workloads remain available. |
-| Bundled provider preference | Depends on the selected workload. | Claude `sonnet` / `medium`, or Codex `gpt-6.1-sol` / `medium`. |
+| Bundled provider preference | Depends on the selected workload. | Claude `sonnet` / `medium`, or Codex `gpt-6.2-sol` / `medium`. |
 | Context policy | `isolated-handoffs` | `isolated-handoffs`, unless a merged context setting overrides it |
 | Workers and review | New physical invocations are fresh; author and reviewer are separate. Batch members share one invocation. | The same mandatory isolation and batching rules. |
 | Main conversation | Provider-managed compaction; no JAI main-chat reset. | The same behavior with the default context policy. |

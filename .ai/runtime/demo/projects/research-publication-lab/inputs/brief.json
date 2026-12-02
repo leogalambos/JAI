@@ -5,5 +5,44 @@
     "technical reviewer",
     "service sponsor"
   ],
-  "limitation": "Cohort summaries only. No inferential test or raw runtime measurement is implied."
+  "limitation": "Cohort summaries only. No inferential test or raw runtime measurement is implied.",
+  "decision_maker": "Search service owner",
+  "decision": "Choose the next controlled action for the candidate search configuration before the next change window.",
+  "receivers": [
+    "Search service owner",
+    "Performance engineering lead",
+    "Change coordinator"
+  ],
+  "available_actions": [
+    {
+      "action": "Keep the baseline and defer evaluation",
+      "cost": "No engineering allocation this cycle",
+      "constraint": "The candidate remains unevaluated in a production-representative workload."
+    },
+    {
+      "action": "Run a production-representative replay in staging",
+      "cost": "Up to 6 engineering hours",
+      "constraint": "Requires a representative, approved traffic sample and reproducible instrumentation."
+    },
+    {
+      "action": "Request a reversible limited-traffic canary",
+      "cost": "Up to 10 engineering hours",
+      "constraint": "Requires change approval, a named rollback owner and live monitoring. The request itself grants no approval."
+    }
+  ],
+  "planning_constraints": {
+    "engineering_hours_available": 10,
+    "change_window_minutes": 45,
+    "canary_max_traffic_percent": 5,
+    "evaluation_requirements": [
+      "Compare median and p95 search latency with the baseline under representative load.",
+      "Report error rate and search-result relevance for the same traffic population.",
+      "Define stop and rollback thresholds against the current service objectives before any live exposure."
+    ]
+  },
+  "known_gaps": [
+    "Only synthetic cohort medians and sample counts are supplied.",
+    "Production traffic mix, latency tails, error rate and relevance have not been measured.",
+    "Detailed service objectives and calibration of live thresholds need confirmation by the service owner."
+  ]
 }

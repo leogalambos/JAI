@@ -14,3 +14,5 @@ exercise and do not establish observed results or authority.
 - `inputs/rollback-plan.md`
 - `inputs/routing-map.md`
 - `inputs/routing.csv`
+
+Read [the decision context](inputs/decision-context.md) before commissioning the deliverable.

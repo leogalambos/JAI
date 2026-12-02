@@ -374,7 +374,7 @@ def test_carrier_rejects_selection_without_exact_catalogue_read(ready, read_role
     (['software-engineer', 'business-analyst'], ['business-analyst', 'software-engineer'],
      lambda receipt: receipt, None),
     (['software-engineer'], ['software-engineer'], lambda receipt: None, 'selection-receipt-missing'),
-    (['software-engineer'], ['software-engineer'], lambda receipt: '0' * 64, 'selection-receipt-invalid'),
+    (['software-engineer'], ['software-engineer'], lambda receipt: '0' * len(receipt), 'selection-receipt-invalid'),
     (['software-engineer', 'business-analyst'], ['software-engineer'],
      lambda receipt: receipt, 'selection-receipt-mismatch'),
     (['software-engineer', '?'], ['software-engineer'], lambda receipt: receipt, 'selection-receipt-missing'),
@@ -407,12 +407,15 @@ def test_carrier_prepares_selection_in_one_broker_call(ready, roles, final_roles
         receipt, *instructions = reply['contentItems']
         metadata = json.loads(receipt['text'])
         assert metadata['selection_ready'] == roles
-        assert len(metadata['selection_receipt']) == 64
+        assert len(metadata['selection_receipt']) == 16
+        expected = carrier.provider.selection_receipt(offered['invocation_id'], offered['members'][0]['member_key'],
+            offered['members'][0]['assignment'], 'prepare', roles)
+        assert metadata['selection_receipt'] == expected[:16]
         assert len(instructions) == len(roles)
         assert all(item['text'] for item in instructions)
 
 
-def test_carrier_reports_ineligible_role_and_prepares_fresh_staffing_on_repair(ready):
+def test_carrier_reports_ineligible_role_and_prepares_fresh_staffing_on_repair(ready, monkeypatch):
     """An infrastructure agent ID is not a choice to preserve during repair."""
     session, offered, directory = ready
     peer = AppServer(directory, offered['prepared'])
@@ -422,7 +425,19 @@ def test_carrier_reports_ineligible_role_and_prepares_fresh_staffing_on_repair(r
     body = json.loads(peer.raw)
     body['results'][0]['specialties'] = [invalid]
     peer.raw = peer.final['text'] = json.dumps(body)
-    carrier.carry(session, offered['invocation_id'], peer, directory)
+    with monkeypatch.context() as scoped:
+        prepare = Mock(wraps=session.prepare)
+        scoped.setattr(session, 'prepare', prepare)
+        with carrier._capture_diagnostics(directory, True):
+            carrier.carry(session, offered['invocation_id'], peer, directory, _prepared=offered['prepared'])
+        prepare.assert_not_called()
+    trace, = directory.glob('debug-*.jsonl')
+    rows = [json.loads(line) for line in trace.read_text().splitlines()]
+    admission, = [row for row in rows if row['event'] == 'admission']
+    assert admission['status'] == 'returned'
+    member, = admission['members']
+    assert member['state'] == 'quarantined'
+    assert 'selection-role-ineligible' in member['error']
     rejection = next(frame['result'] for frame in peer.sent if frame['id'] == 40)
     assert json.loads(rejection['contentItems'][0]['text'])['error']['code'] == 'P_SELECTION_ROLE'
     assignment = offered['members'][0]['assignment']
@@ -646,14 +661,25 @@ def test_stdio_roundtrips_utf8_and_rejects_unsolicited_tools(tmp_path):
         send({'id': 991, 'method': 'unknown/tool', 'params': {}})
         denied = read()
         assert denied['id'] == 991 and 'error' in denied
+        send({'method': 'item/completed', 'params': []})
         send({'id': request['id'], 'result': {'exact': request['params']['text']}})
         read()
     """), encoding='utf-8')
     executable.chmod(0o700)
     phrase = 'Exact cafe\u0301 🛠\nSecond line Ω'
-    with carrier.Stdio(executable, tmp_path).open() as rpc:
-        response = rpc.call('turn/start', {'text': phrase}, time.monotonic() + 5)
+    schema = {'type': 'object', 'properties': {'exact': {'type': 'string'}}}
+    with carrier._capture_diagnostics(tmp_path, True), carrier.Stdio(executable, tmp_path).open() as rpc:
+        response = rpc.call('turn/start', {'text': phrase, 'outputSchema': schema}, time.monotonic() + 5)
     assert response == {'exact': phrase}
+    trace, = tmp_path.glob('debug-*.jsonl')
+    assert trace.stat().st_mode & 0o777 == 0o600
+    rows = [json.loads(line) for line in trace.read_text().splitlines()]
+    request, = [row for row in rows if row.get('frame', {}).get('method') == 'turn/start']
+    assert request['frame']['params'] == {'text': phrase, 'outputSchema': schema}
+    reply, = [row for row in rows if row['event'] == 'rpc_reply' and row['id'] == request['frame']['id']]
+    assert reply['monotonic_ns'] >= request['monotonic_ns']
+    assert rows[-1]['event'] == 'carrier_timing'
+
 
 def test_carrier_stops_an_exact_failed_turn_without_retry(ready):
     """Record a real terminal disposition, while declining semantic admission."""
@@ -959,6 +985,10 @@ def test_selection_context_groups_exact_grants_and_preserves_full_catalogue(read
 
     assert search('Business Analyst')['matches'][0]['slug'] == 'business-analyst'
     assert search('business-case-analyst') == {'matches': [], 'more_matches': False}
+    alternatives = search('runbook operations')['matches']
+    assert alternatives
+    assert all(row['slug'] in roles and set(row) == {'slug', 'name', 'category'} for row in alternatives)
+    assert 'operations' in alternatives[0]['name'].casefold()
     assert search('analyst')['more_matches']
     assert len(search('analyst')['matches']) == 12
     for slug in ('software-engineer', 'business-analyst', 'systems-analyst'):
@@ -1232,6 +1262,27 @@ def test_recover_lost_worker_only_with_exact_owned_exit(ready):
     assert session.next()['invocation_id'] != invocation
 
 
+def test_carrier_start_passes_parent_criteria_separately_from_exact_task(tmp_path, monkeypatch):
+    task = tmp_path / 'task.txt'
+    criteria = tmp_path / 'criteria.txt'
+    task.write_bytes(b'Prepare the change decision.')
+    criteria.write_bytes(b'Identify the decision, its evidence, and the next owner.')
+
+    class ObservedStart(Exception):
+        pass
+
+    def create(home, engagement, task_bytes, provider, work_item, **kwargs):
+        assert task_bytes == task.read_bytes()
+        assert kwargs['criteria'] == criteria.read_bytes()
+        raise ObservedStart
+
+    monkeypatch.setattr(layered.LayeredSession, 'create', create)
+    with pytest.raises(ObservedStart):
+        carrier.main(['--codex', sys.executable, 'start', '--home', str(tmp_path),
+                      '--engagement', 'criteria', '--work-item', 'decision',
+                      '--task', str(task), '--criteria', str(criteria)])
+
+
 def test_cli_does_not_launch_after_slice_pause_without_a_new_allowance(ready, monkeypatch, capsys):
     session, _, _ = ready
     directory = carrier._carrier_directory(session.locator, create=True)
@@ -1439,6 +1490,52 @@ def test_expiry_capture_distinguishes_interruption_with_observed_output(ready, f
     capture = json.loads(live.path.read_text())['capture']
     assert capture['provider_reason'] == 'deadline-expired'
     assert capture['output_observed'] is final_observed
+
+
+@pytest.mark.parametrize('limit', [1, 2])
+def test_parallel_scheduler_ignores_stream_flood_and_polls_quiet_peer(ready, monkeypatch, limit):
+    """Streaming does not replan, and a quiet poll cannot expire an actual turn."""
+    session, first, directory = ready
+    rpc = ParallelServer(directory, session)
+    initial = time.monotonic()
+    now = initial
+    plans = []
+    streamed = 0
+    poll_reached = False
+    next_work, read_frame = session.next, rpc.receive
+
+    def next_offer(**kwargs):
+        plans.append((now, tuple(kwargs['observed_running'])))
+        if not rpc.calls or (limit == 2 and len(rpc.calls) == 1 and poll_reached):
+            return next_work(**kwargs)
+        return {'status': 'waiting'}
+
+    def receive(deadline):
+        nonlocal streamed, poll_reached, now
+        if streamed < 100:
+            streamed += 1
+            return {'method': 'item/agentMessage/delta',
+                    'params': {'threadId': 'thread-1', 'turnId': 'turn-1', 'delta': 'progress'}}
+        if not poll_reached:
+            assert len(plans) == 2
+            assert deadline == initial + carrier.SCHEDULER_POLL_SECONDS
+            poll_reached = True
+            now = deadline
+            raise carrier.CarrierDeadline('Controlled scheduler poll')
+        if limit == 2:
+            assert rpc.thread_count == 2
+        return read_frame(deadline)
+
+    monkeypatch.setattr(carrier.time, 'monotonic', lambda: now)
+    monkeypatch.setattr(session, 'next', next_offer)
+    monkeypatch.setattr(rpc, 'receive', receive)
+    published = []
+    assert carrier.drive_parallel(session, rpc, directory, limit, published.append) == 0
+    assert plans[2] == (initial + carrier.SCHEDULER_POLL_SECONDS, (first['invocation_id'],))
+    assert plans[-1] == (now, ())
+    assert len(plans) == (4 if limit == 1 else 6)
+    assert rpc.interrupts == []
+    assert [notice['status'] for notice in published] == ['returned'] * limit + ['waiting']
 
 
 def test_parallel_driver_routes_sibling_completion_during_thread_start(ready):

@@ -1,0 +1,37 @@
+id,split,text,label
+Q01,qualification,The bill lists two subscriptions after one renewal,billing
+Q02,qualification,My account is locked after three login attempts,access
+Q03,qualification,Search results take twenty seconds to appear,performance
+Q04,qualification,Please send a receipt for the settled invoice,billing
+Q05,qualification,The invitation link expired before I joined,access
+Q06,qualification,The report download never completes,performance
+Q07,qualification,The refund was approved but has not reached my card,billing
+Q08,qualification,My password reset code was rejected,access
+Q09,qualification,The checkout page stalls before payment choices load,performance
+Q10,qualification,Our statement includes a service we cancelled,billing
+Q11,qualification,The team page says permission denied,access
+Q12,qualification,The upload times out after the progress bar reaches half,performance
+Q13,qualification,The payment failed even though the balance is available,billing
+Q14,qualification,I need access to download the invoice,access
+Q15,qualification,Sign-in works but the home page is very slow,performance
+Q16,qualification,A credit note is missing from the invoice,billing
+Q17,qualification,The sign-in screen accepts my password but rejects the verification code,access
+Q18,qualification,A normal API request runs for a minute,performance
+Q19,qualification,I need to change the billing address on the receipt,billing
+Q20,qualification,A new team member cannot open the shared workspace,access
+Q21,qualification,The same dashboard became slow this morning,performance
+Q22,qualification,The invoice total differs from the purchase order,billing
+Q23,qualification,The administrator removed my access yesterday,access
+Q24,qualification,The invoice screen loads slowly after successful sign-in,performance
+Q25,qualification,Renewal was charged at the old price,billing
+Q26,qualification,The authentication app was lost when I changed phones,access
+Q27,qualification,The application freezes when I sort a large list,performance
+Q28,qualification,I can sign in but the invoice shows the wrong tax,billing
+Q29,qualification,The dashboard says I am not a member,access
+Q30,qualification,The search suggestion request times out,performance
+Q31,qualification,The checkout completed and the bank shows two debits,billing
+Q32,qualification,I can open the account but my role cannot export records,access
+Q33,qualification,The account details load but navigation has a long delay,performance
+Q34,qualification,A partial refund has the wrong amount,billing
+Q35,qualification,The invoice portal denies access to our finance user,access
+Q36,qualification,The status endpoint takes longer than usual under normal load,performance

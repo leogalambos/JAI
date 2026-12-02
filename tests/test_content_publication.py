@@ -59,6 +59,48 @@ def test_qa_sidecars_and_exact_source_units_survive_projection(tmp_path):
     assert man['semantic_unit_mappings']
 
 
+def test_reader_structure_has_no_raw_json_and_retains_rendered_fidelity(tmp_path):
+    assert projection.reader_section('elapsed_ms', {'elapsed_ms': 5, 'verified': True}) == {
+        'heading': 'Elapsed (ms)', 'table': {'headers': ['Field', 'Value'],
+            'rows': [['Elapsed (ms)', '5'], ['Verified', 'Yes']]}}
+    assert projection.reader_section('missing', None)['body'] == 'Unspecified'
+    assert projection.reader_section('empty', [])['table']['rows'] == [['Empty', 'No entries']]
+    assert projection.reader_section('options', ['Review', 'Approve'])['bullets'] == ['Review', 'Approve']
+    assert projection.reader_section('groups', [{'case': {'value': 2}}, {'case': {'value': 3}}])['table']['rows'] == [
+        ['1 / Case / Value', '2'], ['2 / Case / Value', '3']]
+    source, profile, out = fixture(tmp_path)
+    problems, pub, manifest = projection.build(source, profile, out)
+    assert not problems, problems
+    for mapping in manifest['semantic_unit_mappings']:
+        section = pub['sections'][mapping['rendered_section']]
+        assert not section.get('body', '').lstrip().startswith(('{', '['))
+    mapping = manifest['semantic_unit_mappings'][0]
+    pub['sections'][mapping['rendered_section']]['body'] = 'Replaced semantic text.'
+    manifest['projection_hash'] = publication_integrity.sha(pub)
+    assert any('mandatory rendered semantic fidelity mismatch' in problem
+               for problem in publication_integrity.verify_content(pub, manifest, out))
+
+
+def test_integrity_helpers_and_self_test(tmp_path):
+    import hashlib
+    import pytest
+
+    raw = publication_integrity.canonical({'z': 1, 'a': 2})
+    assert raw == b'{"a":2,"z":1}'
+    path = tmp_path / 'material.json'
+    path.write_bytes(raw)
+    assert publication_integrity.load(path) == {'a': 2, 'z': 1}
+    assert publication_integrity.file_sha(path) == hashlib.sha256(raw).hexdigest()
+    with pytest.raises(FileNotFoundError):
+        publication_integrity.file_sha(tmp_path / 'missing')
+    with pytest.raises(TypeError):
+        publication_integrity.canonical(object())
+    path.write_bytes(b'')
+    with pytest.raises(json.JSONDecodeError):
+        publication_integrity.load(path)
+    assert publication_integrity.self_test() == 0
+
+
 def test_semantic_tamper_rejected_even_after_projection_resign(tmp_path):
     source,profile,out=fixture(tmp_path)
     probs,pub,man=projection.build(source,profile,out); assert not probs,probs

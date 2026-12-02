@@ -289,6 +289,23 @@ def test_compile_semantic_integration_and_measurement_keep_actual_choices(kind, 
         assert encoded['records'][0]['record']['related'] == [{'slot_id': 'answers', 'refs': [packet['assignment']]}]
 
 
+def test_bound_integration_rejects_an_authored_answers_relationship():
+    packet = _packet()
+    assignment = packet['manifest'][0]['record']
+    refs = [{**packet['assignment'], 'version_id': str(index) * 64} for index in range(1, 7)]
+    assignment.update(responsibility='integrator', procedure_task={'path': '/integration_task'},
+                      inputs=[{'slot_id': 'reviewed_answers', 'refs': refs}])
+    result = {'member': packet['member_key'], 'kind': 'integrator', 'logical_id': 'actual-integration',
+              'materials': [{'text': 'Actual integration.'}], 'limitations': [],
+              'answers': semantic.provider.ASSIGNED_REVIEWED_ANSWERS,
+              'related': [{'slot_id': 'answers', 'refs': [packet['assignment']]}]}
+    envelope = {'format': 'jai.semantic-return/1', 'results': [result]}
+    with pytest.raises(ValueError, match='already bound'):
+        semantic.compile_semantic(packet, envelope, lc.blob, structured=True)
+    with pytest.raises(ValueError, match='semantic return required'):
+        semantic.compile_semantic(packet, envelope, lc.blob)
+
+
 def test_compile_semantic_receiver_never_infers_acceptance():
     packet = _packet()
     packet['manifest'][0]['record']['responsibility'] = 'receiver'

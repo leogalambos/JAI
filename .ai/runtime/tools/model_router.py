@@ -250,7 +250,7 @@ def self_test():
     tests.append(("four-base-classes", {"light", "standard", "heavy", "research"}.issubset(registry.get("workload_classes", {}))))
     tests.append(("claude-standard-resolves", resolve("claude", "standard")[0] == "sonnet"))
     cstd = candidates("codex", "standard")
-    tests.append(("codex-standard-current-default", cstd[0] == {"model_selector": "gpt-6.1-sol", "reasoning_effort": "medium"}))
+    tests.append(("codex-standard-current-default", cstd[0] == {"model_selector": "gpt-6.2-sol", "reasoning_effort": "medium"}))
     tests.append(("codex-research-current-default", candidates("codex", "research")[0] == {"model_selector": "gpt-6-astra", "reasoning_effort": "xhigh"}))
     tests.append(("codex-host-fallback", candidates("codex", "heavy")[-1].get("model_selector") == "inherit"))
     with tempfile.TemporaryDirectory() as td:

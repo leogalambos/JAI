@@ -22,7 +22,7 @@
   "workload_class": "standard",
   "selection_strategy": "project-managed-explicit-class-routing",
   "strategy_scope": "project-internal",
-  "model_selector": "gpt-6.1-sol",
+  "model_selector": "gpt-6.2-sol",
   "content_profile_ref": "jai/profiles/content-profile.json",
   "runtime_boundary": {
     "scope": "GA_COMPATIBLE/2",
@@ -73,7 +73,7 @@
     "release-approval"
   ],
   "native_codex": {
-    "model": "gpt-6.1-sol",
+    "model": "gpt-6.2-sol",
     "model_reasoning_effort": "medium",
     "sandbox_mode": "workspace-write",
     "approval_policy": "on-request"

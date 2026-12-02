@@ -14,3 +14,5 @@ exercise and do not establish observed results or authority.
 - `inputs/evaluation-criteria.md`
 - `inputs/service-requirements.md`
 - `inputs/weights.json`
+
+Read [the decision context](inputs/decision-context.md) before commissioning the deliverable.

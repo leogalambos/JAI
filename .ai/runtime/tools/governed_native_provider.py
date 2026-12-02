@@ -31,6 +31,29 @@ import provider_projection
 
 ROOT = Path(__file__).resolve().parents[1]
 QUESTIONS = ('what', 'why', 'how', 'who', 'where', 'when')
+
+
+def _task_intent(task_bytes, result_spec, entry_question):
+    """Unpack the trusted parent's task and resolve its declared result centrally."""
+    try:
+        intent = lc.loads(task_bytes)
+    except ValueError:
+        return task_bytes, result_spec
+    if not isinstance(intent, dict) or intent.get('protocol') != 'jai.layered-task/1':
+        return task_bytes, result_spec
+    if (set(intent) != {'protocol', 'task', 'result'} or not isinstance(intent['task'], str)
+            or not intent['task'].strip() or result_spec is not None):
+        raise ValueError('Invalid or conflicting native Layered task intent')
+    result = intent['result']
+    if result is None:
+        return intent['task'].encode(), None
+    if (entry_question is not None or not isinstance(result, dict) or set(result) != {'contract_id', 'context'}
+            or not isinstance(result['contract_id'], str) or not isinstance(result['context'], dict)):
+        raise ValueError('A terminal Layered result requires a registered contract and context')
+    import content_spec
+    return intent['task'].encode(), content_spec.ContentSpec(ROOT).resolve(result['contract_id'], result['context'])
+
+
 _COMMON_INSTRUCTIONS = (
     'Use only exact delivered references and their use scopes.',
     'Preserve inherited L0 requirements; request changes from their owner.',
@@ -154,7 +177,8 @@ def bootstrap(store, task_bytes, criteria_bytes, provider, work_item, limits,
               deadline_ms, model_config=None, *, human_id='L0-operator',
               destinations=(), tools=(), packet_bytes=2097152, total_bytes=8388608, local_budget=None,
               project=None, execution_profile=None, execution_context_policy=None, sabsa_row_policy=None,
-              workflow_policy=None, workflow_scopes=(), knowledge_scopes=(), project_inputs=None, authoring_contract=None):
+              workflow_policy=None, workflow_scopes=(), knowledge_scopes=(), project_inputs=None, authoring_contract=None,
+              entry_question=None, result_spec=None):
     """Start a new-format engagement from the actual operator's explicit inputs.
 
     Args:
@@ -173,6 +197,8 @@ def bootstrap(store, task_bytes, criteria_bytes, provider, work_item, limits,
         authoring_contract: Optional exact contract bytes explicitly supplied at new enrollment.
         workflow_scopes: Exact attributable workflow question-scope bytes supplied by the host.
         project_inputs: Optional mapping of exact relative project names to source bytes.
+        entry_question: Optional exact L1 question for a bounded author and review.
+        result_spec: Optional compiled registered content specification for the L6 artifact.
         knowledge_scopes: Exact standalone question-scope input bytes supplied by the host.
         execution_context_policy: Explicit context from a current session selection;
             captured once at new-run entry, never applied on resume.
@@ -207,6 +233,19 @@ def bootstrap(store, task_bytes, criteria_bytes, provider, work_item, limits,
         raise ValueError('Local budgets require positive iteration_ms and a nonnegative max_reworks')
     if store.read().initialized:
         raise ValueError('Native bootstrap requires an empty engagement')
+    if entry_question is not None and entry_question not in QUESTIONS:
+        raise ValueError('Native entry question must be one of the six registered questions')
+    if result_spec is not None:
+        import content_spec
+        if (entry_question is not None or not isinstance(result_spec, dict)
+                or not isinstance(result_spec.get('artifact_id'), str)
+                or content_spec.ContentSpec(ROOT).resolve(
+                    result_spec['artifact_id'], result_spec.get('context', {})) != result_spec):
+            raise ValueError('Result specification must match the installed registered contract for this layered run')
+    original_task = task_bytes
+    task_bytes, result_spec = _task_intent(task_bytes, result_spec, entry_question)
+    if criteria_bytes == original_task:
+        criteria_bytes = task_bytes
     controller = {'kind': 'controller', 'id': 'native-controller'}
     human = {'kind': 'authority', 'id': human_id}
     task = {'owner': human, 'source_role': 'input', 'origin': human,
@@ -245,6 +284,16 @@ def bootstrap(store, task_bytes, criteria_bytes, provider, work_item, limits,
             authoring_contract=authoring_contract),
         'criteria': [], 'inherited': []}
     inputs = [('request', task), ('criteria', criteria), ('role-routing', policy)]
+    if entry_question is not None:
+        inputs.append(('native-entry-question', {'owner': human, 'source_role': 'input', 'origin': human,
+            'material': [store.put_blob(entry_question.encode('utf-8'))], 'criteria': [], 'inherited': []}))
+    if result_spec is not None:
+        requirement = {'contract_id': result_spec['artifact_id'],
+                       'compiled_spec_hash': result_spec['compiled_spec_hash'],
+                       'context': result_spec['context']}
+        inputs.append(('native-result-contract', {'owner': human, 'source_role': 'input', 'origin': human,
+            'material': [store.put_blob(lc.canonical(requirement)),
+                         store.put_blob(lc.canonical(result_spec))], 'criteria': [], 'inherited': []}))
     for name, raw in sorted((project_inputs or {}).items()):
         inputs.append(('project-input:' + name, {'owner': human, 'source_role': 'input', 'origin': human,
             'material': [store.put_blob(raw)], 'criteria': [], 'inherited': []}))
@@ -323,6 +372,23 @@ def bootstrap(store, task_bytes, criteria_bytes, provider, work_item, limits,
     return {'receipt': response['receipt'], 'profile': _reference(store, 'profile', 'profile', profile),
             'sources': {name: _reference(store, name, 'source', record) for name, record in inputs},
             'config': config}
+
+
+ASSIGNED_REVIEWED_ANSWERS = 'assigned-reviewed-answers'
+
+
+def assigned_reviewed_answers(assignment):
+    """Return the six exact input refs for an ordinary layered integrator, or None.
+
+    Args:
+        assignment: The actual pinned structural assignment.
+    """
+    if (assignment['responsibility'] != 'integrator'
+            or (assignment.get('procedure_task') or {}).get('path') != '/integration_task'):
+        return None
+    refs = [ref for binding in assignment['inputs'] if binding['slot_id'] == 'reviewed_answers'
+            for ref in binding['refs']]
+    return refs if len(refs) == 6 and len({ref['version_id'] for ref in refs}) == 6 else None
 
 
 def _response_contract(packet, assignment, profile):
@@ -549,7 +615,22 @@ def selection_receipt_required(schema):
     return 'selection_receipt' in fields.get('required', ())
 
 
-def validate_selection_receipt(state, context, details, member, value, preparation, live):
+
+def selection_receipt_length(schema):
+    """Return the confirmation length declared by a pinned selection envelope.
+
+    Args:
+        schema: Exact canonical output schema for one native member.
+    Returns:
+        The declared model-facing length, or None without a receipt contract.
+    """
+    fields = schema.get('properties', {}).get('results', {}).get('items', {})
+    if 'selection_receipt' not in fields.get('required', ()):
+        return None
+    return fields['properties']['selection_receipt']['minLength']
+
+
+def validate_selection_receipt(state, context, details, member, value, preparation, live, *, length=64):
     """Require confirmation of an eligible choice delivered by the current Codex broker.
 
     Args:
@@ -560,6 +641,7 @@ def validate_selection_receipt(state, context, details, member, value, preparati
         value: Actual attributed semantic return.
         preparation: Exact terminal carrier observation of the broker preparation.
         live: Whether verification may use live Store reads.
+        length: Confirmation length from the exact pinned canonical schema.
     Raises:
         ValueError: An attributed selection lacks its matching successful preparation.
     """
@@ -593,7 +675,7 @@ def validate_selection_receipt(state, context, details, member, value, preparati
     prepared_roles = preparation['roles']
     expected = selection_receipt(details['invocation_id'], member, context['assignment'],
                                  preparation['request_id'], prepared_roles)
-    if result['selection_receipt'] != expected or preparation['receipt'] != expected:
+    if result['selection_receipt'] != expected[:length] or preparation['receipt'] != expected:
         reject('selection_receipt', 'selection-receipt-invalid',
                'Confirm the receipt for the exact current invocation and member.')
     if sorted(roles) != sorted(prepared_roles):
@@ -674,7 +756,7 @@ def validate_member_output(value, member, schema, *, codex_projection=False):
 
 
 def _delivery_resources(session, run, assignment, profile, response_contract, operators,
-                        tools, operations):
+                        tools, operations, *, state=None):
     """Snapshot exact navigable delivery resources without enlarging domain rights."""
     store, packet = session.store, run.packet
     resources = {}
@@ -780,8 +862,20 @@ def _delivery_resources(session, run, assignment, profile, response_contract, op
     if basis:
         feedback = [{**revision, 'findings': [{'ref': item['ref']} for item in revision['findings']]}
                     for revision in feedback]
+    reviewed_answers = []
+    if not selection and assignment['responsibility'] in {'integrator', 'integration_reviewer'}:
+        answer_ids = {ref['version_id'] for binding in assignment['inputs']
+                      if binding['slot_id'] == 'reviewed_answers' for ref in binding['refs']}
+        material_by_id = {item['blob_id']: item['resource'] for item in material_index}
+        for item in packet['manifest']:
+            record = item['record']
+            if item['ref']['version_id'] in answer_ids and record.get('product_kind') == 'answer':
+                reviewed_answers.append({'ref': item['ref'], 'question': record['owner']['question'],
+                    'material': [material_by_id[identifier] for identifier in record['material']
+                                 if identifier in material_by_id]})
     inputs = add('Exact delivered inputs and parts', {
         'records': record_index, 'material': material_index, 'mandate': mandate,
+        **({'reviewed_answers': reviewed_answers} if reviewed_answers else {}),
         'owned_returns': [add('Actual owned return ' + str(index), with_material_files(value), actual_sources)
                           for index, value in enumerate(packet.get('owned_returns', []))],
         'current_slots': [add('Actual current slot ' + str(index), value, actual_sources)
@@ -812,14 +906,23 @@ def _delivery_resources(session, run, assignment, profile, response_contract, op
         repair = add('Exact scoped repair context', {
             'mandate': mandate, 'criteria': current_part(assignment['criteria']),
             'assessment_basis': assessment,
+            **({'reviewed_answers': reviewed_answers} if reviewed_answers else {}),
             **({'current_subject': current_part(assessment['subject'])} if assessment else {}),
             'historical_candidates': [historical_part(item) for item in basis['candidates']],
             'historical_reviews': basis['reviews'],
             'historical_findings': [historical_part(item) for item in basis['findings']],
             'discovery': inputs,
-            'rule': 'Start with the current task, criteria, and located findings. Read the exact predecessor '
-                    'material relevant to the change and preserve the unaffected content. The discovery '
-                    'index retains all other entitled inputs on demand. Historical evidence does not '
+            'rule': 'Start with the current task, criteria, and located findings. Compare the current criteria '
+                    'reference with each historical review’s criteria. Use the exact predecessor material '
+                    'to identify changes and affected criteria, including dependencies between criteria. '
+                    'As author or integrator, address each prior finding and condition together or explain '
+                    'why it remains open or no longer applies. In the returned material, briefly identify '
+                    'the locations changed and the affected criteria; preserve unaffected content. '
+                    'As reviewer, independently confirm that change scope against the exact replacement. '
+                    'Check the prior findings and conditions, the affected criteria, and any new or changed '
+                    'criteria. If the scope cannot be established, assess the whole replacement. Base the '
+                    'verdict on all current criteria and account for any unaffected criteria in the rationale. '
+                    'The discovery index retains all other entitled inputs on demand. Historical evidence does not '
                     'qualify the replacement or substitute for independent review.'}, actual_sources)
     scoped_profile = {'obligations': copy.deepcopy(response_contract['profile_obligations'])}
     constraints = add('Applicable profile constraints', scoped_profile,
@@ -830,6 +933,12 @@ def _delivery_resources(session, run, assignment, profile, response_contract, op
     documents = {'semantic-return.schema.json': semantic,
                  'decision.schema.json': decisions, 'common.schema.json': common}
     kind = response_contract['semantic_kind']
+    aliases = {}
+    if kind != 'selection':
+        aliases = {'assignment': packet['assignment'], 'context': packet['context'],
+                   'profile': assignment['profile'], 'criteria': assignment['criteria'],
+                   **({'subject': packet['assessment_basis']['subject']} if packet.get('assessment_basis') else {}),
+                   **{item['handle']: item['ref'] for item in packet['manifest']}}
     if kind in {'reviewer', 'integration_reviewer', 'receiver'}:
         if kind != 'receiver':
             semantic['$defs']['finding']['properties'].pop('missing_evidence')
@@ -837,19 +946,36 @@ def _delivery_resources(session, run, assignment, profile, response_contract, op
     definition = copy.deepcopy(semantic['$defs'][kind])
     member_identity = {'const': packet['member_key']}
     definition['properties']['member'] = member_identity
+    bound_answers = kind == 'integrator' and assigned_reviewed_answers(assignment) is not None
+    if bound_answers:
+        definition['properties']['answers'] = {
+            'const': ASSIGNED_REVIEWED_ANSWERS,
+            'description': 'Use the exact reviewed answers assigned to this integration.',
+        }
+        relationships = copy.deepcopy(semantic['$defs']['relationships'])
+        relationships['items']['properties']['slot_id'].update(
+            pattern=r'^(?!answers$)',
+            description='Name an additional relationship. JAI reserves answers for the assigned versions.',
+        )
+        definition['properties']['related'] = relationships
     if kind == 'selection':
         properties = definition['properties']
         properties.pop('previous', None)
         choices = properties['specialties']
-        if scoped is None:
-            choices['items']['description'] = 'Exact role slug from the member’s catalogue resource.'
-        else:
+        codex = run.execution['model']['execution']['provider'] == 'codex'
+        if scoped is not None:
             choices['items'] = {'enum': sorted(instructions)} if instructions else False
             choices['maxItems'] = 1
-        if run.execution['model']['execution']['provider'] == 'codex':
+        elif codex:
+            # One definition keeps the exact catalogue shared across all model alternatives.
+            semantic['$defs']['eligible_specialty'] = {'type': 'string', 'enum': sorted(instructions)}
+            choices['items'] = {'$ref': '#/$defs/eligible_specialty'}
+        else:
+            choices['items']['description'] = 'Exact role slug from the member’s catalogue resource.'
+        if codex:
             properties['selection_receipt'] = {
-                'type': 'string', 'minLength': 64, 'maxLength': 64,
-                'description': 'Confirm the receipt returned by prepare_selection for these exact roles.'}
+                'type': 'string', 'minLength': 16, 'maxLength': 16,
+                'description': 'Copy the confirmation returned by prepare_selection for these exact roles.'}
             definition['required'].append('selection_receipt')
         model_fields = ('provider', 'workload_class', 'model_selector')
         availability = packet['execution']['availability']
@@ -858,6 +984,18 @@ def _delivery_resources(session, run, assignment, profile, response_contract, op
             for entry in availability if entry['supported']
         ]
     elif kind == 'setter':
+        current = store.read() if state is None else state
+        available = current.criteria_requirement_versions(assignment)
+        eligible = sorted(alias for alias, ref in aliases.items() if ref['version_id'] in available)
+        criterion_fields = definition['properties']['criteria']['items']['properties']
+        requirement = criterion_fields['requirement']
+        requirement['description'] = (
+            'Choose an allowed alias for an inherited requirement or a reference supported by the assigned input basis. '
+            'Use an exact reference only when it belongs to that basis.')
+        if eligible:
+            requirement['oneOf'][1]['properties']['alias'] = {'type': 'string', 'enum': eligible}
+        else:
+            requirement['oneOf'].pop()
         procedure_kind = 'question' if assignment['owner']['work_kind'] == 'question' else 'layer'
         procedure_schema = definition['properties']['procedure']
         procedure_schema['properties'].pop('previous', None)
@@ -890,13 +1028,69 @@ def _delivery_resources(session, run, assignment, profile, response_contract, op
         'required_result_fields': definition['required'],
         'operators': [add('Canonical operator: ' + item['agent'], item['projection'].encode(), procedure=True)
                       for item in operators]}
+    result_contract = next((item for item in packet['manifest']
+                            if item['ref']['logical_id'] == 'native-result-contract'), None)
+    if result_contract is not None and kind != 'selection':
+        requirement, specification = result_contract['record']['material']
+        procedure_body['required_l6_result'] = {
+            'identity': lc.loads(store._blob(requirement)),
+            'compiled_specification': 'resource:' + specification,
+            'rule': ('Plan and preserve the specified concrete semantic artifact across the layers. '
+                     'L6 integration must return one real JSON material with this identity and substantive '
+                     'semantic units. Use materials.json. The carrier binds the actual producer. '
+                     'Its independent review must assess the actual artifact.'),
+        }
     if kind != 'selection':
-        procedure_body.update(aliases={'assignment': packet['assignment'], 'context': packet['context'],
-                'profile': assignment['profile'], 'criteria': assignment['criteria'],
-                **({'subject': packet['assessment_basis']['subject']} if packet.get('assessment_basis') else {}),
-                **{item['handle']: item['ref'] for item in packet['manifest']}},
+        procedure_body.update(aliases=aliases,
             rule='Aliases resolve only in declared reference fields. Free text and JSON material stay unchanged.')
+        bounded_entry = any(item['ref']['logical_id'] == 'native-entry-question'
+                            for item in packet['manifest'])
+        result_review = (result_contract is not None and kind == 'integration_reviewer'
+                         and assignment['owner']['layer'] == 6)
+        if (bounded_entry and kind in {'author', 'reviewer'}) or result_review:
+            procedure_body['context_manifest'] = {'context': packet['context'],
+                                                  'manifest_hash': packet['manifest_hash']}
+        if (bounded_entry and kind == 'reviewer') or result_review:
+            import content_spec
+            subject = packet['assessment_basis']['subject']
+            record = next(item['record'] for item in packet['manifest'] if item['ref'] == subject)
+            hashes = {}
+            for identifier in record['material']:
+                try:
+                    model = json.loads(store._blob(identifier))
+                    if isinstance(model, dict) and 'contract_id' in model and 'semantic_units' in model:
+                        hashes[identifier] = content_spec.canonical_hash(model)
+                except (ValueError, UnicodeError):
+                    continue
+            if hashes:
+                procedure_body['reviewed_semantic_hashes'] = hashes
+                if result_review:
+                    procedure_body['result_review_rule'] = (
+                        'Return the independent DCS review in a JSON material on a finding under an assigned criterion. '
+                        'Use the exact reviewed semantic hash and the compiled specification and context hashes. '
+                        'Include unit_reviews with unit_id, verdict, rationale and evidence, and findings for remaining gaps. '
+                        'Set context_manifest to this reviewer work manifest and attestation to its context and the finding logical_id. '
+                        'Only support the bundle if the actual submitted artifact satisfies the requirements.')
+                current = store.read() if state is None else state
+                provenance = current.provenance[subject['version_id']]
+                producer_context = provenance.get('context')
+                if producer_context is not None:
+                    producer_run = current.resolve(producer_context, 'context')['run_id']
+                    details = current.run_details.get(producer_run, {})
+                    native = details.get('native')
+                    if native and current.run_states[producer_run] == 'returned':
+                        procedure_body['subject_producer'] = {
+                            'logical_id': subject['logical_id'],
+                            'context_manifest': {'context': producer_context,
+                                                 'manifest_hash': native['manifest_hash']},
+                        }
         if kind == 'setter':
+            previous = packet.get('current_procedure')
+            if previous is not None and current._procedure_criteria_need_repair(assignment, previous):
+                procedure_body['criteria_repair'] = (
+                    'The previous procedure contains criteria requirements outside the assigned input basis. '
+                    'Return a replacement setter procedure using allowed requirement aliases for those criteria. '
+                    'Preserve unaffected criteria and tasks and address the actual review findings.')
             procedure_body['exceptional_owner_action'] = add('Actual ordinary owner decisions', {
                 'result_contract': _project_schema(owner, documents),
                 'ordinary_decisions': [_project_schema(body, documents, 'decision.schema.json') for body in owner_actions],
@@ -1046,6 +1240,35 @@ def _delivery_resources(session, run, assignment, profile, response_contract, op
              'The optional_machine_index contains host controls, not required business reading.'),
             ('Read candidate professional instructions before choosing exact catalogue slugs.' if kind == 'selection'
                 else 'Read the selected professional instructions and the actual role semantic contract before work.'),
+            *(['Before returning a verdict, assess every applicable assigned criterion, including '
+               'dependencies and required negative cases. Return all located gaps together, even '
+               'if one is already sufficient to block the result. For each gap give the exact '
+               'criterion, affected location or missing item, and what would demonstrate closure. '
+               'State what could not be assessed and why.']
+              if kind in {'reviewer', 'integration_reviewer'} else []),
+            *(['Read each question contribution in inputs.reviewed_answers before integrating it. '
+               'Return answers as "' + ASSIGNED_REVIEWED_ANSWERS + '". JAI binds the exact assigned versions. '
+               'Use related only for additional relationships.']
+              if bound_answers else []),
+            *(['Read the procedure resource for the exact current context_manifest. '
+               'For semantic review, use its reviewed_semantic_hashes and subject_producer for the actual subject.']
+              if procedure_body.get('context_manifest') else []),
+            *(['In a DCS review material, use PASS for each independently supported required unit, including '
+               'well-evidenced inapplicability. Keep actual unclosed units unresolved and explain the evidence needed.']
+              if procedure_body.get('reviewed_semantic_hashes') else []),
+            *(['Follow procedure.result_review_rule for the DCS review of the final result.']
+              if procedure_body.get('result_review_rule') else []),
+            *(['Read procedure.required_l6_result and carry its artifact obligation into this work. '
+               'A narrative about a future artifact does not satisfy the L6 requirement.']
+              if procedure_body.get('required_l6_result') else []),
+            *(['For a decision or actionable product, locate in the exact delivered material the decision or next '
+               'action, its evidence, material conditions and the next responsible owner. Assess them against '
+               'the frozen acceptance criteria. Record any material answer the receiver would have to infer '
+               'as a finding at the affected location.']
+              if kind == 'integration_reviewer' and assignment['owner']['layer'] == 6 else []),
+            *(['In inputs.reviewed_answers, read the exact material for each question contribution '
+               'before assessing the integrated bundle.']
+              if kind == 'integration_reviewer' and reviewed_answers else []),
             *(['Read the exact selected integration review identified by assessment_basis.integration_review '
                'in the delivered inputs. Assess the offered handoff against its own receiving criteria.']
               if packet.get('assessment_basis', {}).get('integration_review') else []),
@@ -1136,7 +1359,7 @@ def prepare(session, invocation):
                 assignment['responsibility'], physical['provider'], models, workload)
             operators.update(item['agent'] for item in projections)
             member_view, _, member_delivery = _delivery_resources(session, run, assignment,
-                profile, contract, projections, tools, operations)
+                profile, contract, projections, tools, operations, state=state)
             rejected = state._structured_failures(member['assignment'], execution['phase'])
             if len(rejected) == 1:
                 prior = rejected[0]

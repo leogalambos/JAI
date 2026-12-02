@@ -14,6 +14,7 @@ import argparse
 import copy
 import hashlib
 import json
+import os
 from pathlib import Path
 import sys
 import time
@@ -41,6 +42,29 @@ OPERATIONS = {
 
 def _digest(raw):
     return hashlib.sha256(raw).hexdigest()
+
+
+def _completed_results(state, scope, layer=6):
+    """Find current integration results for the selected scope and layer."""
+    for (_, use_scope), reference in state.procedures.items():
+        if use_scope != scope or state._status(reference, scope) != {'validity': 'valid', 'applicable': True}:
+            continue
+        integration = state.procedure_steps.get(reference['version_id'], {}).get('integrate')
+        if not integration:
+            continue
+        subject, = integration['resolved']
+        record = state.resolve(subject, 'product')
+        if record['owner']['layer'] == layer and state._governing_input(state._point(subject, scope), live=True):
+            yield subject, record
+    if layer == 1 and (question := state._entry_question(scope)) is not None:
+        for (use_scope, _), subject in state.selections.items():
+            if use_scope != scope or state.versions[subject['version_id']]['kind'] != 'delivery.product':
+                continue
+            record = state.resolve(subject, 'product')
+            if (record['product_kind'] == 'answer' and record['owner']['layer'] == 1
+                    and record['owner']['question'] == question
+                    and state._governing_input(state._point(subject, scope), live=True)):
+                yield subject, record
 
 
 def _progress(state, scope, budgets, readiness):
@@ -250,7 +274,8 @@ class LayeredSession(native.NativeSession):
     def create(cls, home, engagement, task, provider_name, work_item, deadline_ms=None,
                limit_ms=None, criteria=None, config=None, model_config=None, local_budget=None, execution_profile=None, execution_context_policy=None,
                *, single_member=False, sabsa_row_mode=None, question_dependencies=None, sabsa_row_modes=None,
-               workflow_policy=None, workflow_scopes=(), knowledge_scopes=(), project_inputs=None, authoring_contract=None):
+               workflow_policy=None, workflow_scopes=(), knowledge_scopes=(), project_inputs=None, authoring_contract=None,
+               entry_question=None, result_spec=None):
         """Capture an actual request and create the initial L1 structural gateway.
 
         Args:
@@ -259,6 +284,8 @@ class LayeredSession(native.NativeSession):
             task: Exact nonempty UTF-8 operator intent bytes.
             provider_name: Active codex or claude session, never a model subprocess.
             work_item: Explicit stable outcome identity.
+            entry_question: Optional L1 question to run as one setter, author and review.
+            result_spec: Optional compiled registered content specification for the L6 artifact.
             deadline_ms: Explicit optional global stop in milliseconds, otherwise None.
             limit_ms: Explicit optional aggregate elapsed cap, otherwise None.
             criteria: Actual explicit criteria bytes; None reuses task verbatim.
@@ -311,7 +338,7 @@ class LayeredSession(native.NativeSession):
             execution_context_policy=execution_context_policy, sabsa_row_policy=row_policy,
             workflow_policy=workflow_policy, workflow_scopes=workflow_scopes, knowledge_scopes=knowledge_scopes,
             project_inputs=project_inputs,
-            authoring_contract=authoring_contract)
+            authoring_contract=authoring_contract, entry_question=entry_question, result_spec=result_spec)
         session = cls(store, supplied, locator, single_member=single_member)
         entry = session.workflow.entry('default', work_item, limits, deadline_ms)
         return session, {'locator': str(locator), 'inputs': initialized['sources'],
@@ -510,8 +537,16 @@ class LayeredSession(native.NativeSession):
             ready = [by_id[identifier] for identifier in ready_queue]
         selected = ready[0] if ready else None
         if selected is None:
+            inflight = _inflight(state, scope)
+            results = []
+            if not inflight:
+                layer = 1 if state.sources.get((scope, 'native-entry-question')) else 6
+                results = [{'work_item': record['owner']['work_item'], 'layer': layer,
+                            'subject': {'ref': ref, 'use_scope': scope}}
+                           for ref, record in _completed_results(state, scope, layer)]
             return {'status': 'paused' if notices or structured_notices else 'waiting', 'readiness': facts,
-                    'inflight': _inflight(state, scope), 'operator_notices': notices,
+                    'inflight': inflight, 'operator_notices': notices,
+                    **({'completed_results': results} if results else {}),
                     **({'structured_return_notices': structured_notices} if structured_notices else {}),
                     **({'procedure_waits': procedure_waits} if procedure_waits else {})}
         members = [selected]
@@ -690,6 +725,77 @@ class LayeredSession(native.NativeSession):
             ProtocolError: Exact output or relevant dependencies are unavailable.
         """
         return self.workflow.status(subject)
+
+    def export_result(self, destination, work_item, scope='default', *, layer=6):
+        """Export an exact current layer result and its verified material bytes.
+
+        Args:
+            destination: Private directory for artifacts and their result manifest.
+            work_item: Exact work item whose completed bundle is requested.
+            scope: Existing use scope for this result.
+            layer: Integration layer to export, or L1 for a bounded question.
+        Returns:
+            Manifest binding the exported files to the verified journal and bundle.
+        Raises:
+            ValueError, OSError: The result is absent, its stored material cannot
+                be read, or files already at the destination conflict.
+        """
+        state = self.store.read()
+        if type(layer) is not int or not 1 <= layer <= 6:
+            raise ValueError('Result layer must be in L1 through L6')
+        candidates = [(subject, record) for subject, record in _completed_results(state, scope, layer)
+                      if record['owner']['work_item'] == work_item]
+        if len(candidates) != 1:
+            raise ValueError(f'Expected one completed L{layer} result for the exact work item and scope')
+        subject, record = candidates[0]
+        basis = state.evaluate(subject, scope)
+
+        files = {}
+        material = []
+        for index, identifier in enumerate(record['material'], 1):
+            raw = self.store._blob(identifier)
+            suffix = 'bin'
+            try:
+                raw.decode('utf-8')
+            except UnicodeDecodeError:
+                pass
+            else:
+                suffix = 'txt'
+                try:
+                    json.loads(raw)
+                except ValueError:
+                    pass
+                else:
+                    suffix = 'json'
+            name = f'material-{index:02d}.{suffix}'
+            files[name] = raw
+            material.append({'path': name, 'blob_id': identifier, 'sha256': _digest(raw),
+                             'bytes': len(raw)})
+        manifest = {'format': 'jai.layered-result/1', 'subject': {'ref': subject, 'use_scope': scope},
+                    'journal_head': state.head, 'work_item': work_item, 'layer': layer,
+                    'qualified': basis['qualified'], 'accepted': basis['accepted'],
+                    'release_eligible': basis['release_eligible'], 'qualification_reasons': basis['reasons'],
+                    'material': material,
+                    'limitations': record.get('limitations', [])}
+        files['result.json'] = lc.canonical(manifest) + b'\n'
+        destination = Path(destination)
+        destination.mkdir(mode=0o700, parents=True, exist_ok=True)
+        if destination.is_symlink():
+            raise ValueError('Result destination must be a private directory, not a symlink')
+        for name, raw in files.items():
+            path = destination / name
+            if path.is_symlink() or (path.exists() and operator.regular(path) != raw):
+                raise ValueError('Result export conflicts with an existing file: ' + name)
+        for name, raw in files.items():
+            path = destination / name
+            try:
+                fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+                with os.fdopen(fd, 'wb') as stream:
+                    stream.write(raw)
+            except FileExistsError:
+                if path.is_symlink() or operator.regular(path) != raw:
+                    raise
+        return manifest
 
     def human_handoff(self, episode=None, scope='default'):
         """Show actual conflicts and decision requests even without an enrolled key.
@@ -1039,6 +1145,12 @@ def main(argv=None):
     binding = commands.add_parser('bind-human')
     binding.add_argument('--package', required=True)
     binding.add_argument('--receipt', required=True)
+    export = commands.add_parser('export-result')
+    export.add_argument('--session', required=True)
+    export.add_argument('--work-item', required=True)
+    export.add_argument('--out', required=True, type=Path)
+    export.add_argument('--scope', default='default')
+    export.add_argument('--layer', type=int, choices=range(1, 7), default=6)
     for name in ('budget-status', 'extend-budget', 'stop-budget'):
         operation = commands.add_parser(name)
         operation.add_argument('--session', required=True)
@@ -1052,6 +1164,11 @@ def main(argv=None):
             operation.add_argument('--target', choices=('unit', 'task'), required=True)
             operation.add_argument('--reason', required=True)
     args = parser.parse_args(argv)
+    if args.command == 'export-result':
+        session = LayeredSession.open(args.session)
+        result = session.export_result(args.out, args.work_item, args.scope, layer=args.layer)
+        print(json.dumps(result, ensure_ascii=False))
+        return 0
     if args.command == 'change-blocked-row-order':
         session = LayeredSession.open(args.session)
         procedure = lc.loads(operator.regular(args.procedure))

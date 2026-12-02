@@ -16,7 +16,7 @@ AI IT House does not hard-code provider model names into the role knowledge. Ins
 | Workload | Claude | Codex/OpenAI | Reasoning effort (both providers) |
 | --- | --- | --- | --- |
 | `light` | `haiku` | `gpt-6-luna` | `low` |
-| `standard` | `sonnet` | `gpt-6.1-sol` | `medium` |
+| `standard` | `sonnet` | `gpt-6.2-sol` | `medium` |
 | `heavy` | `opus` | `gpt-6-astra` | `high` |
 | `research` | `opus` | `gpt-6-astra` | `xhigh` |
 

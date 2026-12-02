@@ -83,7 +83,7 @@
           ]
         },
         "standard": {
-          "model_selector": "gpt-6.1-sol",
+          "model_selector": "gpt-6.2-sol",
           "reasoning_effort": "medium",
           "fallbacks": [
             {
@@ -100,7 +100,7 @@
           "reasoning_effort": "high",
           "fallbacks": [
             {
-              "model_selector": "gpt-6.1-sol",
+              "model_selector": "gpt-6.2-sol",
               "reasoning_effort": "high"
             },
             {
@@ -117,7 +117,7 @@
           "reasoning_effort": "xhigh",
           "fallbacks": [
             {
-              "model_selector": "gpt-6.1-sol",
+              "model_selector": "gpt-6.2-sol",
               "reasoning_effort": "xhigh"
             },
             {

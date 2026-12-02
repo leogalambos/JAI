@@ -7,6 +7,7 @@ from __future__ import annotations
 import argparse
 import base64
 from contextlib import ExitStack, contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from functools import lru_cache
 import hashlib
@@ -37,6 +38,7 @@ L0_NOTICE = 'l0-notice.json'
 CARRIER_OUTCOME = 'carrier-outcome.json'
 FRAME_LIMIT = 16 * 1024 * 1024
 INTERRUPT_SECONDS = 3
+SCHEDULER_POLL_SECONDS = 5
 ACTIVITY_COLUMNS = 160
 TASK_PREVIEW_CHARS = 100
 DISABLED_FEATURES = ('apps', 'browser_use', 'browser_use_external', 'hooks', 'image_generation',
@@ -101,6 +103,46 @@ def _decode(raw):
     return json.loads(raw.decode('utf-8', errors='strict'), object_pairs_hook=pairs, parse_constant=reject_constant)
 
 
+_DIAGNOSTICS = ContextVar('codex_carrier_diagnostics', default=None)
+
+
+def _diagnostic(event, **fields):
+    stream = _DIAGNOSTICS.get()
+    if stream is not None:
+        row = {'event': event, 'monotonic_ns': time.monotonic_ns(), **fields}
+        try:
+            raw = json.dumps(row, ensure_ascii=True, allow_nan=False).encode('ascii') + b'\n'
+        except (ValueError, TypeError) as error:
+            raw = _encode({'event': 'trace_encoding_error', 'source_event': event,
+                           'monotonic_ns': row['monotonic_ns'], 'error_type': type(error).__name__}) + b'\n'
+        try:
+            if stream.write(raw) != len(raw):
+                raise OSError('Incomplete diagnostic append')
+        except OSError:
+            _DIAGNOSTICS.set(None)
+            _activity_line('Private App Server trace stopped after a write failure.')
+
+
+@contextmanager
+def _capture_diagnostics(directory, enabled):
+    """Keep content-bearing traces separate from ordinary metadata telemetry."""
+    if not enabled:
+        yield
+        return
+    with tempfile.NamedTemporaryFile(mode='wb', buffering=0, prefix='debug-', suffix='.jsonl',
+                                     dir=directory, delete=False) as stream:
+        token = _DIAGNOSTICS.set(stream)
+        wall, cpu = time.monotonic_ns(), time.process_time_ns()
+        try:
+            yield
+        finally:
+            try:
+                _diagnostic('carrier_timing', duration_ns=time.monotonic_ns() - wall,
+                            cpu_ns=time.process_time_ns() - cpu)
+            finally:
+                _DIAGNOSTICS.reset(token)
+
+
 class Stdio:
     """One initialized App Server process with bounded local JSON-line exchanges."""
 
@@ -112,6 +154,7 @@ class Stdio:
         self.sequence = 0
         self.buffer = bytearray()
         self.structured_capabilities = {}
+        self.receive_wait_ns = 0
 
     @contextmanager
     def open(self):
@@ -159,6 +202,8 @@ class Stdio:
                 if sent == 0:
                     raise CarrierError('App Server pipe closed during write')
                 data = data[sent:]
+        if _DIAGNOSTICS.get() is not None:
+            _diagnostic('rpc_sent', frame=frame, bytes=len(raw))
 
     def receive(self, deadline):
         """Read a complete UTF-8 JSON object within the monotonic deadline."""
@@ -167,7 +212,13 @@ class Stdio:
         with selectors.DefaultSelector() as selector:
             selector.register(self.process.stdout, selectors.EVENT_READ)
             while b'\n' not in self.buffer:
-                if time.monotonic() >= deadline or not selector.select(max(0, deadline - time.monotonic())):
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise CarrierDeadline('App Server response deadline elapsed')
+                began = time.monotonic_ns()
+                readable = selector.select(remaining)
+                self.receive_wait_ns += time.monotonic_ns() - began
+                if not readable:
                     raise CarrierDeadline('App Server response deadline elapsed')
                 chunk = self.process.stdout.read1(65536)
                 if not chunk:
@@ -179,6 +230,15 @@ class Stdio:
         value = _decode(line)
         if not isinstance(value, dict):
             raise CarrierError('App Server frame is not an object')
+        if _DIAGNOSTICS.get() is not None:
+            method = value.get('method')
+            params = value.get('params')
+            item = params.get('item') if method == 'item/completed' and isinstance(params, dict) else None
+            if (method in {'turn/completed', 'turn/started', 'item/tool/call'} or 'error' in value
+                    or isinstance(item, dict) and _is_final_answer(item)):
+                _diagnostic('rpc_received', frame=value)
+            elif 'id' in value and method is None:
+                _diagnostic('rpc_reply', id=value['id'])
         return value
 
     def deny(self, frame, deadline):
@@ -259,7 +319,9 @@ def _tool():
     requests.append({'type': 'object', 'properties': {
         'id': {'type': 'string', 'minLength': 1, 'maxLength': 128},
         'operation': {'type': 'string', 'const': 'search_roles'},
-        'query': {'type': 'string', 'minLength': 1, 'maxLength': 128},
+        'query': {'type': 'string', 'minLength': 1, 'maxLength': 128,
+                  'description': 'Search by professional role name, slug or category. If there are no '
+                                 'matches, try a separate role or category keyword.'},
     }, 'required': ['id', 'operation', 'query'], 'additionalProperties': False})
     requests.append({'type': 'object', 'properties': {
         'id': {'type': 'string', 'minLength': 1},
@@ -267,7 +329,9 @@ def _tool():
         'role': {'type': 'string', 'minLength': 1},
     }, 'required': ['id', 'operation', 'role'], 'additionalProperties': False})
     return {'type': 'function', 'name': TOOL,
-            'description': 'Relay a closed JAI request. For read include id, operation=read and the exact handle.',
+            'description': 'Relay a closed JAI request. For read include id, operation=read and the exact handle. '
+                       'In selection, confirm specialties and selection_receipt from a successful '
+                       'prepare_selection reply before submitting the result.',
             'inputSchema': {'type': 'object', 'properties': {'request': {'anyOf': requests}},
                             'required': ['request'], 'additionalProperties': False}}
 
@@ -297,7 +361,13 @@ def worker_thread(rpc, deadline, model=None, *, observe=None):
                   'model availability and handles for exact business inputs. Request only the material needed. '
                   'If the summary does not include the needed text, read the exact input index, then read '
                   'the relevant material entry using its resource.handle before selecting. '
-                  'During selection, find exact catalogue slugs using jai_member_broker with '
+                  'During selection, choose a professional specialty for the assigned responsibility. '
+                  'Treat scenario actors and access roles as project facts. Search by the profession '
+                  'needed to set criteria, author, review or integrate the assigned material. '
+                  'Workflow operator agents are separate from professional specialties. '
+                  'For a named operator agent, search for the underlying profession and use the exact '
+                  'professional slug confirmed by prepare_selection. '
+                  'Find exact catalogue slugs using jai_member_broker with '
                   '{"request":{"id":"search-1","operation":"search_roles","query":"<role name, slug or category>"}}. '
                   'If there is no match, try a broader term or browse the full catalogue category and page handles. '
                   'Before writing a selection final answer, call jai_member_broker with '
@@ -380,15 +450,23 @@ def _response(session, invocation, member, params):
             raise CarrierError('Role search is available during selection only')
         eligible = set(_role_choices(execution))
         term = query.strip().casefold()
-        matches = [
-            {key: row[key] for key in ('slug', 'name', 'category')}
-            for row in execution['snapshot']['catalogue']['roles']
-            if row['slug'] in eligible
-            and any(term in row[key].casefold() for key in ('slug', 'name', 'category'))
-        ]
+        catalogue = [row for row in execution['snapshot']['catalogue']['roles'] if row['slug'] in eligible]
+        fields = ('slug', 'name', 'category')
+        matches = [row for row in catalogue if any(term in row[key].casefold() for key in fields)]
         matches.sort(key=lambda row: (term not in (row['slug'], row['name'].casefold()), row['slug']))
+        if not matches and len(term.split()) > 1:
+            keywords = set(term.replace('-', ' ').split())
+            scored = []
+            for row in catalogue:
+                name_words = set(row['slug'].split('-')) | set(row['name'].casefold().split())
+                category_words = set(row['category'].casefold().split())
+                overlap = keywords & (name_words | category_words)
+                if overlap:
+                    scored.append((-len(overlap), -len(keywords & name_words), row['slug'], row))
+            matches = [row for _, _, _, row in sorted(scored, key=lambda match: match[:3])]
         return {'id': identifier, 'ok': True, 'result': {
-            'matches': matches[:12], 'more_matches': len(matches) > 12}}
+            'matches': [{key: row[key] for key in fields} for row in matches[:12]],
+            'more_matches': len(matches) > 12}}
     if isinstance(request, dict) and request.get('operation') == 'read_role_instruction':
         role = request.get('role')
         if set(request) != {'id', 'operation', 'role'} or not isinstance(role, str):
@@ -401,11 +479,11 @@ def _response(session, invocation, member, params):
 
 
 
-def _relay_items(reply, request):
+def _relay_items(reply, request, *, selection_length=64):
     """Relay the broker receipt and its exact instruction or resource content."""
     if request.get('operation') == 'prepare_selection':
         metadata = {'id': reply['id'], 'ok': True, 'selection_ready': reply['roles'],
-                    'selection_receipt': reply['selection_preparation']['receipt'],
+                    'selection_receipt': reply['selection_preparation']['receipt'][:selection_length],
                     'instruction_content_items': dict(zip(reply['roles'], range(1, len(reply['roles']) + 1)))}
         texts = [_encode(metadata).decode('utf-8')]
         texts.extend(base64.b64decode(item['result']['data'], validate=True).decode('utf-8')
@@ -462,8 +540,36 @@ def _finish(session, invocation, receipt, path, items, usage):
     if 'selection_preparation' in receipt:
         receipt['capture']['selection_preparation'] = receipt['selection_preparation']
     _save(path, receipt)
-    return session.complete(invocation, receipt['raw'], receipt['capture'])
+    return _admit(session, invocation, receipt)
 
+
+def _admit(session, invocation, receipt):
+    if _DIAGNOSTICS.get() is None:
+        return session.complete(invocation, receipt['raw'], receipt['capture'])
+    began = time.monotonic_ns()
+    try:
+        result = session.complete(invocation, receipt['raw'], receipt['capture'])
+    except Exception as error:
+        _diagnostic('admission_error', invocation=invocation, error=str(error),
+                    duration_ns=time.monotonic_ns() - began)
+        raise
+    duration = time.monotonic_ns() - began
+    members = None
+    try:
+        state, physical = session._invocation(invocation)
+        members = []
+        for member in physical['members']:
+            run_id = state.resolve(member['context'], 'context')['run_id']
+            capture = state.run_details[run_id].get('semantic_capture') or {}
+            members.append({'member': member['member_key'], 'state': state.run_states[run_id],
+                            'error': capture.get('error')})
+    except (OSError, ValueError, TypeError, KeyError) as error:
+        _diagnostic('admission_observation_error', invocation=invocation, error=str(error))
+    completion = result['completion']
+    _diagnostic('admission', invocation=invocation, status=result['status'], members=members,
+                completion_status=completion['status'], completion_error=completion.get('error'),
+                duration_ns=duration)
+    return result
 
 
 def _provider_failure(turn):
@@ -656,6 +762,7 @@ def _dispatch(session, invocation, member, receipt, path, rpc, prompt, args, dea
         observe(session, 'provider_dispatch', invocation_id=invocation, provider='codex',
                 phase='turn_start_request')
         sent = time.monotonic_ns()
+        _diagnostic('dispatch', invocation=invocation, thread=receipt['thread'])
         started = rpc.call('turn/start', turn_params, deadline, on_early)
     except RpcDenied as error:
         if not error.schema_diagnostic:
@@ -713,7 +820,8 @@ def _frame(session, rpc, live, frame, observed=None):
         began = time.monotonic_ns()
         try:
             result = _response(session, live.invocation, live.member, params)
-            reply = {'success': True, 'contentItems': _relay_items(result, params['arguments']['request'])}
+            reply = {'success': True, 'contentItems': _relay_items(
+                result, params['arguments']['request'], selection_length=receipt.get('selection_receipt_length', 64))}
             if 'selection_preparation' in result:
                 receipt['selection_preparation'] = result['selection_preparation']
                 _save(live.path, receipt)
@@ -983,7 +1091,10 @@ def _require_structured(rpc, args, route):
     key = args.get('model'), args.get('reasoning_effort')
     capability = rpc.structured_capabilities.get(key)
     if capability is None:
+        began = time.monotonic_ns()
         capability = _structured_probe(rpc, time.monotonic() + 60, *key, route)
+        _diagnostic('structured_probe', model=key[0], effort=key[1], result=capability,
+                    duration_ns=time.monotonic_ns() - began)
         if capability['status'] in {'passed', 'unsupported'}:
             rpc.structured_capabilities[key] = capability
     if capability['status'] != 'passed':
@@ -993,7 +1104,7 @@ def _require_structured(rpc, args, route):
         })
 
 
-def carry(session, invocation, rpc, directory, *, route=None, announce=None, may_dispatch=None):
+def carry(session, invocation, rpc, directory, *, route=None, announce=None, may_dispatch=None, _prepared=None):
     """Advance one pinned singleton in a fresh thread or reconcile its exact observed turn.
 
     The caller owns the engagement carrier lock. A sending receipt is never
@@ -1008,11 +1119,14 @@ def carry(session, invocation, rpc, directory, *, route=None, announce=None, may
             behalf of other active turns.
         announce: Optional sink for a start or recovery notice and the pinned member view.
         may_dispatch: Optional operational permission to start another turn.
+        _prepared: Internal handoff of the exact pinned presentation from the scheduler.
     """
     status = session.status(invocation)
     if not session.single_member or status['provider'] != 'codex' or len(status['members']) != 1:
         raise InvocationError('Active Codex singleton enrollment required')
-    prepared = session.prepare(invocation)
+    prepared = session.prepare(invocation) if _prepared is None else _prepared
+    if prepared['invocation_id'] != invocation:
+        raise InvocationError('Scheduler presentation differs from the issued invocation')
     args = prepared['invocation']['arguments']
     prompt = args['message']
     prompt_id = hashlib.sha256(b'jai.lifecycle.blob.v2\0' + prompt.encode('utf-8')).hexdigest()
@@ -1031,7 +1145,7 @@ def carry(session, invocation, rpc, directory, *, route=None, announce=None, may
         return _replay_stop(session, invocation, receipt)
     if receipt and receipt['stage'] == 'terminal':
         _bind(session, invocation, receipt)
-        return session.complete(invocation, receipt['raw'], receipt['capture'])
+        return _admit(session, invocation, receipt)
     if receipt and receipt['stage'] in {'sending', 'bound'}:
         if announce is not None:
             announce('recover', _activity_member(session, prepared))
@@ -1084,9 +1198,10 @@ def carry(session, invocation, rpc, directory, *, route=None, announce=None, may
         receipt['output_schema_sha256'] = hashlib.sha256(lc.canonical(output_schema)).hexdigest()
         receipt['app_server_model'] = args.get('model') or 'inherit'
         if run.execution['phase'] == 'selection':
-            receipt['role_selection'] = ('catalogue-read/2'
-                                         if provider.selection_receipt_required(prepared['output_schema'])
-                                         else 'catalogue-read/1')
+            length = provider.selection_receipt_length(prepared['output_schema'])
+            receipt['role_selection'] = 'catalogue-read/2' if length is not None else 'catalogue-read/1'
+            if length is not None:
+                receipt['selection_receipt_length'] = length
         if isinstance(rpc, Stdio):
             receipt['instance_id'] = rpc.instance_id
             receipt['app_server_version'] = rpc.interface_version
@@ -1144,6 +1259,7 @@ def drive_parallel(session, rpc, directory, limit, publish, *, announce=None, de
     token_totals = {}
     token_telemetry_missing = False
     observed_tokens = 0
+    next_plan_at = 0.0
 
     def slice_reason():
         if slice_end is not None and time.monotonic() >= slice_end:
@@ -1153,6 +1269,9 @@ def drive_parallel(session, rpc, directory, limit, publish, *, announce=None, de
         if token_telemetry_missing:
             return 'token-usage-unavailable'
         return None
+
+    def can_plan():
+        return not blocked and not expired and capability_pause is None and slice_reason() is None
 
     def account_usage(live, *, terminal=False):
         nonlocal observed_tokens, token_telemetry_missing
@@ -1194,6 +1313,7 @@ def drive_parallel(session, rpc, directory, limit, publish, *, announce=None, de
         expired_ids.append(live.invocation)
 
     def route(frame, observed=None):
+        nonlocal next_plan_at
         params = frame.get('params', {})
         method = frame.get('method')
         key = (params.get('threadId'), _provider_turn(params, method))
@@ -1219,6 +1339,7 @@ def drive_parallel(session, rpc, directory, limit, publish, *, announce=None, de
                     account_usage(live, terminal=True)
                     report(live.invocation, result)
                 del expired[key]
+                next_plan_at = 0.0
                 unconfirmed.discard(key)
                 pending_interrupt.pop(key, None)
             elif method == 'thread/tokenUsage/updated':
@@ -1243,7 +1364,8 @@ def drive_parallel(session, rpc, directory, limit, publish, *, announce=None, de
             return False
         try:
             result = _frame(session, rpc, live, frame, observed)
-        except (InvocationError, CarrierDeadline, lc.ERROR):
+        except (InvocationError, CarrierDeadline, lc.ERROR) as error:
+            _diagnostic('frame_error', invocation=live.invocation, method=method, error=str(error))
             now = time.monotonic()
             if now >= live.deadline:
                 mark_expired(key, now)
@@ -1255,6 +1377,7 @@ def drive_parallel(session, rpc, directory, limit, publish, *, announce=None, de
         account_usage(live, terminal=result is not None and result['status'] == 'returned')
         if result is not None:
             del active[key]
+            next_plan_at = 0.0
             report(live.invocation, result)
             if result['status'] != 'returned' and not pause_for_schema_rejection(live.invocation, result):
                 blocked.append(live.invocation)
@@ -1297,7 +1420,8 @@ def drive_parallel(session, rpc, directory, limit, publish, *, announce=None, de
         if receipt.get('stage') in {'sending', 'bound', 'terminal', 'stopped'}:
             try:
                 result = carry(session, invocation, rpc, directory, announce=announce)
-            except (InvocationError, CarrierDeadline, lc.ERROR):
+            except (InvocationError, CarrierDeadline, lc.ERROR) as error:
+                _diagnostic('recovery_error', invocation=invocation, error=str(error))
                 blocked.append(invocation)
                 continue
             report(invocation, result)
@@ -1309,10 +1433,14 @@ def drive_parallel(session, rpc, directory, limit, publish, *, announce=None, de
     while True:
         expire()
         offered = None
-        if not blocked and not expired and capability_pause is None and slice_reason() is None:
+        if can_plan() and (not active or time.monotonic() >= next_plan_at):
             handles = {live.invocation: _handle(live.receipt) for live in active.values()}
+            began = time.monotonic_ns()
             offered = session.next(observed_running=handles, max_parallel=limit, ready_queue=fifo,
                                    observe_l0=observe_l0)
+            if _DIAGNOSTICS.get() is not None:
+                _diagnostic('schedule', status=offered['status'], reason=offered.get('reason'),
+                            active_turns=len(active), duration_ns=time.monotonic_ns() - began)
             if offered['status'] == 'reconcile':
                 # A prepared single turn without a sending receipt is safe to
                 # stage; the carry routine still has the dispatch boundary.
@@ -1333,17 +1461,22 @@ def drive_parallel(session, rpc, directory, limit, publish, *, announce=None, de
                     publish({'status': 'structured-return-notice',
                              'structured_return_notices': offered['structured_return_notices']})
             if offered['status'] == 'invoke' and not blocked:
+                next_plan_at = 0.0
                 invocation = offered['invocation_id']
+                began = time.monotonic_ns()
                 try:
                     live = carry(session, invocation, rpc, directory, route=route, announce=announce,
-                                 may_dispatch=lambda: slice_reason() is None)
+                                 may_dispatch=lambda: slice_reason() is None, _prepared=offered.get('prepared'))
                 except StructuredCapabilityError as error:
                     capability_pause = {'status': 'paused', 'reason': 'structured-output-capability',
                                         'invocations': [invocation], 'diagnostic': error.diagnostic}
                     continue
-                except (InvocationError, CarrierDeadline, lc.ERROR):
+                except (InvocationError, CarrierDeadline, lc.ERROR) as error:
+                    _diagnostic('dispatch_error', invocation=invocation, error=str(error))
                     blocked.append(invocation)
                     continue
+                finally:
+                    _diagnostic('carry', invocation=invocation, duration_ns=time.monotonic_ns() - began)
                 if isinstance(live, LiveTurn):
                     key = live.receipt['thread'], live.receipt['turn']
                     if key in active:
@@ -1357,6 +1490,9 @@ def drive_parallel(session, rpc, directory, limit, publish, *, announce=None, de
                     if live['status'] != 'returned' and not pause_for_schema_rejection(invocation, live):
                         blocked.append(invocation)
                 continue
+            # Stream frames cannot create ready work. A timer still observes
+            # external decisions and due budgets while the provider is quiet.
+            next_plan_at = time.monotonic() + SCHEDULER_POLL_SECONDS
         observing = [live.control_deadline for key, live in expired.items() if key not in unconfirmed]
         if not active and not observing:
             if blocked:
@@ -1379,10 +1515,11 @@ def drive_parallel(session, rpc, directory, limit, publish, *, announce=None, de
         if pending_interrupt:
             continue
         deadline = min([live.deadline for live in active.values()] + observing)
+        receive_deadline = min(deadline, next_plan_at) if can_plan() else deadline
         try:
-            frame = rpc.receive(deadline)
+            frame = rpc.receive(receive_deadline)
         except CarrierDeadline:
-            if time.monotonic() < deadline:
+            if time.monotonic() < receive_deadline:
                 raise
             expire()
             continue
@@ -1459,7 +1596,7 @@ def probe_provider(binary):
         return result
 
 
-def _host_handoff(notice, binary, locator, parallel, *, slice_ms=None, slice_tokens=None):
+def _host_handoff(notice, binary, locator, parallel, *, slice_ms=None, slice_tokens=None, debug_trace=False):
     """Return the exact trusted-terminal continuation for a confirmed authentication failure."""
     diagnostic = notice.get('diagnostic', {})
     if ((notice['status'] != 'cancelled' and notice.get('reason') != 'structured-output-capability')
@@ -1468,6 +1605,8 @@ def _host_handoff(notice, binary, locator, parallel, *, slice_ms=None, slice_tok
         return None
     argv = [sys.executable, str(Path(__file__).resolve()), '--codex', str(binary),
             '--parallel', str(parallel), 'resume', '--session', str(locator)]
+    if debug_trace:
+        argv.insert(argv.index('resume'), '--debug-trace')
     for flag, value in (('--slice-ms', slice_ms), ('--slice-tokens', slice_tokens)):
         if value is not None:
             argv.extend((flag, str(value)))
@@ -1560,6 +1699,8 @@ def main(argv=None):
     parser.add_argument('--codex')
     parser.add_argument('--parallel', type=int, choices=range(1, 7), default=DEFAULT_PARALLEL)
     parser.add_argument('--json', action='store_true', help='Emit machine-readable status on stdout')
+    parser.add_argument('--debug-trace', action='store_true',
+                        help='Capture prompts, schemas and results in a private carrier trace')
     actions = parser.add_subparsers(dest='action', required=True)
     actions.add_parser('probe', help='Run one fixed provider turn without creating an engagement')
     structured = actions.add_parser('probe-structured', help='Qualify a hostile-enum synthetic turn')
@@ -1577,7 +1718,10 @@ def main(argv=None):
     start.add_argument('--engagement', required=True)
     start.add_argument('--work-item', required=True)
     start.add_argument('--task', required=True, type=Path)
+    start.add_argument('--criteria', type=Path, help='Exact acceptance criteria prepared by the native parent')
     start.add_argument('--input', action='append', default=[], help='Explicit project file to capture as evidence')
+    start.add_argument('--entry-question', choices=layered.provider.QUESTIONS)
+    start.add_argument('--iteration-ms', type=int, default=600000)
     start.add_argument('--limit-ms', type=int)
     start.add_argument('--sabsa-row-mode', choices=lc.ROW_MODES)
     start.add_argument('--sabsa-row-modes', type=Path)
@@ -1622,25 +1766,31 @@ def main(argv=None):
     if args.action == 'start':
         session, _ = layered.LayeredSession.create(
             args.home, args.engagement, operator.regular(args.task), 'codex', args.work_item,
+            criteria=operator.regular(args.criteria) if args.criteria else None,
             limit_ms=args.limit_ms, single_member=True, sabsa_row_mode=args.sabsa_row_mode,
             sabsa_row_modes=lc.loads(operator.regular(args.sabsa_row_modes)) if args.sabsa_row_modes else None,
             question_dependencies=lc.loads(operator.regular(args.question_dependencies)) if args.question_dependencies else None,
             project_inputs=layered.capture_project_inputs(args.input),
-            authoring_contract=operator.regular(args.authoring_contract) if args.authoring_contract else None)
+            authoring_contract=operator.regular(args.authoring_contract) if args.authoring_contract else None,
+            entry_question=args.entry_question, local_budget={'iteration_ms': args.iteration_ms, 'max_reworks': 3})
     else:
         session = layered.LayeredSession.open(args.session)
     if not session.single_member:
         raise CarrierError('App Server launcher requires an existing singleton session')
     directory = _carrier_directory(session.locator, create=True)
     def publish(notice):
+        if _DIAGNOSTICS.get() is not None:
+            _diagnostic('carrier_status', **{key: notice[key] for key in
+                        ('status', 'reason', 'diagnostic', 'structured_return_notices') if key in notice})
         action = _host_handoff(notice, binary, session.locator, args.parallel,
-                               slice_ms=args.slice_ms, slice_tokens=args.slice_tokens)
+                               slice_ms=args.slice_ms, slice_tokens=args.slice_tokens, debug_trace=args.debug_trace)
         if action is not None:
             notice = {**notice, 'operator_action': action}
         if notice['status'] in {'waiting', 'paused', 'reconcile', 'slice-paused'}:
             outcome = {key: notice[key] for key in ('status', 'reason', 'invocations', 'diagnostic',
                        'structured_return_notices',
-                       'expired_invocations', 'operator_notices', 'procedure_waits', 'observed_tokens') if key in notice}
+                       'expired_invocations', 'operator_notices', 'procedure_waits', 'observed_tokens',
+                       'completed_results') if key in notice}
             _save(directory / CARRIER_OUTCOME, outcome)
         if args.json:
             print(_encode(notice).decode(), flush=True)
@@ -1662,6 +1812,8 @@ def main(argv=None):
         elif notice.get('structured_return_notices'):
             _save(directory / 'structured-return-notice.json', notice['structured_return_notices'])
             _activity_line('Structured return requires attention. See structured-return-notice.json.')
+        elif notice.get('completed_results'):
+            _activity_line('Result available. Use governed_layered.py export-result with the current session, work item and layer.')
         elif notice['status'] != 'returned':
             _activity_line('JAI status: ' + notice['status'])
 
@@ -1685,7 +1837,8 @@ def main(argv=None):
 
     # Lock the private carrier, rather than the Store journal. Ordinary Store
     # transactions keep their own short locks and check the current grants.
-    with _driver_lock(directory), tempfile.TemporaryDirectory(prefix='jai-codex-worker-') as work:
+    with (_driver_lock(directory), _capture_diagnostics(directory, args.debug_trace),
+          tempfile.TemporaryDirectory(prefix='jai-codex-worker-') as work):
         if args.action == 'resume' and args.slice_ms is None and args.slice_tokens is None:
             try:
                 previous = _decode(operator.regular(directory / CARRIER_OUTCOME))
@@ -1704,6 +1857,7 @@ def main(argv=None):
                                       detailed=args.json, observe_l0=publish_l0,
                                       slice_ms=args.slice_ms, slice_tokens=args.slice_tokens)
         finally:
+            _diagnostic('app_server_wait', duration_ns=server.receive_wait_ns)
             if server.process is not None and server.process.returncode is not None:
                 proof = {'instance_id': server.instance_id, 'returncode': server.process.returncode}
                 _save(directory / ('exit-' + server.instance_id + '.json'), proof)

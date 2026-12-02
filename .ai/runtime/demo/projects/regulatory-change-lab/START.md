@@ -13,3 +13,5 @@ exercise and do not establish observed results or authority.
 - `inputs/legal-interpretation.md`
 - `inputs/obligation-text.md`
 - `inputs/scope.json`
+
+Read [the decision context](inputs/decision-context.md) before commissioning the deliverable.

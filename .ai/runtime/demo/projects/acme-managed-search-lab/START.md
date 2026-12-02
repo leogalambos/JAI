@@ -14,3 +14,5 @@ exercise and do not establish observed results or authority.
 - `inputs/pricing.md`
 - `inputs/roles.csv`
 - `inputs/sources.csv`
+
+Read [the decision context](inputs/decision-context.md) before commissioning the deliverable.

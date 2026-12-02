@@ -14,3 +14,5 @@ exercise and do not establish observed results or authority.
 - `inputs/current-process.md`
 - `inputs/pilot-feedback.csv`
 - `inputs/tasks.csv`
+
+Read [the decision context](inputs/decision-context.md) before commissioning the deliverable.

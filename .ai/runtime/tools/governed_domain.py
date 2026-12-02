@@ -102,7 +102,7 @@ class GovernedDomain:
                 and item['record'] == record for item in package.get('records', []))):
             raise ValueError('Product is absent from the admitted encoded return linked to the actual capture')
         capture = details.get('semantic_capture')
-        if (capture is None or capture['codec'] != governed_semantic.CODEC
+        if (capture is None or capture['codec'] not in governed_semantic.SUPPORTED_CODECS
                 or capture['encoded_return_blob_id'] not in (transaction['return_artifact'] or {})
                 or capture['packet_blob_id'] != details['native']['packet_blob_id']
                 or capture['invocation_id'] != details['invocation_id']):

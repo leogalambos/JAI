@@ -10,3 +10,5 @@ exercise and do not establish observed results or authority.
 
 - `inputs/criteria.json`
 - `inputs/tickets.csv`
+
+Read [the decision context](inputs/decision-context.md) before commissioning the deliverable.

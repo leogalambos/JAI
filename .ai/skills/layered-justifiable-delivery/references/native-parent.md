@@ -513,3 +513,34 @@ model exists, keep the review pending and present the actual owner/deployment
 reconfiguration route; a future-run profile switch cannot alter this pinned run.
 Never infer a model identity from a deterministic process label or invent actual
 host controls. Existing physical-context and actor separation still apply.
+
+## Task intent and completion
+
+Resolve the intended product and its receiver before starting work, for direct Layered requests
+and for implicit handoffs from any workflow or execution profile. Use the
+calling workflow's declared result and the installed content specification
+catalogue. For a registered final product, prepare the existing private task
+file as a JSON object with `protocol: "jai.layered-task/1"`, `task` containing
+the exact user request and `result` containing the registered `contract_id`
+and its `context` object. Use an empty context object when the registered
+specification requires no selected context values. Pass this file through
+the normal `--task` argument on either provider. The runtime resolves and
+enrolls the specification before dispatch and checks the actual L6 material.
+
+Preserve operator-supplied criteria. If the task specifies a decision or an
+actionable deliverable, record the receiver, intended decision or action,
+and observable properties of a usable product in the parent-owned criteria
+file. Use `--criteria` on either native start path.
+Derive the criteria from the request and its constraints. Keep professional
+conclusions for the assigned roles. The independent reviewer must locate
+the decision or action, its basis, material conditions and the responsible
+next owner in the exact result. Treat a material answer that requires
+inference as a located finding and verify the affected product after rework.
+
+Use `result: null` for Layered tasks whose intended outcome has no applicable
+registered content specification and keep the concrete deliverable and its
+acceptance criteria in the mandate. Determine the intended product from the
+workflow and the request before dispatch. When multiple registered products
+remain materially plausible, clarify the intended deliverable before starting.
+The parent prepares the task file internally. The operator provides the
+ordinary task and any decision about its intended outcome.

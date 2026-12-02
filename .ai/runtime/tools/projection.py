@@ -27,6 +27,58 @@ def canonical(x): return json.dumps(x,sort_keys=True,separators=(',',':'),ensure
 def sha(x): return hashlib.sha256(canonical(x)).hexdigest()
 def load(p): return json.loads(Path(p).read_text(encoding='utf-8'))
 
+def reader_section(field, value, *, presentation='reader-structure/1'):
+    """Render semantic values with the selected version of the reader layout.
+
+    Args:
+        field: Canonical semantic field name.
+        value: Source value of that field, including nested JSON values.
+        presentation: Current structured layout or historical labelled prose.
+    Returns:
+        Reader-facing section with a heading and content.
+    """
+    def label(name):
+        return name.replace('_ms', ' (ms)').replace('_', ' ').capitalize()
+
+    def scalar(item):
+        if item is None:
+            return 'Unspecified'
+        if isinstance(item, bool):
+            return 'Yes' if item else 'No'
+        return str(item)
+
+    def rows(item, path=()):
+        if isinstance(item, dict) and item:
+            return [row for key, child in sorted(item.items()) for row in rows(child, (*path, label(key)))]
+        if isinstance(item, list) and item:
+            return [row for number, child in enumerate(item, 1)
+                    for row in rows(child, (*path, str(number)))]
+        return [[' / '.join(path) or label(field), 'No entries' if isinstance(item, (dict, list)) else scalar(item)]]
+
+    if presentation == 'reader-structure/1':
+        section = {'heading': label(field)}
+        if isinstance(value, list) and value and all(not isinstance(item, (dict, list)) for item in value):
+            return {**section, 'bullets': [scalar(item) for item in value]}
+        if isinstance(value, (dict, list)):
+            return {**section, 'table': {'headers': ['Field', 'Value'], 'rows': rows(value)}}
+        return {**section, 'body': scalar(value)}
+
+    def sentences(item):
+        if isinstance(item, dict):
+            return [f'{label(key)}. {part}' for key, child in sorted(item.items())
+                    for part in sentences(child)] or ['No entries.']
+        if isinstance(item, list):
+            return [part for child in item for part in sentences(child)] or ['No entries.']
+        if item is None:
+            return ['Unspecified.']
+        if isinstance(item, bool):
+            return ['Yes.' if item else 'No.']
+        return [str(item)]
+
+    body = ' '.join(part if part.endswith(('.', '!', '?')) else part + '.'
+                    for part in sentences(value))
+    return {'heading': label(field), 'body': body}
+
 def field_present(model, field):
     """Return substantive explicit field presence; section headings never count.
 
@@ -227,8 +279,9 @@ def _build(model,profile_path,outdir,reviewer=None,trusted_executions=None,autho
                 if value is None: continue
                 pub.setdefault('semantic_fields',{})[field]=value; destination='semantic_fields.'+field
             section_index=len(pub['sections'])
-            pub['sections'].append({'heading':'Semantic information: '+field,'body':json.dumps(value,sort_keys=True,ensure_ascii=False,indent=2)})
-            unit_mappings.append({'source':field,'destination':destination,'rendered_section':section_index,'value_hash':sha(value),'required':True})
+            pub['sections'].append(reader_section(field,value))
+            unit_mappings.append({'source':field,'destination':destination,'rendered_section':section_index,
+                                  'presentation':'reader-structure/1','value_hash':sha(value),'required':True})
     man.update(schema_version='4.0.0',content_qa_ref='content-qa.json',content_qa_hash=sha(report),
                source_ref='semantic-source.json',compiled_spec_ref='compiled-content-spec.json',
                compiled_spec_hash=spec['compiled_spec_hash'],context_hash=spec['context_hash'],
