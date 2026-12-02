@@ -35,7 +35,7 @@ Start Claude Code or Codex in the new project directory. The prompts below
 are conversational inputs to that provider, not shell commands. Choose
 one provider column and continue in the same project conversation.
 
-Start with analysis of the actual work and feedback. Use the layered path to connect the intended outcome with training, ownership and evidence. Review materials before publication; a polished guide does not demonstrate that staff can use the new practice.
+Start with analysis of the actual work and feedback. Use the analyse workflow to connect the intended outcome with training, ownership and evidence. Review materials before publication; a polished guide does not demonstrate that staff can use the new practice.
 
 The command pairs are equivalent entry points; they do not imply identical
 provider tools. Ask JAI to report actual output paths and any engagement,
@@ -65,14 +65,16 @@ Inspect whether the analysis distinguishes office differences from individual mi
 === "Claude Code"
 
     ```text
-    /layered Prepare a bounded adoption plan for the participating service desks. Connect desired outcomes to training, local support, exception handling and measurable observations.
+    /analyse . Review the supplied adoption brief, current process and pilot feedback. Identify authoritative sources, gaps and unresolved dependencies. Ask for the bounded rollout draft separately.
     ```
 
 === "Codex CLI"
 
     ```text
-    $workflow-layered Prepare a bounded adoption plan for the participating service desks. Connect desired outcomes to training, local support, exception handling and measurable observations.
+    $workflow-analyse . Review the supplied adoption brief, current process and pilot feedback. Identify authoritative sources, gaps and unresolved dependencies. Ask for the bounded rollout draft separately.
     ```
+
+Ask the process owner to draft the rollout in `working/` from the inventory. Name the adoption measures, training, local support and exception handling.
 
 Check that success is expressed as changed work, such as correct handoffs or fewer avoidable recategorizations. Course completion and guide downloads are supporting measures. The plan should name who owns category clarification after launch and who can pause rollout.
 
@@ -132,7 +134,7 @@ Read the findings with Alice and use rework for corrections. If no representativ
 
 ## Handle an escalation or changed evidence
 
-Suppose one office cannot use the new category because its supplier contract requires a different reporting field. Alice's example reply is: “Keep that office on the existing reporting path while we agree a mapped category. Do not count it as an adoption failure or alter contractual reporting.” Resume with `/layered` or `$workflow-layered` to revise the rollout boundary and explain the temporary exception.
+Suppose one office cannot use the new category because its supplier contract requires a different reporting field. Alice's example reply is: “Keep that office on the existing reporting path while we agree a mapped category. Do not count it as an adoption failure or alter contractual reporting.” Resume with `/analyse` or `$workflow-analyse` to revise the rollout boundary and explain the temporary exception.
 
 Continue the existing engagement where one is active, with its actual
 identifiers and unresolved conditions. The example reply clarifies work;

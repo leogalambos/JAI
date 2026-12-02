@@ -1,14 +1,23 @@
 # Internal native parent procedure
 
-Owner: JAI runtime maintainers. Contract revision: 2026-11-01.
+Owner: JAI runtime maintainers. Contract revision: 2026-12-02.
 
 This reference is for the trusted orchestrating parent. It is not the user
 interface, a network API, another evaluation engine, or permission to sign L0 acts.
 
 ## Codex App Server carrier
 
-For the installed Codex entry, use `tools/governed_codex_carrier.py` and the
-provider-specific projection. The launcher keeps one foreground Store session
+For the installed Codex entry, use `tools/governed_sabsa_entry.py --transport codex`:
+
+```sh
+python3 "$HOME/.ai/it-role-house/tools/governed_sabsa_entry.py" \
+  --transport codex --codex "$CODEX" --json \
+  start --home .fabric --engagement "$ENGAGEMENT_ID" --work-item "$WORK_ITEM_ID" \
+  --task "$TASK_FILE" --authoring-contract "$CONTRACT_FILE"
+```
+
+For continuation, use the same transport and carrier options with
+`resume --session FILE`. The launcher keeps one foreground Store session
 and dispatches exactly one issued member in each fresh App Server thread. Its
 trusted thread and turn mapping selects the member's broker grant. The host
 must report no selected worker environments, read-only sandboxing, network
@@ -73,8 +82,8 @@ supports that carrier. Keep its existing journal and tool contracts intact.
 
 ## Foreground runtime
 
-Use `tools/governed_layered.py` from the installed common runtime, or
-`.ai/runtime/tools/governed_layered.py` when operating from its source package.
+Use `tools/governed_sabsa_entry.py --transport claude` from the installed
+common runtime.
 Capture the actual task/criteria in private files; never interpolate their text
 into shell commands. Use the current provider's existing foreground execution
 session facility, keeping stdin open across native model turns. If that facility
@@ -85,50 +94,48 @@ reconfigure the operator's own interactive terminal.
 For Claude Code native collaboration, start the foreground runtime with:
 
 ```sh
-python3 "$HOME/.ai/it-role-house/tools/governed_layered.py" \
-  start --provider claude --home .fabric --engagement "$ENGAGEMENT_ID" \
-  --task "$TASK_FILE" --work-item "$WORK_ITEM_ID"
+python3 "$HOME/.ai/it-role-house/tools/governed_sabsa_entry.py" \
+  --transport claude start --home .fabric --engagement "$ENGAGEMENT_ID" \
+  --task "$TASK_FILE" --work-item "$WORK_ITEM_ID" --authoring-contract "$CONTRACT_FILE"
 ```
 
 Pass each relevant project file as a separate `--input FILE` at start.
-For governed SABSA, append the row options described below to this start
-command. The shared CLI also accepts `--provider codex` for hosts using the
-native collaboration procedure. The installed Codex App Server path uses
-the carrier above. Optional `--deadline-ms ABSOLUTE_MS` and `--limit-ms MS`
-impose explicit global caps; omission means no aggregate cap.
-Local defaults are `--iteration-ms 600000 --max-reworks 3`. Local selection/work
-shares its incoming unit's iteration; preparation does not start its clock.
+Append the optional row controls described below. Optional
+`--deadline-ms ABSOLUTE_MS` and `--limit-ms MS` impose explicit global caps.
+Omission leaves the aggregate uncapped.
+Local work defaults to `--iteration-ms 600000` with at most three reworks.
+Selection and work share the incoming unit's iteration. Its clock starts on
+physical dispatch.
 Optional `--criteria FILE`, `--config FILE` and `--model-config FILE` preserve
 actual explicit input/enrollment. Omitted criteria reuse task bytes verbatim.
-For governed SABSA, pass `--sabsa-row-mode deterministic` unless the operator
-selects `llm-assisted` or `left-to-right`. Pass any operator-provided per-layer
-mode and prerequisite files as `--sabsa-row-modes FILE` and
-`--question-dependencies FILE`. Both foreground transports use the same captured
-policy, including the Claude native collaboration path with `--provider claude`.
+The dedicated entry defaults to deterministic row ordering. Use
+`--sabsa-row-mode left-to-right` or `--sabsa-row-modes FILE` for explicitly
+requested supported overrides. Pass additional declared prerequisites as
+`--question-dependencies FILE`.
 
-Both native start paths accept `--authoring-contract FILE` when the operator
-selects a versioned standard. Prepare an explicit private JSON object with
-`protocol` set to `jai.authoring-contract/1`, a nonempty `version` string and a
-`cells` object. Use the 36 exact coordinates `L1.what` through `L6.when`.
-Each coordinate contains a nonempty object describing the targeted assignment,
-candidate inputs, artefact data and review obligations. Include only governed
-method material authorized for the active provider. For a selected SABSA
-standard, use `tools/sabsa.py compile-authoring-contract MANIFEST` and save its
-output to a private file for this option. Each cell may carry a short
-`summary` of up to 512 characters for a coordinating setter in LLM-assisted
-mode. The Store binds the bundle at start and the question setter, author
-and reviewer receive their matching cell resource. Resume uses the
-captured policy.
+Both transports require `--authoring-contract FILE` on start. Compile the
+operator's selected SABSA cell authoring standard with
+`tools/sabsa.py compile-authoring-contract MANIFEST` and save its output to a
+private file. The contract binds all 36 coordinates, with each question's
+mandate, inputs, deliverables and independent review guidance. Resume uses the
+captured policy and contract.
 
-For a generic contract with established hard prerequisites, pass
-`--question-dependencies FILE` without SABSA row mode options. This compiles
-the declared edges without the SABSA defaults. Where project judgement is
-needed, leave ordering to the setter procedure. Keep candidate source and
-traceability routes in the cell contract.
 For a reported `question_order_conflict`, retain the exact procedure reference.
 With the operator's instruction, use the common runtime's
 `change-blocked-row-order --session FILE --procedure REF_FILE --operator-instruction FILE`
 and resume with the original transport.
+
+A derived question setter can report `owner_blocked` when conflicting
+governing inputs require an owner decision. The carrier keeps the exact
+mandate and routes the captured report through the ordinary escalation.
+For a return representation problem, use `return_format_blocked` and name
+the field that cannot be represented. The carrier offers a targeted repair.
+Repeated reports of this type escalate the affected mandate without parking
+independent work across the layer. Owner blocker reports captured from other
+turns after a scope pause remain evidence and do not open new episodes.
+For `question_owner_required`, present the exact terminated question and
+its recorded reason to the owner. An explicit termination stays in effect
+while the owning decision is outstanding.
 
 The generated `.fabric/ID.session.json` locates the journal and pinned enrollment;
 it contains no governing workflow state. Cold resume uses `resume --session FILE`.
@@ -155,7 +162,7 @@ operation's fields. The shared native operations are:
 | `close` | none | Close the foreground host session. |
 
 Each job contains `assignment`, `phase` and its actual `selection` for work;
-`speculation` identifies an existing explicit grant when applicable. Layered operations:
+`speculation` identifies an existing explicit grant when applicable. Layer-local operations:
 
 | Operation | Fields | Meaning |
 | --- | --- | --- |
@@ -412,7 +419,8 @@ already available to the parent. Key notices by row identity and displayed facts
 Repeat a notice only when those facts change, even when the journal head has
 advanced for another row. Keep the budget countdown separate from that comparison.
 
-The operator may inspect or act through the existing layered CLI:
+The parent can inspect or apply an explicit operator budget instruction through
+the dedicated SABSA launcher with `--transport claude`:
 
 ```text
 budget-status --session FILE --unit-id ID
@@ -516,8 +524,7 @@ host controls. Existing physical-context and actor separation still apply.
 
 ## Task intent and completion
 
-Resolve the intended product and its receiver before starting work, for direct Layered requests
-and for implicit handoffs from any workflow or execution profile. Use the
+Resolve the intended product and its receiver before starting governed SABSA. Use the
 calling workflow's declared result and the installed content specification
 catalogue. For a registered final product, prepare the existing private task
 file as a JSON object with `protocol: "jai.layered-task/1"`, `task` containing
@@ -537,7 +544,7 @@ the decision or action, its basis, material conditions and the responsible
 next owner in the exact result. Treat a material answer that requires
 inference as a located finding and verify the affected product after rework.
 
-Use `result: null` for Layered tasks whose intended outcome has no applicable
+Use `result: null` for governed SABSA requests whose intended outcome has no applicable
 registered content specification and keep the concrete deliverable and its
 acceptance criteria in the mandate. Determine the intended product from the
 workflow and the request before dispatch. When multiple registered products

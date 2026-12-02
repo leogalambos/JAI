@@ -35,7 +35,7 @@ Start Claude Code or Codex in the new project directory. The prompts below
 are conversational inputs to that provider, not shell commands. Choose
 one provider column and continue in the same project conversation.
 
-Use a layered exercise plan because failure injection can affect customers and suppliers. A tabletop can validate understanding and expose missing decisions; it cannot demonstrate measured recovery performance. Keep rehearsal execution separate from planning and documentary review.
+Prepare a scoped tabletop plan because failure injection can affect customers and suppliers. A tabletop can validate understanding and expose missing decisions; it cannot demonstrate measured recovery performance. Keep rehearsal execution separate from planning and documentary review.
 
 The command pairs are equivalent entry points; they do not imply identical
 provider tools. Ask JAI to report actual output paths and any engagement,
@@ -65,14 +65,16 @@ Inspect whether the service continues accepting orders when supplier acknowledgm
 === "Claude Code"
 
     ```text
-    /layered Prepare a bounded resilience exercise for the environment in input/exercise-scope.md. Include observable outcomes, stop conditions, restoration and evidence capture.
+    /review input/exercise-scope.md against the confirmed recovery objectives. Check the tabletop stop conditions, restoration checks and evidence obligations.
     ```
 
 === "Codex CLI"
 
     ```text
-    $workflow-layered Prepare a bounded resilience exercise for the environment in input/exercise-scope.md. Include observable outcomes, stop conditions, restoration and evidence capture.
+    $workflow-review input/exercise-scope.md against the confirmed recovery objectives. Check the tabletop stop conditions, restoration checks and evidence obligations.
     ```
+
+Use the findings in a separate tabletop plan, with observations, restoration checkpoints and owners for evidence still needed.
 
 Check that the scope identifies who may stop the exercise and how participants contact that person if the service channel fails. A planning document does not grant permission to disconnect a supplier. Unavailable authorization or environment access must remain a prerequisite.
 
@@ -132,7 +134,7 @@ Read the actual exercise log before accepting a recovery claim. Record whether t
 
 ## Handle an escalation or changed evidence
 
-Suppose the exercise team discovers that the supposed test supplier endpoint routes to a live partner. Alice's example reply is: “Stop preparation for fault injection. Continue only as a tabletop until the isolated endpoint and partner boundary are confirmed.” Resume with `/layered` or `$workflow-layered` to revise the plan. The restriction does not prevent useful analysis, but it changes what evidence the exercise can produce.
+Suppose the exercise team discovers that the supposed test supplier endpoint routes to a live partner. Alice's example reply is: “Stop preparation for fault injection. Continue only as a tabletop until the isolated endpoint and partner boundary are confirmed.” Resume with `/review` or `$workflow-review` to revise the plan. The restriction does not prevent useful analysis, but it changes what evidence the exercise can produce.
 
 Continue the existing engagement where one is active, with its actual
 identifiers and unresolved conditions. The example reply clarifies work;

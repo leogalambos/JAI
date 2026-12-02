@@ -38,7 +38,7 @@ itself.
 
 ## Run this scenario in the provider CLI
 
-Use layered delivery because the recommendation affects investment and
+Use the analyse workflow because the recommendation affects investment and
 benefit accountability. A financial specialist should challenge
 assumptions separately from the sponsor's desire to approve the project.
 
@@ -72,14 +72,16 @@ scope and validity period.
 === "Claude Code"
 
     ```text
-    /layered Prepare the scheduling business case using inputs/. Compare options, costs, sensitivity, dependencies and benefit ownership; keep proposed artefacts in working/.
+    /analyse inputs/ — inventory the scheduling options, cost assumptions, dependencies and measures. Identify gaps for a separate business-case draft.
     ```
 
 === "Codex CLI"
 
     ```text
-    $workflow-layered Prepare the scheduling business case using inputs/. Compare options, costs, sensitivity, dependencies and benefit ownership; keep proposed artefacts in working/.
+    $workflow-analyse inputs/ — inventory the scheduling options, cost assumptions, dependencies and measures. Identify gaps for a separate business-case draft.
     ```
+
+Use the inventory in a separate business-case draft in `working/`, comparing options, cost sensitivity and how the named benefit owners will measure the results.
 
 Inspect the assumptions behind totals and the treatment of recurring
 cost. A single return number should not hide uncertainty. Benefits need
@@ -142,13 +144,13 @@ procedure.
 === "Claude Code"
 
     ```text
-    /layered Continue the existing investment engagement using the measured follow-up inputs when available. Compare actual results with the recorded baseline without rewriting the original approved case.
+    /analyse inputs/ — compare the observed measures with the preserved baseline and identify missing measurements or explanations for a separate benefits update.
     ```
 
 === "Codex CLI"
 
     ```text
-    $workflow-layered Continue the existing investment engagement using the measured follow-up inputs when available. Compare actual results with the recorded baseline without rewriting the original approved case.
+    $workflow-analyse inputs/ — compare the observed measures with the preserved baseline and identify missing measurements or explanations for a separate benefits update.
     ```
 
 If adoption is delayed, add the new observation and update the forecast

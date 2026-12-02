@@ -360,9 +360,9 @@
       "category": "integration",
       "rationale": "Offline physical-call reservation, replay and exact member grant boundaries. Conservative integration classification: filesystem, process, runtime or repository resources may participate."
     },
-    "tests/test_governed_layered.py": {
+    "tests/test_governed_session.py": {
       "category": "integration",
-      "rationale": "Layered front-door ingress and resume preserve the existing governed facts. Conservative integration classification: filesystem, process, runtime or repository resources may participate."
+      "rationale": "Governed session ingress and resume preserve the existing governed facts. Conservative integration classification: filesystem, process, runtime or repository resources may participate."
     },
     "tests/test_governed_local_budget.py": {
       "category": "integration",
@@ -450,6 +450,10 @@
     "tests/test_governed_sabsa_content.py": {
       "category": "integration",
       "rationale": "Pure structural contracts; these examples are not reviewed engagement results. Conservative integration classification: filesystem, process, runtime or repository resources may participate."
+    },
+    "tests/test_governed_sabsa_entry.py": {
+      "category": "integration",
+      "rationale": "A dedicated SABSA launcher pins normative cell mandates and deterministic row rules through the real Store, while retired general entry points reject restart."
     },
     "tests/test_governed_sabsa_integrated.py": {
       "category": "integration",
@@ -756,15 +760,15 @@
     }
   },
   "isolated_dependency_nodes": {
-    "tests/test_installer.py::InstallerProjectionTests::test_codex_layered_launcher_and_runtime_are_installed_together": "The exact carrier byte comparison occurs inside one test body. Consumers of the installer test module's helpers do not consume this assertion.",
-    "tests/test_governed_layered.py::test_structured_native_repair_is_targeted_and_bounded_across_resume": "The carrier supplies the receipt for this recovery test. Other consumers of the layered test module use shared fixtures and runtime entry points.",
-    "tests/test_governed_layered.py::test_rejected_lower_layer_returns_are_routed_to_adjacent_owner": "The carrier supplies receipt evidence for this exact adjacent-owner path.",
+    "tests/test_installer.py::InstallerProjectionTests::test_codex_sabsa_launcher_and_runtime_are_installed_together": "The exact carrier byte comparison occurs inside one test body. Consumers of the installer test module's helpers do not consume this assertion.",
+    "tests/test_governed_session.py::test_structured_native_repair_is_targeted_and_bounded_across_resume": "The carrier supplies the receipt for this recovery test. Other consumers of the governed session tests use shared fixtures and runtime entry points.",
+    "tests/test_governed_session.py::test_rejected_lower_layer_returns_are_routed_to_adjacent_owner": "The carrier supplies receipt evidence for this exact adjacent-owner path.",
     "tests/test_test_selection.py::test_carrier_only_change_selects_exact_consumers_without_installer_helper_cascade": "The carrier source path is a selector input for this regression only."
   },
   "control": {
     "tests/test_governed_native_provider.py::test_assessment_schema_uses_only_assigned_criterion_ids": "Exact assigned criterion enum and compound-reference rejection.",
-    "tests/test_governed_layered.py::test_structured_native_repair_is_targeted_and_bounded_across_resume": "Exact repair, durable escalation, cold resume and bounded recovery under actual signed owner impact.",
-    "tests/test_governed_layered.py::test_rejected_lower_layer_returns_are_routed_to_adjacent_owner": "Ineligible role rejections advance to an entitled adjacent resolution mandate.",
+    "tests/test_governed_session.py::test_structured_native_repair_is_targeted_and_bounded_across_resume": "Exact repair, durable escalation, cold resume and bounded recovery under actual signed owner impact.",
+    "tests/test_governed_session.py::test_rejected_lower_layer_returns_are_routed_to_adjacent_owner": "Ineligible role rejections advance to an entitled adjacent resolution mandate.",
     "tests/test_governed_delivery_protocol.py::test_published_positive_shapes_are_accepted_offline": "Published wire positive shapes accepted by offline schema consumer.",
     "tests/test_governed_delivery_protocol.py::test_closed_contract_rejects_each_invalid_shape": "Closed wire contracts reject invalid producer shapes.",
     "tests/test_governed_delivery_protocol.py::test_message_identities_bind_context_payload_recipient_and_order": "Wire identity binds context, payload, intended recipient and ordering.",
@@ -799,11 +803,11 @@
       "category": "contract",
       "tags": ["control"]
     },
-    "tests/test_governed_layered.py::test_structured_native_repair_is_targeted_and_bounded_across_resume": {
+    "tests/test_governed_session.py::test_structured_native_repair_is_targeted_and_bounded_across_resume": {
       "category": "integration",
       "tags": ["control"]
     },
-    "tests/test_governed_layered.py::test_rejected_lower_layer_returns_are_routed_to_adjacent_owner": {
+    "tests/test_governed_session.py::test_rejected_lower_layer_returns_are_routed_to_adjacent_owner": {
       "category": "integration",
       "tags": ["control"]
     },
@@ -982,7 +986,7 @@
         "control"
       ]
     },
-    "tests/test_governed_native_batches.py::test_layered_complete_local_triads_and_adjacent_receiving_without_bookkeeping_models": {
+    "tests/test_governed_native_batches.py::test_session_completes_six_layers_of_local_triads_and_adjacent_receiving_without_bookkeeping_models": {
       "category": "e2e",
       "tags": [
         "slow"
@@ -1199,14 +1203,26 @@
     },
     {
       "paths": [
-        ".ai/skills/layered-justifiable-delivery/references/native-parent.md"
+        ".ai/skills/governed-sabsa/references/native-parent.md"
       ],
       "tests": [
         "tests/test_gen2_command_integrations.py",
-        "tests/test_governed_layered.py",
+        "tests/test_governed_session.py",
         "tests/test_provider_projection.py"
       ],
       "reason": "The layered native parent reference defines the projected command's resume and dispatch contract."
+    },
+    {
+      "paths": [
+        ".ai/runtime/tools/governed_sabsa_entry.py",
+        ".ai/runtime/tools/governed_layered.py",
+        ".ai/runtime/tools/governed_codex_carrier.py",
+        ".ai/runtime/tools/governed_native_provider.py"
+      ],
+      "tests": [
+        "tests/test_governed_sabsa_entry.py"
+      ],
+      "reason": "The dedicated SABSA launch, carrier handoff and pinned cell projection share the Store's native entry boundary."
     },
     {
       "paths": [

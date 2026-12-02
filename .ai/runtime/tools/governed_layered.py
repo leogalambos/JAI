@@ -24,6 +24,7 @@ import governed_delivery as wire
 import governed_native as native
 import governed_telemetry as telemetry
 import governed_native_provider as provider
+import governed_routing as routing
 import lifecycle as lc
 import operator_actions as operator
 
@@ -275,7 +276,7 @@ class LayeredSession(native.NativeSession):
                limit_ms=None, criteria=None, config=None, model_config=None, local_budget=None, execution_profile=None, execution_context_policy=None,
                *, single_member=False, sabsa_row_mode=None, question_dependencies=None, sabsa_row_modes=None,
                workflow_policy=None, workflow_scopes=(), knowledge_scopes=(), project_inputs=None, authoring_contract=None,
-               entry_question=None, result_spec=None):
+               entry_question=None, result_spec=None, sabsa=False):
         """Capture an actual request and create the initial L1 structural gateway.
 
         Args:
@@ -286,6 +287,7 @@ class LayeredSession(native.NativeSession):
             work_item: Explicit stable outcome identity.
             entry_question: Optional L1 question to run as one setter, author and review.
             result_spec: Optional compiled registered content specification for the L6 artifact.
+            sabsa: Enroll the dedicated SABSA profile and validate its cell contract.
             deadline_ms: Explicit optional global stop in milliseconds, otherwise None.
             limit_ms: Explicit optional aggregate elapsed cap, otherwise None.
             criteria: Actual explicit criteria bytes; None reuses task verbatim.
@@ -314,6 +316,15 @@ class LayeredSession(native.NativeSession):
         if (not isinstance(engagement, str) or not engagement or len(engagement) > 128
                 or engagement in {'.', '..'} or any(char in engagement for char in '/\\')):
             raise ValueError('Bounded nontraversing engagement identity required')
+        if sabsa:
+            if entry_question is not None:
+                raise ValueError('SABSA requires the full matrix')
+            routing.validate_sabsa_contract(authoring_contract)
+            sabsa_row_mode = 'deterministic' if sabsa_row_mode is None else sabsa_row_mode
+            if (sabsa_row_mode not in routing.SABSA_ROW_MODES or sabsa_row_modes is not None
+                    and (not isinstance(sabsa_row_modes, dict)
+                         or any(mode not in routing.SABSA_ROW_MODES for mode in sabsa_row_modes.values()))):
+                raise ValueError('SABSA supports deterministic and left-to-right row ordering')
         row_policy = lc._row_policy(
             sabsa_row_mode, question_dependencies, sabsa_row_modes,
             include_sabsa_defaults=(authoring_contract is None or sabsa_row_mode is not None or sabsa_row_modes is not None))
@@ -338,7 +349,8 @@ class LayeredSession(native.NativeSession):
             execution_context_policy=execution_context_policy, sabsa_row_policy=row_policy,
             workflow_policy=workflow_policy, workflow_scopes=workflow_scopes, knowledge_scopes=knowledge_scopes,
             project_inputs=project_inputs,
-            authoring_contract=authoring_contract, entry_question=entry_question, result_spec=result_spec)
+            authoring_contract=authoring_contract, entry_question=entry_question, result_spec=result_spec,
+            sabsa=sabsa)
         session = cls(store, supplied, locator, single_member=single_member)
         entry = session.workflow.entry('default', work_item, limits, deadline_ms)
         return session, {'locator': str(locator), 'inputs': initialized['sources'],
@@ -500,7 +512,7 @@ class LayeredSession(native.NativeSession):
                 if 'step' in step:
                     pending = reference, step
                     break
-                if (step.get('waiting') in {'question_order_conflict', 'question_prerequisites',
+                if (step.get('waiting') in {'question_order_conflict', 'question_prerequisites', 'question_owner_required',
                                             'receiving_evidence_unavailable'}
                         or step.get('reason') == 'integrated_question_basis_changed'):
                     procedure_waits.append(step)
@@ -544,7 +556,8 @@ class LayeredSession(native.NativeSession):
                 results = [{'work_item': record['owner']['work_item'], 'layer': layer,
                             'subject': {'ref': ref, 'use_scope': scope}}
                            for ref, record in _completed_results(state, scope, layer)]
-            return {'status': 'paused' if notices or structured_notices else 'waiting', 'readiness': facts,
+            owner_required = not inflight and any(step['waiting'] == 'question_owner_required' for step in procedure_waits)
+            return {'status': 'paused' if notices or structured_notices or owner_required else 'waiting', 'readiness': facts,
                     'inflight': inflight, 'operator_notices': notices,
                     **({'completed_results': results} if results else {}),
                     **({'structured_return_notices': structured_notices} if structured_notices else {}),
@@ -566,15 +579,22 @@ class LayeredSession(native.NativeSession):
         notices = []
         for identifier, phase in sorted(state.structured_return_failures):
             reference = state._reference(identifier)
-            if len(state._structured_failures(reference, phase)) < 2:
+            episode = state.structured_return_episodes.get((identifier, phase))
+            opened = episode is not None and state.escalations[episode['version_id']] == 'open'
+            rejected = state._structured_failures(reference, phase)
+            if not opened and not state._structured_escalation_due(rejected):
                 continue
             assignment = state.resolve(reference, 'assignment')
             if (assignment['use_scope'] != scope
                     or state._status(reference, scope) != {'validity': 'valid', 'applicable': True}
                     or state.consumed_basis.get(identifier) == state.ready_basis(reference)):
                 continue
-            notice = state._structured_escalation_facts(reference, phase)
-            episode = state.structured_return_episodes.get((identifier, phase))
+            if opened:
+                # The admitted package is the immutable evidence of an already open episode.
+                material, = state.resolve(episode, 'product')['material']
+                notice = lc.loads(self.store._blob(material))
+            else:
+                notice = state._structured_escalation_facts(reference, phase)
             layer = assignment['owner']['layer']
             if episode is None or state.escalations[episode['version_id']] == 'resolved':
                 busy = any(item['scope'] == scope and item['layer'] == layer
@@ -1100,40 +1120,51 @@ def bind_human(package, receipt):
             'journal_submitted': False}
 
 
-def main(argv=None):
+def main(argv=None, *, sabsa=False, executable=False):
     """Open the ordinary foreground layered host, or bind an external public receipt.
 
     Args:
         argv: Explicit CLI arguments, otherwise process arguments.
+        sabsa: Enable the dedicated SABSA launch or resume boundary.
+        executable: Reject retired public general Layered starts and resumes.
     Returns:
         Zero after a bounded host close or successful receipt binding.
     Raises:
         ValueError, ProtocolError, OSError: Invalid ingress, enrollment, receipt or state.
     """
     parser = argparse.ArgumentParser(description=__doc__)
-    commands = parser.add_subparsers(dest='command', required=True)
+    commands = parser.add_subparsers(
+        dest='command', required=True,
+        metavar=('{bind-human,export-result,budget-status,change-blocked-row-order,extend-budget,stop-budget}'
+                 if executable else None))
     start = commands.add_parser('start')
     start.add_argument('--home', default='.fabric')
     start.add_argument('--engagement', required=True)
     start.add_argument('--task', required=True)
     start.add_argument('--criteria')
     start.add_argument('--input', action='append', default=[], help='Explicit project file to capture as evidence')
-    start.add_argument('--provider', choices=('codex', 'claude'), required=True)
+    if sabsa:
+        start.set_defaults(provider='claude')
+    else:
+        start.add_argument('--provider', choices=('codex', 'claude'), required=True)
     start.add_argument('--work-item', required=True)
     start.add_argument('--deadline-ms', type=int)
     start.add_argument('--limit-ms', type=int)
     start.add_argument('--iteration-ms', type=int, default=600000)
-    start.add_argument('--max-reworks', type=int, default=3)
+    if sabsa:
+        start.set_defaults(max_reworks=3)
+    else:
+        start.add_argument('--max-reworks', type=int, default=3)
     start.add_argument('--config')
     start.add_argument('--model-config')
     start.add_argument('--workflow-policy', help='Explicit reviewed workflow policy for the new enrollment')
     start.add_argument('--workflow-scope', action='append', default=[], help='Host-enrolled workflow question scope')
     start.add_argument('--knowledge-scope', action='append', default=[], help='Host-enrolled standalone question scope')
     start.add_argument('--execution-profile')
-    start.add_argument('--sabsa-row-mode', choices=lc.ROW_MODES)
+    start.add_argument('--sabsa-row-mode', choices=routing.SABSA_ROW_MODES if sabsa else lc.ROW_MODES)
     start.add_argument('--sabsa-row-modes', help='JSON object of per-layer ordering modes')
     start.add_argument('--question-dependencies', help='JSON file with additional hard prerequisites by layer')
-    start.add_argument('--authoring-contract', help='Explicit versioned cell authoring contract JSON file')
+    start.add_argument('--authoring-contract', required=sabsa, help='Explicit versioned cell authoring contract JSON file')
     start.add_argument('--execution-context-policy', choices=sorted(provider.execution_profiles.CONTEXT_POLICIES))
     resume = commands.add_parser('resume')
     resume.add_argument('--session', required=True)
@@ -1164,6 +1195,8 @@ def main(argv=None):
             operation.add_argument('--target', choices=('unit', 'task'), required=True)
             operation.add_argument('--reason', required=True)
     args = parser.parse_args(argv)
+    if executable and args.command in {'start', 'resume'}:
+        parser.error(routing.RETIRED_LAYERED)
     if args.command == 'export-result':
         session = LayeredSession.open(args.session)
         result = session.export_result(args.out, args.work_item, args.scope, layer=args.layer)
@@ -1171,6 +1204,8 @@ def main(argv=None):
         return 0
     if args.command == 'change-blocked-row-order':
         session = LayeredSession.open(args.session)
+        if executable or sabsa:
+            routing.require_sabsa_session(session.store)
         procedure = lc.loads(operator.regular(args.procedure))
         instruction = session.store.put_blob(operator.regular(args.operator_instruction))
         result = session.workflow.change_blocked_row_order(procedure, instruction)
@@ -1184,6 +1219,8 @@ def main(argv=None):
         if args.command == 'budget-status':
             result = session.local_budget_status(args.unit_id)
         else:
+            if executable or sabsa:
+                routing.require_sabsa_session(session.store)
             instruction = session.store.put_blob(operator.regular(args.operator_instruction))
             if args.command == 'extend-budget':
                 result = session.extend_local_budget(args.unit_id, args.expected_revision, args.additional_ms, instruction)
@@ -1207,10 +1244,12 @@ def main(argv=None):
             knowledge_scopes=tuple(operator.regular(path) for path in args.knowledge_scope),
             project_inputs=capture_project_inputs(args.input),
             authoring_contract=operator.regular(args.authoring_contract) if args.authoring_contract else None,
-            single_member=args.provider == 'claude')
+            single_member=args.provider == 'claude', sabsa=sabsa)
         result = {'created': created, 'next': session.next(), 'checkpoint': session.checkpoint()}
     else:
         session = ClaudeLayeredSession.open(args.session, config)
+        if sabsa:
+            routing.require_sabsa_session(session.store, 'claude')
         result = {'checkpoint': session.checkpoint()}
     print(json.dumps({'id': 'startup', 'ok': True, 'result': result}, ensure_ascii=False), flush=True)
     operations = OPERATIONS
@@ -1222,7 +1261,7 @@ def main(argv=None):
 
 if __name__ == '__main__':
     try:
-        raise SystemExit(main())
+        raise SystemExit(main(executable=True))
     except (ValueError, OSError) as error:
         print(json.dumps({'error': {'code': getattr(error, 'code', 'P_CONTEXT'),
                                     'message': str(error)}}), file=sys.stderr)

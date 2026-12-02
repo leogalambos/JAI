@@ -36,9 +36,8 @@ and independent reviewer material and the existing current audience/permission
 checks. Context tokens refer to pre-issued contexts, not a product's own version
 hash; never rewrite authored material to manufacture provenance. Missing, stale,
 foreign or revoked support cannot inherit permission from another version.
-Draft rendering remains distinct from governed acceptance and release. Use the
-shared `layered-justifiable-delivery/references/domain-handoff.md` contract when
-the semantic result itself needs new governed work; keep actual DCS unit reviews,
+Draft rendering remains distinct from governed acceptance and release. Resolve
+missing source assurance through the owning workflow. Keep actual DCS unit reviews,
 content QA, projection and visual checks separate. The user supplies the request,
 not internal bootstrap JSON or trust callbacks.
 

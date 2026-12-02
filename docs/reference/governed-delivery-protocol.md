@@ -87,7 +87,7 @@ returns to ordinary pending/review state without requiring producer repetition.
 
 Required local selection/work contexts and global capability routing are defined
 by the [layer workflow](../architecture/governed-layer-workflow.md). See
-[layered delivery](../using/layered-engagement.md) for engagement operation.
+[governed SABSA](../using/layered-engagement.md) for engagement operation.
 
 Each assignment has `routing: {policy: ref}` for the intrinsic current L0
 capability source at the bootstrap scope. It has no per-layer profession table

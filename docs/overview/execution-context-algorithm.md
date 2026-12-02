@@ -9,8 +9,8 @@ returned work establish what happened in an engagement.
 ## Choose the scope of work
 
 Choose one of the [three usage modes](../using/usage-modes.md): a direct role for
-bounded specialist work, a named workflow for its maintained process, or the
-layered matrix for cross-perspective justification. These are alternative entry
+bounded specialist work, a named workflow for its maintained process, or governed
+SABSA for security architecture. These are alternative entry
 points, not three engines that every task must traverse.
 
 The role router matches the requested deliverable to the full catalogue and
@@ -20,7 +20,7 @@ for how native skills, the catalogue and selected instructions fit together.
 A free-form request is not automatically intercepted
 and transformed into a complete matrix run; use the appropriate workflow entry.
 
-## Current layered model
+## SABSA matrix
 
 Gen2 uses the SABSA content perspectives **Contextual, Conceptual, Logical,
 Physical, Component and Management**, each addressing What, Why, How, Who, Where
@@ -38,7 +38,7 @@ flowchart TD
     Intent[Task and authorised inputs] --> Mode{Choose usage mode}
     Mode --> Role[Direct specialist]
     Mode --> Workflow[Named workflow]
-    Mode --> Matrix[Layered work and local triads]
+    Mode --> Matrix[Governed SABSA]
     Role --> Contract[Select exact output contract]
     Workflow --> Contract
     Matrix --> Contract
@@ -73,7 +73,7 @@ and evidence identifiers must not become project facts.
 
 ## Supply a bounded professional context
 
-For native layered work, the parent obtains an issued task-specific context,
+For governed SABSA, the parent obtains an issued task-specific context,
 delegates through the provider's native facilities and captures the returned
 result. The runtime binds the actual capture to the issued assignment and
 context before admitting its semantic effects. See [native execution](../architecture/gen2-native-execution-bridge.md).

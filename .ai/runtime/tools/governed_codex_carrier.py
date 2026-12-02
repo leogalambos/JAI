@@ -27,6 +27,7 @@ import uuid
 import governed_delivery as wire
 import governed_layered as layered
 import governed_native_provider as provider
+import governed_routing as routing
 import governed_structured_output as structured
 from governed_telemetry import observe
 import lifecycle as lc
@@ -1596,14 +1597,15 @@ def probe_provider(binary):
         return result
 
 
-def _host_handoff(notice, binary, locator, parallel, *, slice_ms=None, slice_tokens=None, debug_trace=False):
+def _host_handoff(notice, binary, locator, parallel, *, slice_ms=None, slice_tokens=None, debug_trace=False, launcher=None):
     """Return the exact trusted-terminal continuation for a confirmed authentication failure."""
     diagnostic = notice.get('diagnostic', {})
     if ((notice['status'] != 'cancelled' and notice.get('reason') != 'structured-output-capability')
             or diagnostic.get('turn_status') != 'failed'
             or not (diagnostic.get('http_status') == 401 or diagnostic.get('category') == 'unauthorized')):
         return None
-    argv = [sys.executable, str(Path(__file__).resolve()), '--codex', str(binary),
+    launcher = (str(Path(__file__).resolve()),) if launcher is None else launcher
+    argv = [sys.executable, *launcher, '--codex', str(binary),
             '--parallel', str(parallel), 'resume', '--session', str(locator)]
     if debug_trace:
         argv.insert(argv.index('resume'), '--debug-trace')
@@ -1688,12 +1690,15 @@ def _driver_lock(directory):
         yield
 
 
-def main(argv=None):
+def main(argv=None, *, sabsa=False, executable=False, launcher=None):
     """Probe, observe or run the Codex carrier for an ordinary JAI engagement.
 
     Args:
         argv: Command arguments without the program name. Defaults to the
             current process arguments.
+        sabsa: Enable the dedicated SABSA launch or resume boundary.
+        executable: Reject retired public general Layered starts and resumes.
+        launcher: Exact launcher path and prefix arguments for host continuation.
     """
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--codex')
@@ -1701,7 +1706,8 @@ def main(argv=None):
     parser.add_argument('--json', action='store_true', help='Emit machine-readable status on stdout')
     parser.add_argument('--debug-trace', action='store_true',
                         help='Capture prompts, schemas and results in a private carrier trace')
-    actions = parser.add_subparsers(dest='action', required=True)
+    public = '{probe,probe-structured,observe-host}' if executable else None
+    actions = parser.add_subparsers(dest='action', required=True, metavar=public)
     actions.add_parser('probe', help='Run one fixed provider turn without creating an engagement')
     structured = actions.add_parser('probe-structured', help='Qualify a hostile-enum synthetic turn')
     structured.add_argument('--model')
@@ -1720,19 +1726,25 @@ def main(argv=None):
     start.add_argument('--task', required=True, type=Path)
     start.add_argument('--criteria', type=Path, help='Exact acceptance criteria prepared by the native parent')
     start.add_argument('--input', action='append', default=[], help='Explicit project file to capture as evidence')
-    start.add_argument('--entry-question', choices=layered.provider.QUESTIONS)
+    if sabsa:
+        start.set_defaults(entry_question=None)
+    else:
+        start.add_argument('--entry-question', choices=layered.provider.QUESTIONS)
     start.add_argument('--iteration-ms', type=int, default=600000)
     start.add_argument('--limit-ms', type=int)
-    start.add_argument('--sabsa-row-mode', choices=lc.ROW_MODES)
+    start.add_argument('--sabsa-row-mode', choices=routing.SABSA_ROW_MODES if sabsa else lc.ROW_MODES)
     start.add_argument('--sabsa-row-modes', type=Path)
     start.add_argument('--question-dependencies', type=Path)
-    start.add_argument('--authoring-contract', type=Path, help='Explicit versioned cell authoring contract JSON file')
+    start.add_argument('--authoring-contract', type=Path, required=sabsa,
+                       help='Explicit versioned cell authoring contract JSON file')
     resume = actions.add_parser('resume')
     resume.add_argument('--session', required=True, type=Path)
     for command in (start, resume):
         command.add_argument('--slice-ms', type=int, help='Operational elapsed-time slice in milliseconds')
         command.add_argument('--slice-tokens', type=int, help='Operational observed-token slice')
     args = parser.parse_args(argv)
+    if executable and args.action in {'start', 'resume'}:
+        parser.error(routing.RETIRED_LAYERED)
     if args.action in {'start', 'resume'} and any(
             value is not None and value <= 0 for value in (args.slice_ms, args.slice_tokens)):
         parser.error('Work slice limits must be positive')
@@ -1772,9 +1784,12 @@ def main(argv=None):
             question_dependencies=lc.loads(operator.regular(args.question_dependencies)) if args.question_dependencies else None,
             project_inputs=layered.capture_project_inputs(args.input),
             authoring_contract=operator.regular(args.authoring_contract) if args.authoring_contract else None,
-            entry_question=args.entry_question, local_budget={'iteration_ms': args.iteration_ms, 'max_reworks': 3})
+            entry_question=args.entry_question, local_budget={'iteration_ms': args.iteration_ms, 'max_reworks': 3},
+            sabsa=sabsa)
     else:
         session = layered.LayeredSession.open(args.session)
+        if sabsa:
+            routing.require_sabsa_session(session.store, 'codex')
     if not session.single_member:
         raise CarrierError('App Server launcher requires an existing singleton session')
     directory = _carrier_directory(session.locator, create=True)
@@ -1783,7 +1798,8 @@ def main(argv=None):
             _diagnostic('carrier_status', **{key: notice[key] for key in
                         ('status', 'reason', 'diagnostic', 'structured_return_notices') if key in notice})
         action = _host_handoff(notice, binary, session.locator, args.parallel,
-                               slice_ms=args.slice_ms, slice_tokens=args.slice_tokens, debug_trace=args.debug_trace)
+                               slice_ms=args.slice_ms, slice_tokens=args.slice_tokens, debug_trace=args.debug_trace,
+                               launcher=launcher)
         if action is not None:
             notice = {**notice, 'operator_action': action}
         if notice['status'] in {'waiting', 'paused', 'reconcile', 'slice-paused'}:
@@ -1812,6 +1828,8 @@ def main(argv=None):
         elif notice.get('structured_return_notices'):
             _save(directory / 'structured-return-notice.json', notice['structured_return_notices'])
             _activity_line('Structured return requires attention. See structured-return-notice.json.')
+        elif any(item.get('waiting') == 'question_owner_required' for item in notice.get('procedure_waits', [])):
+            _activity_line('A terminated question requires its owner decision. See carrier-outcome.json.')
         elif notice.get('completed_results'):
             _activity_line('Result available. Use governed_layered.py export-result with the current session, work item and layer.')
         elif notice['status'] != 'returned':
@@ -1865,7 +1883,7 @@ def main(argv=None):
 
 if __name__ == '__main__':
     try:
-        raise SystemExit(main())
+        raise SystemExit(main(executable=True))
     except (OSError, ValueError, KeyError, TypeError) as error:
         if '--json' in sys.argv[1:] or {'probe', 'observe-host'}.intersection(sys.argv[1:]):
             print(_encode({'status': 'reconcile', 'error': str(error)}).decode(), flush=True)

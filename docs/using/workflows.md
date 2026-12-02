@@ -41,7 +41,7 @@ the intended outcome; it is not a claim that approval or execution occurred.
 Use the migration-and-cutover workflow for our ERP replacement. First identify the current stage, mandatory inputs, unresolved dependencies, evidence gaps, acceptance owner and go/no-go decision. Do not change production or approve a waiver without explicit authority.
 ```
 
-**The provider agent:** uses the workflow and role registries to plan stages, allocate role-specific work, call permitted tools, preserve evidence and present gate outcomes. A workflow definition is a **governed method**, not proof that downstream tools, approvals or integrations have run. If a task is consequential, use the explicit `/layered` or `$workflow-layered` entry point; the current router does not force every natural-language workflow request through Fabric.
+**The provider agent:** uses the workflow and role registries to plan stages, allocate role-specific work, call permitted tools, preserve evidence and present gate outcomes. A workflow definition is a **governed method**, not proof that downstream tools, approvals or integrations have run. For work that requires a recorded architecture engagement, ask for governed SABSA explicitly.
 
 **Human accountable roles:** supply evidence and decide on approval, risk acceptance, production change, legal obligations and other reserved business actions. Provider instructions and workflow metadata cannot substitute for those decisions.
 

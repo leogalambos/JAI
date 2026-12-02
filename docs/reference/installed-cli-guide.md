@@ -2,13 +2,12 @@
 
 ## Current governed workflow and recovery
 
-Use `/layered <request>` in Claude or `$workflow-layered <request>` in Codex for
-native governed work, and `/fabric-report` or `$workflow-fabric-report` for an
-independent audit. Bounded ordinary analysis, development, research and domain
-work retain their existing commands; they do not require a six-layer engagement
-unless the requested result needs that governed workflow. The parent handles
-runtime transport and exact references internally. Routine users do not prepare
-bootstrap JSON, test workers or host configuration files.
+Use `/sabsa` in Claude or `$workflow-sabsa` in Codex for governed SABSA
+security architecture with a selected cell authoring standard. Use
+`/fabric-report` or `$workflow-fabric-report` for current and historical read-only
+audit. Ordinary analysis, development, research and domain work use their
+respective commands. The native parent handles runtime transport and exact
+private input references.
 
 Current source engagements use journal format 9. Earlier formats are rejected and
 remain immutable archives; start a separate engagement without importing acceptance.
@@ -58,8 +57,8 @@ restart and reconciliation without repeating uncertain calls. See
 relationship between issued identities, actual captures and durable continuation.
 
 The following is a maintainer reference for the retained local-process route,
-not the native command's user interface. It requires an explicitly configured
-process worker and chooser:
+not the native command's user interface. Work commands require a dedicated
+SABSA engagement and an explicitly configured process worker and chooser:
 
 ```sh
 python3 ~/.ai/it-role-house/tools/governed_workflow.py \
@@ -109,7 +108,7 @@ explains the bounded content claim, business traces, operational observations,
 gaps and independent review. Local construction does not wait for future-layer
 content; the whole claim requires the complete current justification.
 
-The source `/layered` and `/fabric-report` entries use the Gen2 native workflow
+The source `/sabsa` and `/fabric-report` entries use the Gen2 native workflow
 and read-only audit interfaces. Installed availability depends on activating the
 reviewed provider projections; source qualification does not prove deployment.
 Archived Gen1 graph commands are not execution fallbacks. Domain workflows remain
@@ -153,7 +152,7 @@ or demo topics).
 [/criteria](#criteria) · [/review](#review) · [/rework](#rework) ·
 [/diagnose](#diagnose) · [/develop](#develop) · [/govern](#govern) ·
 [/research](#research) · [/sabsa](#sabsa) · [/publish](#publish) ·
-[/repository](#repository) · [/layered](#layered) ·
+[/repository](#repository) ·
 [/fabric-report](#fabric-report) · [/commercial](#commercial) ·
 [/jai-profile](#jai-profile) · [/jai-stats](#jai-stats)
 4. [Concepts](#4-concepts)
@@ -164,15 +163,10 @@ or demo topics).
 
 ## Operator versus runtime: read this first
 
-Choose the method before beginning the work: use a domain workflow
-directly, run creation inside `/layered` from the start, or use a
-completed domain artefact as evidence for a **new** `/layered` decision.
-These are different assurance scopes. A later decision review does not
-retrospectively establish that creation followed layered contracts. The
-source-controlled and published [methodical workflow
-guide](https://leogalambos.github.io/JAI/using/methodical-workflows/) explains all three with
-proposal and security-architecture examples. That page is not included
-in the compact installed offline runtime.
+Choose the workflow for the actual deliverable. Use the domain command for
+ordinary work and request governed SABSA for security architecture with a
+selected cell authoring standard. Record the scope and named authority for
+any review, acceptance or release.
 
 - **User interface:** type `/command` in **Claude Code** or
   `$workflow-command` in **Codex CLI**, with your task in the provider
@@ -221,7 +215,7 @@ Codex invoke `$workflow-demo` with `setup`. They are copied to
 
    | Project | What it is | Use it with |
    | --- | --- | --- |
-   | `invoice-service` | A small Python billing service, with a short git history and deliberate flaws · [Payment diagnosis](../demonstrations/payment-diagnosis/index.md) · [Money experiment](../demonstrations/money-representation/index.md) | `/analyse` · `/criteria` · `/review` · `/rework` · `/develop` · `/govern` · `/research` · `/layered` |
+   | `invoice-service` | A small Python billing service, with a short git history and deliberate flaws · [Payment diagnosis](../demonstrations/payment-diagnosis/index.md) · [Money experiment](../demonstrations/money-representation/index.md) | `/analyse` · `/criteria` · `/review` · `/rework` · `/develop` · `/govern` · `/research` |
    | `policy-docs` | A security policy library with deliberate flaws | `/analyse` · `/review` · `/rework` · `/govern` |
    | `acme-pay` | Notes and an RFP extract about a fictional potential client. See the [Partner Payments API demonstration run](../demonstrations/partner-payments/index.md). | `/sabsa` |
 
@@ -1227,74 +1221,13 @@ sign-off).** `python3 ~/.ai/it-role-house/tools/repository.py
 self-test` runs the repository, exchange, multi-view and lifecycle
 regression suite.
 
-### /layered
+### Layered
 
-**What it does.** Runs consequential work through the six SABSA content layers:
-L1 Contextual, L2 Conceptual, L3 Logical, L4 Physical, L5 Component and L6 Management. Each layer
-addresses What, Why, How, Who, Where and When. Every question has a local setter,
-author and independent reviewer; a separate local integration review assesses the
-layer's combined result. Use it when the outcome needs explicit justification.
-
-**Syntax.** `/layered <intent, stated as you would to an accountable team>`
-In Codex use `$workflow-layered` with the same request. These are native
-conversation workflows, not shell aliases.
-
-**What happens.**
-
-1. The parent records your request verbatim as versioned input. Separately supplied
-   criteria retain their exact wording. Local setters formulate measurable criteria
-   without rewriting your requirements.
-2. Each entity chooses its own professional specialties and model workload from
-   the retained catalogue. A neighbouring layer does not prescribe its staff.
-3. Authors return candidates; distinct same-layer reviewers assess the exact
-   candidates and criteria. Local integration and adjacent handoffs use the
-   existing governed runtime. A later layer is not the author's reviewer.
-4. Findings lead to bounded rework, owner-led reformulation or adjacent escalation.
-   Escalation pauses productive work by default. Permission to continue speculative
-   work is a separate, bounded operator decision.
-5. When human action is required, you receive the actual conflict, evidence,
-   available options and the external action needed. Missing signing configuration
-   does not hide this explanation. Only you sign and perform reserved L0 acts.
-6. Continuation uses the existing journal, exact versions and admitted results.
-   A checkpoint does not renew a budget, imply success or repeat uncertain effects.
-
-**Example request.**
-
-=== "Claude Code"
-
-    ```text
-    /layered Assess whether invoice-service can be exposed to external partners. Preserve monetary accuracy and identify the security requirements, evidence gaps and decisions needed before release.
-    ```
-
-=== "Codex CLI"
-
-    ```text
-    $workflow-layered Assess whether invoice-service can be exposed to external partners. Preserve monetary accuracy and identify the security requirements, evidence gaps and decisions needed before release.
-    ```
-
-**What to expect.** Versioned work and review records, explicit evidence gaps,
-and an inspectable current basis or a bounded explanation of why work is waiting.
-No particular verdict or duration is promised. A professional review, human
-acceptance and permission to release are distinct decisions; finishing autonomous
-work grants none of them automatically.
-
-**Optional authoring contract.** Name the applicable standard and version
-when starting an engagement. JAI captures the 36-cell contract and gives the
-setter, author and independent reviewer the matching cell for their question.
-The contract can be SABSA-specific or generic. The independent reviewer assesses
-the proposed artefact against that guidance and the current evidence. Hard
-prerequisites remain part of scheduling.
-
-**Continuation.** Name the existing engagement when asking to continue it. The
-parent resumes its recorded state and reports any expired bounds, unresolved
-uncertainty or required human decision. It must not silently start a replacement
-engagement or import historical acceptance.
-
-The source command uses the Gen2 native bridge. See the
-[layered delivery](https://leogalambos.github.io/JAI/using/layered-engagement/) for actual
-verification and activation scope. Use the independent audit entry below to
-inspect recorded current justification; a command name or an old release label
-does not establish installed availability.
+JAI 26.12.0 retired the generic `layered` command because repeated work,
+interruptions and excessive runtime made general-purpose processing
+impractical. Analysis of generic processing continues. Use the appropriate
+domain command for new work. Existing journals remain available to read-only
+audit within the supported journal format.
 
 ### /fabric-report
 
@@ -1309,7 +1242,7 @@ the request when needed; the parent resolves its exact version and scope from
 recorded state, asking for clarification if the reference is ambiguous. The user
 does not prepare JSON queries.
 
-**Try it.** After the `/layered` demo: `/fabric-report`
+**Try it.** Request `/fabric-report` for an existing governed SABSA engagement or a supported historical journal.
 
 **What to expect.** Exact references and reasons, with the assessed journal head
 and limits of the check. If there is no selected output, the report says so;
@@ -1336,12 +1269,8 @@ consultations. Governed readiness binds actual native work, exact material,
 independent review and current Gen2 justification. Unmeasured physical-control
 claims remain unverified; specifically required security conditions remain
 blocking. Routine professional records require no producer signing keys.
-For layered creation, explicitly
-request the commercial profile within `/layered` rather than assuming
-the domain command automatically starts a six-layer engagement. A later
-layered bid decision has its own scope. See the [commercial capability
-guide](https://leogalambos.github.io/JAI/capabilities/commercial-delivery/) and the [methodical
-workflow guide](https://leogalambos.github.io/JAI/using/methodical-workflows/).
+Use the [commercial capability guide](https://leogalambos.github.io/JAI/capabilities/commercial-delivery/)
+for the supported ordinary and existing governed commercial paths.
 
 ### /jai-profile
 
@@ -1498,9 +1427,9 @@ pytest-cov, and the equivalents — for your own pipeline.
 To switch the test hooks off for one project, create an empty file
 `.ai/no-test-check` in it.
 
-### Decision records (`/layered`)
+### Decision records
 
-`.fabric/<engagement>.jsonl` in the folder where you ran `/layered`:
+`.fabric/<engagement>.jsonl` retains the governed record:
 every requirement, contract, result, review, escalation and decision,
 hash-chained. `/fabric-report` checks it.
 

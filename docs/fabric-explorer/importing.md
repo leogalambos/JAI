@@ -9,7 +9,7 @@ viewer inputs.
 
 | Work performed | Records available to the viewer | Usual location |
 | --- | --- | --- |
-| A layered engagement actually started through the governed runtime (`/layered` or `$workflow-layered`) | Fabric records for the engagement and its captured materials | Project `.fabric/`, unless the host adapter selects another home |
+| A recorded governed SABSA or historical Layered engagement | Fabric records for the engagement and its captured materials | Project `.fabric/`, unless the host adapter selects another home |
 | Another JAI operation actually submits records to the Fabric runtime | The records that operation committed; a six-layer run is not required | The operation's explicit journal home; direct Fabric CLI defaults to `~/.ai/fabric/` or `FABRIC_HOME` |
 | A review records findings | Findings and their recorded subjects or textual locations; Fabric may be absent | Project `.findings/`, or the location selected by `FINDINGS_HOME` |
 | Roles or workflows were used without writing either journal family | No recorded history to import | No source journal is implied by using JAI |

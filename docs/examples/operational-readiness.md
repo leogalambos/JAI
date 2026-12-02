@@ -35,7 +35,7 @@ Start Claude Code or Codex in the new project directory. The prompts below
 are conversational inputs to that provider, not shell commands. Choose
 one provider column and continue in the same project conversation.
 
-Use analysis and a fixed readiness review to expose missing operating evidence. Use the layered workflow to frame a go-live decision with its unresolved conditions. JAI can prepare the decision packet; it cannot become the receiving operations owner.
+Use analysis and a fixed readiness review to expose missing operating evidence. Use the review workflow to frame a go-live decision with its unresolved conditions. JAI can prepare the decision packet; it cannot become the receiving operations owner.
 
 The command pairs are equivalent entry points; they do not imply identical
 provider tools. Ask JAI to report actual output paths and any engagement,
@@ -105,14 +105,16 @@ Inspect dated results and the environment they describe. A restoration test agai
 === "Claude Code"
 
     ```text
-    /layered Prepare a bounded readiness decision for the ordering API. Present unresolved recovery and support conditions, options to defer or limit launch, and named receiving owners.
+    /review working/ against the confirmed readiness criteria. Check the proposed ordering API handoff, recovery evidence, support conditions and receiving owners.
     ```
 
 === "Codex CLI"
 
     ```text
-    $workflow-layered Prepare a bounded readiness decision for the ordering API. Present unresolved recovery and support conditions, options to defer or limit launch, and named receiving owners.
+    $workflow-review working/ against the confirmed readiness criteria. Check the proposed ordering API handoff, recovery evidence, support conditions and receiving owners.
     ```
+
+Ask the service owner to capture the recovery and support findings in a decision draft comparing deferral and a limited launch.
 
 Check whether conditions have deadlines and a way to verify closure. A condition phrased 'operations will handle this' hides both ownership and evidence. Keep business launch pressure visible as context without turning it into authority to accept unmeasured recovery risk.
 
@@ -134,7 +136,7 @@ Read the handoff as the on-call operator would: which signal triggers action, wh
 
 ## Handle an escalation or changed evidence
 
-Suppose a database restore exceeded the target and the launch date is fixed by a customer event. Alice's example reply is: “Prepare a limited launch option with no critical orders and a clear stop condition. Recovery readiness remains open; I have not accepted the full service.” Resume with `/layered` or `$workflow-layered` to compare the limited launch with deferral. The reply is an input to the decision record, not an automatic go-live approval.
+Suppose a database restore exceeded the target and the launch date is fixed by a customer event. Alice's example reply is: “Prepare a limited launch option with no critical orders and a clear stop condition. Recovery readiness remains open; I have not accepted the full service.” Resume with `/review` or `$workflow-review` to compare the limited launch with deferral. The reply is an input to the decision record, not an automatic go-live approval.
 
 Continue the existing engagement where one is active, with its actual
 identifiers and unresolved conditions. The example reply clarifies work;

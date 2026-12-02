@@ -1,7 +1,7 @@
 # JAI product overview
 
 JAI — AI IT House combines a catalogue of enterprise IS/IT specialists, maintained
-workflows and a layered method for developing justifiable solutions. It operates
+workflows and a governed SABSA workflow for security architecture. It operates
 through the active Claude Code or Codex session and retains accountable human
 decisions outside the AI's professional work.
 
@@ -32,7 +32,7 @@ require substantive review; a structured answer is not proof of correctness.
 
 1. **Use a specialist role** for a bounded analysis, question or deliverable.
 2. **Use a workflow** to coordinate a recognised process and its handoffs.
-3. **Use the layered matrix** when the solution needs explicit traceability,
+3. **Use governed SABSA** when the security architecture needs explicit traceability,
    independent review, controlled revisions and an auditable current basis.
 
 Start with [choosing a mode](../using/usage-modes.md). The
@@ -41,7 +41,7 @@ discipline. The [workflow catalogue](../reference/workflows.md) lists the
 maintained enterprise chains; the [command reference](../reference/commands.md)
 lists the provider-facing entry points.
 
-## Layered delivery
+## Governed SABSA delivery
 
 The six content perspectives are contextual, conceptual, logical, physical,
 component and management architecture. Each addresses What, Why, How, Who, Where

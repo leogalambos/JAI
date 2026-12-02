@@ -26,8 +26,8 @@ The table covers the complete source catalogue of **{{ JAI_ROLE_COVERAGE }}**, i
 
 The canonical catalogue contains **{{ JAI_WORKFLOW_PATH_COVERAGE }}** and **{{ JAI_WORKFLOW_HANDOFF_COVERAGE }}**. Its chains use the shared role catalogue and runtime contracts. Each defines a trigger, target outcome, responsible roles, explicit
 handoffs and conditions for progression. Choose a chain for coordinated work
-without requiring the complete layered matrix; use layered delivery when the
-task needs all six layers and their local independent review.
+through the established stages and gates. Governed SABSA records all six
+security-architecture perspectives and their local independent review.
 
 Browse the [Workflow library](../workflow-library/idea-to-production.md) from the left navigation.
 

@@ -16,7 +16,7 @@ prepare, create and update. Review actual omissions against the applicable schem
 and gates.
 
 For a new governed engagement, compile that selected standard privately and pass it to the
-native start with `--authoring-contract` as described by the skill.
+dedicated SABSA start with `--authoring-contract` as described by the skill.
 
 For lifecycle, show or maintain current/transition/target and lifecycle state using the 3.2 lifecycle commands. For overlays, create/validate external framework mappings without reproducing licensed standards. For reuse, prefer namespaced references to approved shared SABSA libraries over copying architecture elements. For documents, list the specialist views and generate the requested one from the single source model.
 
@@ -30,12 +30,11 @@ content with typed cross-layer traceability, owner and evidence. Governed work
 uses the current Gen2 SABSA layer registry; library cell identifiers and runtime
 owner coordinates remain distinct identities, not an old fixed author/reviewer
 layer scheme. Use the `sabsa-library` skill's native Gen2 handoff when required.
-The native parent uses `governed_layered.py start --provider claude` in
-Claude Code and the installed Codex App Server carrier in Codex. Follow
-the canonical `layered-justifiable-delivery` skill's native parent procedure
-for the complete commands. For either governed SABSA launch select
-`--sabsa-row-mode deterministic` by default.
-Use `llm-assisted` or `left-to-right` only for the operator's requested mode.
+The native parent starts or resumes governed SABSA through the installed
+`governed_sabsa_entry.py` and selects the current provider's transport.
+Follow the canonical `governed-sabsa` skill's native parent
+procedure. The governed SABSA default is deterministic row ordering.
+Use `left-to-right` only for the operator's requested mode.
 The operator may provide per-layer modes and additional hard prerequisites via
 `--sabsa-row-modes FILE` and `--question-dependencies FILE`. Report any
 ordering conflict with the affected row and wait for the operator. The operator

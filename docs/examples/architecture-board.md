@@ -40,7 +40,7 @@ JAI library itself.
 
 ## Run this scenario in the provider CLI
 
-Use layered delivery for the decision itself. A direct document review
+Use the govern workflow for the decision itself. A direct document review
 can inspect the resulting paper, but cannot grant the board's authority
 or resolve a cross-domain policy conflict.
 
@@ -74,14 +74,16 @@ affected service owners are represented.
 === "Claude Code"
 
     ```text
-    /layered Prepare the integration decision from inputs/. Compare the shared platform and direct connections, including security, operability, cost basis and reversibility. Use working/ for proposed artefacts.
+    /govern inputs/ — assess decision ownership and governance conditions for the two integration options. Identify the security, operability, cost and reversibility evidence the board needs.
     ```
 
 === "Codex CLI"
 
     ```text
-    $workflow-layered Prepare the integration decision from inputs/. Compare the shared platform and direct connections, including security, operability, cost basis and reversibility. Use working/ for proposed artefacts.
+    $workflow-govern inputs/ — assess decision ownership and governance conditions for the two integration options. Identify the security, operability, cost and reversibility evidence the board needs.
     ```
+
+Use the governance assessment in a separate option comparison. Identify the decision owner, trade-offs, rejected alternatives and unresolved evidence.
 
 Look for a meaningful alternative, explicit assumptions and consequences
 over the service lifecycle. An unsupported numerical score should not

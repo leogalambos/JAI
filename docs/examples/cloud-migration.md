@@ -39,7 +39,7 @@ itself.
 
 ## Run this scenario in the provider CLI
 
-Use layered delivery because the migration joins business constraints,
+Use the analyse workflow because the migration joins business constraints,
 design, implementation planning and an operational go/no-go. It
 preserves the authority boundary while allowing specialists to work on
 their own evidence.
@@ -74,14 +74,16 @@ replacement.
 === "Claude Code"
 
     ```text
-    /layered Plan the portal migration using inputs/. Compare feasible target options, migration waves, cutover, verification and rollback. Keep proposed material in working/.
+    /analyse inputs/ — inventory service dependencies, change constraints and evidence for the available migration options. Identify gaps for a separate migration plan.
     ```
 
 === "Codex CLI"
 
     ```text
-    $workflow-layered Plan the portal migration using inputs/. Compare feasible target options, migration waves, cutover, verification and rollback. Keep proposed material in working/.
+    $workflow-analyse inputs/ — inventory service dependencies, change constraints and evidence for the available migration options. Identify gaps for a separate migration plan.
     ```
+
+Ask for a separate migration plan in `working/` using the inventory. Specify waves, dependency checks, the cutover decision and rollback triggers.
 
 Inspect the derived requirements and acceptance evidence. A wave plan
 should say what moves together and why. A rollback plan needs a trigger,
@@ -144,13 +146,13 @@ required.
 === "Claude Code"
 
     ```text
-    /layered Reassess the portal migration using the new rehearsal evidence in inputs/. Reopen affected acceptance criteria and prepare the cutover decision for the actual authority.
+    /analyse inputs/ — locate new rehearsal evidence and match it to the existing cutover and rollback assumptions. Report what remains uncertain.
     ```
 
 === "Codex CLI"
 
     ```text
-    $workflow-layered Reassess the portal migration using the new rehearsal evidence in inputs/. Reopen affected acceptance criteria and prepare the cutover decision for the actual authority.
+    $workflow-analyse inputs/ — locate new rehearsal evidence and match it to the existing cutover and rollback assumptions. Report what remains uncertain.
     ```
 
 If a supplier changes the database migration method, treat it as a

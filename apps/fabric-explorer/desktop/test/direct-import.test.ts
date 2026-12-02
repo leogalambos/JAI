@@ -48,11 +48,13 @@ it('streams actual Fabric and Findings into the compact graph with exact immutab
   expect(source.digest).toBe(createHash('sha256').update(original).digest('hex')); expect(model.span(source.sourceId, '', null)).toEqual({ offset: '0', length: String(original.length) });
   await writeFile(path, 'changed live bytes'); const page = await archive.page(source.sourceId, '0', 262144); expect(Buffer.from(page.bytesBase64, 'base64')).toEqual(original);
 });
-it.each(['codex', 'claude'])('opens the journal emitted by the ordinary %s layered startup', async provider => {
+it.each(['codex', 'claude'])('opens a historical %s Layered journal without modifying it', async provider => {
   const task = join(data, 'task.txt');
   await writeFile(task, 'Describe a controlled document access service.');
   const python = join(repository, 'build/fabric-explorer/helper-venv', process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python');
-  const startup = promisify(execFile)(python, ['-B', join(repository, '.ai/runtime/tools/governed_layered.py'),
+  // Invoke the retained fixture API; the historical producer is no longer an operator command.
+  const fixture = 'import sys; sys.path.insert(0, sys.argv.pop(1)); from governed_layered import main; raise SystemExit(main(sys.argv[1:]))';
+  const startup = promisify(execFile)(python, ['-B', '-c', fixture, join(repository, '.ai/runtime/tools'),
     'start', '--home', data, '--engagement', 'ordinary-startup', '--task', task,
     '--provider', provider, '--work-item', 'document-access']);
   startup.child.stdin?.end();

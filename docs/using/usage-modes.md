@@ -7,7 +7,7 @@ the task, required independence and consequences of an error.
 | --- | --- | --- |
 | A specialist role | A bounded question, analysis or deliverable | The professional viewpoint and tools appropriate to that role |
 | A workflow | A recognisable process involving several responsibilities | Roles, ordered handoffs, required artefacts and review gates |
-| A layered matrix | A consequential solution requiring traceability from business intent to realisation and management | Six content perspectives, six questions per perspective, local independent review and explicit versioned handoffs |
+| Governed SABSA | Security architecture requiring traceability from business intent to realisation and management | Six content perspectives, six questions per perspective, local independent review and explicit versioned handoffs |
 
 ## 1. Ask a specialist
 
@@ -24,7 +24,7 @@ disciplines and role-selection process. A role is a body of professional
 knowledge, not a human identity or permission to approve its own work.
 
 If the result needs independent review, request a separate reviewer. Direct
-role work does not silently create a full layered engagement.
+role work does not silently create a governed SABSA engagement.
 
 ## 2. Follow a workflow
 
@@ -40,24 +40,20 @@ The [takeover demonstration](../demonstrations/codebase-takeover/index.md) shows
 The [workflow catalogue](../reference/workflows.md) lists the enterprise
 chains, their outcomes and detailed procedures. Each procedure selects relevant
 specialists from the same [complete role catalogue](../reference/roles.md).
-The [command reference](../reference/commands.md) separately lists the 17
+The [command reference](../reference/commands.md) separately lists the
 provider-facing command entry points: commands and enterprise workflow chains
 are related, but they are not interchangeable lists.
 
-A workflow coordinates a particular process. It can produce a useful review,
-design, publication or change without requiring every cell of the layered matrix.
-When a workflow produces consequential material requiring layered justification,
-JAI can hand the exact task, criteria and input references into a layered engagement.
+A workflow coordinates a particular process. Use the workflow needed for the
+review, design, publication or change. Identify independent review and any
+reserved human decision at the start.
 
-## 3. Develop a layered solution
+## 3. Develop a governed SABSA security architecture
 
-Use `/layered` in Claude Code or the `$workflow-layered` skill in Codex. Describe
-the intended outcome, actual inputs, constraints, exclusions and the decisions
-reserved to you. You do not prepare runtime bootstrap JSON or create workers.
-
-> Run this service design as a layered engagement. Preserve the attached business
-> requirements, show unresolved assumptions, and obtain my decision before
-> changing any requirement I have explicitly reserved.
+For governed security architecture, use `/sabsa` in Claude Code or
+`$workflow-sabsa` in Codex and ask for governed SABSA. Give the intended output,
+actual inputs, the selected cell authoring standard and its version, constraints,
+exclusions and decisions reserved to you.
 
 The matrix covers contextual, conceptual, logical, physical, component and
 management perspectives. Each addresses What, Why, How, Who, Where and When.
@@ -86,7 +82,7 @@ default. The operator may explicitly accept bounded speculative continuation.
 Timeouts report the interrupted stage and completed work; they do not turn
 uncertainty into a positive result.
 
-Continue with [the layered operating guide](layered-engagement.md) and the
+Continue with [the governed SABSA operating guide](layered-engagement.md) and the
 [layer model](../architecture/sabsa-layer-model.md).
 
 ## Permissions stay separate

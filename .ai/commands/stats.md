@@ -27,7 +27,7 @@ alone cannot establish weak effort: changing inputs, unclear criteria or useful
 review can cause it. Never automatically switch a profile. Do not claim savings
 from incompatible tasks, providers, review scopes or unspecified cohorts.
 
-The normal layered host supplies `efficiency` in completion/checkpoint/next/close
+The governed SABSA host supplies `efficiency` in completion/checkpoint/next/close
 responses and an explicit `efficiency` operation. Use the returned `table` after
 the actual work output. Statistics derive from already verified event suffixes;
 do not replay journals on every turn, scan private task inputs, or copy prompts,

@@ -28,14 +28,12 @@ Qualify that image inside the actual provider sandbox as well as in a system ter
 - retention handling for `.findings/` and `.fabric/` records;
 - document classification and publication controls.
 
-## When to use the Fabric from day one
+## Decide what the pilot must record
 
-Use `/layered` immediately if your pilot includes any of the following:
+Use governed SABSA if the pilot must preserve security-architecture contracts,
+reviews and exact handoffs. Name who can decide on residual risk, service
+exposure and release. Give reviewers the exact candidate and evidence.
 
-- risk acceptance or security exceptions;
-- external exposure of a vulnerable or uncertain service;
-- decisions requiring later auditability;
-- situations where multiple competing options may need later defence.
 ## Public documentation and GitHub Releases
 
 The public manual is built from the canonical `docs/` Markdown tree using

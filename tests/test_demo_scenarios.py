@@ -90,6 +90,20 @@ def test_unknown_id_and_step_fail_read_only(tmp_path):
     assert 'Understand' in mod.describe_scenario(entries, 'proposal', 1)
 
 
+def test_bundled_scenarios_use_maintained_commands_in_both_providers():
+    """Each executable example uses a current command and a paired skill."""
+    catalog = json.loads((MODULE.parent / 'scenarios.json').read_text())
+    commands = {path.stem for path in (ROOT / '.ai/commands').glob('*.md')}
+    aliases = {'jai-profile': 'profile', 'jai-stats': 'stats'}
+    for scenario in catalog['entries']:
+        for step in scenario['steps']:
+            claude = step['claude'].split()[0].removeprefix('/')
+            codex = step['codex'].split()[0].removeprefix('$workflow-')
+            assert aliases.get(claude, claude) in commands, (scenario['id'], claude)
+            assert codex == aliases.get(claude, claude), (scenario['id'], claude, codex)
+
+
+
 def test_installed_runtime_works_without_docs_and_legacy_list_remains(tmp_path):
     runtime = tmp_path / 'runtime'
     shutil.copytree(ROOT / '.ai/runtime/demo', runtime / 'demo')

@@ -88,13 +88,11 @@ You supply permitted inputs, actual owners, gate acceptance and authority for
 real-system changes. The agent returns evidence and blockers; a listed stage
 is not proof of execution, approval or release.
 
-For consequential work, explicitly start `/layered` or `$workflow-layered`;
-natural-language routing does not universally enforce Fabric. L0 authority
-remains human, and Codex protected authority commands require the human's
-trusted terminal. Follow the [interaction model](../using/interaction-model.md),
-[layered engagement](../using/layered-engagement.md) and
-[human authority](../operations/human-authority.md). Keep the workflow-specific
-stop conditions and gates on this page.
+Use the scope, accountable owners, stop conditions and gates on this page.
+Preserve the actual review evidence and leave reserved decisions with the
+[human authority](../operations/human-authority.md). The
+[interaction model](../using/interaction-model.md) explains how JAI presents
+these steps to the operator.
 
 ## How to use this workflow
 

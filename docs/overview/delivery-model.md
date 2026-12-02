@@ -6,8 +6,8 @@ For the practical reading order—method, provider interaction and a complete ca
 
 Read this page to understand responsibilities and hand-offs. Next, use
 [Methodical workflows](../using/methodical-workflows.md) to choose the assurance
-method, or [Layered engagement](../using/layered-engagement.md) to operate a
-consequential engagement. For the implementation mechanism, see the
+method, or [Governed SABSA](../using/layered-engagement.md) for governed
+security architecture. For the implementation mechanism, see the
 [execution and context algorithm](execution-context-algorithm.md).
 
 <div class="ai-diagram ai-diagram-inline" role="img" aria-label="Architecture and delivery diagram">
@@ -72,11 +72,11 @@ The platform's publication chain ensures that the final presentation can be poli
 
 ## Consequential delivery
 
-When a decision may later need defence — for example external exposure of a risky service, a residual security exception, or a high-impact architecture choice — `/layered` and the Justifiable Fabric preserve the full justification chain.
+The Justifiable Fabric preserves the recorded justification chain for governed SABSA and historical Layered engagements.
 
 ## Three ways to use the same professional resources
 
-Use a specialist role, an enterprise workflow or the full layered matrix. The
+Use a specialist role, an enterprise workflow or governed SABSA. The
 [mode selection guide](../using/usage-modes.md) explains the differences and
 links to the complete role and workflow catalogues.
 
@@ -107,14 +107,13 @@ flowchart TD
 ```
 
 Use a [maintained workflow](../reference/workflows.md) when the process spans
-several professional responsibilities. A workflow is not automatically a full
-layered engagement.
+several professional responsibilities. A workflow uses its own review and authority gates.
 
-### Layered consequential path
+### Governed SABSA path
 
 ```mermaid
 flowchart TD
-    accTitle: Layered consequential delivery
+    accTitle: Governed SABSA delivery
     Intent["Operator intent"]
     Layers["L1–L6 typed contracts"]
     Review["Evidence, same-layer independent review and exact neighbouring handoffs"]
@@ -124,13 +123,13 @@ flowchart TD
     Intent --> Layers --> Review --> Rework --> Authority --> Release
 ```
 
-Use this when the organisation must later defend why a result was allowed for a particular consequential use.
+Use this for security architecture that requires traceability across the SABSA perspectives.
 
-The layered path preserves the requirement, evidence and authority state across
+The SABSA workflow preserves the requirement, evidence and authority state across
 review, change and resumed work; its value is not merely using more agents.
 
 ## Important routing boundary
 
-The current release makes JAI the normative semantic architecture, but it does not claim that every direct role invocation is automatically forced through a layered Fabric engagement. Where an organisation requires that property, enforce the consequential-task classification/routing rule at the deployment entry boundary.
+Direct role invocations and ordinary workflows follow their applicable domain controls. Use the dedicated SABSA entry for a governed security architecture engagement.
 
-See [Running a layered justifiable engagement](../using/layered-engagement.md) for the concrete operator cycle.
+See [Governed SABSA](../using/layered-engagement.md) for the concrete operator cycle.

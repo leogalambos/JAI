@@ -37,7 +37,7 @@ itself.
 
 ## Run this scenario in the provider CLI
 
-Use layered delivery for the portfolio recommendation because
+Use the analyse workflow for the portfolio recommendation because
 prioritisation involves business meaning, policy constraints, feasible
 delivery and evidence. It does not replace the actual portfolio or
 funding authority.
@@ -72,14 +72,16 @@ scores that imply they were fully assessed.
 === "Claude Code"
 
     ```text
-    /layered Prepare the funding-round recommendation from inputs/. Compare capacity-constrained options, dependency sequencing, funding conditions and deferred demands in working/.
+    /analyse inputs/ — inventory demand, strategy and capacity evidence. Show which requests lack decision inputs and identify the dependencies for the portfolio decision draft.
     ```
 
 === "Codex CLI"
 
     ```text
-    $workflow-layered Prepare the funding-round recommendation from inputs/. Compare capacity-constrained options, dependency sequencing, funding conditions and deferred demands in working/.
+    $workflow-analyse inputs/ — inventory demand, strategy and capacity evidence. Show which requests lack decision inputs and identify the dependencies for the portfolio decision draft.
     ```
+
+Use the inventory in a separate portfolio draft in `working/`. Rank the requests against strategy and capacity, with rationale for deferred and conditional requests.
 
 Inspect scenarios rather than a single artificial optimum. A request may
 be valuable and still depend on an unfunded platform change. Make the

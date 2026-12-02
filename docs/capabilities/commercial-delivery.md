@@ -114,77 +114,15 @@ views of the same baseline, not a reason to conceal a material limitation.
 
 ## Choose the assurance scope
 
-[Methodical workflows](../using/methodical-workflows.md) explains three modes: direct domain work, layered creation from the start, and a new layered decision using existing domain outputs.
-
-For direct domain work, continue in the existing conversation:
-
-```text
-In the current commercial engagement, incorporate the client's answers from ./client-input/answers.md. Preserve unknown estimates, version the affected assumptions and arrange independent review of the revised outputs.
-```
-
-For layered creation from the start, use Claude `/layered` or Codex `$workflow-layered`:
-
-=== "Claude Code"
-
-    ```text
-    /layered Prepare the supplier proposal using commercial-delivery/1. Establish adjacent execution contracts from intent through evidence, use commercial specialists, and return unsupported work for bounded rework before escalating unresolved conflicts.
-    ```
-
-=== "Codex CLI"
-
-    ```text
-    $workflow-layered Prepare the supplier proposal using commercial-delivery/1. Establish adjacent execution contracts from intent through evidence, use commercial specialists, and return unsupported work for bounded rework before escalating unresolved conflicts.
-    ```
-
-For a subsequent bid decision, start a new decision scope:
-
-=== "Claude Code"
-
-    ```text
-    /layered Decide whether the reviewed proposal is ready for submission. Use its exact snapshot and supporting evidence; assess unresolved estimates, margin exposure, staffing commitments and contractual risks. Present authority decisions to the commercial owner.
-    ```
-
-=== "Codex CLI"
-
-    ```text
-    $workflow-layered Decide whether the reviewed proposal is ready for submission. Use its exact snapshot and supporting evidence; assess unresolved estimates, margin exposure, staffing commitments and contractual risks. Present authority decisions to the commercial owner.
-    ```
-
-The last example does not retrospectively establish that creation followed layered contracts. Direct `/commercial` does not automatically start a complete six-layer execution chain. Conversely, `/layered` needs the commercial methodology and specialists; it cannot replace their domain knowledge.
-
-After award, continue the profile for mobilisation, stage forecasts, actuals, service monitoring and exit planning. Re-estimation changes the forecast, not a signed baseline. Stop-loss, risk acceptance and contractual changes remain human authority acts.
+Use the commercial profile on an existing eligible engagement to prepare an
+offer, reconcile estimates and review commitments. When a bid is ready for an issue decision, assess the exact reviewed
+snapshot against the issue criteria and record the decision with the commercial owner.
 
 ## Worked proposal: from discovery to bid decision
 
-Consider a fictional enterprise requesting a managed integration service. It supplies desired outcomes but declines to disclose precise ticket volumes. The supplier's engineers can offer only a broad transition estimate. The task is to prepare a reviewable proposal while keeping that uncertainty visible.
-
-**Chosen arrangement:** direct commercial preparation followed by a new layered bid-issue decision. Commercial authors and independent reviewers already apply domain controls during preparation. The later `/layered` scope evaluates whether the exact proposal is fit to issue; it does not recreate a six-layer history for its preparation. This exercise is an instructional sequence, not an executed bid or permission to submit one.
-
-### Alternative: govern creation from the start
-
-If policy requires justification of the creation process, start here **instead of** the direct preparation prompt below:
-
-=== "Claude Code"
-
-    ```text
-    /layered Prepare the managed integration service proposal using
-    commercial-delivery/1 and ./client-input/. Establish adjacent contracts,
-    independent production and review, and the full source-to-effort-to-price
-    chain. Preserve unknowns, separate client/internal views and stop before
-    binding commitments or proposal issue.
-    ```
-
-=== "Codex CLI"
-
-    ```text
-    $workflow-layered Prepare the managed integration service proposal using
-    commercial-delivery/1 and ./client-input/. Establish adjacent contracts,
-    independent production and review, and the full source-to-effort-to-price
-    chain. Preserve unknowns, separate client/internal views and stop before
-    binding commitments or proposal issue.
-    ```
-
-The following stages then become checkpoints inside that engagement, rather than separate domain runs. Required provider controls still need actual qualification evidence.
+The worked sequence prepares a fictional managed integration service proposal and
+then assesses its readiness for issue. It provides prompts and evidence checkpoints
+for the commercial workflow.
 
 ### 1. Qualify the opportunity and organise discovery
 
@@ -240,28 +178,12 @@ Stop before proposal issue or binding commitment.
 
 ### 4. Ask the new bid-issue question
 
-=== "Claude Code"
-
-    ```text
-    /layered Assess whether proposal snapshot <reference and digest> is ready
-    to issue, using commercial-delivery/1. Independently assess the source and
-    calculation evidence, staffing commitments, disclosures, uncertainty and
-    contractual exposure. Identify unresolved conditions and reserve bid issue,
-    risk acceptance and binding commitments for the human commercial owner.
-    ```
-
-=== "Codex CLI"
-
-    ```text
-    $workflow-layered Assess whether proposal snapshot <reference and digest>
-    is ready to issue, using commercial-delivery/1. Independently assess the
-    source and calculation evidence, staffing commitments, disclosures,
-    uncertainty and contractual exposure. Identify unresolved conditions and
-    reserve bid issue, risk acceptance and binding commitments for the human
-    commercial owner.
-    ```
-
-Request `/fabric-report <decision-engagement-ID>` or `$workflow-fabric-report <decision-engagement-ID>`. Expect exact governing versions, actual evidence and readiness that can remain blocked or conditional. Native execution evidence and any physical-control qualification are distinct claims; neither a prompt nor passing unit tests proves unobserved deployment controls. Human authorisation and contractual acceptance remain separate from preparation and review.
+Ask `/review` in Claude Code or `$workflow-review` in Codex to assess the exact
+proposal snapshot against the issue criteria. Give the reviewer the reviewed
+estimate, evidence of resource availability and unresolved disclosures. Ask for
+findings on unsupported customer commitments, margin exposure and contractual
+exceptions. Present those findings to the accountable commercial owner for the
+issue decision.
 
 ### 5. Carry the economics into delivery
 

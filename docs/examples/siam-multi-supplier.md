@@ -35,7 +35,7 @@ Start Claude Code or Codex in the new project directory. The prompts below
 are conversational inputs to that provider, not shell commands. Choose
 one provider column and continue in the same project conversation.
 
-Use analysis to locate interface gaps, then the layered path to design a bounded service-integration improvement. Review the proposed operating agreement against actual supplied obligations. JAI cannot amend a supplier contract or appoint an accountable service owner.
+Use analysis to locate interface gaps, then the governance workflow to design a bounded service-integration improvement. Review the proposed operating agreement against actual supplied obligations. JAI cannot amend a supplier contract or appoint an accountable service owner.
 
 The command pairs are equivalent entry points; they do not imply identical
 provider tools. Ask JAI to report actual output paths and any engagement,
@@ -65,14 +65,16 @@ Inspect whether the map follows a user login through every dependency. Separate 
 === "Claude Code"
 
     ```text
-    /layered Prepare a bounded service-integration proposal for incident coordination, shared observations and escalation. Preserve contractual boundaries and identify changes requiring negotiation.
+    /govern input/ — assess supplier obligations, handoff ownership and escalation conditions. Identify any changes requiring negotiation.
     ```
 
 === "Codex CLI"
 
     ```text
-    $workflow-layered Prepare a bounded service-integration proposal for incident coordination, shared observations and escalation. Preserve contractual boundaries and identify changes requiring negotiation.
+    $workflow-govern input/ — assess supplier obligations, handoff ownership and escalation conditions. Identify any changes requiring negotiation.
     ```
+
+Use the governance assessment in a separate operating proposal showing owners and evidence for each supplier handoff, plus issues requiring negotiation.
 
 Check whether one person coordinates the end-to-end incident without pretending to own every supplier's technology. A proposed shared bridge needs participation hours and a fallback when a supplier cannot join. Do not describe a suggested handoff time as an existing contractual commitment.
 
@@ -132,7 +134,7 @@ Read the pack from each supplier's boundary as well as ACME's. A useful draft ma
 
 ## Handle an escalation or changed evidence
 
-Suppose the identity supplier does not provide support during ACME's overnight operations. Alice's example reply is: “Prepare limited overnight service options and a contract-change request. Do not promise round-the-clock recovery while that support gap remains.” Resume with `/layered` or `$workflow-layered` to compare service limits, retained capability and supplier negotiation. This keeps the business decision visible rather than hiding it in a contact matrix.
+Suppose the identity supplier does not provide support during ACME's overnight operations. Alice's example reply is: “Prepare limited overnight service options and a contract-change request. Do not promise round-the-clock recovery while that support gap remains.” Resume with `/govern` or `$workflow-govern` to compare service limits, retained capability and supplier negotiation. This keeps the business decision visible rather than hiding it in a contact matrix.
 
 Continue the existing engagement where one is active, with its actual
 identifiers and unresolved conditions. The example reply clarifies work;

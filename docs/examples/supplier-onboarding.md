@@ -38,7 +38,7 @@ JAI library itself.
 
 ## Run this scenario in the provider CLI
 
-Use layered delivery to coordinate procurement, security, privacy,
+Use the review workflow to coordinate procurement, security, privacy,
 operational acceptance and contract decisions. An internal supplier
 decision is distinct from the supplier commercial-delivery profile used
 to prepare ACME's own offers.
@@ -73,14 +73,16 @@ in the service description.
 === "Claude Code"
 
     ```text
-    /layered Assess the supplier using inputs/. Prepare risk, contractual, privacy and operational acceptance needs, including exit and monitoring, in working/.
+    /review inputs/ against the confirmed onboarding criteria. Identify contractual, privacy, operational, exit and monitoring evidence gaps.
     ```
 
 === "Codex CLI"
 
     ```text
-    $workflow-layered Assess the supplier using inputs/. Prepare risk, contractual, privacy and operational acceptance needs, including exit and monitoring, in working/.
+    $workflow-review inputs/ against the confirmed onboarding criteria. Identify contractual, privacy, operational, exit and monitoring evidence gaps.
     ```
+
+Use the review findings in a separate supplier assessment showing the evidence, conditions and accountable owners for acceptance and monitoring.
 
 Inspect how each concern affects a concrete decision or contract
 requirement. Avoid a single unexplained risk score. The proposed
@@ -142,13 +144,13 @@ records its act using the exact runtime-emitted trusted command.
 === "Claude Code"
 
     ```text
-    /layered Reassess the supplier after the new evidence or negotiated terms in inputs/. Update conditions, monitoring ownership and operational handoff before a recommendation.
+    /review inputs/ against the confirmed onboarding criteria. Check the new evidence or terms and identify any changes to conditions or operational ownership.
     ```
 
 === "Codex CLI"
 
     ```text
-    $workflow-layered Reassess the supplier after the new evidence or negotiated terms in inputs/. Update conditions, monitoring ownership and operational handoff before a recommendation.
+    $workflow-review inputs/ against the confirmed onboarding criteria. Check the new evidence or terms and identify any changes to conditions or operational ownership.
     ```
 
 If a new subprocessor appears, register it as a changed input and

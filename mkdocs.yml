@@ -134,7 +134,7 @@ nav:
           - Choose your workflow: using/methodical-workflows.md
           - Roles and disciplines: using/roles.md
           - Enterprise workflows: using/workflows.md
-          - Layered justifiable engagement: using/layered-engagement.md
+          - Governed SABSA: using/layered-engagement.md
           - Interaction patterns: using/interaction-model.md
           - Commands and direct tools: using/commands.md
       - Materials and deliverables:
@@ -323,7 +323,7 @@ nav:
           - Publication stack: configuration/publication-stack.md
       - Run and recover:
           - Exact operator walkthrough: operations/operator-walkthrough.md
-          - Complete ordinary layered workflow: operations/normal-layered-workflow.md
+          - Shared layer-local runtime operations: operations/normal-layered-workflow.md
           - Governed SABSA content and views: operations/sabsa-content.md
           - Deployment and recovery: operations/gen2-deployment-recovery.md
           - Lifecycle deployment and recovery: operations/lifecycle-recovery.md

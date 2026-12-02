@@ -38,7 +38,7 @@ Diagnosis precedes a fix. Compare the failing state with the last known good sta
 
 Engineering changes follow the installed code-documentation and testing standards. Documentation describes public contracts and design reasons; meaningful tests cover affected normal, boundary and failure behaviour. Report actual post-change execution results and unavailable prerequisites. See `/develop` in the [installed CLI guide](../reference/installed-cli-guide.md) and [Validation and release controls](../operations/validation.md).
 
-### Decision records (`/layered`)
+### Decision records (governed SABSA and historical Layered)
 
 The Fabric records intent, requirements, contracts, fragments, evidence, reviews, unsuccessful attempts, reformulation and escalation. A new layered decision can use existing domain material; it does not recreate the history of that material. See [Methodical workflows](methodical-workflows.md) for mode selection and [Running a layered engagement](layered-engagement.md) for the complete cycle.
 

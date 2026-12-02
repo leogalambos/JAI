@@ -40,7 +40,7 @@ itself.
 
 ## Run this scenario in the provider CLI
 
-Use layered delivery to coordinate consequential containment and
+Use the review workflow to coordinate consequential containment and
 recovery decisions. This walkthrough does not authorise offensive
 testing, account changes or external notifications; those actions
 require the actual incident and operational authority.
@@ -75,14 +75,16 @@ establish which data was accessed.
 === "Claude Code"
 
     ```text
-    /layered Coordinate the incident response using inputs/. Prepare bounded containment, business-impact and recovery options, with owners and evidence needs in working/.
+    /review inputs/ against the confirmed recovery criteria. Check the recovery evidence, named owners and authority constraints. Record gaps requiring operator action.
     ```
 
 === "Codex CLI"
 
     ```text
-    $workflow-layered Coordinate the incident response using inputs/. Prepare bounded containment, business-impact and recovery options, with owners and evidence needs in working/.
+    $workflow-review inputs/ against the confirmed recovery criteria. Check the recovery evidence, named owners and authority constraints. Record gaps requiring operator action.
     ```
+
+Use the review findings in a separate recovery handoff draft recording containment decisions, restoration conditions and evidence owners.
 
 Inspect the operational consequences of each option. Disabling the
 supplier identity may stop legitimate bookings, so the incident
@@ -146,13 +148,13 @@ emitted trusted command, not an invented approval.
 === "Claude Code"
 
     ```text
-    /layered Reassess recovery using the authorised action results added to inputs/. Keep unverified persistence and data-access questions open and prepare the receiving-team handoff.
+    /review inputs/ against the confirmed recovery criteria. Check the new authorised-action evidence and keep unverified persistence and data-access matters open.
     ```
 
 === "Codex CLI"
 
     ```text
-    $workflow-layered Reassess recovery using the authorised action results added to inputs/. Keep unverified persistence and data-access questions open and prepare the receiving-team handoff.
+    $workflow-review inputs/ against the confirmed recovery criteria. Check the new authorised-action evidence and keep unverified persistence and data-access matters open.
     ```
 
 If fresh logs show another identity, extend scope through the incident

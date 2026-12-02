@@ -50,39 +50,16 @@ You will use JAI to connect those needs to security architecture, implement a bo
 
 ## Choose the assurance arrangement
 
-This case uses **domain work followed by a layered decision**, as explained in [the methodical workflow guide](../../using/methodical-workflows.md). Steps 1–6 establish and reconcile the architecture and one code increment using `/sabsa` and `/develop`. Step 7 explicitly uses `/layered` for a different question: whether a named candidate is ready for release. Step 8 publishes architecture views; publication does not replace the release decision.
-
-Unlike the [security-assessment case](security-assessment.md), which stops at assessment, this exercise includes a release-readiness question. That is why `/layered` appears later here. It is neither an omitted architecture command nor a universal final check for every SABSA activity. The domain workflows already require separate authors and reviewers; the layered decision adds contracts, upward review, bounded recovery and escalation for its own scope.
-
-If the creation process must itself have a six-layer history, choose this alternative **before** step 1:
-
-=== "Claude Code"
-
-    ```text
-    /layered Create the security architecture and realise the bounded consent
-    increment using sabsa-library and the development workflow. Preserve
-    adjacent contracts, independent author/reviewer roles and actual test
-    evidence. Reserve product claims, risk acceptance and release authority
-    for the named human owners.
-    ```
-
-=== "Codex CLI"
-
-    ```text
-    $workflow-layered Create the security architecture and realise the bounded
-    consent increment using sabsa-library and the development workflow.
-    Preserve adjacent contracts, independent author/reviewer roles and actual
-    test evidence. Reserve product claims, risk acceptance and release
-    authority for the named human owners.
-    ```
-
-The orchestrator then uses the activities below as checkpoints inside that engagement. Do not start duplicate domain engagements. The default two-stage exercise below remains useful when its scope meets your assurance policy.
+Use `/sabsa` for the security architecture and `/develop` for one bounded
+increment. Use `/review` for the release-readiness question in step 7, with the
+exact reviewed architecture and candidate as its inputs. Step 8 publishes
+architecture views. The accountable owner decides whether to release.
 
 ## Understand the workflows before you start
 
 The **SABSA workflow** establishes business drivers, measurable attributes, risks, objectives and security services, then maps them into physical mechanisms, components and operational assurance. Its architect authors the model and an independent reviewer checks suitability and provenance.
 
-The **development workflow** turns a reviewed implementation plan into code and tests. Its author and reviewer have different responsibilities. The **layered workflow** addresses a consequential decision using the architecture and actual implementation evidence, escalating matters that require human authority.
+The **development workflow** turns a reviewed implementation plan into code and tests. Its author and reviewer have different responsibilities. The **review workflow** addresses a consequential decision using the architecture and actual implementation evidence, escalating matters that require human authority.
 
 Keep a project brief, the app repository and permitted supporting material available. Name the product owner and the people accountable for privacy, safety-related claims and release. Describe intended users, data flows, failure consequences and the next increment. A check-in app must not acquire a life-critical promise merely because the architecture sounds reassuring; real claims and legal applicability need appropriate assessment.
 
@@ -275,36 +252,36 @@ The reviewer identifies the discrepancy. The appropriate owner decides the inten
 
 ## 7. Prepare a bounded release decision
 
-This starts a decision scope against the exact candidate and architecture snapshot. It does not retrospectively establish L1–L6 contracts or reviews for steps 1–6. Require the orchestrator to identify those snapshots and report the new decision engagement ID before assessing readiness.
+Review readiness against the exact candidate and architecture snapshot. Ask the reviewer to identify both snapshots and the acceptance criteria.
 
-A defensible architecture is one input to release readiness. The decision also needs a defined candidate, actual test and operational evidence, relevant conditions and an assessment of remaining exposure. Use layered delivery for that consequential judgement rather than treating the SABSA model as an automatic release verdict.
+A defensible architecture is one input to release readiness. The decision also needs a defined candidate, actual test and operational evidence, relevant conditions and an assessment of remaining exposure. Ask the independent reviewer to check each readiness criterion against that evidence.
 
-A legitimate result may be “not ready” or a proposal conditional on further device, notification, consent or accessibility evidence. The actual criteria determine the conditions. JAI prepares an escalation dossier where human authority is required; in Codex, the human inspects and executes the protected action in a trusted terminal.
+A legitimate result may be “not ready” or a proposal conditional on further device, notification, consent or accessibility evidence. The actual criteria determine the conditions. Present the findings and required decisions to the recorded release owner.
 
 **Expected output:** an evidence-based readiness assessment, explicit limitations and any required decision dossier. **Checkpoint:** unperformed work remains a condition, not a successful result, and a conversational agreement is not a recorded authority act.
 
 === "Claude Code"
 
     ```text
-    /layered Assess release readiness for the identified app candidate using
+    /review Assess release readiness for the identified app candidate using
     the reviewed SABSA model and actual implementation evidence. State the
     decision scope, separate observed results from planned tests and
     assumptions, and identify missing acceptance evidence. Escalate safety,
     privacy and risk matters beyond agent authority. Do not label the
-    candidate ready to ship when conditions remain; prepare the exact human
-    authority actions where required.
+    candidate ready to ship when conditions remain; identify the accountable
+    authority where required.
     ```
 
 === "Codex CLI"
 
     ```text
-    $workflow-layered Assess release readiness for the identified app
+    $workflow-review Assess release readiness for the identified app
     candidate using the reviewed SABSA model and actual implementation
     evidence. State the decision scope, separate observed results from planned
     tests and assumptions, and identify missing acceptance evidence. Escalate
     safety, privacy and risk matters beyond agent authority. Do not label the
-    candidate ready to ship when conditions remain; prepare the exact human
-    authority actions where required.
+    candidate ready to ship when conditions remain; identify the accountable
+    authority where required.
     ```
 
 ## 8. Publish views for implementation and operations
@@ -397,7 +374,7 @@ If the product owner adds continuous location tracking, pause the
 assumption that this is merely another screen. Return to the domain
 requirements and SABSA steps to establish purpose, data handling,
 affected business attributes and the consequences for users. If the
-choice needs formal justification, open the bounded layered extension
+choice needs formal justification, ask the reviewer to assess the bounded release question
 with the changed intent. Preserve earlier findings and identifiers; a
 new request must not erase an unresolved cache defect.
 

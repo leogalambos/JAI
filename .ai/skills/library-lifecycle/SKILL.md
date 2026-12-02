@@ -11,12 +11,7 @@ allowed-tools: Read, Grep, Glob, Bash, Task, Agent
 During develop, rework and review, preserve immutable input versions and do not
 reuse acceptance after its required justification changes. Obtain fresh,
 independent verification and separate human acceptance for the exact output.
-For the consequential branch, use the canonical `layered-justifiable-delivery`
-skill and its `references/domain-handoff.md` contract. It connects the actual
-request, exact criteria, candidate and evidence to the existing native Gen2
-entry; the parent handles runtime transport without user-authored JSON. Ordinary
-bounded lifecycle activities keep the routes below. This workflow grants no
-acceptance or release.
+Retain the actual request, exact criteria, candidate and evidence in the lifecycle workflow. Report any outstanding governance or release authority to its named owner.
 Do not use archived Fabric commands or import historical authority acts as current
 acceptance.
 

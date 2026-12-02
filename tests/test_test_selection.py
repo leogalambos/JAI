@@ -221,12 +221,15 @@ def test_carrier_only_change_selects_exact_consumers_without_installer_helper_ca
     catalog = selection.load_catalog(ROOT)
     carrier = '.ai/runtime/tools/governed_codex_carrier.py'
     installer = 'tests/test_installer.py'
-    layered = 'tests/test_governed_layered.py'
+    session = 'tests/test_governed_session.py'
     expected = {
+        'tests/test_deployment_rehearsal.py',
+        'tests/test_gen2_command_integrations.py',
         'tests/test_governed_codex_carrier.py',
-        installer + '::InstallerProjectionTests::test_codex_layered_launcher_and_runtime_are_installed_together',
-        layered + '::test_structured_native_repair_is_targeted_and_bounded_across_resume',
-        layered + '::test_rejected_lower_layer_returns_are_routed_to_adjacent_owner',
+        'tests/test_governed_sabsa_entry.py',
+        installer + '::InstallerProjectionTests::test_codex_sabsa_launcher_and_runtime_are_installed_together',
+        session + '::test_structured_native_repair_is_targeted_and_bounded_across_resume',
+        session + '::test_rejected_lower_layer_returns_are_routed_to_adjacent_owner',
         'tests/test_test_selection.py::test_carrier_only_change_selects_exact_consumers_without_installer_helper_cascade',
     }
     selected, _ = runner.python_selection(ROOT, catalog, 'development', [carrier])
@@ -261,7 +264,7 @@ def test_app_impact_graph_excludes_dependency_build_and_private_trees(tmp_path):
 def test_observed_expensive_cases_are_slow_and_controls_remain_bounded():
     catalog = selection.load_catalog(ROOT)
     nodes = [
-        'tests/test_governed_native_batches.py::test_layered_complete_local_triads_and_adjacent_receiving_without_bookkeeping_models',
+        'tests/test_governed_native_batches.py::test_session_completes_six_layers_of_local_triads_and_adjacent_receiving_without_bookkeeping_models',
         'tests/test_governed_sabsa_integrated.py::test_one_governed_sabsa_engagement_traces_all_six_layers_and_renders_its_exact_current_output',
         'tests/test_content_eval.py::ContentEvalTests::test_every_registered_dimension_has_actual_three_way_evaluation',
         'tests/test_content_workflow.py::test_every_handoff_executes_positive_and_missing_receiver_or_authority_checks',

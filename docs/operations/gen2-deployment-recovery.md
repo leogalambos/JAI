@@ -71,13 +71,12 @@ Projections do not prove separate operating-system confinement for each child.
 
 For a new governed SABSA engagement, tell `/sabsa` in Claude Code or
 `$workflow-sabsa` in Codex which row mode to use. The workflow selects
-`deterministic` by default. The foreground runtime and the Codex carrier
-accept these options on `start`:
+`deterministic` by default. The governed SABSA entry accepts these options on `start`:
 
 | Option | Input |
 | --- | --- |
-| `--sabsa-row-mode MODE` | Default for all rows. Choose `deterministic`, `llm-assisted` or `left-to-right`. |
-| `--sabsa-row-modes FILE` | JSON object with layer numbers as string keys and mode names as values, for example `{"3":"llm-assisted"}`. |
+| `--sabsa-row-mode MODE` | Default for all rows. Choose `deterministic` or `left-to-right`. |
+| `--sabsa-row-modes FILE` | JSON object with layer numbers as string keys and mode names as values, for example `{"3":"left-to-right"}`. |
 | `--question-dependencies FILE` | JSON object keyed by layer number, then by dependent question. For example, `{"1":{"who":["what"]}}` makes L1 Who wait for What. |
 
 Use keys `"1"` through `"6"` and exact lowercase question names. Additional
@@ -88,14 +87,15 @@ explains how each algorithm evaluates dependencies.
 
 The same row policy is available through both clients. The orchestrating
 parent uses the start command for its transport and supplies the local task
-file and engagement identifiers.
+file, criteria, engagement identifiers and compiled SABSA authoring contract.
 
 === "Claude Code"
 
     ```sh
-    "$JAI_RUNTIME_PYTHON" "$HOME/.ai/it-role-house/tools/governed_layered.py" \
-      start --provider claude --engagement "$ENGAGEMENT_ID" \
-      --work-item "$WORK_ITEM_ID" --task "$TASK_FILE" --sabsa-row-mode deterministic
+    "$JAI_RUNTIME_PYTHON" "$HOME/.ai/it-role-house/tools/governed_sabsa_entry.py" \
+      --transport claude start --home .fabric --engagement "$ENGAGEMENT_ID" \
+      --work-item "$WORK_ITEM_ID" --task "$TASK_FILE" --criteria "$CRITERIA_FILE" \
+      --authoring-contract "$CONTRACT_FILE" --sabsa-row-mode deterministic
     ```
 
     The Claude parent keeps the foreground runtime open and handles native
@@ -104,9 +104,11 @@ file and engagement identifiers.
 === "Codex CLI"
 
     ```sh
-    "$JAI_RUNTIME_PYTHON" "$HOME/.ai/it-role-house/tools/governed_codex_carrier.py" \
-      --codex "$CODEX_EXECUTABLE" start --engagement "$ENGAGEMENT_ID" \
-      --work-item "$WORK_ITEM_ID" --task "$TASK_FILE" --sabsa-row-mode deterministic
+    "$JAI_RUNTIME_PYTHON" "$HOME/.ai/it-role-house/tools/governed_sabsa_entry.py" \
+      --transport codex --codex "$CODEX_EXECUTABLE" start --home .fabric \
+      --engagement "$ENGAGEMENT_ID" --work-item "$WORK_ITEM_ID" --task "$TASK_FILE" \
+      --criteria "$CRITERIA_FILE" --authoring-contract "$CONTRACT_FILE" \
+      --sabsa-row-mode deterministic
     ```
 
     JAI starts the Codex App Server child process and handles dispatch and admission.
@@ -161,8 +163,8 @@ save the operator's instruction to switch that row to dependency order in a
 local text file, and run:
 
 ```sh
-"$JAI_RUNTIME_PYTHON" "$HOME/.ai/it-role-house/tools/governed_layered.py" \
-  change-blocked-row-order --session "$SESSION_LOCATOR" \
+"$JAI_RUNTIME_PYTHON" "$HOME/.ai/it-role-house/tools/governed_sabsa_entry.py" \
+  --transport claude change-blocked-row-order --session "$SESSION_LOCATOR" \
   --procedure "$PROCEDURE_REF_FILE" --operator-instruction "$INSTRUCTION_FILE"
 ```
 
@@ -224,21 +226,22 @@ reporting a blocked run.
 
 ## Restart and recovery
 
-The parent resumes current-format work using its original carrier and the
-existing session locator.
+The parent resumes governed SABSA work through its original transport and
+session locator. Use the independent Fabric report for historical generic
+Layered engagements.
 
 === "Claude Code"
 
     ```sh
-    "$JAI_RUNTIME_PYTHON" "$HOME/.ai/it-role-house/tools/governed_layered.py" \
-      resume --session "$SESSION_LOCATOR"
+    "$JAI_RUNTIME_PYTHON" "$HOME/.ai/it-role-house/tools/governed_sabsa_entry.py" \
+      --transport claude resume --session "$SESSION_LOCATOR"
     ```
 
 === "Codex CLI"
 
     ```sh
-    "$JAI_RUNTIME_PYTHON" "$HOME/.ai/it-role-house/tools/governed_codex_carrier.py" \
-      --codex "$CODEX_EXECUTABLE" resume --session "$SESSION_LOCATOR"
+    "$JAI_RUNTIME_PYTHON" "$HOME/.ai/it-role-house/tools/governed_sabsa_entry.py" \
+      --transport codex --codex "$CODEX_EXECUTABLE" resume --session "$SESSION_LOCATOR"
     ```
 
     Use the absolute path of the Codex executable used at launch. The optional

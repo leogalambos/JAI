@@ -39,7 +39,7 @@ itself.
 
 ## Run this scenario in the provider CLI
 
-Use layered delivery to coordinate the sourcing recommendation and
+Use the analyse workflow to coordinate the sourcing recommendation and
 accountable contract decisions. The supplier-side commercial profile is
 for ACME's offers to clients; this buyer-side scenario follows sourcing
 and contract responsibilities.
@@ -74,14 +74,16 @@ supporting evidence and qualifications.
 === "Claude Code"
 
     ```text
-    /layered Prepare the sourcing and contract recommendation from inputs/. Compare service coverage, lifecycle cost, delivery risk, responsibilities and unresolved terms in working/.
+    /analyse inputs/ — inventory service requirements, cost information and unresolved contract issues. Identify what the sourcing owner needs to compare options.
     ```
 
 === "Codex CLI"
 
     ```text
-    $workflow-layered Prepare the sourcing and contract recommendation from inputs/. Compare service coverage, lifecycle cost, delivery risk, responsibilities and unresolved terms in working/.
+    $workflow-analyse inputs/ — inventory service requirements, cost information and unresolved contract issues. Identify what the sourcing owner needs to compare options.
     ```
+
+Use the inventory in a separate source-linked option comparison addressing lifecycle cost, delivery risk and unresolved terms.
 
 Inspect the recommendation for exclusions and dependencies, including
 what ACME must provide. Distinguish estimated transition cost from

@@ -18,7 +18,7 @@ You orchestrate work on a SABSA library — a folder of one-file-per-element ent
 sabsa init <lib> --name … --organisation … --scope … --owner …      # creates 00-sources/ for client material
 sabsa metamodel                                                   # active declarative element contract
 sabsa authoring-contract <manifest> <cell-id> [--section NAME]      # scoped normative guidance
-sabsa compile-authoring-contract <manifest>                       # private Layered enrollment input
+sabsa compile-authoring-contract <manifest>                       # private governed SABSA enrollment input
 sabsa check-authoring-record <manifest> <cell-id> <record.json>      # actual envelope schema check
 sabsa input-gaps <lib> [--assessment FILE] [--record] [--continue-without ID] [--json]
 sabsa new <lib> <type> --title "…" [--set f=v]                     # type list comes from the metamodel
@@ -48,7 +48,7 @@ procedure when no authoring standard was selected.
 For a new governed engagement, the parent runs
 `sabsa compile-authoring-contract <manifest>` and captures the JSON to private
 scratch with the same confidentiality scope as the standard. Pass that file to
-native start using `--authoring-contract`. Resume uses the already captured
+dedicated SABSA start using `--authoring-contract`. Resume uses the already captured
 contract in its existing engagement. The operator supplies the selected
 standard locator and the task. The parent handles the compilation and capture.
 
@@ -194,7 +194,7 @@ architecture to produce.
   organisation's own definitions or its licensed material.
 - For architecture decisions requiring governed justification, retain the exact
   library snapshot, report, criteria, findings and unresolved assumptions as
-  evidence. Use the canonical `layered-justifiable-delivery` skill and its
+  evidence. Use the canonical `governed-sabsa` skill and its
   `references/domain-handoff.md` native Gen2 handoff. Standalone library commands
   and owner approvals remain available; they do not substitute for current Gen2
   justification, human acceptance or release. The parent handles runtime details;

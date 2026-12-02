@@ -37,4 +37,4 @@ the bundle is coherent.
 The receiving neighbour accepts an exact handoff for use or returns missing
 information and change requests. Handoff acceptance is distinct from professional
 review and final human acceptance. See
-[the layered operating guide](../using/layered-engagement.md).
+[the governed SABSA operating guide](../using/layered-engagement.md).

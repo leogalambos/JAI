@@ -25,7 +25,7 @@ alone do not establish activation in an already running provider session.
 
 ## Defaults before configuration
 
-You can start native layered work without creating a configuration file. With no
+You can start governed SABSA without creating a configuration file. With no
 user, project, local, session or run preference, the active routing mode is
 `workload`: the local entity chooses a workload class and the captured model
 registry resolves it. The default named profile remains `standard`, but it is
@@ -106,7 +106,7 @@ role author declares `standard`, and the SABSA architect declares `research`.
 Projection code uses the registry's `fallback_class` (`standard` in the bundle)
 only if no class is declared; this is not a difficulty assessment.
 
-In native layered work, each actual local entity receives the captured full
+In governed SABSA, each actual local entity receives the captured full
 provider/workload availability. Its selection phase chooses specialties, a class
 and its matching model, with an explicit reason. The runtime validates and records
 that choice. Work projections then use the **selected class**, rather than silently
@@ -248,9 +248,8 @@ remain separate; current analytics do not invent served-model observations.
 
 ## Context boundaries
 
-These rules describe the **native layered runtime** used by `/layered` and
-`$workflow-layered`. They do not promise automatic chat clearing for every retained
-role or ordinary workflow. A worker's context and the main conversation are
+These rules describe the **native runtime** for governed SABSA. Automatic chat
+clearing depends on the selected workflow and provider. A worker's context and the main conversation are
 separate: starting a worker does not clear the operator's chat.
 
 ### What each operation means
@@ -380,7 +379,7 @@ start captures it as `execution_profile.context_policy` inside the immutable
 model-policy snapshot. Each prepared invocation exposes that pinned choice as
 `context_controls.policy`; changing a project file does not change a resumed run.
 
-See [the layered operator journey](../using/layered-engagement.md),
+See [the governed SABSA operator journey](../using/layered-engagement.md),
 [the layer-local workflow reference](../operations/normal-layered-workflow.md)
 and [execution routes and host boundaries](../security/product-operations.md).
 Clearing or summarizing chat does not erase workspace files or durable JAI state,
@@ -414,7 +413,7 @@ History uses private aggregate-only `.jai/stats` records: no prompts, filenames,
 input provenance, finding text or native capture bodies. History write failures
 are reported separately and cannot reverse or disguise a committed work operation.
 
-Recorded layered runs have real measurements. Retained ordinary workflows without
+Recorded governed runs have real measurements. Retained ordinary workflows without
 runtime linkage must state that metrics are unavailable. They must not manufacture
 a governed run or reconstruct private conversation history to fill a footer.
 

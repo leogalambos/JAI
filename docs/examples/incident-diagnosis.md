@@ -126,7 +126,7 @@ Inspect the verification against the original failure and the contract. A local 
 
 ## Handle an escalation or changed evidence
 
-Suppose diagnosis finds a race but resolving it requires deciding whether to wait longer for an uncertain payment response. Alice's example reply is: “Preserve the existing customer-visible timeout. Investigate an idempotent reconciliation path; do not turn uncertainty into either approval or decline.” Resume with `/diagnose` or `$workflow-diagnose` to test that alternative. If the contract itself must change, open a bounded `/layered` or `$workflow-layered` decision and retain the current uncertainty.
+Suppose diagnosis finds a race but resolving it requires deciding whether to wait longer for an uncertain payment response. Alice's example reply is: “Preserve the existing customer-visible timeout. Investigate an idempotent reconciliation path; do not turn uncertainty into either approval or decline.” Resume with `/diagnose` or `$workflow-diagnose` to test that alternative. If the contract itself must change, open a bounded `/research` or `$workflow-research` decision and retain the current uncertainty.
 
 Resume the existing engagement with its actual identifiers when one is
 active. A conversational reply can clarify or restrict work; it does not

@@ -17,9 +17,8 @@
 ## User versus deployment configuration
 
 The explicit host [workflow interface](../operations/normal-layered-workflow.md) operates
-against an already bootstrapped Store. Ordinary native users invoke `/layered`
-in Claude or `$workflow-layered` in Codex; the native parent handles bootstrap
-and transport. Explicit process-host integration supplies its configuration;
+against an already bootstrapped Store. For governed SABSA, the native `/sabsa` command or `$workflow-sabsa` skill
+starts the workflow and handles bootstrap and transport. Explicit process-host integration supplies its configuration;
 ordinary dispatch and recording require no private key. Only L0 signs explicit
 decisions outside the agent sandbox. Known public trust files are fixed
 runtime-relative inputs. Unix identity and an environment variable do not grant

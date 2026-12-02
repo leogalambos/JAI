@@ -35,7 +35,7 @@ Start Claude Code or Codex in the new project directory. The prompts below
 are conversational inputs to that provider, not shell commands. Choose
 one provider column and continue in the same project conversation.
 
-Use analysis to discover dependencies and the layered path to prepare the retirement decision. Review the exit evidence before any shutdown. JAI should not infer authorization to delete data from an instruction to reduce service costs.
+Use analysis to discover dependencies and the governance workflow to prepare the retirement decision. Review the exit evidence before any shutdown. JAI should not infer authorization to delete data from an instruction to reduce service costs.
 
 The command pairs are equivalent entry points; they do not imply identical
 provider tools. Ask JAI to report actual output paths and any engagement,
@@ -65,14 +65,16 @@ Inspect whether the inventory includes monthly and annual reporting jobs. A quie
 === "Claude Code"
 
     ```text
-    /layered Prepare a bounded retirement decision with dependency closure, data handling, rollback or recovery limits and the proposed shutdown sequence.
+    /govern input/ — assess retirement ownership, evidence requirements and decision conditions for data retention, rollback and unresolved dependencies.
     ```
 
 === "Codex CLI"
 
     ```text
-    $workflow-layered Prepare a bounded retirement decision with dependency closure, data handling, rollback or recovery limits and the proposed shutdown sequence.
+    $workflow-govern input/ — assess retirement ownership, evidence requirements and decision conditions for data retention, rollback and unresolved dependencies.
     ```
+
+Use the governance assessment in a separate retirement recommendation, explaining the dependency, retention and rollback disposition for each service.
 
 Check whether the plan distinguishes disabling access, stopping compute and deleting records. Those actions have different reversal paths. The draft should explain when recovery would require rebuilding infrastructure or restoring archived data, and who is entitled to accept that limitation.
 
@@ -132,7 +134,7 @@ Inspect who monitors for late consumer failures, how long rollback remains possi
 
 ## Handle an escalation or changed evidence
 
-Suppose the records owner says that historical reports must remain retrievable for seven years, but the replacement does not support them. Alice's example reply is: “Remove deletion from this scope. Prepare an archive-access option and its operating owner; shutdown remains conditional on retrieval evidence.” Resume with `/layered` or `$workflow-layered` to revise the retirement boundary without inventing a retention waiver.
+Suppose the records owner says that historical reports must remain retrievable for seven years, but the replacement does not support them. Alice's example reply is: “Remove deletion from this scope. Prepare an archive-access option and its operating owner; shutdown remains conditional on retrieval evidence.” Resume with `/govern` or `$workflow-govern` to revise the retirement boundary without inventing a retention waiver.
 
 Continue the existing engagement where one is active, with its actual
 identifiers and unresolved conditions. The example reply clarifies work;

@@ -39,7 +39,7 @@ itself.
 
 ## Run this scenario in the provider CLI
 
-Use layered delivery because deployment joins business purpose, data
+Use the review workflow because deployment joins business purpose, data
 rights, controls, system design and evidence. The workflow organises the
 approval question; it does not itself make the human approval.
 
@@ -73,14 +73,16 @@ human reviewer can realistically verify.
 === "Claude Code"
 
     ```text
-    /layered Prepare the AI service decision from inputs/. Include control objectives, evaluation limitations, human oversight, release conditions and monitoring; use working/ for proposed material.
+    /review inputs/ against the confirmed AI assessment criteria. Identify gaps between intended use and evaluated coverage, with oversight and monitoring requirements.
     ```
 
 === "Codex CLI"
 
     ```text
-    $workflow-layered Prepare the AI service decision from inputs/. Include control objectives, evaluation limitations, human oversight, release conditions and monitoring; use working/ for proposed material.
+    $workflow-review inputs/ against the confirmed AI assessment criteria. Identify gaps between intended use and evaluated coverage, with oversight and monitoring requirements.
     ```
+
+Use the review findings in a separate approval-package draft with the oversight obligations, covered uses and limits of the evaluation.
 
 Inspect the trace from use constraints to technical and operational
 controls. A statement that a human is in the loop needs a feasible

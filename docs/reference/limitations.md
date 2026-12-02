@@ -12,8 +12,8 @@ use does not turn an incorrect claim into a fact.
 
 ## Choose the assurance arrangement
 
-Direct specialist work and ordinary workflows remain available alongside the
-layered matrix. They do not silently create a full layered engagement.
+Direct specialist work, ordinary workflows and governed SABSA have separate
+entry points.
 Deployments requiring a particular entry route must enforce that choice at
 their own intake boundary.
 

@@ -15,11 +15,10 @@
 
 ## Consequential-task routing policy
 
-The current release strongly supervises work once `/layered` is used, but direct role/workflow paths still exist. A production deployment that wants layered-by-construction behavior should define an entry rule such as:
-
-> If a task can materially change production, approve/accept risk, publish a consequential enterprise statement, create compliance evidence, or drive a high-impact architecture decision, it must open a layered engagement before specialist execution.
-
-Enforce that rule through the host/orchestration entry boundary where possible rather than relying only on user memory.
+Use governed SABSA where security architecture requires the matrix record.
+For other workflows, require an exact scoped candidate, current review evidence
+and a named authority for material changes, risk and publication. Apply those
+requirements at the host or orchestration boundary.
 
 ## Separation-of-duties hot spots
 
@@ -38,7 +37,7 @@ Pay particular attention to:
 
 ## Fabric operational hygiene
 
-**Who performs these checks:** the provider orchestrator should call Fabric through its allowed tools while the layered engagement runs; an engineer/incident responder may reproduce the checks directly for audit or recovery. The ordinary user asks for status and evidence through `/fabric-report` or `$workflow-fabric-report`, rather than manually performing every Python transition. A protected Codex L0 decision still requires the human-operated terminal action.
+**Who performs these checks:** the provider orchestrator should call Fabric through its allowed tools while a governed SABSA engagement runs; an engineer/incident responder may reproduce the checks directly for audit or recovery. The ordinary user asks for status and evidence through `/fabric-report` or `$workflow-fabric-report`, rather than manually performing every Python transition. A protected Codex L0 decision still requires the human-operated terminal action.
 
 For long-running consequential work:
 

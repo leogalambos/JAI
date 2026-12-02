@@ -44,8 +44,5 @@ evidence cannot be had at this cost; stop and say which, with what was learned. 
   routed through `role-router`, never a copy.
 - Cite sources for every claim that carries weight. Benchmark numbers carry their conditions or are not reported.
 - For consequential R&D decisions, retain the exact plan, criteria, results and
-  assessment as evidence. Use the canonical `layered-justifiable-delivery` skill
-  and its `references/domain-handoff.md` native Gen2 handoff. The parent captures
-  the actual request and references; the user does not construct bootstrap JSON.
-  The ordinary research cycle remains bounded as above. Required human authority
-  is separate; this cycle does not itself grant acceptance or release.
+  assessment as evidence. State which decisions require human authority and
+  preserve the evidence for the applicable review and decision scope.

@@ -121,7 +121,7 @@ def test_native_profile_commands_transport_session_context_in_the_active_convers
     assert effective['workload_mappings']
 
 
-def test_layered_cli_transports_context_only_at_new_start_and_rejects_resume_override(project, monkeypatch, capsys):
+def test_session_cli_transports_context_only_at_new_start_and_rejects_resume_override(project, monkeypatch, capsys):
     task = project / 'request.txt'
     task.write_text('Identify accountable operators for an internal service.')
     monkeypatch.setattr(sys, 'stdin', io.TextIOWrapper(io.BytesIO(b'{"id":"close","operation":"close"}\n')))

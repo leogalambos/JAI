@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: BSD-4-Clause
 # Copyright (c) 2026 Leo Galambos and the Egothor team
-"""Layered front-door ingress and resume preserve the existing governed facts."""
+"""Governed session ingress and resume preserve the existing governed facts."""
 import copy
 import base64
 import io
@@ -164,6 +164,9 @@ def test_structured_native_repair_is_targeted_and_bounded_across_resume(tmp_path
         assert resumed['status'] == 'invoke'
         assert resumed['members'][0]['assignment'] == notice['assignment']
         assert resumed['invocation_id'] not in {first['invocation_id'], second['invocation_id']}
+        member_view, = resumed['prepared']['model_view']['members']
+        assert any(resolution['version_id'] in rule and 'Retry through the qualified carrier.' in rule
+                   for rule in member_view['mandatory'])
         assert len(final.store.read().structured_return_failures[(notice['assignment']['version_id'], 'selection')]) == 2
         assert final.store.read().escalations[episode['version_id']] == 'resolved'
         assert return_selection(resumed, False) == 'quarantined'

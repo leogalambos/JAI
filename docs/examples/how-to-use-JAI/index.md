@@ -16,33 +16,26 @@ default learning path, not additional prerequisites.
 
 ## 1. Learn the method before choosing a command
 
-Read [Choosing and running a methodical workflow](../../using/methodical-workflows.md) first. It explains the three valid arrangements:
-
-| Arrangement | What you ask JAI to establish | Worked illustration |
-| --- | --- | --- |
-| Direct domain workflow | A domain model, its sources, domain checks and independent review | [Security assessment](security-assessment.md) |
-| Domain work followed by a layered decision | Whether an exact existing model and other evidence support a new decision | [Android development and release](android-development.md) |
-| Layered creation with a named domain | The justification of the creation process itself, through L1–L6 contracts, evidence and review | Alternatives at the beginning of both cases; [proposal creation](../../capabilities/commercial-delivery.md#worked-proposal-from-discovery-to-bid-decision) |
-
-These arrangements answer different questions. A later `/layered` decision does not retroactively turn earlier `/sabsa` work into a layered creation history. Conversely, a direct `/sabsa` workflow already has architect/reviewer separation: the absence of `/layered` does not mean the absence of all review.
-
-Next read [Interaction patterns](../../using/interaction-model.md) for provider syntax and operator responsibilities. If you choose a layered arrangement, [Running a layered engagement](../../using/layered-engagement.md) explains the complete cycle, including unsuccessful work and human authority.
+Read [Choosing and running a methodical workflow](../../using/methodical-workflows.md)
+to select the workflow for authoring, implementation or review. The
+[interaction guide](../../using/interaction-model.md) shows provider syntax
+and operator responsibilities.
 
 ## 2. Work through a complete case
 
 ### Security assessment: stop at a reviewed assessment
 
-[Assess a deployed system with SABSA](security-assessment.md) follows `/sabsa` from business drivers to a reference architecture, observed deployment, findings and a transformation roadmap. Its main exercise stops at assessment and architecture-owner approval; it does not make a formal release or risk-acceptance decision. That scope explains why its main sequence uses `/sabsa` rather than `/layered`. An optional decision extension shows where to introduce the latter if needed.
+[Assess a deployed system with SABSA](security-assessment.md) follows `/sabsa` from business drivers to a reference architecture, observed deployment, findings and a transformation roadmap. Its main exercise stops at assessment and architecture-owner approval. An optional extension reviews the exact model snapshot for a transformation decision.
 
 ### Android: build, reconcile, then ask a new release question
 
-[Keep Android development aligned with SABSA](android-development.md) uses `/sabsa` for architecture, `/develop` for a bounded code increment, and `/layered` in step 7 for release readiness. The last step is a new consequential question using the architecture and actual implementation evidence. It does not certify the history of the preceding authoring work.
+[Keep Android development aligned with SABSA](android-development.md) uses `/sabsa` for architecture, `/develop` for a bounded code increment, and `/review` in step 7 for release readiness. The last step is a new consequential question using the architecture and actual implementation evidence. It does not certify the history of the preceding authoring work.
 
 ### Commercial proposal: discover, estimate and expose commitment risk
 
-[Commercial delivery](../../capabilities/commercial-delivery.md#worked-proposal-from-discovery-to-bid-decision) develops a supplier proposal with incomplete service volumes, staged estimates, staffing and separate internal/client views. It shows direct commercial preparation followed by a bid decision, as well as the alternative of layered creation from the start. Its provider-qualification limits remain explicit.
+[Commercial delivery](../../capabilities/commercial-delivery.md#worked-proposal-from-discovery-to-bid-decision) develops a supplier proposal with incomplete service volumes, staged estimates, staffing and separate internal/client views. It shows commercial preparation followed by an independent bid-readiness assessment. Its provider-qualification limits remain explicit.
 
-Each case explains its chosen arrangement before presenting commands. Choose an alternative **before** production begins if your policy requires the creation process itself to be layered.
+Each case identifies its scope, owner and checkpoints before presenting commands.
 
 ## 3. Continue with the reference you actually need
 

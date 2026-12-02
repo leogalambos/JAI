@@ -74,7 +74,7 @@ Human approval is also not a truth oracle: it can authorise a bounded use or acc
 ## Further reading in this documentation
 
 - [Layered runtime and assurance model](../capabilities/layered-runtime.md)
-- [Running a layered justifiable engagement](../using/layered-engagement.md)
+- [Running governed SABSA and auditing historical Layered](../using/layered-engagement.md)
 - [Justifiable Fabric](../capabilities/justifiable-fabric.md)
 - [Human authority and escalation](../operations/human-authority.md)
 - [Boundaries and limitations](../reference/limitations.md)

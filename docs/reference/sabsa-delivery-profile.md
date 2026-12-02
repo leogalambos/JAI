@@ -93,7 +93,6 @@ before it can advance. Trace links can span layers and support later revisions.
 | Mode | Scheduling rule |
 | --- | --- |
 | `deterministic` | Uses the maintained JAI row rules plus operator-supplied hard prerequisites. Dependency classification requires no model response. The ordinary setter, author and reviewer work still runs. |
-| `llm-assisted` | The layer setter proposes task-specific prerequisites during its governed response. The runtime adds them to the pinned hard rules and validates the combined graph. |
 | `left-to-right` | Processes What, Why, How, Who, Where, When in display order while enforcing all hard prerequisites. A hard dependency on a later question blocks that order and requires operator intervention. |
 
 For example, the default contextual row allows What, Who and Where to start
@@ -103,9 +102,10 @@ the selected SABSA scope. See [configuration and blocked-row recovery](../operat
 
 A selected authoring contract provides cell-specific guidance for the professional
 assessment. It can describe candidate evidence and typical dependencies.
-Hard prerequisites are established through the configured scheduling policy
-and, in LLM-assisted mode, the layer setter's task-specific proposals.
-[Layered authoring contracts](../using/layered-engagement.md#select-an-authoring-contract)
+The configured scheduling policy establishes hard prerequisites. Historical
+journals may record model-proposed prerequisites under the earlier
+`llm-assisted` mode.
+[SABSA authoring contracts](../using/layered-engagement.md#select-an-authoring-contract)
 
 ## 3. Required information-unit baseline
 

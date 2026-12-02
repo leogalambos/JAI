@@ -35,7 +35,7 @@ Start Claude Code or Codex in the new project directory. The prompts below
 are conversational inputs to that provider, not shell commands. Choose
 one provider column and continue in the same project conversation.
 
-Use the layered workflow because a production change connects business intent, technical design and execution evidence. Review the proposed runbook independently. Local analysis is useful, but it cannot substitute for an authorized production operator or the change authority.
+Use the review workflow because a production change connects business intent, technical design and execution evidence. Review the proposed runbook independently. Local analysis is useful, but it cannot substitute for an authorized production operator or the change authority.
 
 The command pairs are equivalent entry points; they do not imply identical
 provider tools. Ask JAI to report actual output paths and any engagement,
@@ -65,14 +65,16 @@ Inspect whether the route diagram includes retries, connection persistence and a
 === "Claude Code"
 
     ```text
-    /layered Prepare the routing-change decision and execution plan from input/. Include prerequisites, traffic observations, abort thresholds and the authorized operator's handoff.
+    /review input/ against the confirmed change criteria. Review traffic observations, rollback evidence, abort thresholds and operator responsibilities.
     ```
 
 === "Codex CLI"
 
     ```text
-    $workflow-layered Prepare the routing-change decision and execution plan from input/. Include prerequisites, traffic observations, abort thresholds and the authorized operator's handoff.
+    $workflow-review input/ against the confirmed change criteria. Review traffic observations, rollback evidence, abort thresholds and operator responsibilities.
     ```
+
+Capture the findings and unresolved prerequisites in a separate routing-change plan for the actual change owner.
 
 Check that the plan defines what success looks like at each step. A final 'service healthy' line is too late if orders can be accepted by the wrong pool. Require a clear point after which rollback needs reconciliation rather than a simple route reversal.
 
@@ -132,7 +134,7 @@ Inspect every command or configuration snippet with the actual operator before u
 
 ## Handle an escalation or changed evidence
 
-Suppose the proposed abort threshold depends on a metric unavailable during the window. Alice's example reply is: “Hold execution. Prepare a reliable order-failure observation or propose another window; do not replace the threshold with operator intuition.” Resume with `/layered` or `$workflow-layered` to resolve the observation gap. This is a safe way to change the plan without claiming that an unobservable control has been satisfied.
+Suppose the proposed abort threshold depends on a metric unavailable during the window. Alice's example reply is: “Hold execution. Prepare a reliable order-failure observation or propose another window; do not replace the threshold with operator intuition.” Resume with `/review` or `$workflow-review` to resolve the observation gap. This is a safe way to change the plan without claiming that an unobservable control has been satisfied.
 
 Continue the existing engagement where one is active, with its actual
 identifiers and unresolved conditions. The example reply clarifies work;
@@ -140,7 +142,7 @@ it is not a signed L0 authority act. If the runtime requires such an act,
 the authorized human must follow the exact instruction it emits through
 the trusted authority path. Do not substitute conversational consent.
 
-If review finds that reversal would duplicate queued orders, use `/rework` or `$workflow-rework` on the rollback finding. If the change expands from routing to a database migration, revise the layered scope before continuing. The earlier review cannot cover a different irreversibility boundary or recovery procedure.
+If review finds that reversal would duplicate queued orders, use `/rework` or `$workflow-rework` on the rollback finding. If the change expands from routing to a database migration, revise the review scope before continuing. The earlier review cannot cover a different irreversibility boundary or recovery procedure.
 
 ## Know when to stop
 

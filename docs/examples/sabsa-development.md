@@ -35,10 +35,9 @@ following conversation instructions. They are not shell commands.
 
 ## Run this scenario in the provider CLI
 
-Use the direct SABSA workflow for an architecture library. Introduce layered
-delivery when a consequential decision needs the six-layer evidence and
-authority path. Gen2 uses the SABSA content perspectives as L1–L6. Each
-question has a local setter, author and independent reviewer.
+Use SABSA to develop the architecture library. Request governed SABSA when
+the architecture decision requires the matrix evidence and authority record.
+Each governed question has a setter, author and independent reviewer.
 
 ### 1. Prepare sources before designing controls
 
@@ -126,16 +125,14 @@ keep the continuity target pending until the service owner decides."
 === "Claude Code"
 
     ```text
-    /layered Resolve the continuity conflict recorded in
-    working/security-library. Compare degraded operation and integration
+    /sabsa review working/security-library. Compare degraded operation and integration
     resilience using inputs/; preserve the pending business decision.
     ```
 
 === "Codex CLI"
 
     ```text
-    $workflow-layered Resolve the continuity conflict recorded in
-    working/security-library. Compare degraded operation and integration
+    $workflow-sabsa review working/security-library. Compare degraded operation and integration
     resilience using inputs/; preserve the pending business decision.
     ```
 

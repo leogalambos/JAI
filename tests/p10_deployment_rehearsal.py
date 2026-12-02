@@ -87,9 +87,25 @@ def _installed_smoke(workspace, house):
     task, criteria = workspace / 'task.txt', workspace / 'criteria.txt'
     task.write_text('Design the boundary of a fictional backup service. No deployed facts are asserted.\n')
     criteria.write_text('Identify service information and uncertainty without personal data.\n')
-    cli = [sys.executable, str(house / 'tools/governed_layered.py')]
+    transport = 'claude'
+    contract = workspace / 'authoring-contract.json'
+    version = 'deployment-fixture'
+    questions = ('what', 'why', 'how', 'who', 'where', 'when')
+    cells = {f'L{layer}.{question}': {
+        'version': version, 'cell_id': f'L{layer}.{number}',
+        'assignment': 'Resolve the security architecture scope for ' + question + '.',
+        'inputs': 'Read the exact fictional service request.',
+        'deliverables': 'Describe the relevant information, requirements or uncertainty.',
+        'record_schema': 'Include each material information item.',
+        'review': 'Check conclusions against the exact task.',
+        'method_discovery': 'Use the retained fixture information.',
+        'engagement': 'Design the boundary of the fictional backup service.',
+        'common_schema': {'type': 'object'},
+    } for layer in range(1, 7) for number, question in enumerate(questions, 1)}
+    contract.write_text(json.dumps({'protocol': 'jai.authoring-contract/1', 'version': version, 'cells': cells}))
+    cli = [sys.executable, str(house / 'tools/governed_sabsa_entry.py'), '--transport', transport]
     commands = [_run(cli + ['start', '--home', str(workspace / 'engagement'), '--engagement', 'g09-installed',
-        '--task', str(task), '--criteria', str(criteria), '--provider', 'codex', '--work-item', 'backup'],
+        '--task', str(task), '--criteria', str(criteria), '--authoring-contract', str(contract), '--work-item', 'backup'],
         environment, workspace / 'start.log', stdin='{"id":"deployment-close","operation":"close"}\n')]
     startup = json.loads((workspace / 'start.log').read_text().splitlines()[0])['result']
     locator = startup['created']['locator']
@@ -103,7 +119,7 @@ def _installed_smoke(workspace, house):
                          workspace / 'resume.log', stdin='{"id":"deployment-close","operation":"close"}\n'))
     resumed = layered.LayeredSession.open(locator)
     assert resumed.store.path.read_bytes() == before
-    restored = resumed.prepare(invocation)
+    restored = layered.ClaudeLayeredSession.open(locator).prepare(invocation)
     assert _prepared_view(restored) == _prepared_view(prepared)
     assert resumed.store.read().invocations[invocation]['manifest_blob_id'] == pinned_id
     assert resumed.store._blob(pinned_id) == pinned_bytes
@@ -126,13 +142,13 @@ def _installed_smoke(workspace, house):
         packet = delivery['members'][0]['packet']
         if phase == 'selection':
             model = next(item for item in packet['execution']['availability']
-                         if item['provider'] == 'codex' and item['workload_class'] == 'standard')
+                         if item['provider'] == transport and item['workload_class'] == 'standard')
             value = {'member': packet['member_key'], 'kind': 'selection', 'specialties': ['software-engineer'],
-                'provider': 'codex', 'workload_class': 'standard', 'model_selector': model['model_selector'],
+                'provider': transport, 'workload_class': 'standard', 'model_selector': model['model_selector'],
                 'reason': 'Deterministic installation fixture, not a live professional choice.'}
         else:
             value = dict(result, member=packet['member_key'])
-        session.start(physical, 'codex', physical, {'observed': 'Synthetic installed-runtime dispatch; no model called.'})
+        session.start(physical, transport, physical, {'observed': 'Synthetic installed-runtime dispatch; no model called.'})
         response = session.complete(physical, json.dumps({'format': 'jai.semantic-return/1', 'results': [value]}),
                                     {'observed': 'Deterministic professional-return fixture only.'})
         assert response['status'] == 'returned', response
@@ -154,7 +170,7 @@ def _installed_smoke(workspace, house):
             'reason': 'Synthetic ordinary owner procedure for deployment qualification.',
             'specification': {'framing': 'Refine the backup boundary.',
                 'question_tasks': {question: 'Resolve ' + question + ' in this layer.'
-                                   for question in ('what', 'why', 'how', 'who', 'where', 'when')},
+                                   for question in questions},
                 'integration_task': 'Integrate all six actual answers.',
                 'review_task': 'Independently review the integration.', 'interface_criterion': 'boundary'}}}
     finish(root, 'work', root_result)
@@ -306,10 +322,18 @@ def main(argv=None):
         assert hashlib.sha256(Path(path).read_bytes()).hexdigest() == metadata['sha256'], path
         assert Path(path).stat().st_mode & 0o777 == metadata['mode'], path
     catalogue = json.loads((house / 'roles.json').read_text())
-    assert catalogue['count'] == len(catalogue['roles']) == 286
-    assert len(list((house / 'commands').glob('*.md'))) == 17
-    assert len(list((claude / 'commands').glob('*.md'))) == 17
-    assert len(list((codex / 'skills').glob('workflow-*/SKILL.md'))) == 17
+    source_catalogue = json.loads((ROOT / '.ai/runtime/roles.json').read_text())
+    installed_roles = {row['slug'] for row in catalogue['roles']}
+    assert catalogue['count'] == len(catalogue['roles']) == len(installed_roles)
+    assert {row['slug'] for row in source_catalogue['roles']} <= installed_roles
+    expected_commands = {path.stem for path in (ROOT / '.ai/commands').glob('*.md')}
+    assert 'layered' not in expected_commands
+    assert {path.stem for path in (house / 'commands').glob('*.md')} == expected_commands
+    expected_claude = {('jai-' + name if name in {'profile', 'stats'} else name)
+                       for name in expected_commands}
+    assert {path.stem for path in (claude / 'commands').glob('*.md')} == expected_claude
+    assert {path.parent.name.removeprefix('workflow-')
+            for path in (codex / 'skills').glob('workflow-*/SKILL.md')} == expected_commands
     for row in catalogue['roles']:
         assert (house / 'skills' / row['skill'] / 'references' / (row['slug'] + '.md')).is_file()
         assert (codex / 'skills' / row['skill'] / 'references' / (row['slug'] + '.md')).is_file()

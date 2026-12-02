@@ -74,7 +74,7 @@ This prompt is not authorization. Both providers remain in their native sandbox.
 
 ## Fabric: external operator L0
 
-Use an actual engagement from the layered workflow; obtain its exact engagement
+Use the current governed engagement and obtain its exact engagement
 and escalation IDs from JAI's current status and human-handoff dossier. Ask JAI
 to show these through its native session operations; do not invent IDs or query
 files. Set the installed runtime location in the host terminal:

@@ -142,7 +142,7 @@ it is not a signed L0 authority act. If the runtime requires such an act,
 the authorized human must follow the exact instruction it emits through
 the trusted authority path. Do not substitute conversational consent.
 
-If review rejects a build fix because it embeds workstation-specific paths, use `/rework` or `$workflow-rework` on that finding. If management then asks to replace the framework, use `/layered` or `$workflow-layered` to open a separately scoped migration decision. Do not hide a rewrite inside takeover cleanup.
+If review rejects a build fix because it embeds workstation-specific paths, use `/rework` or `$workflow-rework` on that finding. If management then asks to replace the framework, use `/research` or `$workflow-research` to open a separately scoped migration decision. Do not hide a rewrite inside takeover cleanup.
 
 ## Know when to stop
 

@@ -35,7 +35,7 @@ appropriate JAI adapter, then start Claude Code or Codex in this project.
 Enter the prompts below in that provider's conversation, not a shell.
 Choose one provider and keep the same project conversation throughout.
 
-Use the service-onboarding chain to prepare the operating handoff. The operational-readiness walkthrough examines readiness in more depth; this one emphasizes receiving ownership and support integration. Use the layered path for decisions that alter accountability, service targets or release risk.
+Use the service-onboarding chain to prepare the operating handoff. The operational-readiness walkthrough examines readiness in more depth; this one emphasizes receiving ownership and support integration. Use the review workflow for decisions that alter accountability, service targets or release risk.
 
 Ask for actual report paths, findings ledgers and engagement identifiers.
 Inspect them between stages. Use `<reported-review-target>` for the actual
@@ -63,14 +63,16 @@ Inspect the boundary between message acceptance and actual delivery. A success r
 === "Claude Code"
 
     ```text
-    /layered Prepare the service-onboarding plan for the notification service. Identify required handoffs, receiving-owner decisions, support access and unresolved acceptance conditions.
+    /review input/ against the confirmed onboarding criteria. Check the service, support and acceptance evidence for unresolved receiving-owner decisions.
     ```
 
 === "Codex CLI"
 
     ```text
-    $workflow-layered Prepare the service-onboarding plan for the notification service. Identify required handoffs, receiving-owner decisions, support access and unresolved acceptance conditions.
+    $workflow-review input/ against the confirmed onboarding criteria. Check the service, support and acceptance evidence for unresolved receiving-owner decisions.
     ```
+
+Use the findings in a separate onboarding and support handoff draft for the receiving owner.
 
 Check whether proposed responsibilities have actual named receiving owners. A delivery team's promise to write a runbook later does not establish operational capability. The plan should distinguish service introduction from the authority to launch a particular production release.
 
@@ -130,7 +132,7 @@ Inspect the final responsibility map, procedures and outstanding actions togethe
 
 ## Handle an escalation or changed evidence
 
-Suppose the receiving team cannot support the proposed overnight service. Alice's example reply is: “Prepare a daytime-only introduction and identify queued-message behavior outside those hours. Overnight support is not accepted.” Resume with `/layered` or `$workflow-layered` to revise the proposed service boundary and customer implications. Do not rewrite the target as achieved or appoint Bob's delivery team as an unagreed permanent support team.
+Suppose the receiving team cannot support the proposed overnight service. Alice's example reply is: “Prepare a daytime-only introduction and identify queued-message behavior outside those hours. Overnight support is not accepted.” Resume with `/review` or `$workflow-review` to revise the proposed service boundary and customer implications. Do not rewrite the target as achieved or appoint Bob's delivery team as an unagreed permanent support team.
 
 Resume the existing engagement with its actual identifiers when one is
 active. A conversational reply can clarify or restrict work; it does not

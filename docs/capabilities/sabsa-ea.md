@@ -1,14 +1,18 @@
 # SABSA and enterprise architecture
 
-For an end-to-end operator journey, read the [security-assessment case](../examples/how-to-use-JAI/security-assessment.md) or [Android architecture/development case](../examples/how-to-use-JAI/android-development.md). This capability page explains model structure, supported operations and interchange. Choose direct domain work or layered creation using [Methodical workflows](../using/methodical-workflows.md) before beginning; `/sabsa` does not automatically open a complete `/layered` episode.
+For practical examples, read the [security assessment](../examples/how-to-use-JAI/security-assessment.md) or [Android architecture and development case](../examples/how-to-use-JAI/android-development.md).
 
 ## Choose direct SABSA or Layered
 
-Use **direct SABSA** for bounded architecture work such as preparing inputs, building or updating a library, and independently reviewing and verifying corrections. Start with `/sabsa` in Claude Code or `$workflow-sabsa` in Codex. The library uses all six SABSA perspectives and all 36 matrix cells. This route skips Gen2 engagement orchestration and typically uses fewer model calls and tokens for comparable domain work. Usage depends on scope, models and rework.
+Use `/sabsa` in Claude Code or `$workflow-sabsa` in Codex to prepare inputs,
+build or update a library, and independently review corrections. For a governed
+record of security architecture work, request governed SABSA with the task,
+selected contract and sources. The [governed operator guide](../using/layered-engagement.md)
+explains the matrix responsibilities, evidence and escalation.
 
-Use **Layered (Gen2)** when policy or the task calls for a governed record of creation or a consequential decision. Layered records versioned contracts, evidence, handoffs, reviews and human authority. You can start there or use an existing SABSA snapshot as input to a later decision, such as whether a partner onboarding service is ready for release. Completed SABSA matrix coverage establishes domain coverage. Layered execution has its own engagement and evidence record. [Choose a methodical workflow](../using/methodical-workflows.md)
-
-The [partner payments demonstration](../demonstrations/partner-payments/index.md) shows direct SABSA through independent review and rework. The exercise did not measure comparative token usage.
+The [partner payments demonstration](../demonstrations/partner-payments/index.md)
+shows direct SABSA through independent review and rework. It did not measure
+comparative token usage.
 
 ## SABSA support
 
@@ -96,7 +100,7 @@ The runtime can check an actual JSON envelope against its selected cell schema.
 Professional review establishes traceability and evidence sufficiency.
 Library snapshot approval, governed acceptance and release each use the checks
 that apply to their own scope.
-[Layered authoring contracts](../using/layered-engagement.md#select-an-authoring-contract)
+[SABSA authoring contracts](../using/layered-engagement.md#select-an-authoring-contract)
 
 ## Enterprise architecture repository
 

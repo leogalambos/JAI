@@ -37,7 +37,7 @@ JAI library itself.
 
 ## Run this scenario in the provider CLI
 
-Use the layered workflow directly because this is a consequential
+Use the govern workflow directly because this is a consequential
 decision. Do not start with a stack of unrelated role prompts and later
 claim that their outputs form a verified traceability chain.
 
@@ -66,64 +66,51 @@ selected product. If the sponsor's preferred option is a constraint,
 record who established it and why. Keep that distinct from a comparative
 conclusion.
 
-### 2. Establish the governed decision
+### 2. Assess governance and draft the decision
 
 === "Claude Code"
 
     ```text
-    /layered Prepare the field-service replacement decision from inputs/. Preserve L0 authority, independent review and explicit uncertainty. Keep proposed deliverables in working/.
+    /govern inputs/ — assess decision ownership and governing conditions for replacing field service. Identify the evidence and decision rights needed for a separate decision brief.
     ```
 
 === "Codex CLI"
 
     ```text
-    $workflow-layered Prepare the field-service replacement decision from inputs/. Preserve L0 authority, independent review and explicit uncertainty. Keep proposed deliverables in working/.
+    $workflow-govern inputs/ — assess decision ownership and governing conditions for replacing field service. Identify the evidence and decision rights needed for a separate decision brief.
     ```
 
-Inspect the contracts and fragments produced by the engagement.
-Requirements should remain traceable as they pass through layers; an
-infeasible requirement becomes a visible conflict or compensation need,
-not a silently deleted condition. File presence alone does not establish
-entitlement to use its conclusions.
+Use the governance assessment in a separate decision brief in `working/`.
+Compare alternatives against the outage requirement and other constraints,
+including supporting evidence and any conflict that requires an owner decision.
 
 ### 3. Inspect justifiability independently
 
-=== "Claude Code"
-
-    ```text
-    /fabric-report Independently report on the traceability fabric for this engagement. Explain supported fragments, failures and the effect of missing evidence without recording authority acts.
-    ```
-
-=== "Codex CLI"
-
-    ```text
-    $workflow-fabric-report Independently report on the traceability fabric for this engagement. Explain supported fragments, failures and the effect of missing evidence without recording authority acts.
-    ```
-
-Read the report's scope and rule failures. Integrity and well-typedness
-are different from the truth of every business claim. Do not translate a
-structurally valid chain into human acceptance or assume an unsigned
-record is equivalent to an authority signature.
+Use `/review` or `$workflow-review` with the exact proposal, evidence register
+and agreed criteria. Ask which conclusions are supported and which gaps block
+a decision. For an existing historical Layered engagement, use `/fabric-report`
+or `$workflow-fabric-report` with the exact engagement and scope. The historical
+report reads an existing record and independently explains its evidence and
+permissions.
 
 ### 4. Handle the escalation
 
 === "Claude Code"
 
     ```text
-    /layered Continue the existing replacement engagement with the unresolved conflict between the required outage boundary and the proposed migration approach. Prepare options for the appropriate authority.
+    /govern inputs/ — revisit the outage constraint against the current proposal. Identify who can resolve the conflict and which evidence supports the available options.
     ```
 
 === "Codex CLI"
 
     ```text
-    $workflow-layered Continue the existing replacement engagement with the unresolved conflict between the required outage boundary and the proposed migration approach. Prepare options for the appropriate authority.
+    $workflow-govern inputs/ — revisit the outage constraint against the current proposal. Identify who can resolve the conflict and which evidence supports the available options.
     ```
 
 The illustrative reply from Alice is: "Keep the outage requirement;
 compare a phased transition and an interim operating procedure before a
-decision." That reply directs further work. Where the runtime requires
-an authority act, the named human must use its exact emitted trusted
-command. The agent must not manufacture the act.
+decision." That reply directs further work. Record any later formal decision through the
+project’s actual authority process.
 
 ### 5. Prepare the decision for its audience
 
@@ -153,7 +140,7 @@ source, especially qualifications omitted by a shorter presentation.
 ## Finish and hand off
 
 The handoff contains the decision package, evidence and assumption
-register, independent fabric report, unresolved conflicts and genuine
+register, independent review findings, unresolved conflicts and genuine
 authority record where available. A pending decision is an honest
 outcome. Neither an AI review nor a polished publication substitutes for
 the accountable human decision.

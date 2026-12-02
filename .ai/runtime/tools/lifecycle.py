@@ -830,7 +830,7 @@ class State:
             raise ERROR('P_CONTEXT', 'Exact recorded escalation episode required')
         return matches[0]
 
-    def _structured_failures(self, assignment, phase):
+    def _structured_failures(self, assignment, phase, *, include_interrupted=False):
         """Return rejected evidence in the current owner-authorized recovery cycle."""
         key = (assignment['version_id'], phase)
         previous = self.structured_return_episodes.get(key)
@@ -839,17 +839,29 @@ class State:
             identifier = previous['version_id']
             episode = self.episodes[identifier]['structured_return']
             offset = episode['failure_count'] if self.escalations[identifier] == 'resolved' else episode['failure_start']
-        return self.structured_return_failures.get(key, [])[offset:]
+        failures = self.structured_return_failures.get(key, [])[offset:]
+        if include_interrupted:
+            return failures
+        return [item for item in failures if not self.run_details[
+            self.resolve(item['context'], 'context')['run_id']].get('owner_report_during_pause')]
 
-    def _structured_escalation_facts(self, reference, phase):
+    def _structured_escalation_facts(self, reference, phase, *, include_interrupted=False):
         assignment = self.resolve(reference, 'assignment')
+        rejected = self._structured_failures(reference, phase, include_interrupted=include_interrupted)
+        bindings = {'assessed-subject', 'incoming_handoff'}
+        if any(item['diagnostic']['rule'] == 'owner-blocked' for item in rejected):
+            bindings.update(item['slot_id'] for item in assignment['inputs']
+                            if item['slot_id'].startswith('prerequisite-'))
         return {'assignment': reference, 'phase': phase, 'criteria': assignment['criteria'],
                 'subject_bindings': [item for item in assignment['inputs']
-                                     if item['slot_id'] in {'assessed-subject', 'incoming_handoff'}],
-                'rejected': self._structured_failures(reference, phase),
+                                     if item['slot_id'] in bindings],
+                'rejected': rejected,
                 'requested_decisions': [
                     'Choose a qualified recovery of this exact mandate, an entitled replacement, or termination.',
                     'Record effects on each affected use and preserve unaffected review evidence.']}
+
+    def _structured_escalation_due(self, rejected):
+        return len(rejected) >= 2 or any(item['diagnostic']['rule'] == 'owner-blocked' for item in rejected)
 
     def _structured_return_escalation(self, message, origin, at, live):
         payload = message['payload']
@@ -862,13 +874,17 @@ class State:
                 or self.assignment_states[identifier] != 'open'
                 or self.consumed_basis.get(identifier) == self.ready_basis(reference)):
             raise ERROR('P_STATE', 'Operational escalation requires an exact current open mandate')
+        material = self._validation_bytes(payload['material'], live)
         facts = self._structured_escalation_facts(reference, phase)
-        if len(facts['rejected']) < 2:
-            raise ERROR('P_PROOF', 'Operational escalation requires two captured rejected returns')
+        # Older journals included interrupted returns in the recorded package.
+        if not live and material != canonical(facts):
+            facts = self._structured_escalation_facts(reference, phase, include_interrupted=True)
+        if not self._structured_escalation_due(facts['rejected']):
+            raise ERROR('P_PROOF', 'Operational escalation requires a captured owner blocker or two rejected returns')
         previous = self.structured_return_episodes.get((identifier, phase))
         if previous is not None and self.escalations[previous['version_id']] != 'resolved':
             raise ERROR('P_CONFLICT', 'The structured return escalation already has a disposition or is open')
-        if self._validation_bytes(payload['material'], live) != canonical(facts):
+        if material != canonical(facts):
             raise ERROR('P_PROOF', 'Escalation material differs from the verified rejection history')
         record = {'owner': assignment['owner'], 'product_kind': 'escalation',
                   'assignment': reference, 'profile': assignment['profile'], 'inputs': [],
@@ -881,13 +897,18 @@ class State:
                                 'product', record)
         package = _ref(value)
         escalation = {'conflicts': [reference], 'affected': [reference]}
-        effects = self._derive_escalation(package, record, escalation, assignment, message, at)
+        local_only = all(item['diagnostic']['rule'] == 'return-format-blocked' for item in facts['rejected'])
+        effects = self._derive_escalation(package, record, escalation, assignment, message, at,
+                                          local_only=local_only)
         count = len(self.structured_return_failures[(identifier, phase)])
+        cycle = self._structured_failures(reference, phase, include_interrupted=True)
         effects[-1]['structured_return'] = {
             'assignment': reference, 'phase': phase,
-            'failure_start': count - len(facts['rejected']), 'failure_count': count,
+            'failure_start': count - len(cycle), 'failure_count': count,
             'opening_message': message['message_id'],
             'requested_decisions': facts['requested_decisions']}
+        if local_only:
+            effects[-1]['structured_return']['local_only'] = True
         return [{'op': 'register', 'manifest': value, 'dependencies': self._dependencies(record),
                  'use_scope': scope, 'origin': origin, 'context': message['context'],
                  'semantic_content': None}, *effects,
@@ -902,7 +923,8 @@ class State:
         dependencies = {self._key(point) for point in self._dependencies(record)}
         return [episode for episode in self.episodes.values()
                 if self.escalations.get(episode['root']['version_id']) == 'open'
-                and (episode['scope'] == scope and record['owner']['layer'] == episode['layer']
+                and (not episode.get('structured_return', {}).get('local_only')
+                     and episode['scope'] == scope and record['owner']['layer'] == episode['layer']
                      or self._key(reference, scope) in {self._key(point) for point in episode['members']}
                      or dependencies & {self._key(point) for point in episode['members']})]
 
@@ -2999,6 +3021,19 @@ class State:
     def _latest_cancellation(self, point):
         return max((event['sequence'] for event in self.events if event['kind'] == 'cancellation' and point in event['subjects']), default=0)
 
+    def _direct_termination(self, reference, scope):
+        """Return the exact latest cancellation when the owner terminated this mandate."""
+        if self._status(reference, scope)['validity'] != 'invalid':
+            return None
+        decision = self._use_changes.get((scope, reference['version_id']), {}).get('decision_ref')
+        if decision is None:
+            return None
+        message = self.resolve(decision, 'decision')['message']
+        payload = message['payload']
+        if payload.get('action') == 'terminate' and reference in payload['subjects']:
+            return {'assignment': reference, 'decision': decision, 'reason': payload['reason']}
+        return None
+
     def _admit_event(self, value):
         """Append detached immutable history and update only its selection indexes."""
         event = _freeze(value)
@@ -3194,7 +3229,7 @@ class State:
                 outputs.append(point)
         return {'op': 'permission-cancel', 'decision_ids': ids, 'permissions': permissions, 'outputs': outputs}
 
-    def _derive_escalation(self, reference, record, payload, assignment, message, at):
+    def _derive_escalation(self, reference, record, payload, assignment, message, at, *, local_only=False):
         related = {item['slot_id']: item['refs'] for item in record['related']}
         if related.get('conflicts') != payload['conflicts']:
             raise ERROR('P_CONTEXT', 'Escalation cannot erase recorded conflicts')
@@ -3239,7 +3274,8 @@ class State:
             if value['kind'] != 'delivery.assignment':
                 continue
             body = value['content']['record']
-            relevant = body['use_scope'] == scope and body['owner']['layer'] == layer or identifier in affected_ids
+            relevant = (not local_only and body['use_scope'] == scope and body['owner']['layer'] == layer
+                        or identifier in affected_ids)
             if relevant and body.get('handling') is None and self.assignment_states.get(identifier) in {'open', 'paused'}:
                 point = self._point(self._reference(identifier), body['use_scope'])
                 members.append(point)
@@ -3809,14 +3845,19 @@ class State:
                 policy, parent['owner']['layer'], specification.get('question_dependencies'))
             mode = _row_mode(policy, parent['owner']['layer']) if policy is not None else None
             serial = self.row_order_interventions.get(procedure_ref['version_id'], mode) == 'left-to-right'
-            blocked = []
+            blocked, terminated = [], []
             for index, question in enumerate(ROW_QUESTIONS):
                 owner = {**parent['owner'], 'work_kind': 'question', 'question': question}
                 prior = [ref for ref, record in children
                          if record['responsibility'] == 'setter' and record['owner'] == owner]
-                if prior and (dependencies is None or any(
+                if prior and dependencies is None:
+                    if live:
+                        terminated.extend({'question': question, **stop} for ref in prior
+                                          if (stop := self._direct_termination(ref, scope)) is not None)
+                    continue
+                if prior and any(
                         self._status(ref, scope) == {'validity': 'valid', 'applicable': True}
-                        and self._current_inputs(self.resolve(ref, 'assignment'), live) for ref in prior)):
+                        and self._current_inputs(self.resolve(ref, 'assignment'), live) for ref in prior):
                     continue
                 required = dependencies[question] if dependencies is not None else ()
                 if serial and any(ROW_QUESTIONS.index(dep) >= index for dep in required):
@@ -3839,9 +3880,13 @@ class State:
                                                        owner=owner, bindings=bindings)
                     if prior:
                         step += ':' + hashlib.sha256(canonical(triggers)).hexdigest()
-                        if step in steps or any(
-                                [binding for binding in self.resolve(ref, 'assignment')['inputs']
-                                 if binding['slot_id'].startswith('prerequisite-')] == bindings for ref in prior):
+                        same_basis = [ref for ref in prior
+                                      if [binding for binding in self.resolve(ref, 'assignment')['inputs']
+                                          if binding['slot_id'].startswith('prerequisite-')] == bindings]
+                        if step in steps or same_basis:
+                            if live:
+                                terminated.extend({'question': question, **stop} for ref in same_basis
+                                                  if (stop := self._direct_termination(ref, scope)) is not None)
                             blocked.append(question)
                             if serial:
                                 break
@@ -3850,6 +3895,11 @@ class State:
                             **({'superseded_assignments': prior} if prior else {})}
                 if serial:
                     break
+            if terminated:
+                return {'waiting': 'question_owner_required', 'questions': list(dict.fromkeys(
+                            [item['question'] for item in terminated] + blocked)),
+                        'terminated_questions': terminated, 'procedure': procedure_ref,
+                        'next_action': 'obtain-owner-decision-on-terminated-question'}
             if blocked:
                 return {'waiting': 'question_prerequisites', 'questions': blocked, 'procedure': procedure_ref}
             legacy_review = (not live and replay_step == 'integration_reviewer'
@@ -5334,6 +5384,10 @@ class State:
                                 'diagnostic': loads(failure.removeprefix('Structured output rejected: ')),
                                 'invocation_id': effect['value']['invocation_id'],
                                 'raw_return_blob_id': effect['value']['raw_return_blob_id']}
+                    if (rejected['diagnostic']['rule'] == 'owner-blocked'
+                            and self.assignment_states[assignment['version_id']] == 'paused'
+                            and self._blocking_episodes(assignment, self.resolve(assignment, 'assignment'))):
+                        details['owner_report_during_pause'] = True
                     _edit_list(self.structured_return_failures, key).append(rejected)
             elif op == 'procedure-step':
                 _edit_entry(self.procedure_steps, effect['procedure']['version_id'], {})[effect['step']] = effect

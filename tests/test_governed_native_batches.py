@@ -579,7 +579,7 @@ def test_enrolled_sabsa_modes_control_issuance(tmp_path, mode, proposal, expecte
     assert {state.resolve(member['assignment'])['owner']['question'] for member in offered['members']} == expected
 
 
-def test_layered_batches_compatible_jobs_and_admits_independent_members_once(tmp_path):
+def test_session_batches_compatible_jobs_and_admits_independent_members_once(tmp_path):
     session = _layer_session(tmp_path)
     offered = session.next()
     assert offered['status'] == 'invoke'
@@ -1189,6 +1189,98 @@ def test_invalid_review_member_leaves_sibling_answers_selected_and_integration_w
     assert final_rows[question]['disposition'] == 'selected'
 
 
+def _derived_question_setter_work(tmp_path):
+    session = _layer_session(tmp_path, aggregate_limit_ms=None, single_member=True,
+                             sabsa_row_mode='left-to-right')
+    _finish_offered(session, session.next())
+    offer = session.next()
+    assert offer['status'] == 'invoke'
+    member, = offer['prepared']['members']
+    assignment = session.store.read().resolve(member['assignment'], 'assignment')
+    assert assignment['responsibility'] == 'setter'
+    assert assignment['owner']['question'] == 'what'
+    assert assignment['procedure_task']['path'] == '/question_tasks/what'
+    assert member['packet']['execution']['phase'] == 'work'
+    return session, offer, member
+
+
+@pytest.mark.parametrize('kind', ['owner_blocked', 'return_format_blocked'])
+def test_derived_setter_routes_typed_blockage_after_one_return(tmp_path, kind):
+    from governed_structured_output import project_codex_schema
+
+    session, offer, member = _derived_question_setter_work(tmp_path)
+    reason = 'The assigned input does not establish a required recovery boundary.'
+    assignment = member['assignment']
+    result = {'member': member['member_key'], 'kind': kind, 'reason': reason}
+    envelope = {'format': provider.STRUCTURED_OUTPUT, 'results': [result]}
+    schema = project_codex_schema(offer['prepared']['output_schema'])
+    jsonschema.validate(envelope, schema)
+    invocation = offer['invocation_id']
+    session.start(invocation, 'codex', invocation, {'observed': 'Controlled owner work.'})
+    session.complete(invocation, json.dumps(envelope),
+                     {'structured_output': provider.STRUCTURED_OUTPUT, 'structured_projection': 'codex-strict/1'})
+
+    resumed = layered.LayeredSession.open(session.locator)
+    next_step = resumed.next()
+    if kind == 'return_format_blocked':
+        assert next_step['status'] == 'invoke'
+        assert next_step['members'][0]['assignment'] == assignment
+        assert not next_step.get('structured_return_notices')
+        view, = next_step['prepared']['model_view']['members']
+        assert any('return-format-blocked' in rule for rule in view['mandatory'])
+        retry = next_step['invocation_id']
+        session.start(retry, 'codex', retry, {'observed': 'Controlled repair attempt.'})
+        envelope['results'][0]['member'] = next_step['prepared']['members'][0]['member_key']
+        session.complete(retry, json.dumps(envelope),
+                         {'structured_output': provider.STRUCTURED_OUTPUT, 'structured_projection': 'codex-strict/1'})
+        escalation = session.next()['structured_return_notices'][0]['episode']
+        state = session.store.read()
+        episode = state._episode(escalation)
+        assert episode['structured_return']['local_only']
+        assert any(point['ref'] == assignment for point in episode['members'])
+        assert all(state.resolve(point['ref'], 'assignment')['owner']['question'] == 'what'
+                   for point in episode['members']
+                   if state.versions[point['ref']['version_id']]['kind'] == 'delivery.assignment')
+        return
+    notice, = next_step['structured_return_notices']
+    assert notice['assignment'] == assignment and notice['phase'] == 'work'
+    rejected, = notice['rejected']
+    assert rejected['diagnostic']['rule'] == 'owner-blocked'
+    assert rejected['diagnostic']['diagnostic'] == reason
+    state = resumed.store.read()
+    assert state._status(assignment)['validity'] == 'valid'
+    assert state.structured_return_episodes[(assignment['version_id'], 'work')] == notice['episode']
+    assert len([physical for physical in state.invocations.values() if physical['phase'] == 'work'
+                and any(item['assignment'] == assignment for item in physical['members'])]) == 1
+
+
+def test_historical_direct_question_termination_reports_exact_paused_reason(tmp_path):
+    session, offer, member = _derived_question_setter_work(tmp_path)
+    assignment = member['assignment']
+    reason = 'Historical owner ended the mandate after a missing recovery boundary.'
+    result = {'member': member['member_key'], 'kind': 'owner_action',
+              'decision': {'action': 'terminate', 'subjects': [{'alias': 'assignment'}], 'reason': reason}}
+    invocation = offer['invocation_id']
+    session.start(invocation, 'codex', invocation, {'observed': 'Historical owner work.'})
+    completed = session.complete(invocation, json.dumps({'format': provider.STRUCTURED_OUTPUT, 'results': [result]}),
+                                 {'observed': 'Historical unprojected return.'})
+    assert completed['status'] == 'returned'
+    resumed = layered.LayeredSession.open(session.locator)
+    state = resumed.store.read()
+    decision, = [state._reference(identifier) for identifier, record in state.versions.items()
+                 if record['kind'] == 'delivery.decision'
+                 and record['content']['record']['message']['payload']['action'] == 'terminate']
+    assert state._status(assignment)['validity'] == 'invalid'
+    paused = resumed.next()
+    assert paused['status'] == 'paused'
+    waiting, = paused['procedure_waits']
+    assert waiting['waiting'] == 'question_owner_required'
+    assert waiting['terminated_questions'] == [
+        {'question': 'what', 'assignment': assignment, 'decision': decision, 'reason': reason}]
+    validator = jsonschema.Draft202012Validator(offer['prepared']['output_schema'])
+    assert validator.is_valid({'format': provider.STRUCTURED_OUTPUT, 'results': [result]})
+
+
 @pytest.mark.parametrize('corrected', [True, False])
 def test_structured_reviewer_repairs_composite_criterion_or_pauses(tmp_path, corrected):
     from governed_structured_output import project_codex_schema
@@ -1395,7 +1487,7 @@ def test_bounded_question_resumes_and_exports_without_creating_layer_work(tmp_pa
     assert not adapter.publication_status(model, operation='release')['eligible']
 
 
-def test_layered_complete_local_triads_and_adjacent_receiving_without_bookkeeping_models(tmp_path, monkeypatch):
+def test_session_completes_six_layers_of_local_triads_and_adjacent_receiving_without_bookkeeping_models(tmp_path, monkeypatch):
     """Synthetic role returns exercise all six runtime layers, not model quality."""
     # Catalogue completeness has its own tests. This flow uses one complete real
     # specialty and unchanged instruction bytes through the actual enrollment.
@@ -1673,7 +1765,7 @@ def test_layered_complete_local_triads_and_adjacent_receiving_without_bookkeepin
         path.with_suffix('.events.jsonl').write_text(timeline.read_text(), encoding='utf-8')
 
 
-def test_layered_conditional_review_routes_actual_owner_without_positive_transfer(tmp_path):
+def test_session_conditional_review_routes_actual_owner_without_positive_transfer(tmp_path):
     session = _layer_session(tmp_path)
     conditional = 'what'
     reviewed = False

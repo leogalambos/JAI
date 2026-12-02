@@ -41,7 +41,7 @@ where mobile and ABAP Cloud evidence enters a governed handoff.
 **Terraform Engineer** resolves to the Infrastructure as Code Engineer. Use
 its Terraform reference for plan, state and promotion obligations. The network,
 security, cloud and delivery roles also carry applicability cues for their
-Zero Trust and provider references. In a native layered invocation, request
+Zero Trust and provider references. In a governed SABSA invocation, request
 an applicable named reference through the broker when the selected role
 needs its details. See [model-facing context](../operations/normal-layered-workflow.md#model-facing-context).
 
@@ -58,7 +58,7 @@ For catalogue design and worked cases, see [Designing specialist roles](../archi
 
 You can ask in plain language: "Have the Solution Architect and Security Architect evaluate this SaaS integration; show their respective deliverables, evidence and the independent reviewer." You do not instantiate all registered roles as separate processes or run a Python role catalogue command. Claude/Codex uses the installed `role-router`, knowledge skills and provider delegation (where supported) to select a relevant specialist with the appropriate author/reviewer boundary. Ask for the selected role and its limits to be shown; role choice is not itself approval or enforcement of host tool permissions.
 
-For high-impact outcomes, explicitly start `/layered` (Claude) or `$workflow-layered` (Codex) so typed contracts and supervision are part of the engagement. Role routing alone is not a substitute for that release evidence.
+For governed security architecture, ask for governed SABSA so the engagement records typed contracts and independent review. Other workflows retain their own evidence and release gates.
 
 ## Why the role model matters
 

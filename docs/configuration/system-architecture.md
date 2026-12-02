@@ -21,7 +21,7 @@ For choosing how much assurance a specific task needs, see
 
 ## JAI as the normative top-level architecture
 
-The layered delivery mode uses a six-layer SABSA matrix. Ad-hoc specialist work
+Governed SABSA uses a six-layer SABSA matrix. Ad-hoc specialist work
 and selected workflows reuse the same catalogue without requiring the whole
 matrix. Human Authority is the external L0 boundary in every mode.
 
@@ -30,7 +30,7 @@ flowchart TD
     accTitle: JAI normative architecture
     Human["L0 Human Authority"] --> Core["Justifiable AI core"]
     Core --> Layers
-    subgraph Layers["Six SABSA layers for layered delivery"]
+    subgraph Layers["Six SABSA perspectives"]
         direction LR
         L1["L1 Contextual"] --> L2["L2 Conceptual"] --> L3["L3 Logical"]
         L3 --> L4["L4 Physical"] --> L5["L5 Component"] --> L6["L6 Management"]
@@ -117,13 +117,13 @@ flowchart TD
 
 A production render that bypasses the matching ProjectionManifest is not the supported current write path.
 
-## Layered engagement path
+## Governed SABSA engagement path
 
-The `/layered` path adds the supervised JAI execution cycle around consequential work:
+Governed SABSA uses the supervised JAI execution cycle for security architecture.
 
 ```mermaid
 flowchart TD
-    accTitle: Layered delivery and authority
+    accTitle: Governed SABSA and authority
     Task["Task and governing inputs"]
     Work["Local setter, author and independent reviewer at each layer"]
     Integrate["Six-question integration and adjacent-layer handoff"]

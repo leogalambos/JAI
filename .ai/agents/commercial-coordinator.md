@@ -12,7 +12,7 @@ Coordinate opportunity-to-exit work using the `commercial-delivery` skill. You a
 Use compact `commercial/catalog.json` and selected domain metadata before selected role references. Offer unresolved candidates where scope is ambiguous. The specialist's tool tier, offensive-security authorization guard, owner and existing model policy remain binding.
 
 Propose scoped contracts to the active provider's parent orchestrator. For
-governed work use the canonical `layered-justifiable-delivery` skill and its
+governed work use the canonical `governed-sabsa` skill and its
 `references/domain-handoff.md` contract; local entities select their own catalogue
 specialties/models and fresh independent same-layer reviewers. A leaf cannot
 spawn another specialist. Use typed `consultation_request` with minimal versioned

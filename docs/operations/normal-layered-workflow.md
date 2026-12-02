@@ -1,15 +1,13 @@
 # Operate a layer-local workflow
 
 
-For ordinary operator use, request `/layered <intent>` in Claude or
-`$workflow-layered <intent>` in Codex. The native parent handles bootstrap,
-selection, fresh professional contexts and continuation through the existing
-Gen2 bridge. See the [layered delivery](../using/layered-engagement.md)
-and [installed command guide](../reference/installed-cli-guide.md#layered).
-Users do not prepare JSON packets or write workers for that route.
+For governed security architecture, use the [SABSA operator workflow](../using/layered-engagement.md).
+This reference describes the shared layer-local operations required to interpret
+and maintain the process transport, including records from earlier releases.
 
 The explicit commands below remain the maintainer reference for the configured
-local-process transport and shared structural workflow operations. A process
+local-process transport and shared structural workflow operations. Commands
+that write require an enrolled governed SABSA journal. A process
 worker configuration is required for that transport; it is not a prerequisite
 for native Claude/Codex delegation. Both routes use the same ownership,
 applicability, budget and decision rules.

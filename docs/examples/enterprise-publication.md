@@ -38,7 +38,7 @@ Start Claude Code or Codex in the new project directory. The prompts below
 are conversational inputs to that provider, not shell commands. Choose
 one provider column and continue in the same project conversation.
 
-Use publication for transforming an existing semantic artifact. If the source decision is still contested, resolve that issue through the layered or review path first. Publication quality and approval of the decision are separate concerns.
+Use publication for transforming an existing semantic artifact. If the source decision is still contested, resolve that issue through independent review first. Publication quality and approval of the decision are separate concerns.
 
 The command pairs are equivalent entry points; they do not imply identical
 provider tools. Ask JAI to report actual output paths and any engagement,

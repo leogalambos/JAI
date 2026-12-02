@@ -3,7 +3,7 @@
 
 ## Operator syntax versus implementation API
 
-The slash commands below are **Claude Code conversation commands**. In **Codex CLI** invoke the corresponding skill (`/layered` → `$workflow-layered`, `/fabric-report` → `$workflow-fabric-report`, `/sabsa` → `$workflow-sabsa`) and provide the arguments in the Codex conversation. These are neither Bash programs nor aliases for `fabric.py`. The provider agent performs the allowed internal tool calls; if a step is blocked it must report the failure. Use the [interaction guide](../using/interaction-model.md) and the [layered walk-through](../using/layered-engagement.md) to distinguish operator actions from implementation.
+The slash commands below are **Claude Code conversation commands**. In **Codex CLI** invoke the corresponding skill (`/fabric-report` → `$workflow-fabric-report`, `/sabsa` → `$workflow-sabsa`) and provide the arguments in the Codex conversation. These are neither Bash programs nor aliases for `fabric.py`. The provider agent performs the allowed internal tool calls; if a step is blocked it must report the failure. Use the [interaction guide](../using/interaction-model.md) and the [governed SABSA walkthrough](../using/layered-engagement.md) to distinguish operator actions from implementation.
 
 **Exception:** human L0 authority cannot be delegated. In Codex the agent prepares an exact command and the human executes that authority operation in a trusted terminal; see [Human authority](../operations/human-authority.md).
 
@@ -11,7 +11,10 @@ The slash commands below are **Claude Code conversation commands**. In **Codex C
 
 First-time readers should follow [How to use JAI](../examples/how-to-use-JAI/index.md), which places the method before its complete worked cases. This reference is for syntax and lookup after choosing the arrangement.
 
-`/sabsa` supplies security-architecture methods; `/commercial` supplies the supplier commercial-delivery profile. `/layered` supplies the six-layer assurance process and can contain either domain workflow. You may use a domain command directly, govern its creation through `/layered`, or use `/layered` later for a **new decision** against the domain's exact snapshot. The later decision does not retroactively prove the earlier creation process. See [the methodical workflow guide](../using/methodical-workflows.md) for the choice table, complete examples and acceptance checkpoints.
+`/sabsa` supplies security-architecture methods and a governed architecture
+route. `/commercial` supplies the supplier commercial-delivery profile.
+Use `/review` for an independent assessment of a specific candidate. See the
+[methodical workflow guide](../using/methodical-workflows.md).
 
 In Codex, `/commercial` maps to `$workflow-commercial` in an installation generated from the commercial command source. Continuation instructions such as “Continue engagement <ID>” are natural-language requests, not implemented `resume` subcommands. Preserve and inspect existing engagement state before proceeding.
 
@@ -21,18 +24,11 @@ or change a blocked display order.
 
 ## High-level workflow commands
 
-`/layered` uses the Gen2 native bridge and the current SABSA layer model. Each
-question has a local setter, author and independent reviewer; the layer then
-integrates reviewed results before an adjacent handoff. Professions and models
-are chosen locally from the retained catalogue. See the
-[layered delivery](../using/layered-engagement.md) for the
-implemented source boundary and actual activation evidence. Completion does not
-grant human acceptance or release permission.
-
-An optional [authoring contract](../using/layered-engagement.md#select-an-authoring-contract)
-supplies scoped guidance to the question roles in a new engagement. For
-ordinary SABSA work, [input-gap review](command-walkthroughs.md#review-inputs-before-creating-artefacts)
-identifies missing project information and the matrix outputs it affects.
+Governed SABSA uses the versioned architecture matrix. Each question has a
+setter, author and independent reviewer. The layer integrates reviewed results
+and offers them to the receiving layer. See the
+[SABSA operator workflow](../using/layered-engagement.md) for the applicable
+contracts, escalation and human authority.
 
 `/fabric-report` (`$workflow-fabric-report` in Codex) independently explains the
 recorded current basis of exact Gen2 output versions. It distinguishes historical
@@ -72,7 +68,6 @@ for the seventeen-command wiring scope and qualification limits.
     /publish <semantic model> [archetype] [formats]
     /repository <init|validate|import|export|views|portfolio|impact|decommission> ...
     /commercial <opportunity, bid or delivery scope>
-    /layered <consequential intent>
     /fabric-report [engagement]
     /jai-profile [effective|show NAME|NAME]
     /jai-stats [last|profile NAME|compare A B]
@@ -101,7 +96,6 @@ for the seventeen-command wiring scope and qualification limits.
     $workflow-publish <semantic model> [archetype] [formats]
     $workflow-repository <init|validate|import|export|views|portfolio|impact|decommission> ...
     $workflow-commercial <opportunity, bid or delivery scope>
-    $workflow-layered <consequential intent>
     $workflow-fabric-report [engagement]
     $workflow-profile [effective|show NAME|NAME]
     $workflow-stats [last|profile NAME|compare A B]

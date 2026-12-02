@@ -35,7 +35,7 @@ Start Claude Code or Codex in the new project directory. The prompts below
 are conversational inputs to that provider, not shell commands. Choose
 one provider column and continue in the same project conversation.
 
-Use the assessment sequence to compare evidence with agreed rules. A material exception or remediation decision should use the layered path. The agent may identify a suspected conflict; the accountable reviewer decides whether the access remains justified.
+Use the assessment sequence to compare evidence with agreed rules. A material exception or remediation decision should use the review workflow. The agent may identify a suspected conflict; the accountable reviewer decides whether the access remains justified.
 
 The command pairs are equivalent entry points; they do not imply identical
 provider tools. Ask JAI to report actual output paths and any engagement,
@@ -105,14 +105,16 @@ Inspect several exception rows yourself. A missing employment match could indica
 === "Claude Code"
 
     ```text
-    /layered Prepare the decision on the purchasing service's conflicting requester and approver roles. Include the service owner's rationale, alternatives and missing transaction evidence.
+    /review working/ against the confirmed access criteria. Review the draft exception record against the actual role rules, owner rationale and transaction evidence.
     ```
 
 === "Codex CLI"
 
     ```text
-    $workflow-layered Prepare the decision on the purchasing service's conflicting requester and approver roles. Include the service owner's rationale, alternatives and missing transaction evidence.
+    $workflow-review working/ against the confirmed access criteria. Review the draft exception record against the actual role rules, owner rationale and transaction evidence.
     ```
+
+Draft the exception decision separately from the review. Cite the conflicting roles, missing transaction evidence, the source of the owner’s rationale and any temporary safeguards.
 
 Check whether the decision distinguishes a technical role combination from demonstrated misuse. Compensating controls need actual owners and evidence; a proposed monthly check is not an operating control. The resulting packet should allow Alice to accept, reject or ask for stronger controls.
 
@@ -134,7 +136,7 @@ Inspect whether owner responses actually answer each exception. 'Still needed' w
 
 ## Handle an escalation or changed evidence
 
-Suppose Alice wants one employee to retain both purchasing roles during a vacancy. Her example reply is: “Record this as an exception request for two weeks. Ask finance to identify a separate transaction checker; until that control is evidenced, do not mark the conflict resolved.” Resume with `/layered` or `$workflow-layered` to evaluate that bounded exception. The agent must not manufacture an independent reviewer or infer formal acceptance from the conversational reply.
+Suppose Alice wants one employee to retain both purchasing roles during a vacancy. Her example reply is: “Record this as an exception request for two weeks. Ask finance to identify a separate transaction checker; until that control is evidenced, do not mark the conflict resolved.” Resume with `/review` or `$workflow-review` to evaluate that bounded exception. The agent must not manufacture an independent reviewer or infer formal acceptance from the conversational reply.
 
 Continue the existing engagement where one is active, with its actual
 identifiers and unresolved conditions. The example reply clarifies work;

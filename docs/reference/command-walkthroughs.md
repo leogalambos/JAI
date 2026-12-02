@@ -7,7 +7,7 @@ Use this page to look up a single command's exercise and expected outputs. For a
 
 ## Reading the examples in Codex and Claude
 
-The legacy examples use `/name` notation because they were written for Claude. In **Claude Code**, enter them as shown in the Claude conversation. In **Codex CLI**, invoke `$workflow-name` instead (`/analyse` → `$workflow-analyse`, `/review` → `$workflow-review`, `/layered` → `$workflow-layered`). A prompt/request shown here is not a Bash command. Behind the scenes the provider may call the matching survey, registry, Fabric or publication Python tool; you do not execute each script manually. Run such tools directly only for maintainer automation/diagnostics. **Fabric human-authority events in both providers require external signed receipts**, independently of native tool approval. The older examples are retained for their content, not as a claim that every provider has identical approval interactions; refer to [Human authority](../operations/human-authority.md) and the [current installed guide](installed-cli-guide.md).
+The legacy examples use `/name` notation because they were written for Claude. In **Claude Code**, enter them as shown in the Claude conversation. In **Codex CLI**, invoke `$workflow-name` instead (`/analyse` → `$workflow-analyse`, `/review` → `$workflow-review`). A prompt/request shown here is not a Bash command. Behind the scenes the provider may call the matching survey, registry, Fabric or publication Python tool; you do not execute each script manually. Run such tools directly only for maintainer automation/diagnostics. **Fabric human-authority events in both providers require external signed receipts**, independently of native tool approval. The older examples are retained for their content, not as a claim that every provider has identical approval interactions; refer to [Human authority](../operations/human-authority.md) and the [current installed guide](installed-cli-guide.md).
 
 ## commands : analyse
 
@@ -271,15 +271,14 @@ Independent justifiability report on a traceability fabric
 `/fabric-report <engagement> [product fragment]`
 
 **What it does.** An independent check of a
-`/layered` decision record: that it has not been tampered
+recorded Gen2 engagement: that it has not been tampered
 with, that every step followed the rules, and which outcomes the record
 actually justifies.
 
 **Syntax.** `/fabric-report [engagement]` —
 without a name, the newest record in `.fabric/`.
 
-**Try it.** After the `/layered` demo:
-`/fabric-report`
+**Try it.** Give `/fabric-report` the ID of an existing Gen2 engagement.
 
 **What to expect.** Integrity confirmed; each result
 marked as justified or not, with the reason when not; open items;
@@ -361,72 +360,10 @@ one command, and offers to run that command's demo.
 
 ### /layered
 
-This command may govern creation using a named domain, or assess a new decision using an existing domain model. It does not replace domain methods or automatically reconstruct missing records of prior work. Name `sabsa-library` or `commercial-delivery` explicitly where relevant; see [the decision table and scenarios](../using/methodical-workflows.md).
-
-**What it does.** Takes a consequential decision through
-six perspectives, from L1 Contextual through L2 Conceptual, L3 Logical,
-L4 Physical, L5 Component and L6 Management. Requirements and exact reviewed
-handoffs move between adjacent layers. Each What, Why, How, Who, Where and When question has
-a local setter, author and independent reviewer; integration has its own review.
-Unsupported work is sent back for rework, problems escalate layer by
-layer to you, and every step is recorded so that you can later show why
-the outcome was allowed. Use it when you will have to justify a
-decision; not for routine changes.
-
-**Syntax.**
-`/layered <intent, stated as you would to an accountable team>`
-
-**What happens.**
-
-1. Your intent is recorded verbatim, and the decision log starts in
-   `.fabric/` of the current folder.
-2. Each local setter turns its inherited requirements into measurable work
-   contracts; each entity selects its own professional specialties.
-3. Independent reviewers at the same layer assess exact author candidates.
-   Local integration and adjacent receiving handoffs are separate checks;
-   a later layer is not the author's reviewer.
-4. When a layer cannot meet its requirement, the producer reworks the
-   unchanged obligation, or returns it to its issuer for owner-controlled
-   reformulation within budget. Escalations climb one layer at a time.
-5. **When one reaches you**, the provider shows a decision packet built
-   from the record: what was tried, the evidence and the options. You make
-   the authority decision. In Codex, protected authority commands must be
-   executed by the human in a trusted terminal; provider approval interactions
-   must not be assumed equivalent.
-6. Completion does not itself authorise release. Applicable justification,
-   review and human-authority gates must be satisfied for the exact result.
-
-When starting a new engagement, you can name a versioned authoring standard
-that defines the questions, expected artefacts, input discovery and review
-criteria for its 36 coordinates. JAI captures the chosen contract and gives
-each question setter, author and reviewer the matching cell. Resuming the
-same engagement uses that captured version. See [selecting an authoring
-contract](../using/layered-engagement.md#select-an-authoring-contract).
-
-**Try it.** In `~/it-role-demo` (expect 20–40
-minutes; it is the most thorough command):
-
-=== "Claude Code"
-
-    ```
-    /layered Decide whether invoice-service is ready to be exposed to external partners. It must be secure enough for partner traffic and its money calculations must be exact.
-    ```
-
-=== "Codex CLI"
-
-    ```
-    $workflow-layered Decide whether invoice-service is ready to be exposed to external partners. It must be secure enough for partner traffic and its money calculations must be exact.
-    ```
-
-**What to expect.** Relevant specialists identify injection, authorisation
-and secret defects within the applicable SABSA perspectives. Same-layer
-reviewers assess the evidence; unresolved conflicts can reach you with
-options such as fixing defects before exposure or assessing a restricted
-scope. Findings and options do not themselves approve exposure: any required
-exact human decision precedes the effect it authorises.
-
-**Check it worked.** `/fabric-report` gives
-an independent verdict on the record.
+JAI 26.12.0 removed this command because repeated runs did not complete
+efficiently enough for practical use. Analysis of the processing costs continues.
+Use [governed SABSA](../using/layered-engagement.md) for architecture work and
+`/fabric-report` to audit an existing Layered engagement.
 
 ## commands : publish
 
@@ -736,27 +673,9 @@ Then request the output checkpoint:
 Continue engagement <ID>. Prepare separate internal and client proposal projections from the reviewed snapshot. Report required disclosures, unresolved pricing exposure and human decisions. Stop before issue or binding commitment.
 ```
 
-If a justified bid-issue decision is required, start a distinct engagement:
-
-=== "Claude Code"
-
-    ```text
-    /layered Decide whether proposal snapshot <reference and digest> is ready to issue, using commercial-delivery. Independently assess its evidence, economics, disclosures and residual exposure; reserve commercial commitments for the human owner.
-    /fabric-report <decision-engagement-ID>
-    ```
-
-=== "Codex CLI"
-
-    ```text
-    $workflow-layered Decide whether proposal snapshot <reference and digest> is ready to issue, using commercial-delivery. Independently assess its evidence, economics, disclosures and residual exposure; reserve commercial commitments for the human owner.
-    $workflow-fabric-report <decision-engagement-ID>
-    ```
-
-Continuation is a
-natural-language request against an existing ID, not an implemented `resume`
-subcommand. For six-layer control of **creation itself**, start with
-`/layered` or `$workflow-layered` and explicitly request `commercial-delivery`
-instead of creating domain material first.
+When a bid-issue decision is required, review the exact proposal snapshot
+against the issue criteria. Give the reviewer the economics, disclosures and
+residual exposure. Present their findings to the commercial owner.
 
 **What to expect.** Traceability from source passages and business needs to work
 packages, estimate states, staffing, costs, price and subsequent forecasts;
@@ -777,11 +696,8 @@ and [Choosing and running a methodical workflow](../using/methodical-workflows.m
 
 ### /sabsa
 
-This is a domain workflow with architect/reviewer separation and its own
-checks. It is not automatically a `/layered` engagement. A subsequent
-`/layered` readiness decision is valid when scoped as a new decision; to
-govern creation itself through L1–L6, start `/layered` with `sabsa-library`
-explicitly named. See [the worked scenarios](../using/methodical-workflows.md).
+This workflow supplies domain checks and architect/reviewer separation.
+For governed creation, follow the [SABSA operator workflow](../using/layered-engagement.md).
 
 Build a SABSA security architecture from client material, or update, review, improve or document one
 
@@ -794,7 +710,7 @@ improves and documents it. The architecture is a library of small files
 document is generated.
 
 For governed SABSA, see [row algorithm selection and blocked-row recovery](../operations/gen2-deployment-recovery.md#select-a-sabsa-row-algorithm)
-for the three modes, per-layer overrides and additional prerequisites.
+for the supported modes, per-layer overrides and additional prerequisites.
 
 **Syntax.**
 

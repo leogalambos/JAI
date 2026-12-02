@@ -1,9 +1,9 @@
-# Running a layered justifiable engagement
+# Governed SABSA
 
-Use a layered engagement when the solution needs explicit connections between
-business intent, requirements, design, implementation and management, with
-independent review and traceable decisions. For smaller tasks,
-[choose a specialist or workflow](usage-modes.md).
+JAI 26.12.0 removed the general-purpose `layered` command because repeated
+runs did not complete efficiently enough for practical use. The processing
+costs remain under analysis. For security architecture, use `sabsa`; the
+recorded Layered engagements remain available for independent audit.
 
 For the meaning of compaction, main-chat reset and fresh workers, see the
 [context operations and handoff boundaries](../configuration/execution-profiles.md#context-boundaries).
@@ -12,7 +12,8 @@ every internal handoff.
 
 ## Operator journey: describe, inspect and decide
 
-Invoke `/layered` in Claude Code or `$workflow-layered` in Codex and describe:
+For governed security architecture, invoke `/sabsa` in Claude Code or
+`$workflow-sabsa` in Codex. Ask for governed SABSA and describe:
 
 - the outcome and deliverables you need;
 - the source files and other available evidence;
@@ -23,7 +24,7 @@ JAI captures the task and criteria, selects relevant professional resources and
 advances through the normal runtime. You do not write bootstrap JSON, invent
 worker IDs or supply transport envelopes.
 
-The layered runtime normally records the engagement under the project's
+The SABSA runtime normally records the engagement under the project's
 `.fabric/`, including the journal and its referenced immutable materials. This
 is not an automatic side effect of every JAI role or workflow. To inspect the
 records graphically, follow the
@@ -52,18 +53,15 @@ installation confirmation and provider tool permission are not signed authority.
 
 ## Select an authoring contract
 
-Optional authoring contracts specify the scope questions, expected artefacts,
+The selected SABSA authoring contract specifies the scope questions, expected artefacts,
 input discovery and review criteria for each of the 36 layer and question
 coordinates. At the start of an engagement, name the standard and its version
-in your request. For SABSA, identify the selected standard and request the
-SABSA domain method. For another domain, identify the authoring contract that
-applies to that work. JAI prepares the private contract for the native start
+in your request. Identify the SABSA standard and the architecture work it governs. JAI prepares the private contract for the native start
 and captures the exact version in the engagement. To continue, resume the
 existing session and use its captured contract.
 
 The setter, author and independent reviewer each receive their question's
-matching cell. In LLM-assisted scheduling, the coordinating setter receives
-the available short summaries for its layer. The assigned reviewer applies
+matching cell. The assigned reviewer applies
 the contract to the exact candidate and evidence. The runtime uses the
 contract as scoped role guidance and records the resulting review.
 Individual JSON schema checks are available separately through the SABSA
@@ -88,8 +86,7 @@ Within a layer, a declared hard prerequisite is bound to the exact current
 selected answer. Ready independent questions can progress concurrently within
 the carrier's capacity. A revised predecessor can invalidate dependent work
 and require rebinding. A dependent question cannot proceed on a withdrawn
-answer. Explicit hard prerequisites for a generic contract can form their own
-graph when a SABSA row mode is not selected. Candidate sources, traceability
+answer. Historical generic engagements may record a different prerequisite graph. Candidate sources, traceability
 and feedback links remain available for assessment. Only confirmed hard
 prerequisites govern dispatch.
 [SABSA row scheduling](../reference/sabsa-delivery-profile.md#row-scheduling)
@@ -116,7 +113,7 @@ On the Codex path, JAI starts and manages a local App Server as a child
 process. Each physical turn uses a fresh worker thread and one assigned
 member. A bounded broker serves that member's authorised resources. The
 launcher can schedule up to six ready turns concurrently when configured.
-The default is one turn at a time. An ambiguous dispatch is reconciled using
+The default is up to three ready turns at a time. An ambiguous dispatch is reconciled using
 the recorded thread and turn before any further dispatch for that invocation.
 
 JAI qualifies the Codex App Server's per-turn output schema before dispatch.

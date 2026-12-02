@@ -14,12 +14,12 @@ Read the installed `commercial/catalog.json` compact root first, then selected `
 
 Commercial work retains the full internal chain from business need and source passage to effort, resources, cost, price and operations. Client projections retain required contractual disclosures while excluding internal rates, margins and confidential rationale unless an explicit disclosure policy requires them. Commercial domain matrix questions are separate from JAI execution layers.
 
-Use the current six SABSA content layers, local setter/author/independent-reviewer
-responsibilities, receiving handoffs, bounded rework and human escalation through
-the canonical `layered-justifiable-delivery` skill and its
-`references/domain-handoff.md` contract. Local entities choose their professionals
-and models from the complete catalogue. `/sabsa` library approval alone does not
-establish Gen2 justification. Estimate unknowns remain unknown; use discovery,
+Use exact current material, independent review and named authority for the
+applicable commercial phase. Existing governed engagements use the exact
+scope and callback evidence described in the canonical
+`governed-sabsa/references/domain-handoff.md` contract. Local entities choose their professionals
+and models from the complete catalogue for duties within the applicable scope.
+Estimate unknowns remain unknown; use discovery,
 pilot, stages or alternative contract models instead of fabricating precision.
 Apply CTB/RTB or explicitly mapped source taxonomies to both hours and costs.
 

@@ -40,7 +40,7 @@ itself.
 
 ## Run this scenario in the provider CLI
 
-Use layered delivery for the product because business semantics, access
+Use the analyse workflow for the product because business semantics, access
 rules, transformation design and acceptance evidence must agree. Use the
 development workflow for bounded implementation after those decisions
 are established.
@@ -75,14 +75,16 @@ every record is current.
 === "Claude Code"
 
     ```text
-    /layered Prepare the inventory data-product delivery from inputs/. Trace definitions, quality rules, access constraints, ownership and acceptance evidence into proposed material in working/.
+    /analyse inputs/ — inventory the consumer needs, source definitions, ownership and quality evidence. Identify missing inputs for a separate data-contract draft.
     ```
 
 === "Codex CLI"
 
     ```text
-    $workflow-layered Prepare the inventory data-product delivery from inputs/. Trace definitions, quality rules, access constraints, ownership and acceptance evidence into proposed material in working/.
+    $workflow-analyse inputs/ — inventory the consumer needs, source definitions, ownership and quality evidence. Identify missing inputs for a separate data-contract draft.
     ```
+
+Ask for a separate data contract in `working/`, covering producer and consumer responsibilities, definitions, access and quality checks traceable to the inventory.
 
 Inspect the contract between producer and consumer. It should make
 exclusions and latency visible and say who handles a broken feed. Avoid

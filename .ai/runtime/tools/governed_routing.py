@@ -23,6 +23,12 @@ CONTEXT_PROTOCOL = 'jai.role-routing/4'
 QUESTION_KNOWLEDGE_PREFIX = 'question-knowledge-scope:'
 PROCEDURE_SCOPE_PROTOCOL = 'jai.procedure-workflow-scope/1'
 AUTHORING_CONTRACT_PROTOCOL = 'jai.authoring-contract/1'
+SABSA_PROFILE_KEY = 'native_delivery_profile'
+SABSA_PROFILE = 'sabsa/1'
+SABSA_ROW_MODES = ('deterministic', 'left-to-right')
+RETIRED_LAYERED = ('General Layered was retired in JAI 26.12.0. Use the dedicated SABSA launcher for new SABSA work. '
+                   'Existing journals remain available for audit and export.')
+_SABSA_SECTIONS = ('assignment', 'inputs', 'deliverables', 'record_schema', 'review', 'method_discovery', 'engagement')
 _RESPONSIBILITIES = {'setter', 'author', 'reviewer', 'integrator', 'integration_reviewer', 'receiver', 'measurement'}
 _QUESTIONS = {'what', 'why', 'how', 'who', 'where', 'when'}
 _AUTHORING_CELLS = {f'L{layer}.{question}' for layer in range(1, 7) for question in _QUESTIONS}
@@ -69,6 +75,53 @@ def _parse_authoring_contract(raw):
         if 'summary' in cell and (not _text(cell['summary']) or len(cell['summary']) > 512):
             raise ValueError('An authoring contract cell summary must be nonempty text up to 512 characters')
     return contract
+
+
+def validate_sabsa_contract(raw):
+    """Require the full versioned SABSA authoring contract at the new-run boundary.
+
+    Args:
+        raw: Exact UTF-8 bytes from the SABSA authoring contract compiler.
+    Raises:
+        ValueError: A cell is missing, misaddressed or lacks normative sections.
+    """
+    if raw is None:
+        raise ValueError('SABSA requires --authoring-contract from sabsa.py compile-authoring-contract')
+    contract = _parse_authoring_contract(raw)
+    for layer in range(1, 7):
+        for number, question in enumerate(lc.ROW_QUESTIONS, 1):
+            coordinate = f'L{layer}.{question}'
+            cell = contract['cells'][coordinate]
+            if (cell.get('cell_id') != f'L{layer}.{number}' or cell.get('version') != contract['version']
+                    or any(not _text(cell.get(key)) for key in _SABSA_SECTIONS)
+                    or not isinstance(cell.get('common_schema'), dict) or not cell['common_schema']):
+                raise ValueError(f'SABSA requires the compiled normative contract for {coordinate}')
+
+
+def require_sabsa_session(store, transport=None):
+    """Accept only a journal with the SABSA profile pinned by new-run ingress.
+
+    Args:
+        store: Open governed Store with a replayed journal projection.
+        transport: Exact provider requested by the dedicated launcher, or None
+            for an operation independent of provider transport.
+    Raises:
+        ValueError: The journal lacks a dedicated SABSA enrollment or uses a
+            different transport.
+        OSError: An immutable asset is unavailable.
+    """
+    state = store.read()
+    reference = state.sources.get(('default', 'role-routing'))
+    if reference is not None:
+        source = state.resolve(reference, 'source')
+        descriptor = lc.loads(store._blob(source['material'][0]))
+        if 'authoring_contract_blob_id' in descriptor:
+            models = lc.loads(store._blob(descriptor['models_blob_id']))
+            if models.get(SABSA_PROFILE_KEY) == SABSA_PROFILE:
+                if transport is not None and descriptor['bootstrap']['provider'] != transport:
+                    raise ValueError('Resume SABSA with the provider captured at enrollment')
+                return
+    raise ValueError(RETIRED_LAYERED)
 
 
 def capture_policy(policy_id, catalogue_bytes, models_bytes, instructions, bootstrap, capabilities, put_blob, *,

@@ -4,7 +4,8 @@ Human-governed AI assistance for enterprise IS/IT, architecture, security and
 delivery, available through Claude Code and Codex.
 
 JAI combines a complete professional role catalogue, maintained enterprise
-workflows and a versioned layered delivery core. AI prepares work and evidence;
+workflows and a dedicated workflow for governed SABSA security architecture.
+AI prepares work and evidence.
 accountable humans retain reserved decisions, deployment and publication authority.
 
 ## Three ways to use JAI
@@ -12,15 +13,14 @@ accountable humans retain reserved decisions, deployment and publication authori
 | Mode | Choose it when | Start here |
 | --- | --- | --- |
 | A specialist role | You need a bounded professional question, analysis or deliverable | [Role selection](docs/using/roles.md) and the [complete catalogue by category](docs/reference/roles.md) |
-| A workflow | You need an ordered process involving several responsibilities | [Workflow guide](docs/using/workflows.md) and all [24 enterprise workflow chains](docs/reference/workflows.md) |
-| The layered matrix | You need a traceable solution from business intent to realisation and management | [Layered engagement](docs/using/layered-engagement.md) |
+| A workflow | You need an ordered process involving several responsibilities | [Workflow guide](docs/using/workflows.md) and all [enterprise workflow chains](docs/reference/workflows.md) |
+| Governed SABSA | You need a traceable security architecture from business intent to realisation and management | [Governed SABSA](docs/using/layered-engagement.md) |
 
 The [mode selection guide](docs/using/usage-modes.md) gives examples and explains
-how to work incrementally. The full catalogue contains 286 professional roles.
-The 17 provider-facing commands are entry points into JAI; they are distinct
-from the 24 enterprise workflow chains.
+how to work incrementally.
+Provider-facing commands and enterprise workflow chains serve different purposes.
 
-## The layered model
+## The SABSA matrix
 
 | Perspective | Main concern |
 | --- | --- |
@@ -34,8 +34,8 @@ from the 24 enterprise workflow chains.
 Each perspective addresses What, Why, How, Who, Where and When. Management
 concerns also apply across the other perspectives.
 
-Inside each layer, a setter establishes the question, an author proposes a
-candidate and an independent reviewer assesses it. The local entities choose
+For each cell, a setter derives criteria from the selected standard and project
+evidence. An author proposes a candidate and an independent reviewer assesses it. The local entities choose
 their own professional specialties from the complete catalogue. Reviewed answers
 are integrated before the neighbouring layer accepts their exact handoff.
 
@@ -92,8 +92,12 @@ selection, signing-key confirmation and deployment paths. Start a new provider
 session after installing its projections.
 
 Then describe the desired result and relevant sources in Claude Code or Codex.
-For the full matrix, use `/layered` in Claude Code or `$workflow-layered` in Codex.
-Users do not create bootstrap JSON or worker transport envelopes.
+For governed security architecture, ask for governed SABSA through `/sabsa` in
+Claude Code or `$workflow-sabsa` in Codex. Name the SABSA cell authoring
+standard and its version. JAI prepares the runtime inputs.
+
+JAI 26.12.0 removed the general-purpose `layered` command while its processing
+costs are under analysis. Use Fabric report to inspect existing journals.
 
 ## Native subagent permissions
 
@@ -234,7 +238,7 @@ Enabled features: `role-workflows`, `workspace-authoring`,
 **JAI · Justifiable AI** *Not simply an AI-generated answer — a
 traceable path from intent to evidence and accountable decisions.*
 
-[Architecture](#the-layered-model) · [Getting started](#install-and-begin) ·
+[Architecture](#the-sabsa-matrix) · [Getting started](#install-and-begin) ·
 [Version and publication](#version-and-publication)
 
 </div>

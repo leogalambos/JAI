@@ -14,11 +14,7 @@ The role skills define single roles. This one defines the chains between them: t
 
 ## Governed layer-local execution
 
-These domain chains remain reusable methods; their names are not proof of
-governed execution. For a consequential branch, use the canonical
-`layered-justifiable-delivery` skill and its `references/domain-handoff.md`
-contract over the existing native Gen2 bridge. Ordinary role workflows remain
-bounded and the parent handles runtime transport without user-authored JSON.
+These domain chains remain reusable methods. For security architecture, use the dedicated SABSA workflow with a selected cell authoring standard. The following layer-local rules describe the governed SABSA coordination contract.
 An external task addresses
 a whole layer through its outcome/interface. That layer formulates its six
 questions and chooses its own professionals and method. Do not convert a

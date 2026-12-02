@@ -17,11 +17,11 @@ import provider_projection as projection
 
 
 COMMANDS = {
-    'layered', 'fabric-report', 'analyse', 'commercial', 'criteria', 'demo',
+    'fabric-report', 'analyse', 'commercial', 'criteria', 'demo',
     'develop', 'diagnose', 'govern', 'guide', 'hint', 'publish', 'repository',
     'research', 'review', 'rework', 'sabsa', 'profile', 'stats',
 }
-HANDOFF = ROOT / '.ai/skills/layered-justifiable-delivery/references/domain-handoff.md'
+HANDOFF = ROOT / '.ai/skills/governed-sabsa/references/domain-handoff.md'
 
 
 def test_all_commands_preserve_provider_bodies_and_complete_role_resources():
@@ -57,25 +57,23 @@ def test_consequential_branches_reach_one_native_handoff_and_preserve_ordinary_s
     assert 'exact selected criteria' in handoff
     assert 'A neighbour does not hire its author' in handoff
     assert 'Only L0 signs reserved decisions' in handoff
-    for name in ('library-lifecycle', 'research-and-development', 'sabsa-library', 'it-role-workflows'):
-        body = (ROOT / '.ai/skills' / name / 'SKILL.md').read_text()
-        assert 'references/domain-handoff.md' in body
-        assert 'governed_workflow.py' not in body
-        assert 'remains unavailable until' not in body
+    sabsa = (ROOT / '.ai/skills/sabsa-library/SKILL.md').read_text()
+    assert 'references/domain-handoff.md' in sabsa
     workflow = (ROOT / '.ai/skills/it-role-workflows/SKILL.md').read_text()
     assert '`receiving_assignments` host map' in workflow
     assert 'never derived from selected professional specialties' in workflow
-    for name in ('analyse', 'develop', 'diagnose', 'govern', 'review', 'rework', 'criteria', 'repository'):
+    for name in ('analyse', 'develop', 'diagnose', 'govern', 'review', 'rework'):
         body = (ROOT / '.ai/commands' / (name + '.md')).read_text()
-        assert 'domain-handoff.md' in body
-        assert 'Ordinary' in body or 'lookup' in body
+        assert 'Governance boundary' in body
+        assert 'domain-handoff.md' not in body
     for provider, filename, entry in (
-        ('claude', 'CLAUDE.snippet.md', '/layered'),
-        ('codex', 'AGENTS.snippet.md', '$workflow-layered'),
+        ('claude', 'CLAUDE.snippet.md', '/sabsa'),
+        ('codex', 'AGENTS.snippet.md', '$workflow-sabsa'),
     ):
         body = (ROOT / '.ai/adapters' / provider / filename).read_text()
-        assert entry in body and 'references/domain-handoff.md' in body
-        assert 'Ordinary bounded' in body and 'runtime transport' in body
+        assert entry in body and 'references/native-parent.md' in body
+        assert 'Ordinary bounded' in body and 'governed_sabsa_entry.py' in body
+        assert '$workflow-layered' not in body and '`/layered`' not in body
 
 
 def test_commercial_and_publication_contracts_preserve_specialisms_and_current_basis():
@@ -110,9 +108,9 @@ def test_existing_demo_setup_list_and_reset_keep_gen2_inputs_unexecuted(tmp_path
     exercise = (project / 'GEN2-EXERCISE.md').read_text()
     brief = project / 'gen2-inputs/brief.md'
     criteria = project / 'gen2-inputs/criteria.md'
-    assert 'NOT_EXECUTED' in exercise and 'fictional' in exercise
-    assert '/layered ' in exercise and '$workflow-layered ' in exercise
-    assert '/fabric-report ' in exercise and '$workflow-fabric-report ' in exercise
+    assert 'fictional' in exercise and 'separate decisions' in exercise
+    assert '`/govern`' in exercise and '`$workflow-govern`' in exercise
+    assert 'independent reviewer' in exercise
     assert 'Fictional' in brief.read_text() and 'Fictional' in criteria.read_text()
     assert not (project / '.fabric').exists() and not (project / '.findings').exists()
     expected = (brief.read_bytes(), criteria.read_bytes())

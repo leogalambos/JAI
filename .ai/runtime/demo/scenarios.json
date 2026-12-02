@@ -40,9 +40,9 @@
         {
           "title": "Start the access review workflow",
           "why": "Use the existing domain workflow to create or assess the bounded work; a slash command does not supply missing evidence or grant authority.",
-          "claude": "/layered Work in the current project directory (.). Use inputs/review-scope.md, inputs/access-export.csv, inputs/role-rules.md. Access review for ACME purchasing service. Preserve unknowns, scope and named human authority. Produce only supported draft outputs; escalate missing evidence rather than inventing it.",
-          "codex": "$workflow-layered Work in the current project directory (.). Use inputs/review-scope.md, inputs/access-export.csv, inputs/role-rules.md. Access review for ACME purchasing service. Preserve unknowns, scope and named human authority. Produce only supported draft outputs; escalate missing evidence rather than inventing it.",
-          "inspect": "Inspect the draft artefacts, evidence references, unresolved questions and escalation. Stop at human authority or independent-review requirements; a generated draft is not approval."
+          "claude": "/review . — limit the review target to inputs/review-scope.md, inputs/access-export.csv, inputs/role-rules.md. Use the frozen criteria. Record account-level findings against the role rules and assign each unresolved entitlement to its evidence owner.",
+          "codex": "$workflow-review . — limit the review target to inputs/review-scope.md, inputs/access-export.csv, inputs/role-rules.md. Use the frozen criteria. Record account-level findings against the role rules and assign each unresolved entitlement to its evidence owner.",
+          "inspect": "Use the located findings in a separate domain drafting request. Save a source-linked draft with the agreed criteria, open evidence items and named human decisions."
         },
         {
           "title": "Inspect the result and practise a blocked step",
@@ -132,9 +132,9 @@
         {
           "title": "Start the organisational adoption workflow",
           "why": "Use the existing domain workflow to create or assess the bounded work; a slash command does not supply missing evidence or grant authority.",
-          "claude": "/layered Work in the current project directory (.). Use inputs/adoption-brief.md, inputs/current-process.md, inputs/pilot-feedback.csv. Organisational adoption for ACME service desk. Preserve unknowns, scope and named human authority. Produce only supported draft outputs; escalate missing evidence rather than inventing it.",
-          "codex": "$workflow-layered Work in the current project directory (.). Use inputs/adoption-brief.md, inputs/current-process.md, inputs/pilot-feedback.csv. Organisational adoption for ACME service desk. Preserve unknowns, scope and named human authority. Produce only supported draft outputs; escalate missing evidence rather than inventing it.",
-          "inspect": "Inspect the draft artefacts, evidence references, unresolved questions and escalation. Stop at human authority or independent-review requirements; a generated draft is not approval."
+          "claude": "/analyse . — inventory inputs/adoption-brief.md, inputs/current-process.md, inputs/pilot-feedback.csv; identify authoritative sources, uncertainties and missing inputs for the scoped decision.",
+          "codex": "$workflow-analyse . — inventory inputs/adoption-brief.md, inputs/current-process.md, inputs/pilot-feedback.csv; identify authoritative sources, uncertainties and missing inputs for the scoped decision.",
+          "inspect": "In a separate domain drafting request, use the inventory. Compare the pilot feedback with the stated adoption goals and propose measures, support actions and a pilot decision. Save a source-linked draft with the agreed criteria, open evidence items and named human decisions."
         },
         {
           "title": "Inspect the result and practise a blocked step",
@@ -224,9 +224,9 @@
         {
           "title": "Start the ai system assessment workflow",
           "why": "Use the existing domain workflow to create or assess the bounded work; a slash command does not supply missing evidence or grant authority.",
-          "claude": "/layered Work in the current project directory (.). Use inputs/intended-use.md, inputs/data-flow.md, inputs/evaluation-results.md. AI system assessment for ACME Insurance. Preserve unknowns, scope and named human authority. Produce only supported draft outputs; escalate missing evidence rather than inventing it.",
-          "codex": "$workflow-layered Work in the current project directory (.). Use inputs/intended-use.md, inputs/data-flow.md, inputs/evaluation-results.md. AI system assessment for ACME Insurance. Preserve unknowns, scope and named human authority. Produce only supported draft outputs; escalate missing evidence rather than inventing it.",
-          "inspect": "Inspect the draft artefacts, evidence references, unresolved questions and escalation. Stop at human authority or independent-review requirements; a generated draft is not approval."
+          "claude": "/review . — limit the review target to inputs/intended-use.md, inputs/data-flow.md, inputs/evaluation-results.md. Use the frozen criteria. Compare intended use and data flow with evaluated coverage and state the restrictions and evidence required for deployment.",
+          "codex": "$workflow-review . — limit the review target to inputs/intended-use.md, inputs/data-flow.md, inputs/evaluation-results.md. Use the frozen criteria. Compare intended use and data flow with evaluated coverage and state the restrictions and evidence required for deployment.",
+          "inspect": "Use the located findings in a separate domain drafting request. Save a source-linked draft with the agreed criteria, open evidence items and named human decisions."
         },
         {
           "title": "Inspect the result and practise a blocked step",
@@ -316,9 +316,9 @@
         {
           "title": "Start the architecture board decision workflow",
           "why": "Use the existing domain workflow to create or assess the bounded work; a slash command does not supply missing evidence or grant authority.",
-          "claude": "/layered Work in the current project directory (.). Use inputs/decision-remit.md, inputs/options.md, inputs/current-interfaces.csv. Architecture board decision for ACME Retail. Preserve unknowns, scope and named human authority. Produce only supported draft outputs; escalate missing evidence rather than inventing it.",
-          "codex": "$workflow-layered Work in the current project directory (.). Use inputs/decision-remit.md, inputs/options.md, inputs/current-interfaces.csv. Architecture board decision for ACME Retail. Preserve unknowns, scope and named human authority. Produce only supported draft outputs; escalate missing evidence rather than inventing it.",
-          "inspect": "Inspect the draft artefacts, evidence references, unresolved questions and escalation. Stop at human authority or independent-review requirements; a generated draft is not approval."
+          "claude": "/govern . — assess the supplied document library using inputs/decision-remit.md, inputs/options.md, inputs/current-interfaces.csv. Propose responsibilities, decision conditions and evidence requirements for the accountable owner.",
+          "codex": "$workflow-govern . — assess the supplied document library using inputs/decision-remit.md, inputs/options.md, inputs/current-interfaces.csv. Propose responsibilities, decision conditions and evidence requirements for the accountable owner.",
+          "inspect": "In a separate domain drafting request, use the governance assessment. Compare the options against the board remit and interfaces and draft a recommendation with conditions and decision ownership. Save a source-linked draft with the agreed criteria, open evidence items and named human decisions."
         },
         {
           "title": "Inspect the result and practise a blocked step",
@@ -497,9 +497,9 @@
         {
           "title": "Start the business case and benefits workflow",
           "why": "Use the existing domain workflow to create or assess the bounded work; a slash command does not supply missing evidence or grant authority.",
-          "claude": "/layered Work in the current project directory (.). Use inputs/current-costs.md, inputs/options.md, inputs/benefit-measures.md. Business case and benefits for ACME Transport. Preserve unknowns, scope and named human authority. Produce only supported draft outputs; escalate missing evidence rather than inventing it.",
-          "codex": "$workflow-layered Work in the current project directory (.). Use inputs/current-costs.md, inputs/options.md, inputs/benefit-measures.md. Business case and benefits for ACME Transport. Preserve unknowns, scope and named human authority. Produce only supported draft outputs; escalate missing evidence rather than inventing it.",
-          "inspect": "Inspect the draft artefacts, evidence references, unresolved questions and escalation. Stop at human authority or independent-review requirements; a generated draft is not approval."
+          "claude": "/analyse . — inventory inputs/current-costs.md, inputs/options.md, inputs/benefit-measures.md; identify authoritative sources, uncertainties and missing inputs for the scoped decision.",
+          "codex": "$workflow-analyse . — inventory inputs/current-costs.md, inputs/options.md, inputs/benefit-measures.md; identify authoritative sources, uncertainties and missing inputs for the scoped decision.",
+          "inspect": "In a separate domain drafting request, use the inventory. Compare the cost and benefit assumptions under each option and identify how and by whom the benefits would be measured. Save a source-linked draft with the agreed criteria, open evidence items and named human decisions."
         },
         {
           "title": "Inspect the result and practise a blocked step",
@@ -589,9 +589,9 @@
         {
           "title": "Start the cloud migration workflow",
           "why": "Use the existing domain workflow to create or assess the bounded work; a slash command does not supply missing evidence or grant authority.",
-          "claude": "/layered Work in the current project directory (.). Use inputs/service-map.md, inputs/dependencies.csv, inputs/change-window.md. Cloud migration for ACME Manufacturing. Preserve unknowns, scope and named human authority. Produce only supported draft outputs; escalate missing evidence rather than inventing it.",
-          "codex": "$workflow-layered Work in the current project directory (.). Use inputs/service-map.md, inputs/dependencies.csv, inputs/change-window.md. Cloud migration for ACME Manufacturing. Preserve unknowns, scope and named human authority. Produce only supported draft outputs; escalate missing evidence rather than inventing it.",
-          "inspect": "Inspect the draft artefacts, evidence references, unresolved questions and escalation. Stop at human authority or independent-review requirements; a generated draft is not approval."
+          "claude": "/analyse . — inventory inputs/service-map.md, inputs/dependencies.csv, inputs/change-window.md; identify authoritative sources, uncertainties and missing inputs for the scoped decision.",
+          "codex": "$workflow-analyse . — inventory inputs/service-map.md, inputs/dependencies.csv, inputs/change-window.md; identify authoritative sources, uncertainties and missing inputs for the scoped decision.",
+          "inspect": "In a separate domain drafting request, use the inventory. Derive an ordered migration plan with dependency checks, change-window decisions and rollback triggers. Save a source-linked draft with the agreed criteria, open evidence items and named human decisions."
         },
         {
           "title": "Inspect the result and practise a blocked step",
@@ -682,9 +682,9 @@
         {
           "title": "Start the cyber incident recovery workflow",
           "why": "Use the existing domain workflow to create or assess the bounded work; a slash command does not supply missing evidence or grant authority.",
-          "claude": "/layered Work in the current project directory (.). Use inputs/incident-brief.md, inputs/timeline.csv, inputs/response-authority.md. Cyber incident recovery for ACME Logistics. Preserve unknowns, scope and named human authority. Produce only supported draft outputs; escalate missing evidence rather than inventing it.",
-          "codex": "$workflow-layered Work in the current project directory (.). Use inputs/incident-brief.md, inputs/timeline.csv, inputs/response-authority.md. Cyber incident recovery for ACME Logistics. Preserve unknowns, scope and named human authority. Produce only supported draft outputs; escalate missing evidence rather than inventing it.",
-          "inspect": "Inspect the draft artefacts, evidence references, unresolved questions and escalation. Stop at human authority or independent-review requirements; a generated draft is not approval."
+          "claude": "/review . — limit the review target to inputs/incident-brief.md, inputs/timeline.csv, inputs/response-authority.md. Use the frozen criteria. Evaluate the supplied recovery timeline and evidence for restoration readiness, recording the recovery conditions and authority.",
+          "codex": "$workflow-review . — limit the review target to inputs/incident-brief.md, inputs/timeline.csv, inputs/response-authority.md. Use the frozen criteria. Evaluate the supplied recovery timeline and evidence for restoration readiness, recording the recovery conditions and authority.",
+          "inspect": "Use the located findings in a separate domain drafting request. Save a source-linked draft with the agreed criteria, open evidence items and named human decisions."
         },
         {
           "title": "Inspect the result and practise a blocked step",
@@ -775,9 +775,9 @@
         {
           "title": "Start the data product delivery workflow",
           "why": "Use the existing domain workflow to create or assess the bounded work; a slash command does not supply missing evidence or grant authority.",
-          "claude": "/layered Work in the current project directory (.). Use inputs/consumer-needs.md, inputs/source-schema.md, inputs/definitions.md. Data product delivery for ACME Retail. Preserve unknowns, scope and named human authority. Produce only supported draft outputs; escalate missing evidence rather than inventing it.",
-          "codex": "$workflow-layered Work in the current project directory (.). Use inputs/consumer-needs.md, inputs/source-schema.md, inputs/definitions.md. Data product delivery for ACME Retail. Preserve unknowns, scope and named human authority. Produce only supported draft outputs; escalate missing evidence rather than inventing it.",
-          "inspect": "Inspect the draft artefacts, evidence references, unresolved questions and escalation. Stop at human authority or independent-review requirements; a generated draft is not approval."
+          "claude": "/analyse . — inventory inputs/consumer-needs.md, inputs/source-schema.md, inputs/definitions.md; identify authoritative sources, uncertainties and missing inputs for the scoped decision.",
+          "codex": "$workflow-analyse . — inventory inputs/consumer-needs.md, inputs/source-schema.md, inputs/definitions.md; identify authoritative sources, uncertainties and missing inputs for the scoped decision.",
+          "inspect": "In a separate domain drafting request, use the inventory. Map consumer needs to source fields and definitions and flag data contract and acceptance gaps. Save a source-linked draft with the agreed criteria, open evidence items and named human decisions."
         },
         {
           "title": "Inspect the result and practise a blocked step",
@@ -869,9 +869,9 @@
         {
           "title": "Start the demand and funding workflow",
           "why": "Use the existing domain workflow to create or assess the bounded work; a slash command does not supply missing evidence or grant authority.",
-          "claude": "/layered Work in the current project directory (.). Use inputs/demand-register.csv, inputs/strategy.md, inputs/capacity.md. Demand and funding for ACME Public Services. Preserve unknowns, scope and named human authority. Produce only supported draft outputs; escalate missing evidence rather than inventing it.",
-          "codex": "$workflow-layered Work in the current project directory (.). Use inputs/demand-register.csv, inputs/strategy.md, inputs/capacity.md. Demand and funding for ACME Public Services. Preserve unknowns, scope and named human authority. Produce only supported draft outputs; escalate missing evidence rather than inventing it.",
-          "inspect": "Inspect the draft artefacts, evidence references, unresolved questions and escalation. Stop at human authority or independent-review requirements; a generated draft is not approval."
+          "claude": "/analyse . — inventory inputs/demand-register.csv, inputs/strategy.md, inputs/capacity.md; identify authoritative sources, uncertainties and missing inputs for the scoped decision.",
+          "codex": "$workflow-analyse . — inventory inputs/demand-register.csv, inputs/strategy.md, inputs/capacity.md; identify authoritative sources, uncertainties and missing inputs for the scoped decision.",
+          "inspect": "In a separate domain drafting request, use the inventory. Rank the requests against strategy and capacity, give a rationale for each disposition and identify the remaining funding decisions. Save a source-linked draft with the agreed criteria, open evidence items and named human decisions."
         },
         {
           "title": "Inspect the result and practise a blocked step",
@@ -1053,9 +1053,9 @@
         {
           "title": "Start the enterprise release workflow",
           "why": "Use the existing domain workflow to create or assess the bounded work; a slash command does not supply missing evidence or grant authority.",
-          "claude": "/layered Work in the current project directory (.). Use inputs/release-scope.md, inputs/component-evidence.md, inputs/rollout-plan.md. Enterprise release for ACME Commerce. Preserve unknowns, scope and named human authority. Produce only supported draft outputs; escalate missing evidence rather than inventing it.",
-          "codex": "$workflow-layered Work in the current project directory (.). Use inputs/release-scope.md, inputs/component-evidence.md, inputs/rollout-plan.md. Enterprise release for ACME Commerce. Preserve unknowns, scope and named human authority. Produce only supported draft outputs; escalate missing evidence rather than inventing it.",
-          "inspect": "Inspect the draft artefacts, evidence references, unresolved questions and escalation. Stop at human authority or independent-review requirements; a generated draft is not approval."
+          "claude": "/review . — limit the review target to inputs/release-scope.md, inputs/component-evidence.md, inputs/rollout-plan.md. Use the frozen criteria. Compare the component evidence with rollout requirements and record release blockers and fallback readiness.",
+          "codex": "$workflow-review . — limit the review target to inputs/release-scope.md, inputs/component-evidence.md, inputs/rollout-plan.md. Use the frozen criteria. Compare the component evidence with rollout requirements and record release blockers and fallback readiness.",
+          "inspect": "Use the located findings in a separate domain drafting request. Save a source-linked draft with the agreed criteria, open evidence items and named human decisions."
         },
         {
           "title": "Inspect the result and practise a blocked step",
@@ -1330,9 +1330,9 @@
         {
           "title": "Start the justifiable decision workflow",
           "why": "Use the existing domain workflow to create or assess the bounded work; a slash command does not supply missing evidence or grant authority.",
-          "claude": "/layered Work in the current project directory (.). Use inputs/intent.md, inputs/authority.md, inputs/options.md. Justifiable decision for ACME Utilities. Preserve unknowns, scope and named human authority. Produce only supported draft outputs; escalate missing evidence rather than inventing it.",
-          "codex": "$workflow-layered Work in the current project directory (.). Use inputs/intent.md, inputs/authority.md, inputs/options.md. Justifiable decision for ACME Utilities. Preserve unknowns, scope and named human authority. Produce only supported draft outputs; escalate missing evidence rather than inventing it.",
-          "inspect": "Inspect the draft artefacts, evidence references, unresolved questions and escalation. Stop at human authority or independent-review requirements; a generated draft is not approval."
+          "claude": "/govern . — assess the supplied document library using inputs/intent.md, inputs/authority.md, inputs/options.md. Propose responsibilities, decision conditions and evidence requirements for the accountable owner.",
+          "codex": "$workflow-govern . — assess the supplied document library using inputs/intent.md, inputs/authority.md, inputs/options.md. Propose responsibilities, decision conditions and evidence requirements for the accountable owner.",
+          "inspect": "In a separate domain drafting request, use the governance assessment. Draft a decision brief comparing options, constraints, evidence and open questions for the named decision owner. Save a source-linked draft with the agreed criteria, open evidence items and named human decisions."
         },
         {
           "title": "Inspect the result and practise a blocked step",
@@ -1420,9 +1420,9 @@
         {
           "title": "Start the operational readiness workflow",
           "why": "Use the existing domain workflow to create or assess the bounded work; a slash command does not supply missing evidence or grant authority.",
-          "claude": "/layered Work in the current project directory (.). Use inputs/service-design.md, inputs/runbook-summary.md, inputs/readiness-scope.md. Operational readiness for ACME supplier ordering API. Preserve unknowns, scope and named human authority. Produce only supported draft outputs; escalate missing evidence rather than inventing it.",
-          "codex": "$workflow-layered Work in the current project directory (.). Use inputs/service-design.md, inputs/runbook-summary.md, inputs/readiness-scope.md. Operational readiness for ACME supplier ordering API. Preserve unknowns, scope and named human authority. Produce only supported draft outputs; escalate missing evidence rather than inventing it.",
-          "inspect": "Inspect the draft artefacts, evidence references, unresolved questions and escalation. Stop at human authority or independent-review requirements; a generated draft is not approval."
+          "claude": "/review . — limit the review target to inputs/service-design.md, inputs/runbook-summary.md, inputs/readiness-scope.md. Use the frozen criteria. Assess the design and runbook against readiness criteria and record supporting evidence and owner-specific gaps.",
+          "codex": "$workflow-review . — limit the review target to inputs/service-design.md, inputs/runbook-summary.md, inputs/readiness-scope.md. Use the frozen criteria. Assess the design and runbook against readiness criteria and record supporting evidence and owner-specific gaps.",
+          "inspect": "Use the located findings in a separate domain drafting request. Save a source-linked draft with the agreed criteria, open evidence items and named human decisions."
         },
         {
           "title": "Inspect the result and practise a blocked step",
@@ -1513,9 +1513,9 @@
         {
           "title": "Start the production change workflow",
           "why": "Use the existing domain workflow to create or assess the bounded work; a slash command does not supply missing evidence or grant authority.",
-          "claude": "/layered Work in the current project directory (.). Use inputs/change-request.md, inputs/routing-map.md, inputs/rollback-plan.md. Production change for ACME API. Preserve unknowns, scope and named human authority. Produce only supported draft outputs; escalate missing evidence rather than inventing it.",
-          "codex": "$workflow-layered Work in the current project directory (.). Use inputs/change-request.md, inputs/routing-map.md, inputs/rollback-plan.md. Production change for ACME API. Preserve unknowns, scope and named human authority. Produce only supported draft outputs; escalate missing evidence rather than inventing it.",
-          "inspect": "Inspect the draft artefacts, evidence references, unresolved questions and escalation. Stop at human authority or independent-review requirements; a generated draft is not approval."
+          "claude": "/review . — limit the review target to inputs/change-request.md, inputs/routing-map.md, inputs/rollback-plan.md. Use the frozen criteria. Review routing, rollback and validation readiness and list the conditions a change owner must resolve.",
+          "codex": "$workflow-review . — limit the review target to inputs/change-request.md, inputs/routing-map.md, inputs/rollback-plan.md. Use the frozen criteria. Review routing, rollback and validation readiness and list the conditions a change owner must resolve.",
+          "inspect": "Use the located findings in a separate domain drafting request. Save a source-linked draft with the agreed criteria, open evidence items and named human decisions."
         },
         {
           "title": "Inspect the result and practise a blocked step",
@@ -1604,10 +1604,10 @@
         },
         {
           "title": "Start the customer proposal workflow",
-          "why": "Establish the bounded bid engagement before using the opt-in commercial profile. The commercial workflow requires an existing engagement; it does not create one implicitly.",
-          "claude": "/layered Work in the current project directory (.). Use inputs/customer-rfp.md, inputs/pricing.md, inputs/clarifications.md. Customer proposal for ACME Services. Preserve unknowns, scope and named human authority. Produce only supported draft outputs; escalate missing evidence rather than inventing it.",
-          "codex": "$workflow-layered Work in the current project directory (.). Use inputs/customer-rfp.md, inputs/pricing.md, inputs/clarifications.md. Customer proposal for ACME Services. Preserve unknowns, scope and named human authority. Produce only supported draft outputs; escalate missing evidence rather than inventing it.",
-          "inspect": "Inspect the actual engagement identifier reported by the layered workflow. Only then invoke /commercial or $workflow-commercial with that identifier to request the commercial profile, pricing and assurance work. Keep support-hours clarification and human commercial authority pending; no draft creates a fixed-price commitment."
+          "why": "Identify the source basis for a bounded bid recommendation. The inventory establishes evidence and gaps for a proposal.",
+          "claude": "/analyse . — inventory inputs/customer-rfp.md, inputs/pricing.md, inputs/clarifications.md; identify authoritative sources, uncertainties and missing inputs for the scoped decision.",
+          "codex": "$workflow-analyse . — inventory inputs/customer-rfp.md, inputs/pricing.md, inputs/clarifications.md; identify authoritative sources, uncertainties and missing inputs for the scoped decision.",
+          "inspect": "In a separate domain drafting request, use the inventory. Draft a bid recommendation with assumptions, price implications and the unresolved support-hours clarification. Save a source-linked draft with the agreed criteria, open evidence items and named human decisions."
         },
         {
           "title": "Inspect the result and practise a blocked step",
@@ -1697,9 +1697,9 @@
         {
           "title": "Start the regulatory change workflow",
           "why": "Use the existing domain workflow to create or assess the bounded work; a slash command does not supply missing evidence or grant authority.",
-          "claude": "/layered Work in the current project directory (.). Use inputs/obligation-text.md, inputs/legal-interpretation.md, inputs/current-controls.csv. Regulatory change for ACME Finance. Preserve unknowns, scope and named human authority. Produce only supported draft outputs; escalate missing evidence rather than inventing it.",
-          "codex": "$workflow-layered Work in the current project directory (.). Use inputs/obligation-text.md, inputs/legal-interpretation.md, inputs/current-controls.csv. Regulatory change for ACME Finance. Preserve unknowns, scope and named human authority. Produce only supported draft outputs; escalate missing evidence rather than inventing it.",
-          "inspect": "Inspect the draft artefacts, evidence references, unresolved questions and escalation. Stop at human authority or independent-review requirements; a generated draft is not approval."
+          "claude": "/review . — limit the review target to inputs/obligation-text.md, inputs/legal-interpretation.md, inputs/current-controls.csv. Use the frozen criteria. Map supplied obligations and interpretations to controls and document gaps requiring compliance or legal review.",
+          "codex": "$workflow-review . — limit the review target to inputs/obligation-text.md, inputs/legal-interpretation.md, inputs/current-controls.csv. Use the frozen criteria. Map supplied obligations and interpretations to controls and document gaps requiring compliance or legal review.",
+          "inspect": "Use the located findings in a separate domain drafting request. Save a source-linked draft with the agreed criteria, open evidence items and named human decisions."
         },
         {
           "title": "Inspect the result and practise a blocked step",
@@ -1790,9 +1790,9 @@
         {
           "title": "Start the resilience validation workflow",
           "why": "Use the existing domain workflow to create or assess the bounded work; a slash command does not supply missing evidence or grant authority.",
-          "claude": "/layered Work in the current project directory (.). Use inputs/service-map.md, inputs/continuity-objectives.md, inputs/exercise-scope.md. Resilience validation for ACME ordering service. Preserve unknowns, scope and named human authority. Produce only supported draft outputs; escalate missing evidence rather than inventing it.",
-          "codex": "$workflow-layered Work in the current project directory (.). Use inputs/service-map.md, inputs/continuity-objectives.md, inputs/exercise-scope.md. Resilience validation for ACME ordering service. Preserve unknowns, scope and named human authority. Produce only supported draft outputs; escalate missing evidence rather than inventing it.",
-          "inspect": "Inspect the draft artefacts, evidence references, unresolved questions and escalation. Stop at human authority or independent-review requirements; a generated draft is not approval."
+          "claude": "/review . — limit the review target to inputs/service-map.md, inputs/continuity-objectives.md, inputs/exercise-scope.md. Use the frozen criteria. Check the exercise scope against recovery objectives and identify which claims still require observed results.",
+          "codex": "$workflow-review . — limit the review target to inputs/service-map.md, inputs/continuity-objectives.md, inputs/exercise-scope.md. Use the frozen criteria. Check the exercise scope against recovery objectives and identify which claims still require observed results.",
+          "inspect": "Use the located findings in a separate domain drafting request. Save a source-linked draft with the agreed criteria, open evidence items and named human decisions."
         },
         {
           "title": "Inspect the result and practise a blocked step",
@@ -1974,9 +1974,9 @@
         {
           "title": "Start the service onboarding workflow",
           "why": "Use the existing domain workflow to create or assess the bounded work; a slash command does not supply missing evidence or grant authority.",
-          "claude": "/layered Work in the current project directory (.). Use inputs/service-design.md, inputs/support-model.md, inputs/acceptance-evidence.md. Service onboarding for ACME customer notifications. Preserve unknowns, scope and named human authority. Produce only supported draft outputs; escalate missing evidence rather than inventing it.",
-          "codex": "$workflow-layered Work in the current project directory (.). Use inputs/service-design.md, inputs/support-model.md, inputs/acceptance-evidence.md. Service onboarding for ACME customer notifications. Preserve unknowns, scope and named human authority. Produce only supported draft outputs; escalate missing evidence rather than inventing it.",
-          "inspect": "Inspect the draft artefacts, evidence references, unresolved questions and escalation. Stop at human authority or independent-review requirements; a generated draft is not approval."
+          "claude": "/review . — limit the review target to inputs/service-design.md, inputs/support-model.md, inputs/acceptance-evidence.md. Use the frozen criteria. Assess transition readiness from the supplied design, support responsibilities and acceptance evidence.",
+          "codex": "$workflow-review . — limit the review target to inputs/service-design.md, inputs/support-model.md, inputs/acceptance-evidence.md. Use the frozen criteria. Assess transition readiness from the supplied design, support responsibilities and acceptance evidence.",
+          "inspect": "Use the located findings in a separate domain drafting request. Save a source-linked draft with the agreed criteria, open evidence items and named human decisions."
         },
         {
           "title": "Inspect the result and practise a blocked step",
@@ -2067,9 +2067,9 @@
         {
           "title": "Start the service retirement workflow",
           "why": "Use the existing domain workflow to create or assess the bounded work; a slash command does not supply missing evidence or grant authority.",
-          "claude": "/layered Work in the current project directory (.). Use inputs/service-inventory.md, inputs/replacement-status.md, inputs/data-obligations.md. Service retirement for ACME legacy reporting. Preserve unknowns, scope and named human authority. Produce only supported draft outputs; escalate missing evidence rather than inventing it.",
-          "codex": "$workflow-layered Work in the current project directory (.). Use inputs/service-inventory.md, inputs/replacement-status.md, inputs/data-obligations.md. Service retirement for ACME legacy reporting. Preserve unknowns, scope and named human authority. Produce only supported draft outputs; escalate missing evidence rather than inventing it.",
-          "inspect": "Inspect the draft artefacts, evidence references, unresolved questions and escalation. Stop at human authority or independent-review requirements; a generated draft is not approval."
+          "claude": "/govern . — assess the supplied document library using inputs/service-inventory.md, inputs/replacement-status.md, inputs/data-obligations.md. Propose responsibilities, decision conditions and evidence requirements for the accountable owner.",
+          "codex": "$workflow-govern . — assess the supplied document library using inputs/service-inventory.md, inputs/replacement-status.md, inputs/data-obligations.md. Propose responsibilities, decision conditions and evidence requirements for the accountable owner.",
+          "inspect": "In a separate domain drafting request, use the governance assessment. Draft a retirement recommendation with a dependency, data retention and cutover disposition. Save a source-linked draft with the agreed criteria, open evidence items and named human decisions."
         },
         {
           "title": "Inspect the result and practise a blocked step",
@@ -2159,9 +2159,9 @@
         {
           "title": "Start the multi-supplier service integration workflow",
           "why": "Use the existing domain workflow to create or assess the bounded work; a slash command does not supply missing evidence or grant authority.",
-          "claude": "/layered Work in the current project directory (.). Use inputs/service-map.md, inputs/supplier-obligations.md, inputs/handoff-records.csv. Multi-supplier service integration for ACME employee portal. Preserve unknowns, scope and named human authority. Produce only supported draft outputs; escalate missing evidence rather than inventing it.",
-          "codex": "$workflow-layered Work in the current project directory (.). Use inputs/service-map.md, inputs/supplier-obligations.md, inputs/handoff-records.csv. Multi-supplier service integration for ACME employee portal. Preserve unknowns, scope and named human authority. Produce only supported draft outputs; escalate missing evidence rather than inventing it.",
-          "inspect": "Inspect the draft artefacts, evidence references, unresolved questions and escalation. Stop at human authority or independent-review requirements; a generated draft is not approval."
+          "claude": "/govern . — assess the supplied document library using inputs/service-map.md, inputs/supplier-obligations.md, inputs/handoff-records.csv. Propose responsibilities, decision conditions and evidence requirements for the accountable owner.",
+          "codex": "$workflow-govern . — assess the supplied document library using inputs/service-map.md, inputs/supplier-obligations.md, inputs/handoff-records.csv. Propose responsibilities, decision conditions and evidence requirements for the accountable owner.",
+          "inspect": "In a separate domain drafting request, use the governance assessment. Map supplier handoff ownership and exceptions and propose a resolution and decision owner for each. Save a source-linked draft with the agreed criteria, open evidence items and named human decisions."
         },
         {
           "title": "Inspect the result and practise a blocked step",
@@ -2252,9 +2252,9 @@
         {
           "title": "Start the sourcing and contract workflow",
           "why": "Use the existing domain workflow to create or assess the bounded work; a slash command does not supply missing evidence or grant authority.",
-          "claude": "/layered Work in the current project directory (.). Use inputs/service-requirements.md, inputs/evaluation-criteria.md, inputs/contract-issues.csv. Sourcing and contract for ACME Engineering. Preserve unknowns, scope and named human authority. Produce only supported draft outputs; escalate missing evidence rather than inventing it.",
-          "codex": "$workflow-layered Work in the current project directory (.). Use inputs/service-requirements.md, inputs/evaluation-criteria.md, inputs/contract-issues.csv. Sourcing and contract for ACME Engineering. Preserve unknowns, scope and named human authority. Produce only supported draft outputs; escalate missing evidence rather than inventing it.",
-          "inspect": "Inspect the draft artefacts, evidence references, unresolved questions and escalation. Stop at human authority or independent-review requirements; a generated draft is not approval."
+          "claude": "/analyse . — inventory inputs/service-requirements.md, inputs/evaluation-criteria.md, inputs/contract-issues.csv; identify authoritative sources, uncertainties and missing inputs for the scoped decision.",
+          "codex": "$workflow-analyse . — inventory inputs/service-requirements.md, inputs/evaluation-criteria.md, inputs/contract-issues.csv; identify authoritative sources, uncertainties and missing inputs for the scoped decision.",
+          "inspect": "In a separate domain drafting request, use the inventory. Compare requirements and evaluation criteria with open contract issues and assign clarification actions. Save a source-linked draft with the agreed criteria, open evidence items and named human decisions."
         },
         {
           "title": "Inspect the result and practise a blocked step",
@@ -2345,9 +2345,9 @@
         {
           "title": "Start the supplier onboarding workflow",
           "why": "Use the existing domain workflow to create or assess the bounded work; a slash command does not supply missing evidence or grant authority.",
-          "claude": "/layered Work in the current project directory (.). Use inputs/supplier-scope.md, inputs/questionnaire.md, inputs/data-flow.md. Supplier onboarding for ACME Health Services. Preserve unknowns, scope and named human authority. Produce only supported draft outputs; escalate missing evidence rather than inventing it.",
-          "codex": "$workflow-layered Work in the current project directory (.). Use inputs/supplier-scope.md, inputs/questionnaire.md, inputs/data-flow.md. Supplier onboarding for ACME Health Services. Preserve unknowns, scope and named human authority. Produce only supported draft outputs; escalate missing evidence rather than inventing it.",
-          "inspect": "Inspect the draft artefacts, evidence references, unresolved questions and escalation. Stop at human authority or independent-review requirements; a generated draft is not approval."
+          "claude": "/review . — limit the review target to inputs/supplier-scope.md, inputs/questionnaire.md, inputs/data-flow.md. Use the frozen criteria. Evaluate the questionnaire and data flow against onboarding scope and identify evidence gaps and their owners.",
+          "codex": "$workflow-review . — limit the review target to inputs/supplier-scope.md, inputs/questionnaire.md, inputs/data-flow.md. Use the frozen criteria. Evaluate the questionnaire and data flow against onboarding scope and identify evidence gaps and their owners.",
+          "inspect": "Use the located findings in a separate domain drafting request. Save a source-linked draft with the agreed criteria, open evidence items and named human decisions."
         },
         {
           "title": "Inspect the result and practise a blocked step",
@@ -2438,9 +2438,9 @@
         {
           "title": "Start the vulnerability remediation workflow",
           "why": "Use the existing domain workflow to create or assess the bounded work; a slash command does not supply missing evidence or grant authority.",
-          "claude": "/layered Work in the current project directory (.). Use inputs/dependency-inventory.md, inputs/advisory.md, inputs/deployment-map.md. Vulnerability remediation for ACME portal. Preserve unknowns, scope and named human authority. Produce only supported draft outputs; escalate missing evidence rather than inventing it.",
-          "codex": "$workflow-layered Work in the current project directory (.). Use inputs/dependency-inventory.md, inputs/advisory.md, inputs/deployment-map.md. Vulnerability remediation for ACME portal. Preserve unknowns, scope and named human authority. Produce only supported draft outputs; escalate missing evidence rather than inventing it.",
-          "inspect": "Inspect the draft artefacts, evidence references, unresolved questions and escalation. Stop at human authority or independent-review requirements; a generated draft is not approval."
+          "claude": "/review . — limit the review target to inputs/dependency-inventory.md, inputs/advisory.md, inputs/deployment-map.md. Use the frozen criteria. Assess affected deployments from supplied inventory and advisory, then record patch priorities and defensive verification gaps.",
+          "codex": "$workflow-review . — limit the review target to inputs/dependency-inventory.md, inputs/advisory.md, inputs/deployment-map.md. Use the frozen criteria. Assess affected deployments from supplied inventory and advisory, then record patch priorities and defensive verification gaps.",
+          "inspect": "Use the located findings in a separate domain drafting request. Save a source-linked draft with the agreed criteria, open evidence items and named human decisions."
         },
         {
           "title": "Inspect the result and practise a blocked step",

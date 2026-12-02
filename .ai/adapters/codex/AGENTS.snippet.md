@@ -11,18 +11,12 @@ Routing:
 - defect diagnosis: `defect-analysis`, `$agent-defect-analyst` or `$workflow-diagnose`;
 - specific IS/IT roles, deliverables, RACI or segregation of duties: `it-roles-*` and `$agent-role-router`.
 
-Ordinary bounded role/domain work keeps its existing route. For consequential
-layered justification use `$workflow-layered` and the canonical
-`layered-justifiable-delivery` skill's `references/domain-handoff.md`; use
-`$workflow-fabric-report` for independent read-only audit. The native parent
-handles task capture, exact criteria/input references and runtime transport;
-users do not prepare bootstrap JSON or workers. Preserve the complete catalogue
-and local staffing autonomy. Source availability does not prove installed
-activation or unobserved live-provider qualification.
-
-For governed Layered or SABSA work in Codex, use the installed Codex App
-Server carrier described in the canonical skill's `references/native-parent.md`.
-It accepts the shared SABSA row options on start.
+Ordinary bounded role/domain work keeps its existing route. Use `$workflow-sabsa` for
+governed SABSA security architecture with a selected cell authoring standard.
+The native parent captures the task and exact inputs, and uses the installed
+`governed_sabsa_entry.py` as described in the `governed-sabsa` skill's
+`references/native-parent.md`. Use the Fabric report workflow for independent
+read-only audit of current and historical engagements.
 
 Source code written by the agent follows `~/.ai/it-role-house/standards/code-documentation.md` and `~/.ai/it-role-house/standards/testing.md`; installed hooks enforce documentation, tests and a passing test run after the last production-code change.
 

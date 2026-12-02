@@ -2,6 +2,9 @@
 # Copyright (c) 2026 Leo Galambos and the Egothor team
 """One-step host workflow preserves actual entity choice and captured returns."""
 import json
+from pathlib import Path
+import subprocess
+import sys
 import time
 
 import pytest
@@ -131,6 +134,22 @@ def test_issue_bounds_one_process_lease_without_launching_and_rejects_phase_conf
             workflow.issue(entry['assignment'], phase, selection)
         assert failure.value.code == 'P_SCHEMA'
         assert host.path.read_bytes() == before
+
+
+def test_process_executable_keeps_historical_journal_read_only(tmp_path):
+    """The released process CLI rejects work on an enrolled generic journal."""
+    process = Path(governed_workflow.__file__)
+    layered.LayeredSession.create(tmp_path, 'historical', b'Generic task.', 'claude', 'generic')
+    journal = tmp_path / 'historical.jsonl'
+    before = journal.read_bytes()
+    result = subprocess.run(
+        [sys.executable, str(process), '--store', str(journal), '--engagement', 'historical',
+         '--config', str(tmp_path / 'unused.json'), 'step'], capture_output=True, text=True, timeout=15,
+    )
+    assert result.returncode == 1
+    assert 'retired' in json.loads(result.stdout)['message']
+    assert journal.read_bytes() == before
+
 
 
 def test_process_entry_cli_omits_aggregate_bounds_but_issues_a_finite_context(tmp_path, monkeypatch, capsys):

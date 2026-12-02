@@ -154,12 +154,9 @@ guides intentionally do not invent a universal approval command.
 
 ## Select the right assurance arrangement
 
-Domain work does not always require a fresh six-layer engagement. An
-assessment can remain an assessment, and a local diagnosis can remain a
-bounded defect investigation. The walkthroughs explain why a particular
-entry point is useful at that stage. Use the layered path when the task
-needs the explicit consequential decision and evidence chain described
-in [layered engagement](../using/layered-engagement.md).
+Use each walkthrough’s workflow to prepare and review the defined outcome.
+When security-architecture creation needs a governed record, use
+[governed SABSA](../using/layered-engagement.md).
 
 The execution layers L1–L6 do not replace external L0 human authority.
 Role routing also differs from provider model routing. Expert references
@@ -212,7 +209,7 @@ unavailable rendering or runtime checks NOT_EXECUTED.
 | [SABSA development](sabsa-development.md) | Business drivers must become traceable security architecture. | An approved standard or implemented controls merely because entries exist. |
 | [Security assessment](how-to-use-JAI/security-assessment.md) | An existing deployed system needs an evidence-based assessment. | Control effectiveness when operating evidence is absent. |
 | [Architecture Review Board pack](architecture-board.md) | A board needs a decision-ready account of options and implications. | A board decision or signed architecture exception. |
-| [Consequential decision](justifiable-decision.md) | You need the general layered pattern with explicit authority boundaries. | Human authority created by agent consensus. |
+| [Consequential decision](justifiable-decision.md) | You need a decision package with explicit authority boundaries. | Human authority created by agent consensus. |
 
 ## Finish with a useful handoff
 

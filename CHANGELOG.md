@@ -1,5 +1,15 @@
 # Changelog
 
+## 26.12.0
+
+- Retire the generic `layered` command in Claude Code and Codex.
+  Excessive processing time and repeated interruptions made generic execution
+  impractical. Investigation continues. Existing supported journals remain
+  available for read-only inspection.
+- Use a dedicated governed SABSA entry with a selected 36-cell authoring
+  standard and retain independent review, bounded rework and escalation.
+- Route demonstration projects to maintained domain workflows.
+
 ## 26.11.3
 
 - Install all 314 registered roles for Claude Code and Codex, including 28

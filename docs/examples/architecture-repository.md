@@ -39,7 +39,7 @@ JAI library itself.
 ## Run this scenario in the provider CLI
 
 Use the repository workflow for model operations and independent
-consistency review. Use layered delivery when the underlying retirement
+consistency review. Use the analyse workflow when the underlying retirement
 or transition decision needs an evidence and authority path; model
 validation alone cannot authorise decommissioning.
 
@@ -111,14 +111,16 @@ their own review findings as independently verified.
 === "Claude Code"
 
     ```text
-    /layered Prepare the decision on retiring the old identity service using inputs/ and the repository review findings. Preserve unresolved consumer dependencies.
+    /analyse . Inventory the repository findings, affected consumers and unresolved dependencies. Identify the evidence the owner needs before a retirement recommendation.
     ```
 
 === "Codex CLI"
 
     ```text
-    $workflow-layered Prepare the decision on retiring the old identity service using inputs/ and the repository review findings. Preserve unresolved consumer dependencies.
+    $workflow-analyse . Inventory the repository findings, affected consumers and unresolved dependencies. Identify the evidence the owner needs before a retirement recommendation.
     ```
+
+Ask the architecture owner for a separate retirement recommendation that identifies unresolved consumers and specifies the evidence needed to clear each dependency.
 
 Suppose a business unit still depends on the old authentication
 endpoint. Alice replies: "Keep the service in transition; identify a

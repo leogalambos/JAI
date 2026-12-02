@@ -31,9 +31,9 @@ TOOLS = os.path.join(LIB, "tools")
 DEFAULT_TO = os.path.join(os.path.expanduser("~"), "it-role-demo")
 TOUR = {
     "invoice-service": "a small Python service with planted flaws — /analyse /criteria /review /rework /develop /govern "
-                       "/research /layered",
+                       "/research",
     "policy-docs": "a security policy library with planted flaws — /analyse /review /rework /govern; "
-                   "GEN2-EXERCISE.md adds fictional /layered /fabric-report practice",
+                   "GEN2-EXERCISE.md adds fictional policy governance practice",
     "acme-pay": "material about a fictional potential client — /sabsa (prepare, create, questions, document)",
 }
 

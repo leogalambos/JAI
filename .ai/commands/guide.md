@@ -11,8 +11,8 @@ For a task scenario ID, read its maintained demonstration description:
 Use `--step N` for a requested numbered step. Explain required inputs,
 the Claude slash command and Codex `$workflow-...` equivalent, why the
 step belongs in the sequence, and what the reader should inspect.
-For native Gen2 startup, audit and continuation, explain `/layered` /
-`$workflow-layered` and `/fabric-report` / `$workflow-fabric-report` from the
+For governed SABSA startup and continuation or read-only Gen2 audit, explain
+`/sabsa` and `/fabric-report` and their Codex projections from the
 maintained guide. Routine users do not prepare bootstrap JSON or process workers.
 The original `policy-docs` tour project has a fictional `GEN2-EXERCISE.md` with
 paired prompts; setup creates inputs, not executed work or acceptance. Report

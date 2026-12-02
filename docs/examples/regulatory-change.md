@@ -38,7 +38,7 @@ itself.
 
 ## Run this scenario in the provider CLI
 
-Use layered delivery because interpretation, policy, design and
+Use the review workflow because interpretation, policy, design and
 implementation evidence cross accountable boundaries. Use document
 review to challenge completeness; it cannot provide a legal opinion or
 regulatory acceptance.
@@ -73,14 +73,16 @@ an obligation is satisfied.
 === "Claude Code"
 
     ```text
-    /layered Assess the reporting change using inputs/. Map affected services, controls, owners, delivery dependencies and required evidence. Keep proposed material in working/.
+    /review inputs/ against the confirmed reporting-change criteria. Check the supplied interpretations against controls, accountable owners and evidence gaps.
     ```
 
 === "Codex CLI"
 
     ```text
-    $workflow-layered Assess the reporting change using inputs/. Map affected services, controls, owners, delivery dependencies and required evidence. Keep proposed material in working/.
+    $workflow-review inputs/ against the confirmed reporting-change criteria. Check the supplied interpretations against controls, accountable owners and evidence gaps.
     ```
+
+Draft the impact assessment separately in `working/`, tracing obligations to services, controls, dependencies and unresolved interpretation decisions.
 
 Check whether each proposed change traces to an applicable requirement.
 Inspect dependencies on supplier data and operational reporting
@@ -143,13 +145,13 @@ trusted command.
 === "Claude Code"
 
     ```text
-    /layered Update the impact and delivery proposal using the authorised interpretation now recorded in inputs/. Reassess affected controls and evidence requirements before handoff.
+    /review working/ against the updated criteria and authorised interpretation. Identify impacts on controls and evidence before handoff.
     ```
 
 === "Codex CLI"
 
     ```text
-    $workflow-layered Update the impact and delivery proposal using the authorised interpretation now recorded in inputs/. Reassess affected controls and evidence requirements before handoff.
+    $workflow-review working/ against the updated criteria and authorised interpretation. Identify impacts on controls and evidence before handoff.
     ```
 
 A later amendment is a changed input, not a clerical update to the

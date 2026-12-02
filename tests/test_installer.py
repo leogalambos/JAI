@@ -21,17 +21,21 @@ spec.loader.exec_module(installer)
 
 
 class InstallerProjectionTests(unittest.TestCase):
-    def test_codex_layered_launcher_and_runtime_are_installed_together(self):
+    def test_codex_sabsa_launcher_and_runtime_are_installed_together(self):
         registry = json.loads((ROOT / '.ai/runtime/models/model-registry.json').read_text())
         with tempfile.TemporaryDirectory() as directory:
             base = Path(directory)
             house, claude, codex = (base / name for name in ('house', 'claude', 'codex'))
-            outputs, modes = installer.desired_outputs(ROOT, ['codex'], house, claude, codex, registry)
-            entry = str(house / 'tools/governed_codex_carrier.py')
-            skill = str(codex / 'skills/workflow-layered/SKILL.md')
-            self.assertEqual(outputs[entry], (ROOT / '.ai/runtime/tools/governed_codex_carrier.py').read_bytes())
-            self.assertEqual(modes[entry], 0o755)
-            self.assertIn(b'tools/governed_codex_carrier.py --codex', outputs[skill])
+            outputs, modes = installer.desired_outputs(ROOT, ['codex', 'claude'], house, claude, codex, registry)
+            for filename in ('governed_sabsa_entry.py', 'governed_codex_carrier.py'):
+                relative = Path('tools') / filename
+                entry = str(house / relative)
+                self.assertEqual(outputs[entry], (ROOT / '.ai/runtime' / relative).read_bytes())
+                self.assertEqual(modes[entry], 0o755)
+            skill = str(codex / 'skills/workflow-sabsa/SKILL.md')
+            self.assertIn(b'tools/governed_sabsa_entry.py --transport codex', outputs[skill])
+            self.assertNotIn(str(codex / 'skills/workflow-layered/SKILL.md'), outputs)
+            self.assertNotIn(str(claude / 'commands/layered.md'), outputs)
 
     def test_content_profile_bindings_preserved_without_permission_expansion(self):
         registry = json.loads((ROOT / '.ai/runtime/models/model-registry.json').read_text())
@@ -377,6 +381,46 @@ def test_operator_key_setup_uses_its_own_flag_and_respects_dry_run(tmp_path, mon
     monkeypatch.setattr(sys, 'argv', ['installer.py', '--codex-only', '--no-hooks', '--no-codex-agents', *options])
     assert installer.main() == 0
     assert calls == [expected]
+
+
+def test_upgrade_removes_only_managed_layered_entries(tmp_path, monkeypatch):
+    """Retirement removes prior projections and preserves unmanaged local skills."""
+    house, claude_home, codex_home = (tmp_path / name for name in ('house', 'claude', 'codex'))
+    managed = [claude_home / 'commands/layered.md',
+               codex_home / 'skills/workflow-layered/SKILL.md']
+    destinations = [home / 'skills' for home in (house, claude_home, codex_home)]
+    skill_files = ['SKILL.md', 'references/native-parent.md', 'references/domain-handoff.md']
+    retired_skills = [destination / 'layered-justifiable-delivery' for destination in destinations]
+    managed.extend(folder / filename for folder in retired_skills for filename in skill_files)
+    local = codex_home / 'skills/local-recipe/SKILL.md'
+    for path in [*managed, local]:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text('Previous installed content')
+    (house / 'install-state.json').write_text(json.dumps({
+        'schema': installer.SCHEMA, 'files': {str(path): installer.sha_file(path) for path in managed},
+    }))
+    for name, value in {'AI_IT_HOME': tmp_path, 'AI_IT_HOUSE': house,
+                        'CLAUDE_HOME': claude_home, 'CODEX_HOME': codex_home}.items():
+        monkeypatch.setenv(name, str(value))
+    monkeypatch.setattr(installer, 'optional_discovery', lambda *args: None)
+    monkeypatch.setattr(installer, 'runtime_setup_instructions', lambda *args: None)
+    monkeypatch.setattr(installer, 'provision_operator_key', lambda **kwargs: None)
+    monkeypatch.setattr(installer.sys, 'argv', [
+        'installer.py', '--no-hooks', '--no-claude-md', '--no-codex-agents',
+    ])
+    assert installer.main() == 0
+    assert all(not path.exists() for path in managed)
+    assert all(not folder.exists() for folder in retired_skills)
+    for destination in destinations:
+        skill = destination / 'governed-sabsa'
+        assert 'name: governed-sabsa' in (skill / 'SKILL.md').read_text()
+        for filename in skill_files[1:]:
+            assert (skill / filename).read_bytes() == (
+                ROOT / '.ai/skills/governed-sabsa' / filename).read_bytes()
+    assert local.read_text() == 'Previous installed content'
+    assert (codex_home / 'skills/workflow-sabsa/SKILL.md').is_file()
+    assert (claude_home / 'commands/sabsa.md').is_file()
+
 
 
 def test_managed_same_bytes_mode_drift_converges_without_rewriting_content(tmp_path):

@@ -1,6 +1,6 @@
 {
   "manifest_version": "1.0.0",
-  "release": "26.11.3",
+  "release": "26.12.0",
   "release_scope": {
     "schema_version": 1,
     "scope": "GA_COMPATIBLE/2",
@@ -64,6 +64,7 @@
   "skills": [
     "commercial-delivery",
     "defect-analysis",
+    "governed-sabsa",
     "it-role-workflows",
     "it-roles-analysis",
     "it-roles-architecture",
@@ -82,7 +83,6 @@
     "it-roles-security-operations-and-defensive-security",
     "it-roles-service-management-and-support",
     "it-roles-software-development-and-engineering",
-    "layered-justifiable-delivery",
     "library-lifecycle",
     "research-and-development",
     "sabsa-library"

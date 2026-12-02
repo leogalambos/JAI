@@ -69,7 +69,7 @@ def test_current_resource_policy_preserves_read_only_audit_and_human_publication
     assert policy.toolset(audit['tools']) == policy.toolset(policy_data['tiers'][tier])
     assert not policy.toolset(audit['tools']) & {'Write', 'Edit', 'Bash'}
     assert policy_data['write_scope']['fabric-auditor'] == {'allow': [], 'deny': ['**']}
-    skill, body = policy.frontmatter(root / '.ai/skills/layered-justifiable-delivery/SKILL.md')
+    skill, body = policy.frontmatter(root / '.ai/skills/governed-sabsa/SKILL.md')
     assert 'tool-tier: orchestrate' in body
     assert policy.toolset(skill['allowed-tools']) == policy.toolset(policy_data['tiers']['orchestrate'])
     command, _ = policy.frontmatter(root / '.ai/commands/fabric-report.md')

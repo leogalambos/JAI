@@ -11,9 +11,8 @@ records.
 This combines the maintained [security-assessment example](how-to-use-JAI/security-assessment.md)
 with an adapted recurring-review procedure. The recurring process design is
 a project proposal: neither the example nor `/hint` installs monitoring or
-schedules future work. This walkthrough chooses layered assurance for the
-combined deliverable. The maintained SABSA assessment route is an alternative;
-do not start a second engagement simply to duplicate the same assessment.
+schedules future work. Use the maintained SABSA route for the architecture assessment and independent
+review for the proposed recurring process.
 This is an additional combined walkthrough, not a new bundled scenario ID
 or demo pack. The maintained catalog still contains 29 scenario packs.
 
@@ -102,16 +101,16 @@ organisational standard. Resolve conflicting requirements before assessment.
 === "Claude Code"
 
     ```text
-    /layered Assess the monitoring platform using the authorised inputs and confirmed criteria. Produce a traceable architecture security assessment and a proposed recurring findings process. Distinguish observations, assumptions and recommendations. Define triggers, owners, evidence refresh, escalation and independent closure verification; do not claim monitoring or scheduling has been installed.
+    /sabsa create working/security-library using the authorised inputs and confirmed architecture criteria. Produce a traceable architecture security assessment. Distinguish observations, assumptions and recommendations.
     ```
 
 === "Codex CLI"
 
     ```text
-    $workflow-layered Assess the monitoring platform using the authorised inputs and confirmed criteria. Produce a traceable architecture security assessment and a proposed recurring findings process. Distinguish observations, assumptions and recommendations. Define triggers, owners, evidence refresh, escalation and independent closure verification; do not claim monitoring or scheduling has been installed.
+    $workflow-sabsa create working/security-library using the authorised inputs and confirmed architecture criteria. Produce a traceable architecture security assessment. Distinguish observations, assumptions and recommendations.
     ```
 
-Retain the actual engagement and output identifiers returned by the runtime.
+Use a separate drafting request to produce the recurring findings proposal. Specify triggers, owners, evidence refresh, escalation and independent closure verification. Record the actual architecture and proposal identifiers.
 Inspect the finding-to-evidence links and the proposed hand-offs. If a
 required authority act is requested, the named human performs it using the
 actual supplied instructions; a chat response cannot substitute for a
@@ -119,11 +118,9 @@ signature. Do not restart an engagement merely to erase an unresolved gate.
 
 ### 5. Review and correct the outputs
 
-Layered delivery already includes its own review hand-offs. First inspect
-those results. Use the following separate review only when the project
-requires an additional assessment of the combined outputs against its
-criteria, or the proposed operating procedure needs a distinct review scope;
-do not repeat an already completed review merely to run another command.
+Reuse applicable findings from the architecture assessment. Review the
+proposed recurring procedure against its own acceptance criteria and verify
+corrections in the resulting findings ledger.
 
 === "Claude Code"
 

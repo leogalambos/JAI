@@ -2,7 +2,7 @@
 
 The local-process adapter supports a Linux host route, `json-process/1`, around
 an existing journal-format-9 Store. It is distinct from the native Claude Code
-and Codex parent interface described in [layered delivery](../using/layered-engagement.md).
+and Codex parent interface described in [governed SABSA](../using/layered-engagement.md).
 Process execution alone does not establish professional review, acceptance or
 release permission. Actual confinement depends on the configured host boundary.
 

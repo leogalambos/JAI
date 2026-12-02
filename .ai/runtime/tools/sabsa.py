@@ -41,7 +41,7 @@ Upward links are required (an attribute cites drivers; a service cites objective
     sabsa.py reuse LIB                           report cross-library reuse and source approvals
     sabsa.py report   LIB                      matrix coverage, traceability and measurement tables
     sabsa.py authoring-contract MANIFEST CELL  read the selected normative cell contract
-    sabsa.py compile-authoring-contract MANIFEST  compile a private contract for Layered
+    sabsa.py compile-authoring-contract MANIFEST  compile a private contract for governed SABSA
     sabsa.py check-authoring-record MANIFEST CELL RECORD  check an actual JSON record envelope
     sabsa.py matrix   LIB [--scaffold]         the 6 x 6 matrix: which cells are answered, open or not applicable
     sabsa.py migrate  LIB                      move elements of an older library to where SABSA places them
@@ -1895,7 +1895,7 @@ def cmd_authoring_contract(a):
 
 
 def cmd_compile_authoring_contract(a):
-    """Print a complete Layered authoring contract as JSON for private capture.
+    """Print a complete SABSA authoring contract as JSON for private capture.
 
     Args:
         a: Parsed CLI namespace containing the explicitly selected package manifest.
@@ -2746,7 +2746,7 @@ def main():
     p.add_argument("manifest"); p.add_argument("cell")
     p.add_argument("--section", choices=sabsa_authoring.CELL_CONTRACT_SECTIONS, action="append")
     p.set_defaults(fn=cmd_authoring_contract)
-    p = sp.add_parser("compile-authoring-contract", help="compile all 36 cells for private Layered enrollment")
+    p = sp.add_parser("compile-authoring-contract", help="compile all 36 cells for private governed SABSA enrollment")
     p.add_argument("manifest")
     p.set_defaults(fn=cmd_compile_authoring_contract)
     p = sp.add_parser("check-authoring-record", help="validate an actual JSON cell record envelope")

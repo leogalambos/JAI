@@ -133,7 +133,7 @@ title: AI IT House Universal
           <div class="ai-home-path-body">
             <h3>A matrix for end-to-end justification</h3>
             <p><strong>Trace requirements from top to bottom:</strong> connect business intent, design, implementation and evidence across the six SABSA layers.</p>
-            <a href="using/layered-engagement/">Explore layered delivery <span aria-hidden="true">→</span></a>
+            <a href="using/layered-engagement/">Explore governed SABSA <span aria-hidden="true">→</span></a>
           </div>
         </article>
       </div>

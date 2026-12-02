@@ -6,7 +6,7 @@ description: Add supplier-side opportunity, discovery, commercial economics and 
 
 > **Agents named here** are subagents: `commercial-coordinator` is a read-only routing adviser; the parent orchestrator dispatches it through the active provider's delegation mechanism.
 
-Use the `commercial-delivery` skill and the `commercial-coordinator` agent's procedure. This is an opt-in extension, preserving existing technical `/layered` and `/sabsa` behaviour.
+Use the `commercial-delivery` skill and the `commercial-coordinator` agent's procedure. This is an opt-in extension for a supported commercial scope.
 
 1. Establish the human commercial owner and explicit profile scope change. Reuse canonical identities, source passages and existing engagement memberships. Capture whether the requested outcome is a complete bid, a bounded clarification/calculation or a linked client-draft package. Identify each requested document's readers, decision or execution use, necessary detail and disclosure boundary using the `commercial-delivery` skill's shared work-product contract.
 2. Qualify the opportunity; iterate discovery with the six-question domain matrix. Unknown client/expert estimates remain explicit.
@@ -49,9 +49,7 @@ python3 .ai/runtime/tools/commercial_router.py 'firewall implementation effort' 
 ```
 
 Installed equivalent uses `~/.ai/it-role-house/tools/commercial_router.py`.
-Routing does not dispatch or authorize a provider. The consequential branch uses
-the canonical `layered-justifiable-delivery` skill and its
-`references/domain-handoff.md` native Gen2 contract. The trusted parent supplies
+Routing does not dispatch or authorize a provider. For an existing governed scope, the trusted parent supplies
 exact scoped product, captured execution and selected-review facts through
 `governed_domain.GovernedDomain`; producer names alone establish nothing.
 Keep unmeasured physical-control claims explicitly unverified. A specifically

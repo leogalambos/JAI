@@ -1,17 +1,16 @@
 ---
-name: layered-justifiable-delivery
-description: Execute or resume consequential work through the Gen2 SABSA layers using local native entities and exact governed handoffs.
+name: governed-sabsa
+description: Internal governed SABSA coordination, exact handoffs and historical Gen2 audit context.
 allowed-tools: Read, Grep, Glob, Bash, Task, Agent
 ---
 
-# Layered justifiable delivery
+# Governed SABSA coordination
 
 `tool-tier: orchestrate` (`Read, Grep, Glob, Bash, Task, Agent`)
 
-This is the native orchestrator contract for `/layered` and its generated Codex
-`workflow-layered` equivalent. The user supplies intent in ordinary language.
-The parent handles the internal runtime; the user never needs to author protocol
-JSON, choose internal professions, or call a runtime API.
+The SABSA command uses this internal contract for governed security architecture
+with a selected cell authoring standard. Its native parent uses the dedicated
+`governed_sabsa_entry.py` entry. The user supplies intent in ordinary language.
 
 Read [the native parent procedure](references/native-parent.md) before execution.
 Use the canonical Gen2 layer registry and six question dimensions. Legacy
@@ -37,12 +36,12 @@ processing only under the actual operator instruction. An extension never
 revives an old grant or resolves an uncertain physical call. These search limits
 are not business requirements or proof that no solution exists.
 
-For a new engagement, the internal `governed_layered.py start` path records inputs,
+For a new engagement, the dedicated SABSA launcher records the selected cell contract and inputs,
 creates the structural L1 gateway and emits its actual native invocation intent.
 It writes its machine-generated session/enrollment locators through the supported
 runtime. Reuse explicit existing destinations and measurement-tool enrollment
 where needed; do not introduce a replacement tool registry or withhold catalogue
-resources. For an existing engagement, resume its recorded locator. Do not replace
+resources. For an existing dedicated SABSA engagement, resume its recorded locator. Do not replace
 blocked history with a new engagement under the same name.
 
 ## Native processing

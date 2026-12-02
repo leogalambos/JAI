@@ -38,7 +38,7 @@ JAI library itself.
 
 ## Run this scenario in the provider CLI
 
-Use layered delivery to coordinate the release decision and domain
+Use the review workflow to coordinate the release decision and domain
 handoffs. This scenario concerns ACME's service release, not publication
 of the JAI software package. Component checks, service readiness and the
 release authority's decision remain specific to the proposed service versions.
@@ -73,14 +73,16 @@ from completed checks.
 === "Claude Code"
 
     ```text
-    /layered Prepare the portal release decision using inputs/. Include rollout sequencing, go/no-go criteria, rollback ownership, service readiness and evidence gaps in working/.
+    /review inputs/ against the confirmed release criteria. Challenge the rollout sequence, rollback ownership, component evidence and fallback readiness.
     ```
 
 === "Codex CLI"
 
     ```text
-    $workflow-layered Prepare the portal release decision using inputs/. Include rollout sequencing, go/no-go criteria, rollback ownership, service readiness and evidence gaps in working/.
+    $workflow-review inputs/ against the confirmed release criteria. Challenge the rollout sequence, rollback ownership, component evidence and fallback readiness.
     ```
+
+Use the release findings in a separate decision brief in `working/`. Identify rollback owners, sequencing, evidence gaps and any launch conditions.
 
 Inspect cross-team dependencies and the point after which reversal
 changes data or customer behaviour. A rollback plan should identify who

@@ -178,7 +178,7 @@ def bootstrap(store, task_bytes, criteria_bytes, provider, work_item, limits,
               destinations=(), tools=(), packet_bytes=2097152, total_bytes=8388608, local_budget=None,
               project=None, execution_profile=None, execution_context_policy=None, sabsa_row_policy=None,
               workflow_policy=None, workflow_scopes=(), knowledge_scopes=(), project_inputs=None, authoring_contract=None,
-              entry_question=None, result_spec=None):
+              entry_question=None, result_spec=None, sabsa=False):
     """Start a new-format engagement from the actual operator's explicit inputs.
 
     Args:
@@ -199,6 +199,7 @@ def bootstrap(store, task_bytes, criteria_bytes, provider, work_item, limits,
         project_inputs: Optional mapping of exact relative project names to source bytes.
         entry_question: Optional exact L1 question for a bounded author and review.
         result_spec: Optional compiled registered content specification for the L6 artifact.
+        sabsa: Pin the dedicated SABSA profile in the immutable routing snapshot.
         knowledge_scopes: Exact standalone question-scope input bytes supplied by the host.
         execution_context_policy: Explicit context from a current session selection;
             captured once at new-run entry, never applied on resume.
@@ -260,8 +261,11 @@ def bootstrap(store, task_bytes, criteria_bytes, provider, work_item, limits,
         Path.cwd() if project is None else project, models, provider, execution_profile,
         context_policy=execution_context_policy)
     models.pop('sabsa_row_policy', None)
+    models.pop(routing.SABSA_PROFILE_KEY, None)
     if sabsa_row_policy is not None:
         models['sabsa_row_policy'] = sabsa_row_policy
+    if sabsa:
+        models[routing.SABSA_PROFILE_KEY] = routing.SABSA_PROFILE
     selector, _ = model_router.resolve_snapshot(models, provider, 'light')
     catalogue = (ROOT / 'roles.json').read_bytes()
     rows = lc.loads(catalogue)['roles']
@@ -759,6 +763,10 @@ def _delivery_resources(session, run, assignment, profile, response_contract, op
                         tools, operations, *, state=None):
     """Snapshot exact navigable delivery resources without enlarging domain rights."""
     store, packet = session.store, run.packet
+    snapshot = run.execution['snapshot']
+    owner = assignment['owner']
+    dedicated_sabsa = snapshot['models'].get(routing.SABSA_PROFILE_KEY) == routing.SABSA_PROFILE
+    authoring_contract = snapshot.get('authoring_contract')
     resources = {}
     def add(label, value, sources=(), procedure=False):
         raw = value if isinstance(value, bytes) else lc.canonical(value)
@@ -844,6 +852,7 @@ def _delivery_resources(session, run, assignment, profile, response_contract, op
         return result
     task = assignment.get('procedure_task')
     mandate = None
+    parent_scope = None
     if task is not None:
         owner_record = next((item for item in packet['manifest'] if item['ref'] == task['procedure']), None)
         if owner_record is None:
@@ -857,6 +866,15 @@ def _delivery_resources(session, run, assignment, profile, response_contract, op
         if not isinstance(text, str) or not text.strip():
             raise ValueError('Actual owner task must resolve to nonempty authored text')
         mandate = add('Exact owner-authored local task', text.encode('utf-8'), [owner_record['handle']])
+    if (dedicated_sabsa and owner['work_kind'] == 'question' and assignment['responsibility'] == 'setter'
+            and not assignment.get('handling')):
+        parent_scope = mandate
+        coordinate = f"L{owner['layer']}.{owner['question']}"
+        cell = json.loads(authoring_contract['cells'][coordinate])['cell']
+        policy_handle = next(item['handle'] for item in packet['manifest']
+                             if item['ref'] == assignment['routing']['policy'])
+        mandate = add('Exact normative SABSA assignment: ' + coordinate,
+                      cell['assignment'].encode('utf-8'), [policy_handle])
     basis = packet.get('repair_basis')
     feedback = packet.get('historical_feedback', [])
     if basis:
@@ -875,6 +893,7 @@ def _delivery_resources(session, run, assignment, profile, response_contract, op
                                  if identifier in material_by_id]})
     inputs = add('Exact delivered inputs and parts', {
         'records': record_index, 'material': material_index, 'mandate': mandate,
+        **({'parent_scope': parent_scope} if parent_scope is not None else {}),
         **({'reviewed_answers': reviewed_answers} if reviewed_answers else {}),
         'owned_returns': [add('Actual owned return ' + str(index), with_material_files(value), actual_sources)
                           for index, value in enumerate(packet.get('owned_returns', []))],
@@ -1004,11 +1023,18 @@ def _delivery_resources(session, run, assignment, profile, response_contract, op
             '$ref': 'decision.schema.json#/$defs/' + procedure_kind + '_procedure'}
         procedure_schema.pop('allOf', None)
     result_definition = definition
+    scoped_question_setter = (kind == 'setter' and assignment['owner']['work_kind'] == 'question'
+                              and assignment.get('procedure_task') and not assignment.get('handling'))
     if kind == 'setter':
-        owner = copy.deepcopy(semantic['$defs']['owner_action'])
-        owner['properties']['member'] = member_identity
+        owner_schema = copy.deepcopy(semantic['$defs']['owner_action'])
+        owner_schema['properties']['member'] = member_identity
         owner_actions = _owner_action_schemas(decisions)
-        variants = [definition, owner]
+        variants = [definition, owner_schema]
+        if scoped_question_setter:
+            variants.append({'type': 'object', 'properties': {
+                'member': member_identity, 'kind': {'const': 'owner_blocked'},
+                'reason': {'type': 'string', 'pattern': r'\S', 'maxLength': 4000}},
+                'required': ['member', 'kind', 'reason'], 'additionalProperties': False})
         if (packet.get('handling') or {}).get('operational_relay') is not None:
             owner_actions = [action for action in owner_actions
                              if action['properties']['action']['const'] == 'resolve_escalation']
@@ -1016,9 +1042,15 @@ def _delivery_resources(session, run, assignment, profile, response_contract, op
             relay['properties']['member'] = member_identity
             relay['properties']['kind']['description'] = (
                 'Use only if this operational decision needs the next higher owner.')
-            variants = [owner, relay]
-        owner['properties']['decision'] = {'anyOf': _semantic_owner_refs(owner_actions)}
+            variants = [owner_schema, relay]
+        owner_schema['properties']['decision'] = {'anyOf': _semantic_owner_refs(owner_actions)}
         result_definition = {'anyOf': variants}
+    if kind != 'selection':
+        format_blocked = {'type': 'object', 'properties': {
+            'member': member_identity, 'kind': {'const': 'return_format_blocked'},
+            'reason': {'type': 'string', 'pattern': r'\S', 'maxLength': 4000}},
+            'required': ['member', 'kind', 'reason'], 'additionalProperties': False}
+        result_definition = {'anyOf': [*result_definition.get('anyOf', [result_definition]), format_blocked]}
     envelope = {'type': 'object', 'properties': {'format': {'const': 'jai.semantic-return/1'},
         'results': {'type': 'array', 'minItems': 1, 'maxItems': 1, 'items': result_definition}},
         'required': ['format', 'results'], 'additionalProperties': False}
@@ -1092,12 +1124,9 @@ def _delivery_resources(session, run, assignment, profile, response_contract, op
                     'Return a replacement setter procedure using allowed requirement aliases for those criteria. '
                     'Preserve unaffected criteria and tasks and address the actual review findings.')
             procedure_body['exceptional_owner_action'] = add('Actual ordinary owner decisions', {
-                'result_contract': _project_schema(owner, documents),
+                'result_contract': _project_schema(owner_schema, documents),
                 'ordinary_decisions': [_project_schema(body, documents, 'decision.schema.json') for body in owner_actions],
                 'rule': 'Use only for an actual permitted owner decision. The same exact member may use kind owner_action; core authority checks remain decisive.'}, procedure=True)
-    snapshot = run.execution['snapshot']
-    owner = assignment['owner']
-    authoring_contract = snapshot.get('authoring_contract')
     authoring_rule = None
     if authoring_contract is not None and owner['work_kind'] == 'question' and kind in {'setter', 'author', 'reviewer'}:
         coordinate = f"L{owner['layer']}.{owner['question']}"
@@ -1112,6 +1141,9 @@ def _delivery_resources(session, run, assignment, profile, response_contract, op
             'reviewer': 'Independently check the actual returned artefacts for the applicable fields, source trace, '
                         'justified dispositions and review criteria in this cell. Report exact failed fields or checks.',
         }[kind]
+        if dedicated_sabsa and kind == 'setter':
+            authoring_rule += (' The selected cell defines the assignment. If inputs.parent_scope is present, '
+                               'use it only to contextualize the assignment within the actual project evidence.')
         procedure_body['authoring_contract'] = add(
             'Scoped authoring contract: ' + coordinate, authoring_contract['cells'][coordinate], [policy])
     row_policy = snapshot['models'].get('sabsa_row_policy')
@@ -1124,6 +1156,10 @@ def _delivery_resources(session, run, assignment, profile, response_contract, op
                      if row_mode == 'llm-assisted'
                      else 'Omit question_dependencies. JAI derives execution prerequisites from the enrolled rules.'),
         }
+        if dedicated_sabsa:
+            procedure_body['row_ordering']['rule'] += (
+                ' For question_tasks, supply concise project scope for each fixed SABSA cell. '
+                'The enrolled cell contract supplies each normative assignment.')
         if row_mode == 'llm-assisted' and authoring_contract is not None:
             summaries = {question: authoring_contract['summaries'][coordinate]
                          for question in QUESTIONS
@@ -1261,6 +1297,14 @@ def _delivery_resources(session, run, assignment, profile, response_contract, op
             *(['Read procedure.required_l6_result and carry its artifact obligation into this work. '
                'A narrative about a future artifact does not satisfy the L6 requirement.']
               if procedure_body.get('required_l6_result') else []),
+            *(['If current governing inputs conflict and you cannot configure this question, return '
+               'owner_blocked with the conflict and the decision the owner needs to make. Keep the '
+               'mandate and its exact inputs in place. Use terminate only for a definitive decision '
+               'to end actual owned work.']
+              if scoped_question_setter else []),
+            *(['If the task is clear and the return format prevents delivery, use return_format_blocked '
+               'and identify the unrepresentable field for technical repair.']
+              if kind != 'selection' else []),
             *(['For a decision or actionable product, locate in the exact delivered material the decision or next '
                'action, its evidence, material conditions and the next responsible owner. Assess them against '
                'the frozen acceptance criteria. Record any material answer the receiver would have to infer '
@@ -1360,6 +1404,15 @@ def prepare(session, invocation):
             operators.update(item['agent'] for item in projections)
             member_view, _, member_delivery = _delivery_resources(session, run, assignment,
                 profile, contract, projections, tools, operations, state=state)
+            recovery = state.structured_return_episodes.get((member['assignment']['version_id'], execution['phase']))
+            if recovery is not None and state.escalations[recovery['version_id']] == 'resolved':
+                resolution = state._episode(recovery).get('operational_resolution')
+                if resolution is not None and state._status(resolution, assignment['use_scope'])['validity'] == 'valid':
+                    decision = state.resolve(resolution, 'decision')['message']['payload']
+                    member_view['mandatory'].append(
+                        'Apply the recorded owner clarification to this exact resumed mandate. '
+                        'Treat its scope and limits as binding. Decision version: '
+                        + resolution['version_id'] + '. ' + decision['reason'])
             rejected = state._structured_failures(member['assignment'], execution['phase'])
             if len(rejected) == 1:
                 prior = rejected[0]

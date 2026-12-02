@@ -130,9 +130,7 @@ Carry accepted requirements and previous decisions by reference.
 
 Use `release-evidence` with an accepted qualification and a candidate manifest. Use
 `continuous-assurance` with a qualification reference, review period and actual
-operating observations. For a consequential engagement, use
-[`/layered` or `$workflow-layered`](../using/workflows.md#operator-interaction-versus-workflow-execution)
-with the intended path and exact evidence references. The integration path implements defensive pipeline components and qualifies them with synthetic reports. The responsible AppSec team supplies approved scanner profile references and actual DAST qualification evidence.
+operating observations. Name the intended path and supply exact evidence references. The integration path implements defensive pipeline components and qualifies them with synthetic reports. The responsible AppSec team supplies approved scanner profile references and actual DAST qualification evidence.
 
 ## Evidence to prepare
 

@@ -40,54 +40,21 @@ Claude form in Claude Code or the dollar-prefixed skill form in Codex.
 They request a governed workflow; they do not guarantee that every named
 output appears automatically. Inspect the returned files and findings.
 
-### 1. Establish the bid engagement
+### 1. Inventory the bid sources
 
-=== "Claude Code"
+Use `/analyse .` in Claude Code or `$workflow-analyse .` in Codex. Ask for
+an inventory of the RFP, pricing basis and unresolved client clarifications.
 
-    ```text
-    /layered Establish the ACME portal bid engagement from inputs/. Identify
-    intent, boundaries, human commercial owner and authority. Keep proposed
-    working material in working/; do not commit an offer.
-    ```
+### 2. Prepare a bounded bid recommendation
 
-=== "Codex CLI"
+Ask the appropriate commercial specialists to draft the recommendation in
+`working/`, using the actual inventory. Include the price assumptions, the
+support-hours question, and distinct internal and client readers. Ask the
+commercial owner to identify the maximum permitted commitment.
 
-    ```text
-    $workflow-layered Establish the ACME portal bid engagement from inputs/.
-    Identify intent, boundaries, human commercial owner and authority. Keep
-    proposed working material in working/; do not commit an offer.
-    ```
-
-Use layered delivery because the offer crosses technical, commercial and
-approval boundaries. Inspect the returned engagement identifier, scope
-and unresolved questions. Keep that engagement active for the next step;
-the commercial command extends an existing engagement.
-
-### 2. Add the supplier commercial profile
-
-=== "Claude Code"
-
-    ```text
-    /commercial Extend the existing portal bid engagement with the supplier
-    commercial profile. Alice is the proposed human commercial owner.
-    Scope the bid, estimates, pricing and separate commercial assurance.
-    Use inputs/ and keep proposed deliverables in working/.
-    ```
-
-=== "Codex CLI"
-
-    ```text
-    $workflow-commercial Extend the existing portal bid engagement with the
-    supplier commercial profile. Alice is the proposed human commercial
-    owner. Scope the bid, estimates, pricing and separate commercial
-    assurance. Use inputs/ and keep proposed deliverables in working/.
-    ```
-
-Use the actual engagement identifier returned in step 1 if prompted.
-Inspect the proposed profile change and its required authority before
-treating it as active. Check estimate bases, contract exceptions and the
-separation of pricing from independent assurance. A reference example
-cannot establish ACME's available capacity or the customer's consent.
+If you have a separate, existing JAI engagement entitled to use the commercial
+profile, you can invoke `/commercial` or `$workflow-commercial` against that
+engagement. The source inventory does not establish that prerequisite.
 
 ### 3. Challenge the draft against explicit criteria
 

@@ -2,25 +2,18 @@
 
 Ordinary bounded analysis, criteria lookup, research, development, diagnosis,
 repository maintenance and domain calculations keep their existing workflows.
-Use this handoff when the requested use requires governed layered justification,
-or when the user explicitly requests it. Do not force unrelated routine work
-through six layers or label a consequential result ordinary to bypass its gates.
+Use this handoff for governed SABSA security architecture with a selected cell
+authoring standard. For other tasks, report any outstanding authority or
+governance requirement in the domain's own workflow.
 
 1. Preserve the actual request, intended output/use, scope and immutable input
    references. Keep the exact selected criteria, authored candidate, evidence,
    findings, assumptions and unresolved questions as applicable. Prior standalone
    work is attributable input, not retroactive Gen2 verification or acceptance.
-2. Invoke the canonical `layered-justifiable-delivery` skill through the active
-   provider's existing native mechanism. The user-facing entry is `/layered` in
-   Claude and `$workflow-layered` in Codex. The parent captures the actual task
-   and uses the active provider's transport internally. Resolve and carry the
-   final product using the native parent task intent for every implicit handoff. For Claude Code use the
-   common foreground `governed_layered.py` runtime with `--provider claude`.
-   For Codex App Server use the Codex carrier. When the engagement requests
-   governed SABSA, pass through the selected row mode, per-layer overrides
-   and additional prerequisites using the
-   [native parent procedure](native-parent.md). Never require the user
-   to author bootstrap JSON, implement a worker or start another model client.
+2. Invoke the dedicated SABSA entry through `/sabsa` in Claude or
+   `$workflow-sabsa` in Codex. The native parent compiles the chosen standard,
+   preserves exact inputs and applies the row controls in the
+   [native parent procedure](native-parent.md).
 3. If this is continuation, name the existing engagement and its exact current
    references. Resume its unfinished work and preserve bounds; do not replace it
    silently. Changed inputs require their existing owner-directed version/change

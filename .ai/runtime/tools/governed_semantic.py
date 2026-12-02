@@ -184,6 +184,13 @@ def compile_semantic(packet, value, material_writer, *, codec=None, structured=F
         raise ValueError('No unique semantic result for the exact issued member')
     result = matches[0]
     kind = result.get('kind')
+    if structured and kind in {'owner_blocked', 'return_format_blocked'}:
+        # The pinned member schema has already checked this attributed report.
+        # Keep the existing operational evidence path without admitting an owner decision.
+        raise ValueError(provider.STRUCTURED_ERROR + lc.canonical({
+            'path': '/results/0/reason', 'rule': kind.replace('_', '-'), 'allowed': [],
+            'diagnostic': result['reason'],
+        }).decode())
     if structured and kind == 'selection' and 'selection_receipt' in result:
         # Admission validates the broker proof against the exact turn separately.
         # The execution decision carries only professional staffing semantics.

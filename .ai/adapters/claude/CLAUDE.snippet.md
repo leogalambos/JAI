@@ -10,19 +10,12 @@ The user guide is `~/.ai/it-role-house/GUIDE.md`; `/guide` shows it and `/demo` 
 - **Defects** — diagnose before fixing, using `defect-analysis`, the `defect-analyst` subagent or `/diagnose`.
 - **Specific IS/IT roles, deliverables, RACI or segregation of duties** — use the `it-roles-*` skills or delegate to the `role-router` subagent. Match on the requested deliverable, not merely the job title.
 
-Ordinary bounded role/domain work keeps its existing route. For consequential
-layered justification use `/layered` and the canonical
-`layered-justifiable-delivery` skill's `references/domain-handoff.md`; use
-`/fabric-report` for independent read-only audit. The native parent handles task
-capture, exact criteria/input references and runtime transport; users do not
-prepare bootstrap JSON or workers. Preserve the complete catalogue and local
-staffing autonomy. Source availability does not prove installed activation or
-unobserved live-provider qualification.
-
-For governed Layered or SABSA work in Claude Code, use the shared foreground
-`governed_layered.py` with `start --provider claude` or `resume --session FILE`.
-Follow the canonical skill's `references/native-parent.md` for the full
-command, native collaboration and the shared SABSA row options.
+Ordinary bounded role/domain work keeps its existing route. Use `/sabsa` for
+governed SABSA security architecture with a selected cell authoring standard.
+The native parent captures the task and exact inputs, and uses the installed
+`governed_sabsa_entry.py` as described in the `governed-sabsa` skill's
+`references/native-parent.md`. Use the Fabric report workflow for independent
+read-only audit of current and historical engagements.
 
 Source code written by the agent follows `~/.ai/it-role-house/standards/code-documentation.md` and `~/.ai/it-role-house/standards/testing.md`; installed hooks enforce documentation, tests and a passing test run after the last production-code change.
 

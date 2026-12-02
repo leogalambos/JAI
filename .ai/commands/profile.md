@@ -28,7 +28,7 @@ With `--session`, run `use NAME --session` and retain the complete receipt,
 including execution_profile and context_policy, in this conversation. When
 switching a current session choice to workload, pass its actual receipt context
 as `use workload --session --context-policy VALUE`; do not derive it from a
-persisted profile that the session already overrode. Subsequent new layered
+persisted profile that the session already overrode. Subsequent new governed SABSA
 starts receive BOTH `--execution-profile NAME` and
 `--execution-context-policy VALUE`. For session-effective diagnostics, run
 `effective --session-profile NAME --context-policy VALUE`; show persisted and

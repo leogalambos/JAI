@@ -12,6 +12,7 @@ import time
 import uuid
 
 import governed_dispatch
+import governed_routing as routing
 import governed_telemetry as telemetry
 import governed_delivery as wire
 import lifecycle as lc
@@ -733,11 +734,12 @@ class Workflow:
         return {'subject': subject, 'complete_layer': complete, **result}
 
 
-def main(argv=None):
+def main(argv=None, *, executable=False):
     """Run bounded host operations without supplying a profession, verdict or return.
 
     Args:
         argv: Optional explicit host arguments, otherwise the process arguments.
+        executable: Enforce the released SABSA boundary for mutating commands.
     Returns:
         Zero for the requested step or one for a bounded public-safe diagnostic.
     """
@@ -772,7 +774,13 @@ def main(argv=None):
     def read(path):
         return lc.loads(operator.regular(path))
     try:
-        workflow = Workflow(lc.Store(args.store, args.engagement), read(args.config))
+        store = lc.Store(args.store, args.engagement)
+        if executable and args.command in {
+            'entry', 'local-entry', 'run', 'handling-entry', 'step', 'drive',
+            'prepare-decision', 'submit-decision',
+        }:
+            routing.require_sabsa_session(store)
+        workflow = Workflow(store, read(args.config))
         if args.command == 'preview':
             result = workflow.preview(read(args.assignment))
         elif args.command == 'entry':
@@ -812,4 +820,4 @@ def main(argv=None):
 
 
 if __name__ == '__main__':
-    raise SystemExit(main())
+    raise SystemExit(main(executable=True))

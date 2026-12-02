@@ -537,7 +537,7 @@ python3 ~/.ai/it-role-house/tools/provider_parity.py
 A successful installation should make these capabilities available immediately:
 
 - role-aware advisory work;
-- workflow commands such as `/analyse`, `/review`, `/diagnose`, `/sabsa`, `/publish`, `/layered`;
+- workflow commands such as `/analyse`, `/review`, `/diagnose`, `/sabsa`, `/publish`;
 - demo estate setup;
 - managed publication and Fabric tooling;
 - stable local paths for the common runtime and provider surfaces.

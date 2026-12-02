@@ -10,7 +10,7 @@ were used and what currently follows from them.
 
 | In the provider conversation | What JAI records or assesses |
 | --- | --- |
-| Claude: `/layered <intent>`; Codex: `$workflow-layered <intent>` | The task, its controlling inputs, local professional assignments and actual returned work |
+| Governed SABSA via `/sabsa` (Claude) or `$workflow-sabsa` (Codex) | The task, its controlling inputs, local professional assignments and actual returned work |
 | Ask for progress, missing evidence or the next action | The durable current state, unresolved dependencies and applicable local limits |
 | Claude: `/fabric-report [engagement]`; Codex: `$workflow-fabric-report [engagement]` | An independent read-only assessment of the exact output, governing versions and current permissions |
 | Supply revised inputs or answer an escalation | An owner-authorised revision with explicit scope and cancellation effects |
@@ -137,6 +137,5 @@ The query shape is defined by the [delivery protocol](../reference/governed-deli
 JAI uses deterministic Python state transitions, schemas and native provider
 integration; it does not execute the illustrative Prolog model. Recorded
 provenance establishes the actual captured scope, not hidden provider context or
-arbitrary professional truth. Direct roles and workflows remain available outside
-a full layered engagement. A deployment requiring layered handling must select
-that route and enforce its applicable host boundaries.
+arbitrary professional truth. Direct roles and workflows use their own review and authority gates. Governed
+SABSA requires its dedicated entry and applicable host controls.

@@ -24,7 +24,7 @@ metadata before saving; you do not need to write out the steps again. Follow
 [Remember useful knowledge](../using/remembering-knowledge.md) for examples
 and the limits of experimental capture.
 
-These are short exercises across the demo estate, not a single governed engagement. For a complete reader journey, continue to [How to use JAI](../examples/how-to-use-JAI/index.md): choose the assurance arrangement, then follow the security-assessment, Android-development or commercial-proposal case. A final `/layered` exercise here does not recreate a layered history for preceding exercises.
+These are short exercises across the demo estate, not a single governed engagement. For a complete reader journey, continue to [How to use JAI](../examples/how-to-use-JAI/index.md): choose the assurance arrangement, then follow the security-assessment, Android-development or commercial-proposal case.
 
 **Run the examples inside your Claude Code or Codex CLI session**; do not paste
 them into a system shell. Run step 1 from a session permitted to create
@@ -42,7 +42,6 @@ tool approval is separate; see [the interaction model](../using/interaction-mode
 | Review the result | `/review invoice-service` | `$workflow-review invoice-service` |
 | Diagnose a defect | `/diagnose <symptom>` | `$workflow-diagnose <symptom>` |
 | Manage SABSA | `/sabsa ...` | `$workflow-sabsa ...` |
-| Open consequential engagement | `/layered <intent>` | `$workflow-layered <intent>` |
 | Request an independent trace | `/fabric-report` | `$workflow-fabric-report` |
 
 
@@ -64,9 +63,9 @@ This creates three practice workspaces under `~/it-role-demo/`.
 
 | Demo | Purpose | Useful commands |
 | --- | --- | --- |
-| `invoice-service` | Small Python billing service with deliberate defects. See the [payment diagnosis](../demonstrations/payment-diagnosis/index.md) and [money experiment](../demonstrations/money-representation/index.md). | `/analyse`, `/criteria`, `/review`, `/rework`, `/diagnose`, `/develop`, `/layered` |
+| `invoice-service` | Small Python billing service with deliberate defects. See the [payment diagnosis](../demonstrations/payment-diagnosis/index.md) and [money experiment](../demonstrations/money-representation/index.md). | `/analyse`, `/criteria`, `/review`, `/rework`, `/diagnose`, `/develop` |
 | `policy-docs` | Security policy library with deliberate content and governance defects. | `/analyse`, `/review`, `/rework`, `/govern` |
-| `acme-pay` | Fictional client notes and RFP material for SABSA and solution work. See the [Partner Payments API demonstration run](../demonstrations/partner-payments/index.md). | `/sabsa`, `/publish`, `/layered` |
+| `acme-pay` | Fictional client notes and RFP material for SABSA and solution work. See the [Partner Payments API demonstration run](../demonstrations/partner-payments/index.md). | `/sabsa`, `/publish` |
 
 ## 2. Analyse before judging
 
@@ -170,35 +169,13 @@ Markdown is the SABSA workflow's default document format. When you need a public
 
 The six viewpoint documents include authored narrative, full specifications and typed business paths. Write and review their semantic chapter files before rendering; generated files cannot substitute for missing architecture decisions. See [publication prerequisites](../configuration/publication-stack.md) and the [How to use JAI tutorials](../examples/how-to-use-JAI/index.md) for a fuller security-assessment or Android-development walkthrough. Those tutorials distinguish source reports, adapted instructions and work still to be performed.
 
-## 6. Run a consequential decision
+## 6. Review release readiness
 
-=== "Claude Code"
-
-    ```text
-    /layered Decide whether invoice-service is ready to be exposed to external partners. It must be secure enough for partner traffic and its money calculations must be exact.
-    ```
-
-=== "Codex CLI"
-
-    ```text
-    $workflow-layered Decide whether invoice-service is ready to be exposed to external partners. It must be secure enough for partner traffic and its money calculations must be exact.
-    ```
-
-Then request an independent report **in the same provider conversation** (not a Fabric shell invocation):
-
-=== "Claude Code"
-
-    ```text
-    /fabric-report
-    ```
-
-=== "Codex CLI"
-
-    ```text
-    $workflow-fabric-report
-    ```
-
-This is the fastest way to experience what makes the Justifiable Fabric different from a normal AI-generated recommendation. The report should cite actual engagement IDs, evidence and blockers; if a risk/authority escalation reaches L0, Codex cannot perform the guarded approval for you. A trusted human action may be required before the result becomes releasable.
+In the same project, give `/review` in Claude Code or `$workflow-review` in
+Codex the exact invoice-service candidate, actual test evidence and acceptance
+criteria for partner exposure. Check that the findings distinguish money
+accuracy, access requirements and untested claims. The accountable owner makes
+any release or risk decision.
 
 ## Current operator boundary
 
