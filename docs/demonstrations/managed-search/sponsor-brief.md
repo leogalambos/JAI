@@ -1,6 +1,7 @@
 # Sponsor briefing | ACME Managed Search
 
-**Decision requested**  
+**Decision requested**
+
 Select the option to take into commercial assurance, with both support tiers priced as conditional. Recommend **B, standard staged rollout**. Ask the ACME Service Owner to decide the coverage schedule before binding the statement of work. The Bid Sponsor owns the subsequent decision to submit a qualified offer.
 
 | Option | Delivery periods | Effort (person-days) | Peak FTE at 20 days per person-month | CTB (EUR) | Total with S1 (EUR) | Total with S2 (EUR) |
