@@ -1,5 +1,7 @@
 # Service retirement and decommission
 
+[Reporting service retirement](../demonstrations/reporting-service-retirement/index.md) demonstrates dependency blocking, a reversible switch and post-stop verification.
+
 ## Trigger
 
 A service, application, platform or technology component is approved for retirement, replacement or exit.

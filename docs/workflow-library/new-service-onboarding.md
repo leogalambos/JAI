@@ -1,5 +1,7 @@
 # New service onboarding
 
+[Demonstration run](../demonstrations/radixor-search-onboarding/index.md) · Radixor search service onboarding.
+
 ## Trigger
 
 A new service or component needs to exist, be deployable and be operable.

@@ -1,5 +1,7 @@
 # Idea to production
 
+[Demonstration run](../demonstrations/radixor-search-product/index.md) · Radixor search product pilot.
+
 ## Trigger
 
 A business need, opportunity or customer problem arrives with no agreed solution.

@@ -1,5 +1,7 @@
 # Prepare an enterprise release decision
 
+[Demonstration run](../demonstrations/radixor-bridge-release/index.md) · Radixor integrated release.
+
 
 ACME Commerce is coordinating a portal update across application,
 identity and support teams. Alice owns release coordination, Bob owns

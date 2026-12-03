@@ -1,5 +1,7 @@
 # Organisational change and adoption
 
+See the [purchasing request adoption demonstration](../demonstrations/purchasing-adoption/index.md) for a simulated pilot, revised training and the decision to defer expansion.
+
 ## Trigger
 
 Technology or process change requires people to work differently for the intended outcome to materialise.

@@ -1,5 +1,7 @@
 # Example: New service onboarding
 
+[Demonstration run](../demonstrations/radixor-search-onboarding/index.md) · Radixor search service onboarding.
+
 
 This walkthrough illustrates the `new-service-onboarding` workflow recipe.
 It is not an additional native slash command.

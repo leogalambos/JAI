@@ -1,5 +1,7 @@
 # Production change
 
+[Demonstration run](../demonstrations/search-change-rollback/index.md) · Search change rollback.
+
 ## Trigger
 
 A change must reach production: a feature, a fix, an infrastructure change or a configuration change.

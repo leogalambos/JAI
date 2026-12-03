@@ -22,17 +22,17 @@ JAI prepared two English views of the same fictional decision and arranged indep
 
 **JAI** · *abridged*
 
-> Please review the English board paper and operations handout linked above. They recommend investigating shared scheduling and alert routing while keeping execution and data separate. Costs, privacy and regulatory applicability, and the review date remain open. I recommend A if the paper reflects the exercise you want. This authorizes local drafts and scoped candidate reuse, while an investigation, production change and external release each retain separate authority. What is your decision?
+> Please review the English board paper and operations handout linked above. They recommend investigating shared scheduling and alert routing while keeping execution and data separate. Costs, privacy and regulatory applicability, and the review date remain open. I recommend A if the paper reflects the exercise you want. This authorizes local drafts, while an investigation, production change and external release each retain separate authority. What is your decision?
 >
-> - **A.** As fictional decision owner, approve the exact source for local board PDF and operations HTML drafts and permit sanitised reuse in the MkDocs candidate.
+> - **A.** As fictional decision owner, approve the exact source for local board PDF and operations HTML drafts.
 >
 > - **B.** Return the source for amendments before exact-version review. I will specify the changes.
 >
-> - **C.** Retain the private source and leave rendering and candidate reuse blocked.
+> - **C.** Retain the source and leave rendering blocked.
 
-**Operator**
+**Operator** · *abridged*
 
-> A. As fictional decision owner, approve the exact source for local board PDF and operations HTML drafts and permit sanitised reuse in the MkDocs candidate.
+> A. As fictional decision owner, approve the exact source for local board PDF and operations HTML drafts.
 
 The installed renderer produced a draft with machine-readable semantic appendices visible in the document. JAI used the approved reader views to produce the board PDF and operations HTML, then separately checked the actual files and retained the installed outputs as evidence.
 

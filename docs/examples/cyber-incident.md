@@ -1,5 +1,7 @@
 # Coordinate a cyber incident response
 
+[Demonstration run](../demonstrations/cyber-recovery-evidence/index.md) · Cyber incident recovery evidence.
+
 
 ACME Logistics discovers suspicious access to a supplier account used by
 its booking service. Alice is incident commander, Bob operates the

@@ -1,5 +1,7 @@
 # Deliver a governed data product
 
+[Demonstration run](../demonstrations/radixor-quality-metrics/index.md) · Radixor search quality metrics.
+
 
 ACME Retail wants a daily inventory-availability dataset for store
 replenishment. Alice owns the business definition, Bob engineers the

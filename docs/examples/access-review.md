@@ -1,5 +1,7 @@
 # Review access to a business service
 
+[Demonstration run](../demonstrations/purchasing-access-review/index.md) · Purchasing access review.
+
 
 This walkthrough illustrates the `access-request-to-review` workflow recipe.
 It is not an additional native slash command.

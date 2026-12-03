@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <title>Portal supplier integration</title>
+  <style>
+    html {
+      color: #1a1a1a;
+      background-color: #fdfdfd;
+    }
+    body {
+      margin: 0 auto;
+      max-width: 36em;
+      padding-left: 50px;
+      padding-right: 50px;
+      padding-top: 50px;
+      padding-bottom: 50px;
+      hyphens: auto;
+      overflow-wrap: break-word;
+      text-rendering: optimizeLegibility;
+      font-kerning: normal;
+    }
+    @media (max-width: 600px) {
+      body {
+        font-size: 0.9em;
+        padding: 12px;
+      }
+      h1 {
+        font-size: 1.8em;
+      }
+    }
+    @media print {
+      html {
+        background-color: white;
+      }
+      body {
+        background-color: transparent;
+        color: black;
+        font-size: 12pt;
+      }
+      p, h2, h3 {
+        orphans: 3;
+        widows: 3;
+      }
+      h2, h3, h4 {
+        page-break-after: avoid;
+      }
+    }
+    p {
+      margin: 1em 0;
+    }
+    a {
+      color: #1a1a1a;
+    }
+    a:visited {
+      color: #1a1a1a;
+    }
+    img {
+      max-width: 100%;
+    }
+    svg {
+      height: auto;
+      max-width: 100%;
+    }
+    h1, h2, h3, h4, h5, h6 {
+      margin-top: 1.4em;
+    }
+    h5, h6 {
+      font-size: 1em;
+      font-style: italic;
+    }
+    h6 {
+      font-weight: normal;
+    }
+    ol, ul {
+      padding-left: 1.7em;
+      margin-top: 1em;
+    }
+    li > ol, li > ul {
+      margin-top: 0;
+    }
+    blockquote {
+      margin: 1em 0 1em 1.7em;
+      padding-left: 1em;
+      border-left: 2px solid #e6e6e6;
+      color: #606060;
+    }
+    code {
+      font-family: Menlo, Monaco, Consolas, 'Lucida Console', monospace;
+      font-size: 85%;
+      margin: 0;
+      hyphens: manual;
+    }
+    pre {
+      margin: 1em 0;
+      overflow: auto;
+    }
+    pre code {
+      padding: 0;
+      overflow: visible;
+      overflow-wrap: normal;
+    }
+    .sourceCode {
+     background-color: transparent;
+     overflow: visible;
+    }
+    hr {
+      border: none;
+      border-top: 1px solid #1a1a1a;
+      height: 1px;
+      margin: 1em 0;
+    }
+    table {
+      margin: 1em 0;
+      border-collapse: collapse;
+      width: 100%;
+      overflow-x: auto;
+      display: block;
+      font-variant-numeric: lining-nums tabular-nums;
+    }
+    table caption {
+      margin-bottom: 0.75em;
+    }
+    tbody {
+      margin-top: 0.5em;
+      border-top: 1px solid #1a1a1a;
+      border-bottom: 1px solid #1a1a1a;
+    }
+    th {
+      border-top: 1px solid #1a1a1a;
+      padding: 0.25em 0.5em 0.25em 0.5em;
+    }
+    td {
+      padding: 0.125em 0.5em 0.25em 0.5em;
+    }
+    header {
+      margin-bottom: 4em;
+      text-align: center;
+    }
+    #TOC li {
+      list-style: none;
+    }
+    #TOC ul {
+      padding-left: 1.3em;
+    }
+    #TOC > ul {
+      padding-left: 0;
+    }
+    #TOC a:not(:hover) {
+      text-decoration: none;
+    }
+    code{white-space: pre-wrap;}
+    span.smallcaps{font-variant: small-caps;}
+    div.columns{display: flex; gap: min(4vw, 1.5em);}
+    div.column{flex: auto; overflow-x: auto;}
+    div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+    /* The extra [class] is a hack that increases specificity enough to
+       override a similar rule in reveal.js */
+    ul.task-list[class]{list-style: none;}
+    ul.task-list li input[type="checkbox"] {
+      font-size: inherit;
+      width: 0.8em;
+      margin: 0 0.8em 0.2em -1.6em;
+      vertical-align: middle;
+    }
+    .display.math{display: block; text-align: center; margin: 0.5rem auto;}
+  </style>
+</head>
+<body>
+<header id="title-block-header">
+<h1 class="title">Portal supplier integration</h1>
+</header>
+<nav id="TOC" role="doc-toc">
+<ul>
+<li><a href="#service-integration-pack"
+id="toc-service-integration-pack">Service integration pack</a>
+<ul>
+<li><a href="#restoration-decision"
+id="toc-restoration-decision">Restoration decision</a></li>
+<li><a href="#dependency-and-handoff-model"
+id="toc-dependency-and-handoff-model">Dependency and handoff
+model</a></li>
+<li><a href="#service-measures" id="toc-service-measures">Service
+measures</a></li>
+<li><a href="#escalation-and-joint-improvement"
+id="toc-escalation-and-joint-improvement">Escalation and joint
+improvement</a></li>
+</ul></li>
+<li><a href="#restoration-evidence"
+id="toc-restoration-evidence">Restoration evidence</a>
+<ul>
+<li><a href="#observed-local-probes"
+id="toc-observed-local-probes">Observed local probes</a></li>
+</ul></li>
+</ul>
+</nav>
+<h1 id="service-integration-pack">Service integration pack</h1>
+<h2 id="restoration-decision">Restoration decision</h2>
+<p><strong>To the Service Integrator.</strong> Own the incident and
+convene identity, hosting and the portal team on a shared incident
+bridge. Keep the incident open until customer-side sign-in works through
+the affected route and the handoffs are acknowledged. The Service
+Integrator coordinates mitigation. The Service Owner accepts the
+integrated service after review of live evidence.</p>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>When to use it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Joint investigation and controlled alignment</td>
+<td>Recommended. The exercise identifies a compatibility problem between
+the revision issued and the revision accepted. Both suppliers must
+confirm their side.</td>
+</tr>
+<tr>
+<td>Refer to one supplier with boundary evidence</td>
+<td>Use when the agreed interface identifies one specific deviation and
+that supplier accepts the corrective action. Keep overall ownership with
+the Service Integrator.</td>
+</tr>
+<tr>
+<td>Hold incident closure for missing observations</td>
+<td>Use when results disagree, the failing journey cannot be reproduced
+or a supplier has not acknowledged the change.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="dependency-and-handoff-model">Dependency and handoff model</h2>
+<table>
+<thead>
+<tr>
+<th>Step</th>
+<th>Service Integrator</th>
+<th>Identity supplier</th>
+<th>Hosting supplier</th>
+<th>Portal team</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Detect</td>
+<td>Open bridge and set next update</td>
+<td>Supply issuer revision and health</td>
+<td>Supply receiver revision and health</td>
+<td>Supply affected journey and status</td>
+</tr>
+<tr>
+<td>Isolate</td>
+<td>Align observations and assign interface problem</td>
+<td>Confirm what was issued</td>
+<td>Confirm what was accepted and why a request failed</td>
+<td>Correlate supplier rejection with user-visible failure</td>
+</tr>
+<tr>
+<td>Recover</td>
+<td>Coordinate the shared change window</td>
+<td>Confirm compatibility for the intended version</td>
+<td>Apply the agreed revision and retain rollback</td>
+<td>Rerun sign-in across affected routes</td>
+</tr>
+<tr>
+<td>Close</td>
+<td>Record acknowledgements, evidence and residual issues</td>
+<td>Confirm issuer stability</td>
+<td>Confirm receiver stability</td>
+<td>Provide representative results for Service Owner acceptance</td>
+</tr>
+</tbody>
+</table>
+<p>Read each row as a parallel set of handoffs owned by the Service
+Integrator. The dependency is <strong>portal → identity issuance →
+hosting acceptance → portal result</strong>. A healthy issuer and
+receiver still need a compatible interface.</p>
+<h2 id="service-measures">Service measures</h2>
+<table>
+<thead>
+<tr>
+<th>Boundary</th>
+<th>Measure and fixture target</th>
+<th>Evidence and follow-up</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Identity OLA</td>
+<td>Token issuance success ≥ 99.9%</td>
+<td>Identity supplier reports successes over eligible requests. The lab
+confirmed issuance during sign-in, while its health endpoint only
+indicated process health.</td>
+</tr>
+<tr>
+<td>Hosting OLA</td>
+<td>Health endpoint success ≥ 99.9%</td>
+<td>Hosting supplier reports eligible health probes. A passing health
+probe did not predict acceptance at the interface.</td>
+</tr>
+<tr>
+<td>Customer SLA</td>
+<td>Completed sign-in ≥ 99.5%</td>
+<td>Service Integrator measures completed journeys over eligible
+attempts and correlates failures with supplier reports.</td>
+</tr>
+<tr>
+<td>Proposed shared boundary measure</td>
+<td>Measure rejected presentations by interface revision and cause</td>
+<td>Service Level Manager and both suppliers should agree the contract
+definition, denominator, timing window and release compatibility
+criteria.</td>
+</tr>
+</tbody>
+</table>
+<p>These fictional targets operate on different populations. The six
+local probe results illustrate the coverage gap and do not establish
+period attainment. Confirming contractual targets or amending
+obligations requires the relevant owners' decisions.</p>
+<h2 id="escalation-and-joint-improvement">Escalation and joint
+improvement</h2>
+<p>At detection, the Service Integrator sets the severity, opens one
+incident record and gives a common time basis to all suppliers. In a
+proposed tabletop cadence, request acknowledgement by <strong>T+10
+minutes</strong> and boundary evidence by <strong>T+20 minutes</strong>.
+Escalate a missing acknowledgement or disputed ownership to the SIAM
+Manager while keeping the incident open. Record a named
+corrective-action owner and a next update time. The cadence is an
+exercise proposal.</p>
+<p>The Problem Manager owns the cross-supplier record for incompatible
+revisions. The Release Manager should sequence issuer and receiver
+changes in a shared calendar and require a compatibility check before a
+joint release. The Portal Team should add a monitored sign-in journey
+and include it in rollback criteria. To close, attach the change
+reference, passing live journey evidence across affected routes and both
+supplier acknowledgements. Where a route remains untested, the Service
+Owner receives that gap as an open acceptance condition.</p>
+<h1 id="restoration-evidence">Restoration evidence</h1>
+<h2 id="observed-local-probes">Observed local probes</h2>
+<table>
+<thead>
+<tr>
+<th>Phase</th>
+<th style="text-align: right;">Identity health</th>
+<th style="text-align: right;">Hosting health</th>
+<th style="text-align: right;">Portal sign-in</th>
+<th style="text-align: right;">Hosting interface result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Identity v2 and hosting v1</td>
+<td style="text-align: right;">200</td>
+<td style="text-align: right;">200</td>
+<td style="text-align: right;">502</td>
+<td style="text-align: right;">422</td>
+</tr>
+<tr>
+<td>Identity v2 and hosting v2</td>
+<td style="text-align: right;">200</td>
+<td style="text-align: right;">200</td>
+<td style="text-align: right;">200</td>
+<td style="text-align: right;">200</td>
+</tr>
+</tbody>
+</table>
+<p>Each row groups three sequential requests on one monotonic clock. The
+synthetic portal asked identity to issue a revision and forwarded it to
+hosting. Hosting rejected v2 when configured for v1. The portal reported
+that rejection as a failed sign-in. Only the receiver's expected
+revision changed between phases. The three historical fixture
+observations independently describe the same symptom pattern at 08:05
+and 08:10. They are illustrative input.</p>
+<p>The installed JAI demo command prepared the sources. A local Python
+rehearsal ran the probes and an independent reviewer repeated the
+exercise. Elapsed times vary between runs. This exercise covers the
+cross-supplier disruption path. It leaves live service acceptance,
+contractual reporting, actual credential validation and production
+changes open.</p>
+</body>
+</html>

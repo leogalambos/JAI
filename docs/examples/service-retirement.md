@@ -1,5 +1,6 @@
 # Retire a service without losing obligations
 
+[Reporting service retirement](../demonstrations/reporting-service-retirement/index.md) demonstrates dependency blocking, a reversible switch and post-stop verification.
 
 This walkthrough illustrates the `service-retirement-and-decommission` workflow recipe.
 It is not an additional native slash command.

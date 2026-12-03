@@ -1,5 +1,7 @@
 # Assess readiness to operate a service
 
+[Demonstration run](../demonstrations/j7m-operational-readiness/index.md) · Queue operational readiness.
+
 
 This walkthrough illustrates the `design-to-operational-readiness` workflow recipe.
 It is not an additional native slash command.

@@ -1,5 +1,7 @@
 # Data product delivery
 
+[Demonstration run](../demonstrations/radixor-quality-metrics/index.md) · Radixor search quality metrics.
+
 ## Trigger
 
 A business area needs a trusted dataset, metric or report.

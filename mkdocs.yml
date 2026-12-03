@@ -202,18 +202,72 @@ nav:
               - Assignment and inputs: demonstrations/managed-search/assignment.md
               - Operator interaction: demonstrations/managed-search/interaction.md
               - Executive summary: demonstrations/managed-search/summary.md
-              - Product: demonstrations/managed-search/product.md
-              - Client materials:
-                  - Proposal: demonstrations/managed-search/proposal.md
-                  - Statement of work: demonstrations/managed-search/statement-of-work.md
-              - Internal materials:
-                  - Bid workbook: demonstrations/managed-search/calculator.md
-                  - Clarification register: demonstrations/managed-search/clarifications.md
-                  - Delivery handover: demonstrations/managed-search/delivery-handover.md
-              - Decision pack:
-                  - How to use the decision pack: demonstrations/managed-search/decision-pack.md
-                  - Sponsor brief: demonstrations/managed-search/sponsor-brief.md
-                  - Issue readiness: demonstrations/managed-search/issue-readiness.md
+              - Product:
+                  - Client offer and internal materials: demonstrations/managed-search/product.md
+                  - Client materials:
+                      - Proposal: demonstrations/managed-search/proposal.md
+                      - Statement of work: demonstrations/managed-search/statement-of-work.md
+                  - Internal materials:
+                      - Bid workbook: demonstrations/managed-search/calculator.md
+                      - Clarification register: demonstrations/managed-search/clarifications.md
+                      - Delivery handover: demonstrations/managed-search/delivery-handover.md
+                  - Decision pack:
+                      - How to use the decision pack: demonstrations/managed-search/decision-pack.md
+                      - Sponsor brief: demonstrations/managed-search/sponsor-brief.md
+                      - Issue readiness: demonstrations/managed-search/issue-readiness.md
+          - Purchasing request adoption pilot:
+              - Overview: demonstrations/purchasing-adoption/index.md
+              - Assignment and inputs: demonstrations/purchasing-adoption/assignment.md
+              - Operator interaction: demonstrations/purchasing-adoption/interaction.md
+              - Executive summary: demonstrations/purchasing-adoption/summary.md
+              - Product:
+                  - Adoption decision pack: demonstrations/purchasing-adoption/product.md
+                  - Adoption decision: demonstrations/purchasing-adoption/adoption-decision.md
+                  - Cohort strategy: demonstrations/purchasing-adoption/cohort-strategy.md
+                  - Training and practice: demonstrations/purchasing-adoption/training.md
+                  - Measurement: demonstrations/purchasing-adoption/measurement.md
+                  - Wave checklist: demonstrations/purchasing-adoption/wave-checklist.md
+              - Comparison run: demonstrations/purchasing-adoption/comparison.md
+          - Appointment messaging supplier assurance:
+              - Overview: demonstrations/supplier-exit/index.md
+              - Assignment and inputs: demonstrations/supplier-exit/assignment.md
+              - Operator interaction: demonstrations/supplier-exit/interaction.md
+              - Executive summary: demonstrations/supplier-exit/summary.md
+              - Product:
+                  - Assurance and exit pack: demonstrations/supplier-exit/product.md
+                  - Supplier assurance decision: demonstrations/supplier-exit/supplier-assurance-decision.md
+                  - Assurance and obligations dossier: demonstrations/supplier-exit/dossier.md
+                  - Data and trust flow: demonstrations/supplier-exit/flow.md
+                  - Exit rehearsal: demonstrations/supplier-exit/exit-rehearsal.md
+              - Continuation and completion: demonstrations/supplier-exit/completion.md
+              - Completed synthetic lifecycle: demonstrations/supplier-exit/lifecycle.md
+          - Portal supplier integration:
+              - Overview: demonstrations/portal-supplier-integration/index.md
+              - Assignment and inputs: demonstrations/portal-supplier-integration/assignment.md
+              - Operator interaction: demonstrations/portal-supplier-integration/interaction.md
+              - Executive summary: demonstrations/portal-supplier-integration/summary.md
+              - Product:
+                  - Service integration pack: demonstrations/portal-supplier-integration/product.md
+                  - Restoration evidence: demonstrations/portal-supplier-integration/acceptance.md
+          - Reporting service retirement:
+              - Overview: demonstrations/reporting-service-retirement/index.md
+              - Assignment and inputs: demonstrations/reporting-service-retirement/assignment.md
+              - Operator interaction: demonstrations/reporting-service-retirement/interaction.md
+              - Executive summary: demonstrations/reporting-service-retirement/summary.md
+              - Product:
+                  - Closure pack: demonstrations/reporting-service-retirement/product.md
+                  - Retirement recommendation: demonstrations/reporting-service-retirement/decision.md
+                  - Rehearsal and acceptance: demonstrations/reporting-service-retirement/acceptance.md
+          - Managed network sourcing:
+              - Overview: demonstrations/managed-network-sourcing/index.md
+              - Assignment and inputs: demonstrations/managed-network-sourcing/assignment.md
+              - Operator interaction: demonstrations/managed-network-sourcing/interaction.md
+              - Executive summary: demonstrations/managed-network-sourcing/summary.md
+              - Product:
+                  - Procurement and acceptance pack: demonstrations/managed-network-sourcing/product.md
+                  - Decision and negotiation record: demonstrations/managed-network-sourcing/decision.md
+                  - Bid evaluation and sensitivity: demonstrations/managed-network-sourcing/evaluation.md
+                  - Obligations and acceptance: demonstrations/managed-network-sourcing/acceptance.md
           - Architecture repository views and exchange:
               - Overview: demonstrations/architecture-interchange/index.md
               - Assignment and inputs: demonstrations/architecture-interchange/assignment.md
@@ -221,6 +275,133 @@ nav:
               - Executive summary: demonstrations/architecture-interchange/summary.md
               - Product:
                   - Baseline views and interchange: demonstrations/architecture-interchange/product.md
+          - Purchasing access review:
+              - Overview: demonstrations/purchasing-access-review/index.md
+              - Assignment and inputs: demonstrations/purchasing-access-review/assignment.md
+              - Operator interaction: demonstrations/purchasing-access-review/interaction.md
+              - Executive summary: demonstrations/purchasing-access-review/summary.md
+              - Product:
+                  - Access review dossier: demonstrations/purchasing-access-review/product.md
+          - Queue investment and benefits:
+              - Overview: demonstrations/queue-investment-benefits/index.md
+              - Assignment and inputs: demonstrations/queue-investment-benefits/assignment.md
+              - Operator interaction: demonstrations/queue-investment-benefits/interaction.md
+              - Executive summary: demonstrations/queue-investment-benefits/summary.md
+              - Product:
+                  - Investment paper and benefits workbook: demonstrations/queue-investment-benefits/product.md
+          - Portfolio capacity allocation:
+              - Overview: demonstrations/portfolio-capacity-allocation/index.md
+              - Assignment and inputs: demonstrations/portfolio-capacity-allocation/assignment.md
+              - Operator interaction: demonstrations/portfolio-capacity-allocation/interaction.md
+              - Executive summary: demonstrations/portfolio-capacity-allocation/summary.md
+              - Product:
+                  - Portfolio committee allocation pack: demonstrations/portfolio-capacity-allocation/product.md
+          - Search change rollback:
+              - Overview: demonstrations/search-change-rollback/index.md
+              - Assignment and inputs: demonstrations/search-change-rollback/assignment.md
+              - Operator interaction: demonstrations/search-change-rollback/interaction.md
+              - Executive summary: demonstrations/search-change-rollback/summary.md
+              - Product:
+                  - Change authority and rollback pack: demonstrations/search-change-rollback/product.md
+          - Archive control assurance:
+              - Overview: demonstrations/archive-control-assurance/index.md
+              - Assignment and inputs: demonstrations/archive-control-assurance/assignment.md
+              - Operator interaction: demonstrations/archive-control-assurance/interaction.md
+              - Executive summary: demonstrations/archive-control-assurance/summary.md
+              - Product:
+                  - Obligation and control assurance pack: demonstrations/archive-control-assurance/product.md
+          - Search latency publication:
+              - Overview: demonstrations/search-latency-decision/index.md
+              - Assignment and inputs: demonstrations/search-latency-decision/assignment.md
+              - Operator interaction: demonstrations/search-latency-decision/interaction.md
+              - Executive summary: demonstrations/search-latency-decision/summary.md
+              - Product:
+                  - Search latency decision paper: demonstrations/search-latency-decision/product.md
+                  - Staging replay handout: demonstrations/search-latency-decision/operations.md
+          - Ticket routing qualification:
+              - Overview: demonstrations/ticket-routing-qualification/index.md
+              - Assignment and inputs: demonstrations/ticket-routing-qualification/assignment.md
+              - Operator interaction: demonstrations/ticket-routing-qualification/interaction.md
+              - Executive summary: demonstrations/ticket-routing-qualification/summary.md
+              - Product:
+                  - Pilot decision and model card: demonstrations/ticket-routing-qualification/product.md
+          - Cyber incident recovery evidence:
+              - Overview: demonstrations/cyber-recovery-evidence/index.md
+              - Assignment and inputs: demonstrations/cyber-recovery-evidence/assignment.md
+              - Operator interaction: demonstrations/cyber-recovery-evidence/interaction.md
+              - Executive summary: demonstrations/cyber-recovery-evidence/summary.md
+              - Product:
+                  - Recovery decision and incident dossier: demonstrations/cyber-recovery-evidence/product.md
+          - Release evidence intake:
+              - Overview: demonstrations/release-evidence-intake/index.md
+              - Assignment and inputs: demonstrations/release-evidence-intake/assignment.md
+              - Operator interaction: demonstrations/release-evidence-intake/interaction.md
+              - Executive summary: demonstrations/release-evidence-intake/summary.md
+              - Product:
+                  - Candidate evidence gate decision: demonstrations/release-evidence-intake/product.md
+          - Dependency upgrade and residual exposure:
+              - Overview: demonstrations/dependency-upgrade/index.md
+              - Assignment and inputs: demonstrations/dependency-upgrade/assignment.md
+              - Operator interaction: demonstrations/dependency-upgrade/interaction.md
+              - Executive summary: demonstrations/dependency-upgrade/summary.md
+              - Product:
+                  - Dependency exposure and remediation dossier: demonstrations/dependency-upgrade/product.md
+          - ZeroEcho provider evidence assessment:
+              - Overview: demonstrations/zeroecho-evidence/index.md
+              - Assignment and inputs: demonstrations/zeroecho-evidence/assignment.md
+              - Operator interaction: demonstrations/zeroecho-evidence/interaction.md
+              - Executive summary: demonstrations/zeroecho-evidence/summary.md
+              - Product:
+                  - Provider configuration evidence disposition: demonstrations/zeroecho-evidence/product.md
+          - Queue migration cutover:
+              - Overview: demonstrations/j7m-queue-cutover/index.md
+              - Assignment and inputs: demonstrations/j7m-queue-cutover/assignment.md
+              - Operator interaction: demonstrations/j7m-queue-cutover/interaction.md
+              - Executive summary: demonstrations/j7m-queue-cutover/summary.md
+              - Product:
+                  - Cutover decision and operator checklist: demonstrations/j7m-queue-cutover/product.md
+          - Queue resilience and recovery:
+              - Overview: demonstrations/j7m-recovery/index.md
+              - Assignment and inputs: demonstrations/j7m-recovery/assignment.md
+              - Operator interaction: demonstrations/j7m-recovery/interaction.md
+              - Executive summary: demonstrations/j7m-recovery/summary.md
+              - Product:
+                  - Resilience exercise dossier: demonstrations/j7m-recovery/product.md
+          - Queue operational readiness:
+              - Overview: demonstrations/j7m-operational-readiness/index.md
+              - Assignment and inputs: demonstrations/j7m-operational-readiness/assignment.md
+              - Operator interaction: demonstrations/j7m-operational-readiness/interaction.md
+              - Executive summary: demonstrations/j7m-operational-readiness/summary.md
+              - Product:
+                  - Operational acceptance and on-call playbook: demonstrations/j7m-operational-readiness/product.md
+          - Radixor integrated release:
+              - Overview: demonstrations/radixor-bridge-release/index.md
+              - Assignment and inputs: demonstrations/radixor-bridge-release/assignment.md
+              - Operator interaction: demonstrations/radixor-bridge-release/interaction.md
+              - Executive summary: demonstrations/radixor-bridge-release/summary.md
+              - Product:
+                  - Integrated release command pack: demonstrations/radixor-bridge-release/product.md
+          - Radixor search quality metrics:
+              - Overview: demonstrations/radixor-quality-metrics/index.md
+              - Assignment and inputs: demonstrations/radixor-quality-metrics/assignment.md
+              - Operator interaction: demonstrations/radixor-quality-metrics/interaction.md
+              - Executive summary: demonstrations/radixor-quality-metrics/summary.md
+              - Product:
+                  - Search quality data product: demonstrations/radixor-quality-metrics/product.md
+          - Radixor search service onboarding:
+              - Overview: demonstrations/radixor-search-onboarding/index.md
+              - Assignment and inputs: demonstrations/radixor-search-onboarding/assignment.md
+              - Operator interaction: demonstrations/radixor-search-onboarding/interaction.md
+              - Executive summary: demonstrations/radixor-search-onboarding/summary.md
+              - Product:
+                  - Search service acceptance and support pack: demonstrations/radixor-search-onboarding/product.md
+          - Radixor search product pilot:
+              - Overview: demonstrations/radixor-search-product/index.md
+              - Assignment and inputs: demonstrations/radixor-search-product/assignment.md
+              - Operator interaction: demonstrations/radixor-search-product/interaction.md
+              - Executive summary: demonstrations/radixor-search-product/summary.md
+              - Product:
+                  - Search product and release decision: demonstrations/radixor-search-product/product.md
       - Commented task walkthroughs:
           - Start here: examples/index.md
           - Commercial and investment:

@@ -1,5 +1,7 @@
 # Resilience validation
 
+[Demonstration run](../demonstrations/j7m-recovery/index.md) · Queue resilience and recovery.
+
 ## Trigger
 
 A critical service or architecture needs evidence that resilience, RTO/RPO and dependency assumptions work under realistic failure.

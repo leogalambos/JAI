@@ -1,5 +1,7 @@
 # Incident to permanent fix
 
+[Intermittent payment authorization](../demonstrations/payment-diagnosis/index.md) demonstrates how to verify the cause of an intermittent decline and record the conditions for a correction.
+
 ## Trigger
 
 A service degrades or fails.

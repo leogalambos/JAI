@@ -1,5 +1,7 @@
 # Coordinate a service across several suppliers
 
+[Portal supplier integration](../demonstrations/portal-supplier-integration/index.md) shows how a shared interface can fail while both supplier health probes pass.
+
 
 This walkthrough illustrates the `siam-multi-supplier` workflow recipe.
 It is not an additional native slash command.

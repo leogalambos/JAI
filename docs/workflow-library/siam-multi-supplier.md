@@ -1,5 +1,7 @@
 # SIAM / multi-supplier service integration
 
+[Portal supplier integration](../demonstrations/portal-supplier-integration/index.md) shows how a shared interface can fail while both supplier health probes pass.
+
 ## Trigger
 
 A service depends on multiple suppliers/teams and end-to-end accountability, OLAs, incidents, problems, changes or acceptance are fragmented across boundaries.

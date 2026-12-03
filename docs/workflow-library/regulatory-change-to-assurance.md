@@ -1,5 +1,7 @@
 # Regulatory change to assurance
 
+[Demonstration run](../demonstrations/archive-control-assurance/index.md) · Archive control assurance.
+
 ## Trigger
 
 A new or changed law, regulation, supervisory expectation or contractual compliance obligation may affect IS/IT services, controls or architecture.

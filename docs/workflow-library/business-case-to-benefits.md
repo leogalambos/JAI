@@ -1,5 +1,7 @@
 # Business case to realised benefits
 
+[Demonstration run](../demonstrations/queue-investment-benefits/index.md) · Queue investment and benefits.
+
 ## Trigger
 
 An investment has a proposed business case and needs measurable benefits governed through and beyond delivery.

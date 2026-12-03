@@ -1,5 +1,7 @@
 # Publish an enterprise decision document
 
+[Demonstration run](../demonstrations/search-latency-decision/index.md) · Search latency publication.
+
 
 This walkthrough illustrates the `semantic-to-enterprise-publication` workflow recipe.
 It is not an additional native slash command.

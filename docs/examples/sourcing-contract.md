@@ -1,5 +1,7 @@
 # Prepare a sourcing and contract decision
 
+The [managed network sourcing demonstration](../demonstrations/managed-network-sourcing/index.md) shows how exit charges can change a bid ranking and how to verify an export obligation.
+
 
 ACME Engineering is selecting a managed network service. Alice owns
 sourcing, Bob owns network operations and John Doe coordinates the

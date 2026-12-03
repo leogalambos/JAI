@@ -1,5 +1,7 @@
 # Technical security evidence assessment
 
+[Demonstration run](../demonstrations/zeroecho-evidence/index.md) · ZeroEcho provider evidence assessment.
+
 ## Trigger
 
 A bounded request calls for examining supplied technical evidence against

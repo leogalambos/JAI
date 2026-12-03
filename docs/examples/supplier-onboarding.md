@@ -1,5 +1,7 @@
 # Prepare supplier onboarding
 
+The [appointment messaging supplier demonstration](../demonstrations/supplier-exit/index.md) shows a local exit rehearsal and the evidence still needed before onboarding.
+
 
 ACME Health Services wants to onboard a supplier that will process
 appointment messages. Alice owns procurement, Bob owns the service and

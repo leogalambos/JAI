@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <title>Radixor search service onboarding</title>
+  <style>
+    html {
+      color: #1a1a1a;
+      background-color: #fdfdfd;
+    }
+    body {
+      margin: 0 auto;
+      max-width: 36em;
+      padding-left: 50px;
+      padding-right: 50px;
+      padding-top: 50px;
+      padding-bottom: 50px;
+      hyphens: auto;
+      overflow-wrap: break-word;
+      text-rendering: optimizeLegibility;
+      font-kerning: normal;
+    }
+    @media (max-width: 600px) {
+      body {
+        font-size: 0.9em;
+        padding: 12px;
+      }
+      h1 {
+        font-size: 1.8em;
+      }
+    }
+    @media print {
+      html {
+        background-color: white;
+      }
+      body {
+        background-color: transparent;
+        color: black;
+        font-size: 12pt;
+      }
+      p, h2, h3 {
+        orphans: 3;
+        widows: 3;
+      }
+      h2, h3, h4 {
+        page-break-after: avoid;
+      }
+    }
+    p {
+      margin: 1em 0;
+    }
+    a {
+      color: #1a1a1a;
+    }
+    a:visited {
+      color: #1a1a1a;
+    }
+    img {
+      max-width: 100%;
+    }
+    svg {
+      height: auto;
+      max-width: 100%;
+    }
+    h1, h2, h3, h4, h5, h6 {
+      margin-top: 1.4em;
+    }
+    h5, h6 {
+      font-size: 1em;
+      font-style: italic;
+    }
+    h6 {
+      font-weight: normal;
+    }
+    ol, ul {
+      padding-left: 1.7em;
+      margin-top: 1em;
+    }
+    li > ol, li > ul {
+      margin-top: 0;
+    }
+    blockquote {
+      margin: 1em 0 1em 1.7em;
+      padding-left: 1em;
+      border-left: 2px solid #e6e6e6;
+      color: #606060;
+    }
+    code {
+      font-family: Menlo, Monaco, Consolas, 'Lucida Console', monospace;
+      font-size: 85%;
+      margin: 0;
+      hyphens: manual;
+    }
+    pre {
+      margin: 1em 0;
+      overflow: auto;
+    }
+    pre code {
+      padding: 0;
+      overflow: visible;
+      overflow-wrap: normal;
+    }
+    .sourceCode {
+     background-color: transparent;
+     overflow: visible;
+    }
+    hr {
+      border: none;
+      border-top: 1px solid #1a1a1a;
+      height: 1px;
+      margin: 1em 0;
+    }
+    table {
+      margin: 1em 0;
+      border-collapse: collapse;
+      width: 100%;
+      overflow-x: auto;
+      display: block;
+      font-variant-numeric: lining-nums tabular-nums;
+    }
+    table caption {
+      margin-bottom: 0.75em;
+    }
+    tbody {
+      margin-top: 0.5em;
+      border-top: 1px solid #1a1a1a;
+      border-bottom: 1px solid #1a1a1a;
+    }
+    th {
+      border-top: 1px solid #1a1a1a;
+      padding: 0.25em 0.5em 0.25em 0.5em;
+    }
+    td {
+      padding: 0.125em 0.5em 0.25em 0.5em;
+    }
+    header {
+      margin-bottom: 4em;
+      text-align: center;
+    }
+    #TOC li {
+      list-style: none;
+    }
+    #TOC ul {
+      padding-left: 1.3em;
+    }
+    #TOC > ul {
+      padding-left: 0;
+    }
+    #TOC a:not(:hover) {
+      text-decoration: none;
+    }
+    code{white-space: pre-wrap;}
+    span.smallcaps{font-variant: small-caps;}
+    div.columns{display: flex; gap: min(4vw, 1.5em);}
+    div.column{flex: auto; overflow-x: auto;}
+    div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+    /* The extra [class] is a hack that increases specificity enough to
+       override a similar rule in reveal.js */
+    ul.task-list[class]{list-style: none;}
+    ul.task-list li input[type="checkbox"] {
+      font-size: inherit;
+      width: 0.8em;
+      margin: 0 0.8em 0.2em -1.6em;
+      vertical-align: middle;
+    }
+    .display.math{display: block; text-align: center; margin: 0.5rem auto;}
+  </style>
+</head>
+<body>
+<header id="title-block-header">
+<h1 class="title">Radixor search service onboarding</h1>
+</header>
+<nav id="TOC" role="doc-toc">
+<ul>
+<li><a href="#search-service-acceptance-and-support-pack"
+id="toc-search-service-acceptance-and-support-pack">Search service
+acceptance and support pack</a>
+<ul>
+<li><a href="#decision-for-the-receiving-service-owner"
+id="toc-decision-for-the-receiving-service-owner">Decision for the
+Receiving Service Owner</a></li>
+<li><a href="#support-drill-and-observed-signals"
+id="toc-support-drill-and-observed-signals">Support drill and observed
+signals</a></li>
+<li><a href="#operator-instructions-and-escalation"
+id="toc-operator-instructions-and-escalation">Operator instructions and
+escalation</a></li>
+<li><a href="#hosting-variants-and-open-conditions"
+id="toc-hosting-variants-and-open-conditions">Hosting variants and open
+conditions</a></li>
+</ul></li>
+</ul>
+</nav>
+<h1 id="search-service-acceptance-and-support-pack">Search service
+acceptance and support pack</h1>
+<h2 id="decision-for-the-receiving-service-owner">Decision for the
+Receiving Service Owner</h2>
+<p><strong>Recommend conditional transfer for the isolated lab.</strong>
+The health probe detected a missing active corpus, and an exact backup
+restored all 20 record identifiers and bytes. The Delivery Lead retains
+responsibility for validating persistent storage, external alert
+delivery, credential and network restrictions, and another operator's
+recovery drill before wider transfer.</p>
+<table>
+<thead>
+<tr>
+<th>Catalogue field</th>
+<th>Definition</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Service and purpose</td>
+<td>Search Lab, internal title discovery over a deliberately small
+synthetic catalogue</td>
+</tr>
+<tr>
+<td>Owning and receiving teams</td>
+<td>Delivery Lead packages artifacts and rehearses recovery. Search
+Operations receives the service after the acceptance conditions are
+logged.</td>
+</tr>
+<tr>
+<td>Technical dependencies</td>
+<td>Java 21-compatible application tested on OpenJDK 25, pinned Radixor
+core, versioned synthetic dictionary, active corpus and separately
+staged backup</td>
+</tr>
+<tr>
+<td>Interfaces</td>
+<td>Search request, health response and read-only inventory. The
+rehearsal listened only on loopback.</td>
+</tr>
+<tr>
+<td>Proposed objective</td>
+<td>99% of scheduled health probes per seven-day pilot must return HTTP
+200 and report the full expected record count. An engineer has 45
+minutes for a verified lab restore. The probe objective and drill limit
+are proposed conditions.</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Service topology.</strong> The receiving operator sends
+health and inventory probes to the loopback Java service. The service
+uses the pinned Radixor core and synthetic dictionary and reads the
+active corpus. During the drill, the operator restores the active corpus
+from the separate staged backup.</p>
+<p>The backup arrow represents the exercised recovery action. The
+service reads the active corpus per request, so replacing it restores
+service without a process restart.</p>
+<h2 id="support-drill-and-observed-signals">Support drill and observed
+signals</h2>
+<table>
+<thead>
+<tr>
+<th>Gate</th>
+<th>Expected</th>
+<th>Observed</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Preflight health</td>
+<td>HTTP 200 with 20 records</td>
+<td>200, 20</td>
+</tr>
+<tr>
+<td>Remove test active copy</td>
+<td>HTTP 503 with corpus-unavailable reason</td>
+<td>503, corpus unavailable</td>
+</tr>
+<tr>
+<td>Restore exact staged copy</td>
+<td>HTTP 200 again</td>
+<td>200, 20</td>
+</tr>
+<tr>
+<td>Reconcile inventory</td>
+<td>Exact set of 20 synthetic fixture IDs and matching corpus bytes</td>
+<td>20 of 20, no extra or absent IDs, byte-identical</td>
+</tr>
+</tbody>
+</table>
+<p>The paired failure and recovery signals were actual local requests.
+The harness measured approximately 3 ms from removal through inventory
+reconciliation. That figure excludes human response, packaging and
+persistent storage. The drill establishes the restore mechanism under a
+synthetic workload and does not establish a production RTO.</p>
+<h2 id="operator-instructions-and-escalation">Operator instructions and
+escalation</h2>
+<p>Start with the exact packaged core, Java search class, dictionary,
+expected manifest and backup. Confirm that the health interface reports
+20 and record the process identity and start time. If health returns
+corpus unavailable, confirm the active location and page the Delivery
+Lead through the Search Operations incident queue. Preserve the failing
+copy when present. Restore from the separately verified backup to the
+expected active location. Repeat health and compare the inventory's
+identifier set with the backup manifest. Require byte equivalence and
+one known-title smoke query before concluding service recovery.</p>
+<p>If the restore exceeds the 45-minute exercise allowance or the ID
+inventory remains incomplete, keep service acceptance pending and ask
+the Delivery Lead to stage a fresh valid copy. Record the impact,
+expected and actual inventories, elapsed time and responder. A clean
+health response without an exact inventory comparison is insufficient
+for this transfer.</p>
+<h2 id="hosting-variants-and-open-conditions">Hosting variants and open
+conditions</h2>
+<p>The local Java service demonstrates a VM-style isolated process with
+a filesystem copy. An alternative container deployment needs a
+persistent volume outside the writable image, verified start and restart
+semantics, and a health route wired to the receiving platform. A managed
+platform needs replacement-instance retrieval, retention evidence and a
+tested route to platform support. In both alternatives, the same health
+and data reconciliation criteria apply.</p>
+<p>The Receiving Service Owner should ask an operator who did not author
+the runbook to repeat the recovery before operational transfer. The
+Platform Owner owns persistent backup and alert delivery. The receiving
+team owns escalation rehearsal and future objective measurement. The
+synthetic health check exercised a detectable failure signal. External
+paging and production readiness remain open.</p>
+</body>
+</html>

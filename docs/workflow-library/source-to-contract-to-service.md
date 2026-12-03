@@ -1,5 +1,7 @@
 # Source to contract to service
 
+The [managed network sourcing demonstration](../demonstrations/managed-network-sourcing/index.md) shows how exit charges can change a bid ranking and how to verify an export obligation.
+
 **Perspective:** enterprise buyer. This chain selects, contracts and accepts a supplier/service. For the supplier's opportunity, proposal and delivery economics, use [Commercial delivery](../capabilities/commercial-delivery.md). Choose the required assurance arrangement using [Methodical workflows](../using/methodical-workflows.md).
 
 ## Trigger

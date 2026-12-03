@@ -1,5 +1,7 @@
 # Assess and plan a regulatory change
 
+[Demonstration run](../demonstrations/archive-control-assurance/index.md) · Archive control assurance.
+
 
 ACME Finance receives a new reporting obligation affecting an existing
 customer service. Alice owns compliance coordination, Bob owns the

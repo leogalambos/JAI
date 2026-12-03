@@ -1,8 +1,13 @@
 # Partner payments API · SABSA
 
+![](../../assets/images/demonstrations/partner-payments.webp){ .demo-run-photo width=150 height=200 decoding=async }
+
 A fictional payments company used JAI to develop and independently review a six-layer security architecture for its partner API. The exercise used the direct SABSA workflow. The delivered architecture remains a draft.
 
-1. [Assignment and inputs](assignment.md)
-2. [Operator interaction](interaction.md)
-3. [Executive summary and review outcomes](summary.md)
-4. [Architecture and operating pack](product.md)
+- [Assignment and inputs](assignment.md)
+- [Operator interaction](interaction.md)
+- [Executive summary](summary.md)
+
+## Product
+
+- [Architecture and operating pack](product.md)

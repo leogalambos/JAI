@@ -1,5 +1,7 @@
 # Design to operational readiness
 
+[Demonstration run](../demonstrations/j7m-operational-readiness/index.md) · Queue operational readiness.
+
 ## Trigger
 
 A solution design is becoming build/release ready and must prove it can be operated safely before go-live.

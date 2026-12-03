@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <title>Ticket routing qualification</title>
+  <style>
+    html {
+      color: #1a1a1a;
+      background-color: #fdfdfd;
+    }
+    body {
+      margin: 0 auto;
+      max-width: 36em;
+      padding-left: 50px;
+      padding-right: 50px;
+      padding-top: 50px;
+      padding-bottom: 50px;
+      hyphens: auto;
+      overflow-wrap: break-word;
+      text-rendering: optimizeLegibility;
+      font-kerning: normal;
+    }
+    @media (max-width: 600px) {
+      body {
+        font-size: 0.9em;
+        padding: 12px;
+      }
+      h1 {
+        font-size: 1.8em;
+      }
+    }
+    @media print {
+      html {
+        background-color: white;
+      }
+      body {
+        background-color: transparent;
+        color: black;
+        font-size: 12pt;
+      }
+      p, h2, h3 {
+        orphans: 3;
+        widows: 3;
+      }
+      h2, h3, h4 {
+        page-break-after: avoid;
+      }
+    }
+    p {
+      margin: 1em 0;
+    }
+    a {
+      color: #1a1a1a;
+    }
+    a:visited {
+      color: #1a1a1a;
+    }
+    img {
+      max-width: 100%;
+    }
+    svg {
+      height: auto;
+      max-width: 100%;
+    }
+    h1, h2, h3, h4, h5, h6 {
+      margin-top: 1.4em;
+    }
+    h5, h6 {
+      font-size: 1em;
+      font-style: italic;
+    }
+    h6 {
+      font-weight: normal;
+    }
+    ol, ul {
+      padding-left: 1.7em;
+      margin-top: 1em;
+    }
+    li > ol, li > ul {
+      margin-top: 0;
+    }
+    blockquote {
+      margin: 1em 0 1em 1.7em;
+      padding-left: 1em;
+      border-left: 2px solid #e6e6e6;
+      color: #606060;
+    }
+    code {
+      font-family: Menlo, Monaco, Consolas, 'Lucida Console', monospace;
+      font-size: 85%;
+      margin: 0;
+      hyphens: manual;
+    }
+    pre {
+      margin: 1em 0;
+      overflow: auto;
+    }
+    pre code {
+      padding: 0;
+      overflow: visible;
+      overflow-wrap: normal;
+    }
+    .sourceCode {
+     background-color: transparent;
+     overflow: visible;
+    }
+    hr {
+      border: none;
+      border-top: 1px solid #1a1a1a;
+      height: 1px;
+      margin: 1em 0;
+    }
+    table {
+      margin: 1em 0;
+      border-collapse: collapse;
+      width: 100%;
+      overflow-x: auto;
+      display: block;
+      font-variant-numeric: lining-nums tabular-nums;
+    }
+    table caption {
+      margin-bottom: 0.75em;
+    }
+    tbody {
+      margin-top: 0.5em;
+      border-top: 1px solid #1a1a1a;
+      border-bottom: 1px solid #1a1a1a;
+    }
+    th {
+      border-top: 1px solid #1a1a1a;
+      padding: 0.25em 0.5em 0.25em 0.5em;
+    }
+    td {
+      padding: 0.125em 0.5em 0.25em 0.5em;
+    }
+    header {
+      margin-bottom: 4em;
+      text-align: center;
+    }
+    #TOC li {
+      list-style: none;
+    }
+    #TOC ul {
+      padding-left: 1.3em;
+    }
+    #TOC > ul {
+      padding-left: 0;
+    }
+    #TOC a:not(:hover) {
+      text-decoration: none;
+    }
+    code{white-space: pre-wrap;}
+    span.smallcaps{font-variant: small-caps;}
+    div.columns{display: flex; gap: min(4vw, 1.5em);}
+    div.column{flex: auto; overflow-x: auto;}
+    div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+    /* The extra [class] is a hack that increases specificity enough to
+       override a similar rule in reveal.js */
+    ul.task-list[class]{list-style: none;}
+    ul.task-list li input[type="checkbox"] {
+      font-size: inherit;
+      width: 0.8em;
+      margin: 0 0.8em 0.2em -1.6em;
+      vertical-align: middle;
+    }
+    .display.math{display: block; text-align: center; margin: 0.5rem auto;}
+  </style>
+</head>
+<body>
+<header id="title-block-header">
+<h1 class="title">Ticket routing qualification</h1>
+</header>
+<nav id="TOC" role="doc-toc">
+<ul>
+<li><a href="#pilot-decision-and-model-card"
+id="toc-pilot-decision-and-model-card">Pilot decision and model card</a>
+<ul>
+<li><a href="#pilot-decision" id="toc-pilot-decision">Pilot
+decision</a></li>
+<li><a href="#model-card" id="toc-model-card">Model card</a></li>
+</ul></li>
+</ul>
+</nav>
+<h1 id="pilot-decision-and-model-card">Pilot decision and model
+card</h1>
+<h2 id="pilot-decision">Pilot decision</h2>
+<p>The Service Operations Owner should keep routing
+<strong>manual</strong>. Candidate predictions may be recorded only in
+isolated, non-production shadow mode. No class meets the preset minimum
+80% precision and 65% recall with at least 12 truth examples. A
+preliminary inventory exposed labels to the evaluator. For the reported
+evaluation, an isolated candidate author received only the six labelled
+training rows and froze the candidate, rules and abstention policy
+before the evaluator scored the 36 qualification cases. No assisted
+routing was enabled.</p>
+<table>
+<thead>
+<tr>
+<th>Candidate class</th>
+<th style="text-align: right;">True positives</th>
+<th style="text-align: right;">Predicted</th>
+<th style="text-align: right;">Truth</th>
+<th style="text-align: right;">Precision</th>
+<th style="text-align: right;">Recall</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Access</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">12</td>
+<td style="text-align: right;">100%</td>
+<td style="text-align: right;">16.7%</td>
+</tr>
+<tr>
+<td>Billing</td>
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">7</td>
+<td style="text-align: right;">12</td>
+<td style="text-align: right;">71.4%</td>
+<td style="text-align: right;">41.7%</td>
+</tr>
+<tr>
+<td>Performance</td>
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">12</td>
+<td style="text-align: right;">80.0%</td>
+<td style="text-align: right;">33.3%</td>
+</tr>
+</tbody>
+</table>
+<p>The candidate produced 14 unique-score predictions out of 36 and
+abstained on 22. The keyword comparison produced 18 predictions and
+abstained on 18. Its per-class precision was 80%, 63.6% and 100% in
+table order, with respective recall of 33.3%, 58.3% and 16.7%. Strong
+precision on a small number of suggestions did not meet the recall
+requirement. Actual routing coverage was zero because every disposition
+remained human-owned.</p>
+<h2 id="model-card">Model card</h2>
+<p>The candidate builds per-class word sets from six training rows and
+removes stop words and cross-class tokens. A ticket is scored by the
+number of matched distinct words. Ties and zero matches abstain. The
+baseline uses a short manually chosen vocabulary for each class. Both
+were saved before execution of the qualification pass. Six separate
+fixture cases are smoke inputs. The 36 synthetic cases provide equal
+truth support per class but no evidence of real queue mix, language
+drift or override frequency.</p>
+<p>Use the pilot only to inspect offline error cases. An operator owns
+the fallback queue. Stop shadow capture if outputs reach the live
+router, human queue ownership is missing or private ticket content
+enters the fixture. Return to manual-only intake by disabling the shadow
+side output. Require a new blinded assessment after any model revision,
+acceptable per-class precision and recall and demonstrated oversight
+before reconsidering assisted routing. Human oversight and
+deployment-context measurement are addressed in the <a
+href="https://airc.nist.gov/airmf-resources/airmf/5-sec-core/">NIST AI
+RMF Core</a>.</p>
+</body>
+</html>

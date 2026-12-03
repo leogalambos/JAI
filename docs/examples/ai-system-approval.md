@@ -1,5 +1,7 @@
 # Prepare an AI system approval decision
 
+[Demonstration run](../demonstrations/ticket-routing-qualification/index.md) · Ticket routing qualification.
+
 
 ACME Insurance wants an assistant that drafts answers for human claims
 handlers. Alice owns the service, Bob owns the data platform and John

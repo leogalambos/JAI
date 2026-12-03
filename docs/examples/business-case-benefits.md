@@ -1,5 +1,7 @@
 # Build a business case and benefits review
 
+[Demonstration run](../demonstrations/queue-investment-benefits/index.md) · Queue investment and benefits.
+
 
 ACME Transport is considering a scheduling system intended to reduce
 manual coordination. Alice sponsors the investment, Bob estimates

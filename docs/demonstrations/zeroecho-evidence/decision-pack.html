@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <title>ZeroEcho provider evidence assessment</title>
+  <style>
+    html {
+      color: #1a1a1a;
+      background-color: #fdfdfd;
+    }
+    body {
+      margin: 0 auto;
+      max-width: 36em;
+      padding-left: 50px;
+      padding-right: 50px;
+      padding-top: 50px;
+      padding-bottom: 50px;
+      hyphens: auto;
+      overflow-wrap: break-word;
+      text-rendering: optimizeLegibility;
+      font-kerning: normal;
+    }
+    @media (max-width: 600px) {
+      body {
+        font-size: 0.9em;
+        padding: 12px;
+      }
+      h1 {
+        font-size: 1.8em;
+      }
+    }
+    @media print {
+      html {
+        background-color: white;
+      }
+      body {
+        background-color: transparent;
+        color: black;
+        font-size: 12pt;
+      }
+      p, h2, h3 {
+        orphans: 3;
+        widows: 3;
+      }
+      h2, h3, h4 {
+        page-break-after: avoid;
+      }
+    }
+    p {
+      margin: 1em 0;
+    }
+    a {
+      color: #1a1a1a;
+    }
+    a:visited {
+      color: #1a1a1a;
+    }
+    img {
+      max-width: 100%;
+    }
+    svg {
+      height: auto;
+      max-width: 100%;
+    }
+    h1, h2, h3, h4, h5, h6 {
+      margin-top: 1.4em;
+    }
+    h5, h6 {
+      font-size: 1em;
+      font-style: italic;
+    }
+    h6 {
+      font-weight: normal;
+    }
+    ol, ul {
+      padding-left: 1.7em;
+      margin-top: 1em;
+    }
+    li > ol, li > ul {
+      margin-top: 0;
+    }
+    blockquote {
+      margin: 1em 0 1em 1.7em;
+      padding-left: 1em;
+      border-left: 2px solid #e6e6e6;
+      color: #606060;
+    }
+    code {
+      font-family: Menlo, Monaco, Consolas, 'Lucida Console', monospace;
+      font-size: 85%;
+      margin: 0;
+      hyphens: manual;
+    }
+    pre {
+      margin: 1em 0;
+      overflow: auto;
+    }
+    pre code {
+      padding: 0;
+      overflow: visible;
+      overflow-wrap: normal;
+    }
+    .sourceCode {
+     background-color: transparent;
+     overflow: visible;
+    }
+    hr {
+      border: none;
+      border-top: 1px solid #1a1a1a;
+      height: 1px;
+      margin: 1em 0;
+    }
+    table {
+      margin: 1em 0;
+      border-collapse: collapse;
+      width: 100%;
+      overflow-x: auto;
+      display: block;
+      font-variant-numeric: lining-nums tabular-nums;
+    }
+    table caption {
+      margin-bottom: 0.75em;
+    }
+    tbody {
+      margin-top: 0.5em;
+      border-top: 1px solid #1a1a1a;
+      border-bottom: 1px solid #1a1a1a;
+    }
+    th {
+      border-top: 1px solid #1a1a1a;
+      padding: 0.25em 0.5em 0.25em 0.5em;
+    }
+    td {
+      padding: 0.125em 0.5em 0.25em 0.5em;
+    }
+    header {
+      margin-bottom: 4em;
+      text-align: center;
+    }
+    #TOC li {
+      list-style: none;
+    }
+    #TOC ul {
+      padding-left: 1.3em;
+    }
+    #TOC > ul {
+      padding-left: 0;
+    }
+    #TOC a:not(:hover) {
+      text-decoration: none;
+    }
+    code{white-space: pre-wrap;}
+    span.smallcaps{font-variant: small-caps;}
+    div.columns{display: flex; gap: min(4vw, 1.5em);}
+    div.column{flex: auto; overflow-x: auto;}
+    div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+    /* The extra [class] is a hack that increases specificity enough to
+       override a similar rule in reveal.js */
+    ul.task-list[class]{list-style: none;}
+    ul.task-list li input[type="checkbox"] {
+      font-size: inherit;
+      width: 0.8em;
+      margin: 0 0.8em 0.2em -1.6em;
+      vertical-align: middle;
+    }
+    .display.math{display: block; text-align: center; margin: 0.5rem auto;}
+  </style>
+</head>
+<body>
+<header id="title-block-header">
+<h1 class="title">ZeroEcho provider evidence assessment</h1>
+</header>
+<nav id="TOC" role="doc-toc">
+<ul>
+<li><a href="#provider-configuration-evidence-disposition"
+id="toc-provider-configuration-evidence-disposition">Provider
+configuration evidence disposition</a>
+<ul>
+<li><a href="#decision-for-the-evidence-owner"
+id="toc-decision-for-the-evidence-owner">Decision for the Evidence
+Owner</a></li>
+<li><a href="#claim-to-evidence-matrix"
+id="toc-claim-to-evidence-matrix">Claim-to-evidence matrix</a></li>
+<li><a href="#revision-and-referral"
+id="toc-revision-and-referral">Revision and referral</a></li>
+</ul></li>
+</ul>
+</nav>
+<h1 id="provider-configuration-evidence-disposition">Provider
+configuration evidence disposition</h1>
+<h2 id="decision-for-the-evidence-owner">Decision for the Evidence
+Owner</h2>
+<p>Record qualified support for the scoped statement that the pinned
+source has BouncyCastle dependency declarations. Keep effective runtime
+version, provider selection and confinement open. The exact-source
+observations can guide the next evidence request. A wrong-build record,
+even if its claimed version agrees with the README, cannot establish
+behavior for this revision.</p>
+<p>The assessment could support a documentation or declaration claim
+immediately, condition a source-based assertion on precise wording, or
+refer a runtime assertion. Use qualified support for source and refer
+the remainder. The authorization and build context for any further
+collection belong to their owners.</p>
+<h2 id="claim-to-evidence-matrix">Claim-to-evidence matrix</h2>
+<table>
+<thead>
+<tr>
+<th>Claim</th>
+<th>Exact subject and method</th>
+<th>Observed coverage</th>
+<th>Disposition</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Docs describe BouncyCastle 1.86</td>
+<td><code>README.md</code>, exact revision, line 11</td>
+<td>The README attributes this version to the library</td>
+<td>Supported as documentation</td>
+</tr>
+<tr>
+<td>The library declares the dependency</td>
+<td><code>lib/build.gradle</code> line 47 and
+<code>ext/build.gradle</code> line 42, exact revision</td>
+<td>Both API declarations name <code>bcpkix-jdk18on</code> and omit a
+literal version on the selected lines</td>
+<td>Supported as declarations. Build-wide resolution remains open.</td>
+</tr>
+<tr>
+<td>Tests explicitly name 1.86</td>
+<td><code>samples/build.gradle</code> line 43 and
+<code>pki-server/build.gradle</code> line 53, exact revision</td>
+<td>Both test scopes contain the literal version</td>
+<td>Supported for those source scopes</td>
+</tr>
+<tr>
+<td>Shared version constraint and source check</td>
+<td>Common build conventions, exact revision</td>
+<td>A 1.86 constraint is declared and the confinement check is
+registered for non-library modules</td>
+<td>Supported as build configuration. No executed check result was
+supplied.</td>
+</tr>
+<tr>
+<td>Runtime version and provider behavior</td>
+<td>No attributable resolution or execution record for this build</td>
+<td>Synthetic wrong-build receipt rejected</td>
+<td>Indeterminate</td>
+</tr>
+<tr>
+<td>Runtime confinement</td>
+<td>No matching deployed dependency record or provider selection
+evidence</td>
+<td>Source check is configured and unexecuted</td>
+<td>Indeterminate</td>
+</tr>
+</tbody>
+</table>
+<p>The six exact Git objects were read without evaluating the build or
+running product code. The different module configurations answer
+different questions. Runtime resolution can depend on platforms,
+constraints, transitives, settings and the exact configuration selected
+at build time.</p>
+<h2 id="revision-and-referral">Revision and referral</h2>
+<p>The pinned source and its chosen paths define the assessment scope.
+The adverse record was deliberately bound to an unrelated build, so it
+was rejected before any acceptance decision. The owner should obtain the
+exact artifact and revision, the corresponding selected Gradle
+configuration and resolved dependency report, and attributable evidence
+of provider selection for the intended invocation in an approved
+environment. The independent assessor then checks the identity, method
+and claim before updating the disposition. A different build requires
+its own identified evidence record.</p>
+</body>
+</html>

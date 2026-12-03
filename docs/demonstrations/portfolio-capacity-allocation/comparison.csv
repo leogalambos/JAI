@@ -1,0 +1,6 @@
+ids,eur,days,score,stressed_days,feasible,stressed_feasible
+['D2'],35000,35,55,41,True,True
+['D3'],90000,70,75,81,True,True
+"['D1', 'D2']",95000,80,125,87,True,False
+"['D2', 'D3']",125000,105,130,116,False,False
+"['D1', 'D2', 'D3']",185000,150,200,161,False,False

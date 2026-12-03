@@ -1,5 +1,7 @@
 # Prepare a controlled production change
 
+[Demonstration run](../demonstrations/search-change-rollback/index.md) · Search change rollback.
+
 
 This walkthrough illustrates the `production-change` workflow recipe.
 It is not an additional native slash command.

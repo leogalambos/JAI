@@ -1,5 +1,7 @@
 # DAST integration and control assurance for containerised delivery
 
+[Demonstration run](../demonstrations/release-evidence-intake/index.md) · Release evidence intake.
+
 ## When to use this workflow
 
 An existing containerised CI/CD pipeline needs a DAST control introduced, qualified, reassessed or evaluated for release.

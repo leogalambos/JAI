@@ -1,5 +1,7 @@
 # Demand to portfolio to funding
 
+[Demonstration run](../demonstrations/portfolio-capacity-allocation/index.md) · Portfolio capacity allocation.
+
 ## Trigger
 
 A new business/technology demand needs to be qualified, compared with alternatives and either rejected, redirected or committed into a funded portfolio.

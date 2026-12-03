@@ -1,5 +1,7 @@
 # Access request to periodic review
 
+[Demonstration run](../demonstrations/purchasing-access-review/index.md) · Purchasing access review.
+
 ## Trigger
 
 Someone needs access, changes role, or leaves.

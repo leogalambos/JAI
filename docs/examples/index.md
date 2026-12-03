@@ -176,30 +176,30 @@ unavailable rendering or runtime checks NOT_EXECUTED.
 
 | Workflow recipe | Primary walkthrough | Boundary to keep visible |
 | --- | --- | --- |
-| `idea-to-production` | [Build an Android application](how-to-use-JAI/android-development.md) | Domain design and local development; store publication and production acceptance need separate evidence. |
-| `new-service-onboarding` | [Introduce a service](service-onboarding.md) | Operating handoff; receiving ownership is not created by writing a runbook. |
-| `production-change` | [Prepare a production change](production-change.md) | Reviewed change packet; no authority to execute production commands. |
+| `idea-to-production` | [Build an Android application](how-to-use-JAI/android-development.md) | Domain design and local development; store publication and production acceptance need separate evidence. [Radixor search product pilot](../demonstrations/radixor-search-product/index.md). |
+| `new-service-onboarding` | [Introduce a service](service-onboarding.md) | Operating handoff; receiving ownership is not created by writing a runbook. [Radixor search service onboarding](../demonstrations/radixor-search-onboarding/index.md). |
+| `production-change` | [Prepare a production change](production-change.md) | Reviewed change packet; no authority to execute production commands. [Search change rollback](../demonstrations/search-change-rollback/index.md). |
 | `incident-to-problem` | [Diagnose an intermittent defect](incident-diagnosis.md) | Local reproduction and bounded correction; production impact remains separately evidenced. |
-| `vulnerability-to-remediation` | [Remediate a dependency](vulnerability-remediation.md) | Applicability and a local patch; no automatic estate scan or deployment. |
+| `vulnerability-to-remediation` | [Remediate a dependency](vulnerability-remediation.md) | Applicability and a local patch; no automatic estate scan or deployment. [Dependency upgrade and residual exposure](../demonstrations/dependency-upgrade/index.md). |
 | `codebase-takeover` | [Take over inherited code](inherited-codebase.md) · [Demonstration](../demonstrations/codebase-takeover/index.md) | Evidence-based takeover; does not justify an unsolicited rewrite. |
-| `access-request-to-review` | [Review service access](access-review.md) | Entitlement assessment; human certification and access changes remain separate. |
-| `data-product-delivery` | [Deliver a data product](data-product-delivery.md) | Purpose, quality and ownership; no invented data or operating results. |
-| `ai-system-approval` | [Prepare an AI-system decision](ai-system-approval.md) | Evidence and approval packet; AI output cannot grant deployment approval. |
-| `supplier-onboarding` | [Onboard a supplier](supplier-onboarding.md) | Receiving-service boundary; supplier acceptance requires actual responses. |
-| `business-case-to-benefits` | [Develop a business case and benefits plan](business-case-benefits.md) | Assumptions and measurement; forecast savings are not realized benefits. |
-| `design-to-operational-readiness` | [Assess operational readiness](operational-readiness.md) | Launch evidence and receiving conditions; no automatic go-live decision. |
-| `migration-and-cutover` | [Plan a cloud migration](cloud-migration.md) | Cutover and recovery preparation; execution requires its own authorization. |
-| `organisational-change-and-adoption` | [Introduce a working practice](adoption.md) | Learning and feedback; attendance does not prove effective adoption. |
-| `semantic-to-enterprise-publication` | [Publish an enterprise document](enterprise-publication.md) · [Demonstration](../demonstrations/enterprise-publication/index.md) | Approved semantic snapshot and registered profile; rendering is not approval. |
+| `access-request-to-review` | [Review service access](access-review.md) | Entitlement assessment; human certification and access changes remain separate. [Purchasing access review](../demonstrations/purchasing-access-review/index.md). |
+| `data-product-delivery` | [Deliver a data product](data-product-delivery.md) | Purpose, quality and ownership; no invented data or operating results. [Radixor search quality metrics](../demonstrations/radixor-quality-metrics/index.md). |
+| `ai-system-approval` | [Prepare an AI-system decision](ai-system-approval.md) | Evidence and approval packet; AI output cannot grant deployment approval. [Ticket routing qualification](../demonstrations/ticket-routing-qualification/index.md). |
+| `supplier-onboarding` | [Onboard a supplier](supplier-onboarding.md) | Receiving-service boundary; supplier acceptance requires actual responses. [Observed exit rehearsal](../demonstrations/supplier-exit/index.md). |
+| `business-case-to-benefits` | [Develop a business case and benefits plan](business-case-benefits.md) | Assumptions and measurement; forecast savings are not realized benefits. [Queue investment and benefits](../demonstrations/queue-investment-benefits/index.md). |
+| `design-to-operational-readiness` | [Assess operational readiness](operational-readiness.md) | Launch evidence and receiving conditions; no automatic go-live decision. [Queue operational readiness](../demonstrations/j7m-operational-readiness/index.md). |
+| `migration-and-cutover` | [Plan a cloud migration](cloud-migration.md) | Cutover and recovery preparation; execution requires its own authorization. [Queue migration cutover](../demonstrations/j7m-queue-cutover/index.md). |
+| `organisational-change-and-adoption` | [Introduce a working practice](adoption.md) | Learning and feedback; attendance does not prove effective adoption. [Observed lab demonstration](../demonstrations/purchasing-adoption/index.md). |
+| `semantic-to-enterprise-publication` | [Publish an enterprise document](enterprise-publication.md) · [Demonstration](../demonstrations/enterprise-publication/index.md) | Approved semantic snapshot and registered profile; rendering is not approval. [Search latency publication](../demonstrations/search-latency-decision/index.md). |
 | `architecture-model-to-repository-governance` | [Maintain an architecture repository](architecture-repository.md) · [Demonstration](../demonstrations/architecture-interchange/index.md) | Stable model identity and review; diagrams do not establish new model facts. |
-| `service-retirement-and-decommission` | [Retire a service](service-retirement.md) | Dependencies and records obligations; shutdown is not permission to delete. |
-| `cyber-incident-breach-to-recovery` | [Coordinate cyber recovery](cyber-incident.md) | Bounded recovery and evidence; no unsolicited offensive activity. |
-| `resilience-validation` | [Prepare a resilience exercise](resilience-validation.md) | Exercise scope and observations; tabletop discussion is not a recovery measurement. |
-| `demand-to-portfolio-to-funding` | [Prepare a funding decision](demand-funding.md) | Demand and portfolio evidence; recommendation does not allocate money. |
-| `source-to-contract-to-service` | [Source a service](sourcing-contract.md) | Evaluation and service handoff; no automatic supplier selection or contract signature. |
-| `siam-multi-supplier` | [Integrate several suppliers](siam-multi-supplier.md) | End-to-end coordination; proposed service levels do not amend contracts. |
-| `enterprise-release-orchestration` | [Prepare an enterprise release](enterprise-release.md) | Cross-service readiness; does not rerun or replace JAI's own release pipeline. |
-| `regulatory-change-to-assurance` | [Respond to a regulatory change](regulatory-change.md) | Obligation-to-evidence work; drafting is not legal advice or regulator acceptance. |
+| `service-retirement-and-decommission` | [Retire a service](service-retirement.md) | Dependencies and records obligations; shutdown is not permission to delete. [Completed demonstration](../demonstrations/reporting-service-retirement/index.md). |
+| `cyber-incident-breach-to-recovery` | [Coordinate cyber recovery](cyber-incident.md) | Bounded recovery and evidence; no unsolicited offensive activity. [Cyber incident recovery evidence](../demonstrations/cyber-recovery-evidence/index.md). |
+| `resilience-validation` | [Prepare a resilience exercise](resilience-validation.md) | Exercise scope and observations; tabletop discussion is not a recovery measurement. [Queue resilience and recovery](../demonstrations/j7m-recovery/index.md). |
+| `demand-to-portfolio-to-funding` | [Prepare a funding decision](demand-funding.md) | Demand and portfolio evidence; recommendation does not allocate money. [Portfolio capacity allocation](../demonstrations/portfolio-capacity-allocation/index.md). |
+| `source-to-contract-to-service` | [Source a service](sourcing-contract.md) | Evaluation and service handoff; no automatic supplier selection or contract signature. [Observed sourcing demonstration](../demonstrations/managed-network-sourcing/index.md). |
+| `siam-multi-supplier` | [Integrate several suppliers](siam-multi-supplier.md) | End-to-end coordination; proposed service levels do not amend contracts. [Portal supplier integration](../demonstrations/portal-supplier-integration/index.md). |
+| `enterprise-release-orchestration` | [Prepare an enterprise release](enterprise-release.md) | Cross-service readiness; does not rerun or replace JAI's own release pipeline. [Radixor integrated release](../demonstrations/radixor-bridge-release/index.md). |
+| `regulatory-change-to-assurance` | [Respond to a regulatory change](regulatory-change.md) | Obligation-to-evidence work; drafting is not legal advice or regulator acceptance. [Archive control assurance](../demonstrations/archive-control-assurance/index.md). |
 
 ## Additional domain and decision guides
 

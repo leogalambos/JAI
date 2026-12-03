@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <title>Radixor integrated release</title>
+  <style>
+    html {
+      color: #1a1a1a;
+      background-color: #fdfdfd;
+    }
+    body {
+      margin: 0 auto;
+      max-width: 36em;
+      padding-left: 50px;
+      padding-right: 50px;
+      padding-top: 50px;
+      padding-bottom: 50px;
+      hyphens: auto;
+      overflow-wrap: break-word;
+      text-rendering: optimizeLegibility;
+      font-kerning: normal;
+    }
+    @media (max-width: 600px) {
+      body {
+        font-size: 0.9em;
+        padding: 12px;
+      }
+      h1 {
+        font-size: 1.8em;
+      }
+    }
+    @media print {
+      html {
+        background-color: white;
+      }
+      body {
+        background-color: transparent;
+        color: black;
+        font-size: 12pt;
+      }
+      p, h2, h3 {
+        orphans: 3;
+        widows: 3;
+      }
+      h2, h3, h4 {
+        page-break-after: avoid;
+      }
+    }
+    p {
+      margin: 1em 0;
+    }
+    a {
+      color: #1a1a1a;
+    }
+    a:visited {
+      color: #1a1a1a;
+    }
+    img {
+      max-width: 100%;
+    }
+    svg {
+      height: auto;
+      max-width: 100%;
+    }
+    h1, h2, h3, h4, h5, h6 {
+      margin-top: 1.4em;
+    }
+    h5, h6 {
+      font-size: 1em;
+      font-style: italic;
+    }
+    h6 {
+      font-weight: normal;
+    }
+    ol, ul {
+      padding-left: 1.7em;
+      margin-top: 1em;
+    }
+    li > ol, li > ul {
+      margin-top: 0;
+    }
+    blockquote {
+      margin: 1em 0 1em 1.7em;
+      padding-left: 1em;
+      border-left: 2px solid #e6e6e6;
+      color: #606060;
+    }
+    code {
+      font-family: Menlo, Monaco, Consolas, 'Lucida Console', monospace;
+      font-size: 85%;
+      margin: 0;
+      hyphens: manual;
+    }
+    pre {
+      margin: 1em 0;
+      overflow: auto;
+    }
+    pre code {
+      padding: 0;
+      overflow: visible;
+      overflow-wrap: normal;
+    }
+    .sourceCode {
+     background-color: transparent;
+     overflow: visible;
+    }
+    hr {
+      border: none;
+      border-top: 1px solid #1a1a1a;
+      height: 1px;
+      margin: 1em 0;
+    }
+    table {
+      margin: 1em 0;
+      border-collapse: collapse;
+      width: 100%;
+      overflow-x: auto;
+      display: block;
+      font-variant-numeric: lining-nums tabular-nums;
+    }
+    table caption {
+      margin-bottom: 0.75em;
+    }
+    tbody {
+      margin-top: 0.5em;
+      border-top: 1px solid #1a1a1a;
+      border-bottom: 1px solid #1a1a1a;
+    }
+    th {
+      border-top: 1px solid #1a1a1a;
+      padding: 0.25em 0.5em 0.25em 0.5em;
+    }
+    td {
+      padding: 0.125em 0.5em 0.25em 0.5em;
+    }
+    header {
+      margin-bottom: 4em;
+      text-align: center;
+    }
+    #TOC li {
+      list-style: none;
+    }
+    #TOC ul {
+      padding-left: 1.3em;
+    }
+    #TOC > ul {
+      padding-left: 0;
+    }
+    #TOC a:not(:hover) {
+      text-decoration: none;
+    }
+    code{white-space: pre-wrap;}
+    span.smallcaps{font-variant: small-caps;}
+    div.columns{display: flex; gap: min(4vw, 1.5em);}
+    div.column{flex: auto; overflow-x: auto;}
+    div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+    /* The extra [class] is a hack that increases specificity enough to
+       override a similar rule in reveal.js */
+    ul.task-list[class]{list-style: none;}
+    ul.task-list li input[type="checkbox"] {
+      font-size: inherit;
+      width: 0.8em;
+      margin: 0 0.8em 0.2em -1.6em;
+      vertical-align: middle;
+    }
+    .display.math{display: block; text-align: center; margin: 0.5rem auto;}
+  </style>
+</head>
+<body>
+<header id="title-block-header">
+<h1 class="title">Radixor integrated release</h1>
+</header>
+<nav id="TOC" role="doc-toc">
+<ul>
+<li><a href="#integrated-release-command-pack"
+id="toc-integrated-release-command-pack">Integrated release command
+pack</a>
+<ul>
+<li><a href="#decision-for-the-integrated-release-coordinator"
+id="toc-decision-for-the-integrated-release-coordinator">Decision for
+the integrated release coordinator</a></li>
+<li><a href="#candidate-manifest-and-compatibility"
+id="toc-candidate-manifest-and-compatibility">Candidate manifest and
+compatibility</a></li>
+<li><a href="#release-and-rollback-sequence"
+id="toc-release-and-rollback-sequence">Release and rollback
+sequence</a></li>
+<li><a href="#handoff" id="toc-handoff">Handoff</a></li>
+</ul></li>
+</ul>
+</nav>
+<h1 id="integrated-release-command-pack">Integrated release command
+pack</h1>
+<h2 id="decision-for-the-integrated-release-coordinator">Decision for
+the integrated release coordinator</h2>
+<p><strong>Hold the integrated candidate. Preserve the verified pair for
+the disposable consumer.</strong> The pinned Bridge builds successfully
+against its declared dependency, Radixor 1.0.0. When the same Bridge is
+started with the newer pinned Radixor source build, the consumer fails
+before its analysis pipeline runs. A switch of either component must
+preserve an exact verified combination. Do not select the newest
+candidate by dependency order alone.</p>
+<h2 id="candidate-manifest-and-compatibility">Candidate manifest and
+compatibility</h2>
+<table>
+<thead>
+<tr>
+<th>Role</th>
+<th>Identity</th>
+<th>Verification</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Bridge</td>
+<td><a
+href="https://github.com/leogalambos/Radixor-Bridge/tree/0e038c2258203f1e57a5b46efa34ef5c0bf07e9b">Pinned
+Bridge source</a></td>
+<td>Compiled against declared Radixor 1.0.0 and Lucene 10.4.0</td>
+</tr>
+<tr>
+<td>Declared core</td>
+<td><code>org.egothor:radixor:1.0.0</code></td>
+<td>Downloaded exact Maven coordinate, used as baseline and restored
+candidate</td>
+</tr>
+<tr>
+<td>Proposed core</td>
+<td><a
+href="https://github.com/leogalambos/Radixor/tree/433f2c24a8dde5cb839d178ffcf1e5e9b32566ff">Pinned
+Radixor source</a></td>
+<td>Compiled from the exact clean source revision</td>
+</tr>
+<tr>
+<td>Consumer runtime</td>
+<td>Lucene core and analysis-common 10.4.0, OpenJDK 25</td>
+<td>Explicit classpath, one core selected per process</td>
+</tr>
+</tbody>
+</table>
+<p>Each of the four fresh consumer processes loaded the same Bridge and
+Lucene artifacts. The synthetic input was “running houses” and the token
+contract required “run, house”. The Bridge uses Lucene's SPI to load a
+tiny text dictionary. Digests of the resolved jar files were recorded in
+the run manifest.</p>
+<table>
+<thead>
+<tr>
+<th>Core selected</th>
+<th style="text-align: right;">Exit</th>
+<th>Consumer observation</th>
+<th>Gate</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Declared 1.0.0</td>
+<td style="text-align: right;">0</td>
+<td><code>[run, house]</code></td>
+<td>Baseline verified</td>
+</tr>
+<tr>
+<td>Pinned source build</td>
+<td style="text-align: right;">1</td>
+<td><code>NoSuchFieldError</code> on <code>US_UK_PROFI</code></td>
+<td>Hold</td>
+</tr>
+<tr>
+<td>Missing core</td>
+<td style="text-align: right;">1</td>
+<td><code>NoClassDefFoundError</code></td>
+<td>Hold incomplete package</td>
+</tr>
+<tr>
+<td>Restored declared 1.0.0</td>
+<td style="text-align: right;">0</td>
+<td><code>[run, house]</code></td>
+<td>Lab rollback verified</td>
+</tr>
+</tbody>
+</table>
+<p>The <a
+href="https://github.com/leogalambos/Radixor-Bridge/blob/0e038c2258203f1e57a5b46efa34ef5c0bf07e9b/gradle/libs.versions.toml">Bridge
+version catalogue</a> identifies its declared dependencies. The pinned
+core loader no longer exports the language enum field that this Bridge
+binary links at initialization. A text dictionary still traverses this
+initialization path.</p>
+<h2 id="release-and-rollback-sequence">Release and rollback
+sequence</h2>
+<p><strong>Release gate.</strong> Freeze candidate and recovery
+manifests, then start the isolated Lucene consumer. If the required
+tokens match, advance to representative consumer qualification. If they
+differ, restore the declared pair, restart and verify the exact baseline
+tokens.</p>
+<p>The proposed 45-minute window reserves minutes 0–10 to verify
+candidate digests and stage the recoverable pair, minutes 10–20 for a
+canary, minutes 20–30 for restore if needed, and minutes 30–45 for
+validation and recording. These allocations are planning inputs. Local
+subprocess checks establish functionality only.</p>
+<p>Shipping the newer core first breaks this pinned consumer. Keeping
+Bridge on the verified dependency avoids that observed failure. An
+updated Bridge could move first only after passing with the current core
+and the proposed core. A jointly updated pair requires coordinated
+qualification and an atomic switch or independently verified
+intermediate pairs. At the first startup or token mismatch, stop
+promotion, restore the previous jar set, restart the consumer and demand
+exact baseline tokens before closing the rollback.</p>
+<h2 id="handoff">Handoff</h2>
+<p>The Core Owner documents the stable replacement for the missing enum
+member or compatibility bridge. The Bridge Owner updates the integration
+and tests both target pairings. The coordinator locks artifact digests
+and checks candidate and recovery manifests. The receiving operator
+verifies the canary, stop and recovery commands. Production go/no-go
+remains open until the intended model artifacts, index compatibility and
+representative customer queries pass in the target environment.</p>
+</body>
+</html>

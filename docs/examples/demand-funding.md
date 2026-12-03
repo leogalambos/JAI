@@ -1,5 +1,7 @@
 # Take demand through a funding decision
 
+[Demonstration run](../demonstrations/portfolio-capacity-allocation/index.md) · Portfolio capacity allocation.
+
 
 ACME Public Services has competing requests for a customer portal, a
 resilience upgrade and reporting improvements. Alice manages the demand

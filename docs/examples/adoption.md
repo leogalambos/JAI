@@ -1,5 +1,7 @@
 # Plan adoption of a new working practice
 
+See the [purchasing request adoption demonstration](../demonstrations/purchasing-adoption/index.md) for a simulated pilot, revised training and the decision to defer expansion.
+
 
 This walkthrough illustrates the `organisational-change-and-adoption` workflow recipe.
 It is not an additional native slash command.

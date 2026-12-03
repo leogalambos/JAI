@@ -1,5 +1,7 @@
 # AI system from idea to approved production use
 
+[Demonstration run](../demonstrations/ticket-routing-qualification/index.md) · Ticket routing qualification.
+
 ## Trigger
 
 A business area wants to deploy a model or an AI-assisted workflow.

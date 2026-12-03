@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <title>Queue operational readiness</title>
+  <style>
+    html {
+      color: #1a1a1a;
+      background-color: #fdfdfd;
+    }
+    body {
+      margin: 0 auto;
+      max-width: 36em;
+      padding-left: 50px;
+      padding-right: 50px;
+      padding-top: 50px;
+      padding-bottom: 50px;
+      hyphens: auto;
+      overflow-wrap: break-word;
+      text-rendering: optimizeLegibility;
+      font-kerning: normal;
+    }
+    @media (max-width: 600px) {
+      body {
+        font-size: 0.9em;
+        padding: 12px;
+      }
+      h1 {
+        font-size: 1.8em;
+      }
+    }
+    @media print {
+      html {
+        background-color: white;
+      }
+      body {
+        background-color: transparent;
+        color: black;
+        font-size: 12pt;
+      }
+      p, h2, h3 {
+        orphans: 3;
+        widows: 3;
+      }
+      h2, h3, h4 {
+        page-break-after: avoid;
+      }
+    }
+    p {
+      margin: 1em 0;
+    }
+    a {
+      color: #1a1a1a;
+    }
+    a:visited {
+      color: #1a1a1a;
+    }
+    img {
+      max-width: 100%;
+    }
+    svg {
+      height: auto;
+      max-width: 100%;
+    }
+    h1, h2, h3, h4, h5, h6 {
+      margin-top: 1.4em;
+    }
+    h5, h6 {
+      font-size: 1em;
+      font-style: italic;
+    }
+    h6 {
+      font-weight: normal;
+    }
+    ol, ul {
+      padding-left: 1.7em;
+      margin-top: 1em;
+    }
+    li > ol, li > ul {
+      margin-top: 0;
+    }
+    blockquote {
+      margin: 1em 0 1em 1.7em;
+      padding-left: 1em;
+      border-left: 2px solid #e6e6e6;
+      color: #606060;
+    }
+    code {
+      font-family: Menlo, Monaco, Consolas, 'Lucida Console', monospace;
+      font-size: 85%;
+      margin: 0;
+      hyphens: manual;
+    }
+    pre {
+      margin: 1em 0;
+      overflow: auto;
+    }
+    pre code {
+      padding: 0;
+      overflow: visible;
+      overflow-wrap: normal;
+    }
+    .sourceCode {
+     background-color: transparent;
+     overflow: visible;
+    }
+    hr {
+      border: none;
+      border-top: 1px solid #1a1a1a;
+      height: 1px;
+      margin: 1em 0;
+    }
+    table {
+      margin: 1em 0;
+      border-collapse: collapse;
+      width: 100%;
+      overflow-x: auto;
+      display: block;
+      font-variant-numeric: lining-nums tabular-nums;
+    }
+    table caption {
+      margin-bottom: 0.75em;
+    }
+    tbody {
+      margin-top: 0.5em;
+      border-top: 1px solid #1a1a1a;
+      border-bottom: 1px solid #1a1a1a;
+    }
+    th {
+      border-top: 1px solid #1a1a1a;
+      padding: 0.25em 0.5em 0.25em 0.5em;
+    }
+    td {
+      padding: 0.125em 0.5em 0.25em 0.5em;
+    }
+    header {
+      margin-bottom: 4em;
+      text-align: center;
+    }
+    #TOC li {
+      list-style: none;
+    }
+    #TOC ul {
+      padding-left: 1.3em;
+    }
+    #TOC > ul {
+      padding-left: 0;
+    }
+    #TOC a:not(:hover) {
+      text-decoration: none;
+    }
+    code{white-space: pre-wrap;}
+    span.smallcaps{font-variant: small-caps;}
+    div.columns{display: flex; gap: min(4vw, 1.5em);}
+    div.column{flex: auto; overflow-x: auto;}
+    div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+    /* The extra [class] is a hack that increases specificity enough to
+       override a similar rule in reveal.js */
+    ul.task-list[class]{list-style: none;}
+    ul.task-list li input[type="checkbox"] {
+      font-size: inherit;
+      width: 0.8em;
+      margin: 0 0.8em 0.2em -1.6em;
+      vertical-align: middle;
+    }
+    .display.math{display: block; text-align: center; margin: 0.5rem auto;}
+  </style>
+</head>
+<body>
+<header id="title-block-header">
+<h1 class="title">Queue operational readiness</h1>
+</header>
+<nav id="TOC" role="doc-toc">
+<ul>
+<li><a href="#operational-acceptance-and-on-call-playbook"
+id="toc-operational-acceptance-and-on-call-playbook">Operational
+acceptance and on-call playbook</a>
+<ul>
+<li><a href="#decision-for-the-operations-receiver"
+id="toc-decision-for-the-operations-receiver">Decision for the
+Operations Receiver</a></li>
+<li><a href="#dependency-register"
+id="toc-dependency-register">Dependency register</a></li>
+<li><a href="#receiver-drill" id="toc-receiver-drill">Receiver
+drill</a></li>
+<li><a href="#readiness-evidence-and-conditions"
+id="toc-readiness-evidence-and-conditions">Readiness evidence and
+conditions</a></li>
+</ul></li>
+</ul>
+</nav>
+<h1 id="operational-acceptance-and-on-call-playbook">Operational
+acceptance and on-call playbook</h1>
+<h2 id="decision-for-the-operations-receiver">Decision for the
+Operations Receiver</h2>
+<p><strong>Conditionally accept the bounded queue pilot procedure and
+keep production readiness on hold.</strong> The drill verified a local
+path, alert readback and state reconciliation. Confirm the actual alert
+destination, an acknowledged on-call rota and target restoration
+constraints before go-live.</p>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Disposition</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Ready for general operation</td>
+<td>Hold until alerting, owned escalation and environment-specific
+recovery pass.</td>
+</tr>
+<tr>
+<td>Accept one disposable pilot</td>
+<td>Recommended. Use the bounded fixture, nominated operator and
+observer.</td>
+</tr>
+<tr>
+<td>Hold all use</td>
+<td>Apply if the receiving role or safe restoration workspace is
+unavailable, or if state and delivery cannot be reconciled.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="dependency-register">Dependency register</h2>
+<table>
+<thead>
+<tr>
+<th>Dependency</th>
+<th>Evidence</th>
+<th>Owner</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Java 25 and J7M messaging runtime</td>
+<td>Exact modules compiled and local queue opened</td>
+<td>Runtime maintainer</td>
+</tr>
+<tr>
+<td>File durable log and checkpoint storage</td>
+<td>Reopen exercised with stale and complete copies</td>
+<td>Queue operator</td>
+</tr>
+<tr>
+<td>Consumer acknowledgement</td>
+<td>Verification lease and acknowledgements ran in a separate copy</td>
+<td>Operations receiver</td>
+</tr>
+<tr>
+<td>External alert route and recipient</td>
+<td>Lab file route initially missing, then delivered and read back</td>
+<td>Monitoring owner</td>
+</tr>
+<tr>
+<td>Restore integrity and escalation</td>
+<td>Stale checkpoint rejected and 20 records reconciled</td>
+<td>Continuity coordinator</td>
+</tr>
+</tbody>
+</table>
+<p>The source dependency chain is <strong>queue operator → J7M messaging
+→ durable log → file storage</strong>. The exercise adds an observation
+path <strong>fault observed → alert route → receiver acknowledgement →
+continuity escalation</strong>. The second path is evidence of the lab
+procedure and must be retested with the real monitoring system.</p>
+<h2 id="receiver-drill">Receiver drill</h2>
+<ol type="1">
+<li>Identify the affected queue and expected external IDs. Freeze local
+writes, stop the disposable runtime and preserve both the current and
+previous checkpoint.</li>
+<li>Verify whether the primary path is available. If absent or failing,
+open an incident and confirm who received it. If the receiver cannot
+acknowledge, escalate to the duty lead and keep the original incident
+open.</li>
+<li>Restore a checkpoint into separate storage and query available
+depth. A healthy response only establishes accessibility.</li>
+<li>In a verification copy, lease and acknowledge all records. Compare
+IDs, exact payload, partition and priority against the last accepted
+manifest. On any discrepancy, hold release and coordinate a corrected
+restore.</li>
+<li>Confirm the corrected queue and record source state, observed
+results and residual gaps. The receiving operator accepts the next lab
+step, while the actual Service Owner owns a production go-live
+decision.</li>
+</ol>
+<h2 id="readiness-evidence-and-conditions">Readiness evidence and
+conditions</h2>
+<table>
+<thead>
+<tr>
+<th>Observation</th>
+<th>Result</th>
+<th>Closure at live readiness</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Primary unavailable and alert route absent</td>
+<td>No delivery at first lookup</td>
+<td>Monitoring owner proves routing to the on-call receiver with timed
+acknowledgement.</td>
+</tr>
+<tr>
+<td>Lab receiver route configured</td>
+<td>Local file alert acknowledged about 0.001 s into the run</td>
+<td>Operations receiver rehearses the no-acknowledgement
+escalation.</td>
+</tr>
+<tr>
+<td>Stale restore available</td>
+<td>18 of 20, release held</td>
+<td>Queue owner identifies and labels the authoritative checkpoint.</td>
+</tr>
+<tr>
+<td>Complete restore accessible</td>
+<td>20 available about 0.131 s into the run</td>
+<td>Continuity coordinator measures representative restore.</td>
+</tr>
+<tr>
+<td>Complete restore verified</td>
+<td>20 exact records and zero duplicate deliveries about 0.260 s into
+the run</td>
+<td>Service owner reviews live conditions and consumer impact.</td>
+</tr>
+</tbody>
+</table>
+<p>The reported times share a local monotonic clock. They are drill
+observations, not pager-service or recovery SLOs. The file
+acknowledgement was emitted by the harness for the fictional receiver.
+No human on-call response, distributed availability, real backup
+provider or production security control was exercised.</p>
+</body>
+</html>

@@ -1,5 +1,7 @@
 # Supplier onboarding to exit
 
+The [appointment messaging supplier demonstration](../demonstrations/supplier-exit/index.md) shows a local exit rehearsal and the evidence still needed before onboarding.
+
 **Perspective:** enterprise buyer managing a supplier. For supplier-side bid preparation, pricing and delivery monitoring, use [Commercial delivery](../capabilities/commercial-delivery.md). The two perspectives have different accountable owners even when they refer to the same contract.
 
 ## Trigger

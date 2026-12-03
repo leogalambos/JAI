@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <title>Cyber incident recovery evidence</title>
+  <style>
+    html {
+      color: #1a1a1a;
+      background-color: #fdfdfd;
+    }
+    body {
+      margin: 0 auto;
+      max-width: 36em;
+      padding-left: 50px;
+      padding-right: 50px;
+      padding-top: 50px;
+      padding-bottom: 50px;
+      hyphens: auto;
+      overflow-wrap: break-word;
+      text-rendering: optimizeLegibility;
+      font-kerning: normal;
+    }
+    @media (max-width: 600px) {
+      body {
+        font-size: 0.9em;
+        padding: 12px;
+      }
+      h1 {
+        font-size: 1.8em;
+      }
+    }
+    @media print {
+      html {
+        background-color: white;
+      }
+      body {
+        background-color: transparent;
+        color: black;
+        font-size: 12pt;
+      }
+      p, h2, h3 {
+        orphans: 3;
+        widows: 3;
+      }
+      h2, h3, h4 {
+        page-break-after: avoid;
+      }
+    }
+    p {
+      margin: 1em 0;
+    }
+    a {
+      color: #1a1a1a;
+    }
+    a:visited {
+      color: #1a1a1a;
+    }
+    img {
+      max-width: 100%;
+    }
+    svg {
+      height: auto;
+      max-width: 100%;
+    }
+    h1, h2, h3, h4, h5, h6 {
+      margin-top: 1.4em;
+    }
+    h5, h6 {
+      font-size: 1em;
+      font-style: italic;
+    }
+    h6 {
+      font-weight: normal;
+    }
+    ol, ul {
+      padding-left: 1.7em;
+      margin-top: 1em;
+    }
+    li > ol, li > ul {
+      margin-top: 0;
+    }
+    blockquote {
+      margin: 1em 0 1em 1.7em;
+      padding-left: 1em;
+      border-left: 2px solid #e6e6e6;
+      color: #606060;
+    }
+    code {
+      font-family: Menlo, Monaco, Consolas, 'Lucida Console', monospace;
+      font-size: 85%;
+      margin: 0;
+      hyphens: manual;
+    }
+    pre {
+      margin: 1em 0;
+      overflow: auto;
+    }
+    pre code {
+      padding: 0;
+      overflow: visible;
+      overflow-wrap: normal;
+    }
+    .sourceCode {
+     background-color: transparent;
+     overflow: visible;
+    }
+    hr {
+      border: none;
+      border-top: 1px solid #1a1a1a;
+      height: 1px;
+      margin: 1em 0;
+    }
+    table {
+      margin: 1em 0;
+      border-collapse: collapse;
+      width: 100%;
+      overflow-x: auto;
+      display: block;
+      font-variant-numeric: lining-nums tabular-nums;
+    }
+    table caption {
+      margin-bottom: 0.75em;
+    }
+    tbody {
+      margin-top: 0.5em;
+      border-top: 1px solid #1a1a1a;
+      border-bottom: 1px solid #1a1a1a;
+    }
+    th {
+      border-top: 1px solid #1a1a1a;
+      padding: 0.25em 0.5em 0.25em 0.5em;
+    }
+    td {
+      padding: 0.125em 0.5em 0.25em 0.5em;
+    }
+    header {
+      margin-bottom: 4em;
+      text-align: center;
+    }
+    #TOC li {
+      list-style: none;
+    }
+    #TOC ul {
+      padding-left: 1.3em;
+    }
+    #TOC > ul {
+      padding-left: 0;
+    }
+    #TOC a:not(:hover) {
+      text-decoration: none;
+    }
+    code{white-space: pre-wrap;}
+    span.smallcaps{font-variant: small-caps;}
+    div.columns{display: flex; gap: min(4vw, 1.5em);}
+    div.column{flex: auto; overflow-x: auto;}
+    div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+    /* The extra [class] is a hack that increases specificity enough to
+       override a similar rule in reveal.js */
+    ul.task-list[class]{list-style: none;}
+    ul.task-list li input[type="checkbox"] {
+      font-size: inherit;
+      width: 0.8em;
+      margin: 0 0.8em 0.2em -1.6em;
+      vertical-align: middle;
+    }
+    .display.math{display: block; text-align: center; margin: 0.5rem auto;}
+  </style>
+</head>
+<body>
+<header id="title-block-header">
+<h1 class="title">Cyber incident recovery evidence</h1>
+</header>
+<nav id="TOC" role="doc-toc">
+<ul>
+<li><a href="#recovery-decision-and-incident-dossier"
+id="toc-recovery-decision-and-incident-dossier">Recovery decision and
+incident dossier</a>
+<ul>
+<li><a href="#decision-for-the-incident-commander"
+id="toc-decision-for-the-incident-commander">Decision for the Incident
+Commander</a></li>
+<li><a href="#attributed-incident-timeline"
+id="toc-attributed-incident-timeline">Attributed incident
+timeline</a></li>
+<li><a href="#recovery-validation" id="toc-recovery-validation">Recovery
+validation</a></li>
+<li><a href="#closure-and-notifications"
+id="toc-closure-and-notifications">Closure and notifications</a></li>
+</ul></li>
+</ul>
+</nav>
+<h1 id="recovery-decision-and-incident-dossier">Recovery decision and
+incident dossier</h1>
+<h2 id="decision-for-the-incident-commander">Decision for the Incident
+Commander</h2>
+<p>Approve further recovery verification against the staged backup and
+keep real service on hold. The backup is labelled
+<code>known-good</code> by the scenario. It has no recorded capture time
+and establishes the last trustworthy exercise <strong>state</strong>,
+with no basis to assign a last trustworthy UTC timestamp. A controlled
+restore was verified for three fields. Resuming a restricted service
+would require a separately authorised service health check and evidence
+that staged data and identity controls are fit for the intended scope.
+Keep the hold if those checks or authority are missing.</p>
+<h2 id="attributed-incident-timeline">Attributed incident timeline</h2>
+<table>
+<thead>
+<tr>
+<th>Time basis</th>
+<th>Event</th>
+<th>Evidence and consequence</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>08:00 UTC</td>
+<td>Gateway reports unexpected privileged sign-in</td>
+<td>Staged event. Security Assessment should establish whether this
+login was authorised.</td>
+</tr>
+<tr>
+<td>08:03 UTC</td>
+<td>Audit record reports export initiated</td>
+<td>Staged event. Evidence Lead should confirm target, data scope and
+whether transfer completed.</td>
+</tr>
+<tr>
+<td>08:17 UTC</td>
+<td>Operator reports sandbox isolation</td>
+<td>Staged event. Incident Commander should corroborate scope before
+treating containment as established.</td>
+</tr>
+<tr>
+<td>09:10 / 09:15, zone unspecified</td>
+<td>Unusual login alert and Booking Owner notification</td>
+<td>Unverified alert and scenario assumption. Keep apart from the UTC
+chronology until clock and attribution are reconciled.</td>
+</tr>
+</tbody>
+</table>
+<p>The table shows why an export initiation and a suspicious login
+warrant investigation but do not establish compromise or disclosure. The
+supplied custody record lists the Evidence Lead and marks its event
+input unverified. The local run preserved the original inputs and
+checked their hashes after restoration. The restore output belongs to
+the local exercise evidence, separately from the staged records.</p>
+<h2 id="recovery-validation">Recovery validation</h2>
+<table>
+<thead>
+<tr>
+<th>Test read from the restored store</th>
+<th>Expected</th>
+<th>Observed</th>
+<th>Disposition</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Complete state</td>
+<td>Three keys and their exact values</td>
+<td><code>known-good</code>, <code>3</code>, <code>healthy</code></td>
+<td>Matched</td>
+</tr>
+<tr>
+<td>Incomplete copy</td>
+<td>Missing queue depth triggers hold</td>
+<td>Two keys, queue depth absent</td>
+<td>Rejected</td>
+</tr>
+<tr>
+<td>Queue scope</td>
+<td>Exact backed-up queue-depth field</td>
+<td><code>3</code></td>
+<td>Field matched. Queue contents and replay remain open.</td>
+</tr>
+<tr>
+<td>Business transaction</td>
+<td>Verified booking transaction in approved environment</td>
+<td>Outside this fixture</td>
+<td>Service Owner must arrange bounded verification.</td>
+</tr>
+</tbody>
+</table>
+<p>The <code>healthy</code> value is restored metadata. The test read it
+from SQLite and did not verify a running booking service.</p>
+<h2 id="closure-and-notifications">Closure and notifications</h2>
+<p>The Evidence Lead reconciles custody and obtains attributable access
+and export records. Security Assessment classifies the incident and
+confirms containment. The Booking Service Owner defines the restricted
+service smoke test and records a recovery acceptance proposal. Legal and
+Privacy decide whether the evidence triggers a notification and record
+the basis and deadlines when applicable. The Incident Commander keeps
+one decision log and lifts the hold only after the scoped decision and
+evidence are recorded.</p>
+</body>
+</html>

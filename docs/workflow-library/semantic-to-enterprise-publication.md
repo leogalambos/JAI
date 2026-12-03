@@ -1,5 +1,7 @@
 # Semantic artefact to enterprise publication
 
+[Demonstration run](../demonstrations/search-latency-decision/index.md) · Search latency publication.
+
 
 See the [Enterprise decision publication demonstration](../demonstrations/enterprise-publication/index.md) for exact-source review and a local board paper and operations handout.
 
