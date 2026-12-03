@@ -1,5 +1,6 @@
 # Proposal production
 
+See the [ACME Managed Search demonstration](../demonstrations/managed-search/index.md) for the reviewed conditional offer, browser bid workbook and sponsor decision pack.
 
 The `commercial-delivery/1` profile prepares a coherent proposal package for
 independent professional review. It reuses the shared expert-reference

@@ -1,5 +1,7 @@
 # Commercial delivery
 
+See the [ACME Managed Search demonstration](../demonstrations/managed-search/index.md) for the reviewed conditional offer, browser bid workbook and sponsor decision pack.
+
 For the 135-reference library and coherent proposal-package authoring, see
 [proposal production](../using/proposal-production.md). Use the
 [review and release readiness](../operations/validation.md) for independent

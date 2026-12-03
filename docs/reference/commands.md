@@ -154,6 +154,8 @@ Use this opt-in command to add supplier-side qualification, discovery, estimatio
 
 Expected outputs depend on the requested stage: a discovery/assumption record, linked work packages and estimates, resource and economic models, review evidence, distinct client/internal projections, and unresolved human decisions. For a complete bid, commission the [full audience-specific work-product set](../capabilities/commercial-delivery.md#complete-bid-documents-and-readers), including actual internal calculation models and same-version capacity/feasibility dispositions; the eight linked client drafts alone are insufficient. The command reuses existing phase checks and projection facilities through authorised operators; the coordinator remains read-only. The command does not approve a bid or authorise a contract. Strict provider dispatch requires qualified execution controls; shipped capability records remain `not_run`. See [Commercial delivery](../capabilities/commercial-delivery.md) and [the worked proposal sequences](../using/methodical-workflows.md#4-example-prepare-an-enterprise-proposal).
 
+See the [ACME Managed Search demonstration](../demonstrations/managed-search/index.md) for the reviewed conditional offer, browser bid workbook and sponsor decision pack.
+
 ## DCS foundation inspection
 
 The shared `content_spec.py` tool provides `list`, `resolve --artifact-id ID`,

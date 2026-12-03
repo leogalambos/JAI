@@ -8,3 +8,4 @@ These examples follow actual runbook exercises. Each includes the assignment and
 - [Money representation experiment](money-representation/index.md)
 - [Enterprise decision publication](enterprise-publication/index.md)
 - [Architecture repository views and exchange](architecture-interchange/index.md)
+- [ACME Managed Search proposal](managed-search/index.md) · client offer, interactive internal bid workbook and decision pack

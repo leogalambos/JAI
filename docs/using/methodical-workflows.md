@@ -49,6 +49,8 @@ Preserve the original intent; clarifications supplement it. Do not initialise or
 
 ## 4. Example: prepare an enterprise proposal
 
+See the [ACME Managed Search demonstration](../demonstrations/managed-search/index.md) for the reviewed conditional offer, browser bid workbook and sponsor decision pack.
+
 Follow the [worked proposal](../capabilities/commercial-delivery.md#worked-proposal-from-discovery-to-bid-decision) for commands, checkpoints, uncertainty treatments and outputs. It places the commercial method and its example together rather than requiring a separate tutorial and capability manual.
 
 Review the exact proposal against the issue criteria. Retain the findings and

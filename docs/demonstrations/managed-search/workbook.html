@@ -1,0 +1,27 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: BSD-4-Clause -->
+<!-- Copyright (c) 2026 Leo Galambos and the Egothor team -->
+<!-- https://www.egothor.org -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ACME Managed Search · bid calculator</title>
+  <link rel="stylesheet" href="workbook.css">
+  <script type="module" src="workbook.mjs"></script>
+</head>
+<body>
+  <main>
+    <a href="calculator/">Back to the workbook guide</a>
+    <h1>ACME Managed Search bid calculator</h1>
+    <p>Compare the fictional delivery options and find the effects of changing cost, staffing and support assumptions.</p>
+    <div class="toolbar">
+      <button id="reset" type="button" disabled>Restore reviewed inputs</button>
+      <p id="status" role="status">Loading the reviewed baseline…</p>
+    </div>
+    <nav id="sheets" aria-label="Workbook sheets"></nav>
+    <section id="sheet" aria-label="Selected sheet"></section>
+    <noscript><p>JavaScript is required for recalculation. Use the reviewed baseline and spreadsheet on the workbook guide.</p></noscript>
+  </main>
+</body>
+</html>

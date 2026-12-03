@@ -35,6 +35,8 @@ and operator responsibilities.
 
 [Commercial delivery](../../capabilities/commercial-delivery.md#worked-proposal-from-discovery-to-bid-decision) develops a supplier proposal with incomplete service volumes, staged estimates, staffing and separate internal/client views. It shows commercial preparation followed by an independent bid-readiness assessment. Its provider-qualification limits remain explicit.
 
+See the [ACME Managed Search demonstration](../../demonstrations/managed-search/index.md) for the reviewed conditional offer, browser bid workbook and sponsor decision pack.
+
 Each case identifies its scope, owner and checkpoints before presenting commands.
 
 ## 3. Continue with the reference you actually need

@@ -691,6 +691,8 @@ blocked until deployment controls are qualified: the shipped Codex and Claude
 capability records are `not_run`. See [Commercial delivery](../capabilities/commercial-delivery.md)
 and [Choosing and running a methodical workflow](../using/methodical-workflows.md).
 
+See the [ACME Managed Search demonstration](../demonstrations/managed-search/index.md) for the reviewed conditional offer, browser bid workbook and sponsor decision pack.
+
 ## commands : sabsa
 
 

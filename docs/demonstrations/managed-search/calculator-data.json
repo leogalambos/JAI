@@ -1,0 +1,237 @@
+{
+  "roles": [
+    {
+      "name": "Architect",
+      "grade": "senior",
+      "rate": 850,
+      "capacity": 9
+    },
+    {
+      "name": "Delivery Lead",
+      "grade": "senior",
+      "rate": 720,
+      "capacity": 12
+    },
+    {
+      "name": "Engineer",
+      "grade": "mid",
+      "rate": 540,
+      "capacity": 16
+    },
+    {
+      "name": "QA",
+      "grade": "mid",
+      "rate": 490,
+      "capacity": 13
+    },
+    {
+      "name": "Operator",
+      "grade": "mid",
+      "rate": 460,
+      "capacity": 15
+    }
+  ],
+  "delivery": [
+    {
+      "option": "A",
+      "month": 1,
+      "phase": "Discovery and pilot start",
+      "days": [
+        7,
+        8,
+        11,
+        7,
+        2
+      ]
+    },
+    {
+      "option": "A",
+      "month": 2,
+      "phase": "Complete six-week pilot",
+      "days": [
+        6,
+        8,
+        13,
+        9,
+        3
+      ]
+    },
+    {
+      "option": "A",
+      "month": 3,
+      "phase": "Parallel connectors and launch readiness",
+      "days": [
+        9,
+        12,
+        16,
+        13,
+        5
+      ]
+    },
+    {
+      "option": "A",
+      "month": 4,
+      "phase": "Single-wave rollout and hypercare",
+      "days": [
+        7,
+        11,
+        16,
+        13,
+        9
+      ]
+    },
+    {
+      "option": "B",
+      "month": 1,
+      "phase": "Discovery and pilot start",
+      "days": [
+        7,
+        8,
+        11,
+        7,
+        2
+      ]
+    },
+    {
+      "option": "B",
+      "month": 2,
+      "phase": "Complete six-week pilot",
+      "days": [
+        6,
+        8,
+        13,
+        9,
+        3
+      ]
+    },
+    {
+      "option": "B",
+      "month": 3,
+      "phase": "Production connectors and integration",
+      "days": [
+        7,
+        9,
+        15,
+        9,
+        4
+      ]
+    },
+    {
+      "option": "B",
+      "month": 4,
+      "phase": "Catalogue wave and reconciliation",
+      "days": [
+        5,
+        8,
+        12,
+        10,
+        5
+      ]
+    },
+    {
+      "option": "B",
+      "month": 5,
+      "phase": "Manuals and support wave, then hypercare",
+      "days": [
+        4,
+        8,
+        12,
+        10,
+        7
+      ]
+    },
+    {
+      "option": "C",
+      "month": 1,
+      "phase": "Discovery and pilot start",
+      "days": [
+        7,
+        8,
+        11,
+        7,
+        2
+      ]
+    },
+    {
+      "option": "C",
+      "month": 2,
+      "phase": "Complete six-week pilot",
+      "days": [
+        6,
+        8,
+        13,
+        9,
+        3
+      ]
+    },
+    {
+      "option": "C",
+      "month": 3,
+      "phase": "Production connectors and integration",
+      "days": [
+        6,
+        8,
+        12,
+        8,
+        3
+      ]
+    },
+    {
+      "option": "C",
+      "month": 4,
+      "phase": "Catalogue wave",
+      "days": [
+        4,
+        7,
+        9,
+        8,
+        4
+      ]
+    },
+    {
+      "option": "C",
+      "month": 5,
+      "phase": "Manuals wave",
+      "days": [
+        3,
+        5,
+        8,
+        7,
+        4
+      ]
+    },
+    {
+      "option": "C",
+      "month": 6,
+      "phase": "Support wave and hypercare",
+      "days": [
+        3,
+        6,
+        9,
+        8,
+        7
+      ]
+    }
+  ],
+  "support": [
+    {
+      "id": "S1",
+      "days": 4,
+      "other": 1800
+    },
+    {
+      "id": "S2",
+      "days": 8,
+      "other": 3400
+    }
+  ],
+  "policy": {
+    "margin": 0.25,
+    "reserve": 0.12,
+    "platform": 1800,
+    "pilot": 2400,
+    "months": 12,
+    "fteDays": 20,
+    "stress": 0.15
+  }
+}

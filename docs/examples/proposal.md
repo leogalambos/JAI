@@ -1,5 +1,6 @@
 # Prepare a supplier proposal
 
+See the [ACME Managed Search demonstration](../demonstrations/managed-search/index.md) for the reviewed conditional offer, browser bid workbook and sponsor decision pack.
 
 ACME Services is considering a fixed-price bid for a customer support
 portal. Alice owns the bid, Bob estimates delivery, and John Doe

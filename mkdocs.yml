@@ -197,6 +197,23 @@ nav:
               - Product:
                   - Board decision paper: demonstrations/enterprise-publication/product.md
                   - Operations handout: demonstrations/enterprise-publication/operations.md
+          - ACME Managed Search proposal:
+              - Overview: demonstrations/managed-search/index.md
+              - Assignment and inputs: demonstrations/managed-search/assignment.md
+              - Operator interaction: demonstrations/managed-search/interaction.md
+              - Executive summary: demonstrations/managed-search/summary.md
+              - Product: demonstrations/managed-search/product.md
+              - Client materials:
+                  - Proposal: demonstrations/managed-search/proposal.md
+                  - Statement of work: demonstrations/managed-search/statement-of-work.md
+              - Internal materials:
+                  - Bid workbook: demonstrations/managed-search/calculator.md
+                  - Clarification register: demonstrations/managed-search/clarifications.md
+                  - Delivery handover: demonstrations/managed-search/delivery-handover.md
+              - Decision pack:
+                  - How to use the decision pack: demonstrations/managed-search/decision-pack.md
+                  - Sponsor brief: demonstrations/managed-search/sponsor-brief.md
+                  - Issue readiness: demonstrations/managed-search/issue-readiness.md
           - Architecture repository views and exchange:
               - Overview: demonstrations/architecture-interchange/index.md
               - Assignment and inputs: demonstrations/architecture-interchange/assignment.md
