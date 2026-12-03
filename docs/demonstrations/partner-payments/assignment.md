@@ -1,8 +1,10 @@
 # Assignment and inputs
 
+## Assignment
+
 Run a fresh SABSA exercise for a fictional partner payments API. Check available inputs before authoring. Ask the operator to resolve material gaps and show what can proceed while evidence is missing. Build a source-backed architecture through the six SABSA perspectives, independently review it, correct supported findings and verify the corrections. Ask for a cohort change and record the owner's actual disposition. Render the resulting architecture and retain the distinction between design, test observations and owner approval. The following brief consolidates the sanitised starting material.
 
-## Original demo materials
+## Inputs
 
 This exercise used the bundled `acme-pay` demo project at `.ai/runtime/demo/projects/acme-pay` in the JAI repository. Open `START.md` in that directory for the project entry point. The original discovery notes, platform baseline and RFP extract are in its `client-material/` directory.
 
@@ -24,3 +26,7 @@ The platform runs on AWS in an EU region. API Gateway, Lambda and DynamoDB suppo
 | R12 | Document the security architecture and trace it to business requirements. |
 
 Later owner decisions are recorded in the [operator interaction](interaction.md).
+
+## Expected output and scope
+
+Deliver the draft architecture, traceability and operating materials with independent review findings. Show how each material control answers a source requirement and identify inputs or approvals still needed. Keep proposed architecture, local exercise observations and actual owner decisions distinguishable. See the [product](product.md).

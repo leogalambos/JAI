@@ -29,6 +29,7 @@ PRODUCT_VERSION_TOKEN = "{{ JAI_VERSION }}"
 PRODUCT_VERSION_RE = re.compile(r"[0-9]{2}\.(?:0[1-9]|1[0-2])\.[0-9]+\Z")
 RELEASE_INVENTORY_TOKEN = "{{ JAI_RELEASE_INVENTORY }}"
 HOME_NAV_TOKEN = "<!-- JAI_CANONICAL_NAVIGATION -->"
+HOME_DEMOS_TOKEN = "<!-- JAI_HOME_DEMONSTRATIONS -->"
 _navigation = None
 
 
@@ -427,8 +428,62 @@ def render_schema_count(root: Path) -> str:
     return str(counts['schemas'])
 
 
+def render_home_demonstrations(root: Path) -> str:
+    """Render the home demo strip from the public demonstration catalogue.
+
+    Args:
+        root: Repository containing the documentation source.
+    Returns:
+        An HTML section with direct links and the first group visible by default.
+    Raises:
+        OSError, ValueError: The catalogue cannot be read or a card is incomplete.
+    """
+    catalogue = (root / "docs/demonstrations/index.md").read_text(encoding="utf-8")
+    sections = re.split(r"^## (.+)$", catalogue, flags=re.MULTILINE)
+    card_pattern = re.compile(
+        r"^- !\[\]\((\.\./assets/images/demonstrations/[a-z0-9-]+\.webp)\)[^\n]*\n\n"
+        r" {4}\*\*\[([^\n]+)\]\(([a-z0-9-]+)/index\.md\)\*\*$",
+        flags=re.MULTILINE,
+    )
+    buttons, panels, names = [], [], set()
+    for index, (category, body) in enumerate(zip(sections[1::2], sections[2::2], strict=True)):
+        cards = card_pattern.findall(body)
+        if not cards or len(cards) != len(re.findall(r"^ {4}\*\*\[", body, re.MULTILINE)):
+            raise ValueError(f"Incomplete demonstration catalogue group: {category}")
+        panel_id = f"jai-demo-group-{index}"
+        pressed = "true" if index == 0 else "false"
+        buttons.append(
+            f'<button type="button" aria-controls="{panel_id}" aria-pressed="{pressed}">'
+            f'{escape(category)}</button>'
+        )
+        entries = []
+        for photo, title, slug in cards:
+            if slug in names:
+                raise ValueError(f"Duplicate home demonstration: {slug}")
+            names.add(slug)
+            path = escape(photo.removeprefix("../"))
+            name = escape(title)
+            url = f"demonstrations/{slug}/"
+            entries.append(
+                f'<a class="jai-demo-run" href="{url}">'
+                f'<img src="{path}" alt="" width="24" height="32" loading="lazy">'
+                f'<span>{name}</span></a>'
+            )
+        hidden = " hidden" if index else ""
+        panels.append(f'<div class="jai-demo-runs" id="{panel_id}"{hidden}>{"".join(entries)}</div>')
+    if not names:
+        raise ValueError("Homepage demonstration catalogue is empty")
+    return (
+        '<section class="jai-home-demo" aria-labelledby="jai-home-demo-title">'
+        '<div class="jai-demo-header"><h2 id="jai-home-demo-title">Demo</h2>'
+        f'<div class="jai-demo-topics" role="group" aria-label="Demo topics" hidden>{"".join(buttons)}</div>'
+        f'<a class="jai-demo-catalogue" href="demonstrations/">All {len(names)} runs →</a></div>'
+        f'{"".join(panels)}</section>'
+    )
+
+
 def on_page_markdown(markdown, *, page, config, files):
-    """Expand release inventory, version, CTA URLs and canonical navigation.
+    """Expand release metadata, canonical navigation and the home demo strip.
 
     Args:
         markdown: Source Markdown for the current page.
@@ -479,4 +534,6 @@ def on_page_markdown(markdown, *, page, config, files):
         if markdown.count(HOME_NAV_TOKEN) != 1 or _navigation is None:
             raise ValueError("Homepage requires exactly one canonical navigation marker and a resolved MkDocs tree")
         markdown = markdown.replace(HOME_NAV_TOKEN, render_navigation(_navigation, page))
+        if HOME_DEMOS_TOKEN in markdown:
+            markdown = markdown.replace(HOME_DEMOS_TOKEN, render_home_demonstrations(root))
     return markdown

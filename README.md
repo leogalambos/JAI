@@ -139,8 +139,8 @@ does not install the runtime.
 
 ## Version and publication
 
-`VERSION` identifies the product version. The current prepared version is
-**26.11.0**. Preparation of source or documentation does not announce publication.
+[VERSION](VERSION) identifies the product version prepared in this checkout.
+Preparing source or building documentation does not publish a release.
 Maintainers follow the [version and release procedure](docs/reference/versioning.md);
 creating or pushing a release tag is a separate owner action.
 

@@ -503,3 +503,119 @@ body:not(:has(.ai-home-shell-v31)) .md-typeset__table>table{width:100%}
     margin-left: .75rem;
   }
 }
+
+/* Compact homepage demo strip */
+.ai-home-main-v31 .jai-home-demo {
+  min-width: 0;
+  padding: .5rem clamp(.8rem, 3vw, 1.8rem) .6rem;
+  background: #f3f7fa;
+  border-block: 1px solid #d5e4ec;
+  color: #173347;
+}
+
+.jai-demo-header {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .55rem;
+  border-bottom: 1px solid #d5e4ec;
+}
+
+.ai-home-main-v31 .jai-demo-header h2 {
+  margin: 0 !important;
+  font-size: 1rem;
+  line-height: 1.2;
+  color: #123048;
+}
+
+.jai-demo-topics,
+.jai-demo-runs {
+  display: flex;
+  gap: .25rem;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.jai-home-demo [hidden] {
+  display: none;
+}
+
+.jai-demo-topics button {
+  flex: 0 0 auto;
+  padding: .3rem .4rem;
+  border-bottom: 2px solid transparent;
+  white-space: nowrap;
+  color: #284f66;
+  font-size: .64rem;
+  cursor: pointer;
+}
+
+.jai-demo-topics button[aria-pressed="true"] {
+  border-color: #16658f;
+  color: #104060;
+  font-weight: 700;
+}
+
+.ai-home-main-v31 .jai-demo-catalogue {
+  color: #165476;
+  grid-column: 3;
+  font-size: .68rem;
+  white-space: nowrap;
+}
+
+.jai-demo-runs {
+  padding: .3rem 2px;
+}
+
+.ai-home-main-v31 .jai-demo-run {
+  display: flex;
+  align-items: center;
+  gap: .32rem;
+  color: #15384f;
+  text-decoration: none;
+}
+
+.ai-home-main-v31 .jai-demo-run {
+  flex: 1 0 5.2rem;
+  min-width: 0;
+  padding: .15rem .22rem;
+  border: 1px solid transparent;
+  border-radius: .25rem;
+  font-size: .62rem;
+  line-height: 1.2;
+}
+
+.jai-demo-run span {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.jai-home-demo img {
+  flex: none;
+  display: block;
+  object-fit: cover;
+  border-radius: .17rem;
+}
+
+.ai-home-main-v31 .jai-demo-run:hover {
+  border-color: #9eb9ca;
+  background: #fff;
+}
+
+.jai-home-demo :focus-visible {
+  outline: 2px solid #176a95;
+  outline-offset: -2px;
+}
+
+@media (max-width: 45em) {
+  .jai-demo-header {
+    row-gap: 0;
+  }
+
+  .jai-demo-topics {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}

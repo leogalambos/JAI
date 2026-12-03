@@ -60,6 +60,36 @@ def section(title, *children):
     return SimpleNamespace(title=title, children=list(children))
 
 
+class HomeDemonstrationTests(unittest.TestCase):
+    def test_strip_contains_every_catalogue_run_without_a_preview(self):
+        source = (ROOT / 'docs/demonstrations/index.md').read_text(encoding='utf-8')
+        runs = re.findall(r'\]\(([a-z0-9-]+)/index\.md\)', source)
+        markup = links.render_home_demonstrations(ROOT)
+        self.assertEqual(re.findall(r'class="jai-demo-run[^"]*" href="demonstrations/([a-z0-9-]+)/"', markup), runs)
+        self.assertNotIn('jai-demo-preview', markup)
+        self.assertEqual(markup.count('aria-pressed="true"'), 1)
+        self.assertIn(f'All {len(runs)} runs', markup)
+
+    def test_group_with_one_run_and_missing_card_content(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            catalogue = root / 'docs/demonstrations/index.md'
+            catalogue.parent.mkdir(parents=True)
+            card = ('## Research & design\n\n'
+                    '- ![](../assets/images/demonstrations/trial.webp)\n\n'
+                    '    **[One & two](trial/index.md)**\n\n'
+                    '    A "quoted" brief.\n')
+            catalogue.write_text(card, encoding='utf-8')
+            markup = links.render_home_demonstrations(root)
+            self.assertIn('Research &amp; design', markup)
+            self.assertIn('One &amp; two', markup)
+            self.assertNotIn('A "quoted" brief.', markup)
+            self.assertNotIn('id="jai-demo-group-0" hidden', markup)
+            catalogue.write_text(card.replace('- ![](../assets/images/demonstrations/trial.webp)\n\n', ''), encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'Incomplete demonstration catalogue group'):
+                links.render_home_demonstrations(root)
+
+
 class CanonicalNavigationTests(unittest.TestCase):
     def test_resolved_tree_changes_are_reflected_without_a_second_catalogue(self):
         home = page('Home', '')
@@ -72,6 +102,8 @@ class CanonicalNavigationTests(unittest.TestCase):
         self.assertIn('New title &amp; purpose', text)
         self.assertIn('href="renamed/path/"', text)
         self.assertNotIn(links.HOME_NAV_TOKEN, text)
+        self.assertNotIn(links.HOME_DEMOS_TOKEN, text)
+        self.assertIn('class="jai-home-demo"', text)
         self.assertIn('aria-current="page"', text)
         self.assertIn('https://github.com/team/JAI/releases', text)
 

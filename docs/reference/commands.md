@@ -161,7 +161,7 @@ See the [ACME Managed Search demonstration](../demonstrations/managed-search/ind
 The shared `content_spec.py` tool provides `list`, `resolve --artifact-id ID`,
 `compile --spec-ref ID`, `lint-registry` and `coverage`, each with `--root PATH`.
 Resolution and compilation accept `--context FILE`. These inspect proposed
-content obligations; they do not approve standards or run 26.10.7 content QA.
+content obligations; they do not approve standards or run content QA.
 See [Document Content Specifications](../capabilities/document-content-specifications.md)
 for scope, compatibility and the human acceptance boundary.
 
