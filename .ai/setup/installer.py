@@ -22,6 +22,7 @@ from provider_projection import (split_frontmatter, model_mapping, model_selecto
                                  skill_doc, render_claude_agent, render_codex_skill)
 
 SCHEMA=1
+LITE_EXPORT_PATH = Path('exports/chatgpt-lite')
 MARKERS={
  "claude":("<!-- BEGIN ai-it-house:claude -->","<!-- END ai-it-house:claude -->"),
  "codex":("<!-- BEGIN ai-it-house:codex -->","<!-- END ai-it-house:codex -->"),
@@ -480,15 +481,125 @@ def optional_discovery(ai_house):
     print('Refresh optional capabilities with: '+(subprocess.list2cmdline(refresh) if os.name=='nt' else shlex.join(refresh)))
 
 
+def _installation_homes():
+    """Return the resolved common configuration home and installation house."""
+    ai_home = Path(os.path.expanduser(os.environ.get('AI_IT_HOME', '~/.ai'))).resolve()
+    ai_house = Path(os.path.expanduser(os.environ.get('AI_IT_HOUSE', str(ai_home / 'it-role-house')))).resolve()
+    return ai_home, ai_house
+
+
+def _export_chatgpt_lite(pkg, destination, *, dry_run, default_house=None):
+    """Build the Work Lite package and write its exact verification files as one export.
+
+    Explicit destinations require an existing parent. An implicit destination
+    stays within the resolved default_house and may need parent directories.
+    Return two for an occupied destination, one for other failures, and zero on
+    success. A dry run performs the build without creating directories.
+    """
+    created_parents = []
+    published = False
+    try:
+        destination = destination.absolute()
+        if os.path.lexists(destination):
+            raise FileExistsError(destination)
+        destination = destination.parent.resolve(strict=default_house is None) / destination.name
+        if default_house is not None and not destination.is_relative_to(default_house):
+            raise ValueError(f'default Lite export must stay within {default_house}')
+        if destination.is_relative_to(pkg) and destination.relative_to(pkg).parts[0] not in {
+            'out', 'build', 'dist',
+        }:
+            raise ValueError('use a destination outside the source tree or under out/, build/ or dist/')
+        missing_parents = []
+        parent = destination.parent
+        while not parent.is_dir():
+            if default_house is None or os.path.lexists(parent):
+                raise NotADirectoryError(parent)
+            missing_parents.append(parent)
+            parent = parent.parent
+
+        web_path = str(pkg / '.ai/setup/web')
+        sys.path.insert(0, web_path)
+        try:
+            from lite_package import build_lite
+            package = build_lite(pkg)
+        finally:
+            sys.path.remove(web_path)
+        version = json.loads(package.manifest)['release']
+        stem = 'jai-chatgpt-lite-' + version
+        files = {
+            stem + '.zip': package.archive,
+            stem + '.manifest.json': package.manifest,
+            stem + '.envelope.json': package.envelope,
+        }
+        checksums = {name: sha_bytes(data) for name, data in files.items()}
+        files['SHA256SUMS'] = ''.join(f'{digest}  {name}\n' for name, digest in checksums.items()).encode('ascii')
+        checksums['SHA256SUMS'] = sha_bytes(files['SHA256SUMS'])
+        if not dry_run:
+            for parent in reversed(missing_parents):
+                try:
+                    parent.mkdir(mode=0o700)
+                except FileExistsError:
+                    if not parent.is_dir():
+                        raise NotADirectoryError(parent)
+                else:
+                    created_parents.append(parent)
+            with tempfile.TemporaryDirectory(prefix='.jai-lite-', dir=destination.parent) as stage:
+                staged = Path(stage) / destination.name
+                staged.mkdir(mode=0o700)
+                for name, data in files.items():
+                    atomic_write(staged / name, data)
+                for name, digest in checksums.items():
+                    if sha_file(staged / name) != digest:
+                        raise ValueError(f'Checksum verification failed for {name}')
+                # Reserve the name exclusively before the POSIX directory rename.
+                destination.mkdir(mode=0o700)
+                try:
+                    staged.replace(destination)
+                except BaseException:
+                    destination.rmdir()
+                    raise
+                published = True
+    except FileExistsError as error:
+        print(f'Lite export conflict: {error}. Use --export-chatgpt-lite DIRECTORY with a fresh directory.',
+              file=sys.stderr)
+        return 2
+    except (ImportError, OSError, ValueError, subprocess.SubprocessError) as error:
+        print(f'Lite export failed: {error}', file=sys.stderr)
+        return 1
+    finally:
+        if not published:
+            for parent in reversed(created_parents):
+                try:
+                    parent.rmdir()
+                except OSError:
+                    pass
+
+    print(f'ChatGPT Work Lite {version}')
+    if dry_run:
+        print('Dry run: package built and validated; no export files written.')
+    else:
+        print('Checksum verification passed for the ZIP, sidecars and SHA256SUMS.')
+    archive_name = stem + '.zip'
+    print(f'ZIP: {destination / archive_name}')
+    for name in files:
+        if name != archive_name:
+            print(f'  {destination / name}')
+    if not dry_run:
+        print('In an eligible ChatGPT Work workspace, open plugin management and upload the ZIP as a private plugin.')
+        print('Keep the verification files locally, then select the jai-lite skill in ChatGPT Work.')
+    return 0
+
+
 def main():
-    """Install/update the CLI-selected providers and print final runtime guidance.
+    """Install/update native providers or explicitly export a Work Lite candidate.
 
     Returns:
-        Zero after successful installation or dry run; two for managed-file
-        conflicts. Same-byte mode drift is backed up and corrected without rewriting
-        content; dry runs change neither bytes nor permissions. Uses sys.argv for installer options. Successful real installs
-        print runtime verification/setup after all optional diagnostics and provider
-        notices, using an independent lightweight observation of this interpreter.
+        Zero after successful installation, export or dry run; two for output
+        conflicts, and one for other export failures. Native same-byte mode
+        drift is backed up and corrected without rewriting
+        content; dry runs change neither bytes nor permissions. Uses sys.argv
+        for installer options. Successful real installs print runtime setup and
+        optional Work Lite export instructions after provider notices.
         Operator-key setup requires an interactive confirmation; --force-genkey
         only offers backed-up replacement, independently of managed-file --force.
         Declined/unavailable key setup does not undo completed software installation.
@@ -496,21 +607,32 @@ def main():
         SystemExit: Invalid CLI options or package validation failure.
         OSError, ValueError: Required resources or managed outputs cannot be used.
     """
-    ap=argparse.ArgumentParser(description='Install/update the universal Claude + Codex AI IS/IT house')
+    ap=argparse.ArgumentParser(description='Install/update JAI for Claude Code and Codex or export ChatGPT Work Lite')
     g=ap.add_mutually_exclusive_group(); g.add_argument('--claude-only',action='store_true'); g.add_argument('--codex-only',action='store_true')
-    ap.add_argument('--dry-run',action='store_true'); ap.add_argument('--force',action='store_true',help='back up and replace locally modified/colliding managed files')
+    g.add_argument('--export-chatgpt-lite', nargs='?', default=argparse.SUPPRESS, type=Path,
+                   metavar='DIRECTORY',
+                   help='export a private Work Lite candidate to a fresh directory '
+                        '(default: AI_IT_HOUSE/exports/chatgpt-lite). Supports --dry-run.')
+    ap.add_argument('--dry-run',action='store_true',help='validate and report planned outputs without writing them'); ap.add_argument('--force',action='store_true',help='back up and replace locally modified/colliding managed files')
     ap.add_argument('--force-genkey',action='store_true',help='offer operator key replacement with confirmation and a private backup; never changes public trust')
     ap.add_argument('--no-claude-md',action='store_true'); ap.add_argument('--no-codex-agents',action='store_true'); ap.add_argument('--no-hooks',action='store_true'); ap.add_argument('--model-config',help='JSON override for provider/workload-class model routing')
     a=ap.parse_args()
     pkg=Path(__file__).resolve().parents[2]
+    if hasattr(a, 'export_chatgpt_lite'):
+        if any((a.force, a.force_genkey, a.no_claude_md, a.no_codex_agents, a.no_hooks,
+                a.model_config is not None)):
+            ap.error('--export-chatgpt-lite accepts only --dry-run alongside the destination')
+        if a.export_chatgpt_lite is not None:
+            return _export_chatgpt_lite(pkg, a.export_chatgpt_lite, dry_run=a.dry_run)
+        _, ai_house = _installation_homes()
+        return _export_chatgpt_lite(pkg, ai_house / LITE_EXPORT_PATH, dry_run=a.dry_run, default_house=ai_house)
     validate_package(pkg)
     model_registry,model_config_source=load_model_registry(pkg,a.model_config)
     providers={'claude','codex'}
     if a.claude_only: providers={'claude'}
     if a.codex_only: providers={'codex'}
     home=Path(os.path.expanduser('~'))
-    ai_home=Path(os.path.expanduser(os.environ.get('AI_IT_HOME','~/.ai'))).resolve()
-    ai_house=Path(os.path.expanduser(os.environ.get('AI_IT_HOUSE',str(ai_home/'it-role-house')))).resolve()
+    ai_home, ai_house = _installation_homes()
     claude_home=Path(os.path.expanduser(os.environ.get('CLAUDE_HOME','~/.claude'))).resolve()
     codex_home=Path(os.path.expanduser(os.environ.get('CODEX_HOME','~/.codex'))).resolve()
     state_path=ai_house/'install-state.json'
@@ -655,6 +777,13 @@ def main():
     if 'codex' in providers and not a.no_hooks:
         print('Codex: review/approve the installed hook configuration in Codex before relying on enforcement.')
     runtime_setup_instructions(ai_house,{'runtime_dependencies':{'jsonschema':jsonschema_status()}})
+    print('\nOptional ChatGPT Work Lite export:')
+    if os.name == 'nt':
+        print('From the JAI source directory in WSL, run ./install.sh --export-chatgpt-lite')
+        print('Default export in WSL: exports/chatgpt-lite under the WSL JAI installation house.')
+    else:
+        print('From the JAI source directory, run ./install.sh --export-chatgpt-lite')
+        print(f'Default export: {ai_house / LITE_EXPORT_PATH}')
     return 0
 
 if __name__=='__main__': raise SystemExit(main())

@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: BSD-4-Clause
+// Copyright (c) 2026 Leo Galambos and the Egothor team
+// https://www.egothor.org
 /** Disposable guided-controls regressions; deterministic clocks, no native browser qualification. */
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';

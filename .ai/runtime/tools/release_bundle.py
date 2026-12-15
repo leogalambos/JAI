@@ -4,7 +4,7 @@
 # https://www.egothor.org
 """Build qualified AI IT House distribution archives for automatic publication.
 
-Packaging is independent of Git and never traverses private input, local audit,
+Source traversal never enters private input, local audit,
 provider-local state or generated output directories. Maintained runtime resources and public documentation remain package inputs;
 internal development reports and historical qualification results do not. Source trees must remain
 unchanged during a build; symbolic links are not distribution resources. The
@@ -18,9 +18,10 @@ from guide_alias import GUIDE_ALIAS, GUIDE_SOURCE, guide_bytes
 
 TOOLS = Path(__file__).resolve().parent
 PY = sys.executable
+SOURCE_IDENTITY = ".ai/setup/source-identity.json"
 
 # Private workspace material must be pruned before traversal, independently of Git.
-ROOT_EXCLUDED_DIRECTORIES = frozenset({"INBOX", "build", "out", "dist", "site", "obsolete"})
+ROOT_EXCLUDED_DIRECTORIES = frozenset({"INBOX", "build", "out", "dist", "site", "obsolete", ".codex", ".claude"})
 EXCLUDED_DIRECTORY_NAMES = frozenset({".git", ".venv", "__pycache__", ".findings", ".fabric", ".jai",
                                      ".direnv", ".secrets", ".pytest_cache", ".cache", ".mypy_cache",
                                      ".ruff_cache", ".tox", "node_modules", '.aws', '.ssh',
@@ -80,7 +81,11 @@ def files(root, excluded_directory=None):
                 or bool(relative.parts and relative.parts[0] in ROOT_EXCLUDED_DIRECTORIES)
                 or any(part in EXCLUDED_DIRECTORY_NAMES for part in relative.parts)
                 or relative.as_posix() in {".ai/runtime/_meta/gates",
-                    ".ai/runtime/evals/content_quality/enterprise"})
+                    ".ai/runtime/evals/content_quality/enterprise",
+                    "apps/fabric-explorer/desktop/dist",
+                    "apps/fabric-explorer/packages/contracts/dist",
+                    "apps/fabric-explorer/packages/contracts/generated",
+                    "tests/fixtures"})
 
     def walk_error(error):
         raise error
@@ -99,6 +104,7 @@ def files(root, excluded_directory=None):
             relative = path.relative_to(root).as_posix()
             if (hardened_resource(relative) or name in PRIVATE_FILE_NAMES or path.is_symlink() or not path.is_file() or path.suffix == ".pyc"
                     or name == "AGENTS.md"
+                    or relative in {"tests/preview_package.py", "tests/test_web_packaging.py"}
                     or ("/" not in relative and path.suffix in {".zip", ".log", ".tmp"})
                     or path.suffix in PRIVATE_FILE_SUFFIXES
                     or ((name == ".env" or name.startswith(".env.")) and name not in PUBLIC_ENV_EXAMPLES)
@@ -254,13 +260,14 @@ def verify_zip(path, expected=None, maximum_uncompressed_bytes=256 * 1024 * 1024
     return {'member_count': len(observed), 'members': observed}
 
 
-def build_zip(root,out,prefix):
+def build_zip(root, out, prefix, *, inventory=None):
     """Write deterministic ZIP entries from the explicit distribution resource contract.
 
     Args:
         root: Package source directory, unchanged throughout this operation.
         out: Destination ZIP path; its parent subtree is excluded from input discovery.
         prefix: One safe archive root component supplied by the release builder.
+        inventory: Optional validated catalogue inventory used to preserve source identity.
     Returns:
         None. A complete frozen snapshot is verified again before an exclusive
         atomic publication. File bytes, stable timestamps and safe source modes
@@ -281,19 +288,34 @@ def build_zip(root,out,prefix):
     if out.exists() or out.is_symlink():
         raise FileExistsError(out)
     snapshot = _snapshot(root, out.parent)
+    members = snapshot.copy()
+    if inventory is not None:
+        for path, digest in inventory["sources"].items():
+            if path not in snapshot or hashlib.sha256(snapshot[path][0]).hexdigest() != digest["sha256"]:
+                raise ValueError(f'archive does not preserve canonical source {path}')
+        identity = {
+            "schema_version": "jai-universal-source-identity/1",
+            "package": inventory["package"],
+            "build_sources": {
+                path: hashlib.sha256(snapshot[path][0]).hexdigest()
+                for path in sorted(inventory["build_source_paths"])
+            },
+        }
+        data = (json.dumps(identity, sort_keys=True) + '\n').encode('utf-8')
+        members[SOURCE_IDENTITY] = (data, 0o644)
     temporary = None
     try:
         with tempfile.NamedTemporaryFile(prefix='.jai-package-', suffix='.tmp', dir=out.parent, delete=False) as stream:
             temporary = Path(stream.name)
         with zipfile.ZipFile(temporary, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
-            for relative, (data, mode) in snapshot.items():
+            for relative, (data, mode) in members.items():
                 info = zipfile.ZipInfo(f'{prefix}/{relative}')
                 info.date_time = (1980, 1, 1, 0, 0, 0)
                 info.external_attr = (stat.S_IFREG | mode) << 16
                 info.compress_type, info.create_system = zipfile.ZIP_DEFLATED, 3
                 archive.writestr(info, data)
         expected = {f'{prefix}/{relative}': hashlib.sha256(data).hexdigest()
-                    for relative, (data, _) in snapshot.items()}
+                    for relative, (data, _) in members.items()}
         verify_zip(temporary, expected)
         if _snapshot(root, out.parent) != snapshot:
             raise ValueError('distribution source changed during build')
@@ -305,6 +327,18 @@ def build_zip(root,out,prefix):
             temporary.unlink(missing_ok=True)
 
 
+def _compile_source_identity(root):
+    web = Path(__file__).resolve().parents[2] / 'setup' / 'web'
+    if not (Path(root) / '.ai/setup/web/inventory.py').is_file():
+        return None
+    sys.path.insert(0, str(web))
+    try:
+        from inventory import BUILD_SOURCE_PATHS, compile_inventory
+        return compile_inventory(root) | {"build_source_paths": BUILD_SOURCE_PATHS}
+    finally:
+        sys.path.remove(str(web))
+
+
 def build(root, dist):
     """Build the current version's deterministic archive and checksum locally.
 
@@ -312,8 +346,8 @@ def build(root, dist):
         root: Source checkout satisfying current public source contracts.
         dist: Local output directory, excluded from archive traversal.
     Returns:
-        Archive and checksum paths. No Git operation, signing or publication is
-        performed. Comprehensive local regressions are an operator prerequisite;
+        Archive and checksum paths. Git source identity is read when available.
+        No signing or publication is performed. Comprehensive local regressions are an operator prerequisite;
         the release workflow separately enforces its bounded source checks.
     Raises:
         OSError, ValueError: Source checks, archive construction or exclusive
@@ -325,8 +359,9 @@ def build(root, dist):
     checksum = archive.with_suffix('.sha256')
     if archive.exists() or checksum.exists():
         raise FileExistsError('release outputs already exist; use a fresh directory')
+    inventory = _compile_source_identity(root)
     destination.mkdir(parents=True, exist_ok=True)
-    build_zip(root, archive, 'ai-it-house-universal-' + version)
+    build_zip(root, archive, 'ai-it-house-universal-' + version, inventory=inventory)
     digest = hashlib.sha256(archive.read_bytes()).hexdigest()
     with checksum.open('x', encoding='utf-8') as stream:
         stream.write(digest + '  ' + archive.name + '\n')

@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: BSD-4-Clause
+// Copyright (c) 2026 Leo Galambos and the Egothor team
+// https://www.egothor.org
 /** Finding names retain ledger-local identifiers across real shared display consumers. */
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';

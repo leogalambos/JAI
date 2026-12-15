@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: BSD-4-Clause
+// Copyright (c) 2026 Leo Galambos and the Egothor team
+// https://www.egothor.org
 /** Failed-first view lifecycle regression; no native resource or latency claim. */
 import assert from 'node:assert/strict';
 import { createViewController } from './src/view-controller.ts';

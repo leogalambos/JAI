@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: BSD-4-Clause
+// Copyright (c) 2026 Leo Galambos and the Egothor team
+// https://www.egothor.org
 /** Local dependency provenance: maintained source, reviewed patch, directory link and lock must agree. */
 import { createHash } from 'node:crypto';
 import { readFileSync, existsSync } from 'node:fs';

@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: BSD-4-Clause
+// Copyright (c) 2026 Leo Galambos and the Egothor team
+// https://www.egothor.org
 import type { Attributes, Counts, ElementIdentity, FindingState, GraphProjection, RecordFamily, RelationClass, SnapshotDescriptor, SourceFamily, SourceLocator, UnsignedDecimal, Vertex, Edge } from './model.js';
 import type { ContractErrorCode } from './errors.js';
 

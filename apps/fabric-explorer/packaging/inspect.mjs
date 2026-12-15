@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: BSD-4-Clause
+// Copyright (c) 2026 Leo Galambos and the Egothor team
+// https://www.egothor.org
 /** Fixed binary-package selection and measured filesystem inventory; no runtime is executed. */
 import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';

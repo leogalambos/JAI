@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: BSD-4-Clause
+// Copyright (c) 2026 Leo Galambos and the Egothor team
+// https://www.egothor.org
 /** Disposable worker-owned corpus service; only bounded projections cross the UI boundary. */
 import { createCorpus, visibleProjection } from './corpus.ts';
 import type { Corpus, CorpusSize } from './corpus.ts';

@@ -1,0 +1,16 @@
+{
+  "schema_version": "jai-web-host-declaration/1",
+  "host": "chatgpt",
+  "surfaces": {
+    "chat": {"disposition": "deferred", "plan": "unknown", "workspace": "unknown", "host_version": "unknown"},
+    "work": {"disposition": "active", "plan": "unknown", "workspace": "unknown", "host_version": "unknown"}
+  },
+  "invocation_aliases": {},
+  "configured_profiles": [],
+  "qualified_profiles": [],
+  "api_dispatch": "not-configured",
+  "browser_signer": "not-configured",
+  "deployment": "not-configured",
+  "native_carrier_priority": "codex",
+  "native_carrier_availability": "unknown"
+}

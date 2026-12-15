@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: BSD-4-Clause
+// Copyright (c) 2026 Leo Galambos and the Egothor team
+// https://www.egothor.org
 /** Internal typed tuple codec; callers establish identity invariants at their admission boundary. */
 import type { EdgeIdentity, ElementIdentity, SourceLocator, SourceReference, StableLocator } from './model.js';
 

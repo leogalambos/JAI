@@ -43,6 +43,15 @@ implementation resources does not imply Open Group certification, a
 licence to redistribute restricted standard publications, or validation
 against an unsupported language edition.
 
+## Third-party Sigma build resources
+
+The Fabric Explorer build recipe under
+`apps/fabric-explorer/desktop/vendor/sigma/` includes the Sigma MIT licence
+notice, upstream-derived `package.json`, and `label-programs.patch` under
+MIT. The full notice is in `LICENSE.txt` and credits Alexis Jacomy,
+Guillaume Plique and Benoît Simard. The recipe's `provenance.json` records
+the pinned Sigma source revision and integrity digests.
+
 ## AI context policy
 
 Skills, role references, agent prompts, command material, workflow

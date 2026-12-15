@@ -192,7 +192,8 @@ class Dispatcher:
             if hashlib.sha256(operator.regular(asset['path'])).hexdigest() != asset['sha256']:
                 raise DispatchError('P_INTEGRITY', 'Enrolled worker bytes changed')
 
-    def _controller(self, state, scope):
+    @staticmethod
+    def _controller(state, scope):
         candidates = [(state._reference(identifier), value['content']['record'])
                       for identifier, value in state.versions.items() if value['kind'] == 'delivery.context'
                       and value['content']['scope'] == scope and value['content']['record']['assignment'] is None]

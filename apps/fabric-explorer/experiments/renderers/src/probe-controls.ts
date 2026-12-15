@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: BSD-4-Clause
+// Copyright (c) 2026 Leo Galambos and the Egothor team
+// https://www.egothor.org
 /** Disposable guided test controls; progress/feedback are separate from benchmark verdicts. */
 import { observationCriteria, parseOperatorObservation } from '../operator-observation.mjs';
 import type { OperatorObservation } from '../operator-observation.mjs';

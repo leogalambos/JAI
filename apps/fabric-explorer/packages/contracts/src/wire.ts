@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: BSD-4-Clause
+// Copyright (c) 2026 Leo Galambos and the Egothor team
+// https://www.egothor.org
 /** Bounded JSON transport only; canonical source parsing and proof hashing belong to the maintained readers. */
 import { ContractError } from './errors.js';
 import { LIMITS } from './model.js';

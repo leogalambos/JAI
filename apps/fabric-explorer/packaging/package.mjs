@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: BSD-4-Clause
+// Copyright (c) 2026 Leo Galambos and the Egothor team
+// https://www.egothor.org
 /** Deterministic developer-side packages from pinned runtimes and explicit compiled inputs. */
 import { createHash, randomUUID } from 'node:crypto';
 import { readFile, writeFile, mkdir, lstat, chmod, cp, rm, rename, mkdtemp, readdir, utimes, lutimes, open } from 'node:fs/promises';

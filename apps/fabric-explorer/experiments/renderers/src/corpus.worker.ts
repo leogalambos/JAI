@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: BSD-4-Clause
+// Copyright (c) 2026 Leo Galambos and the Egothor team
+// https://www.egothor.org
 /** Disposable corpus worker; full corpus remains owned here across bounded projection requests. */
 import { createCorpusService } from './corpus-service';
 import type { CorpusRequest } from './corpus-service';

@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: BSD-4-Clause
+// Copyright (c) 2026 Leo Galambos and the Egothor team
+// https://www.egothor.org
 /** Disposable accounting regressions; no native browser-memory verdict is made. */
 import assert from 'node:assert/strict';
 import { accountMemorySnapshot, parsePsRows, parseSmapsRollup, captureMemorySample } from './memory-accounting.mjs';

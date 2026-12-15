@@ -1,0 +1,16 @@
+[
+  {"query":"enterprise architecture roadmap","kind":"role","expected":["enterprise-architect"]},
+  {"query":"security architecture requirements","kind":"role","expected":["security-architect"]},
+  {"query":"application architecture","kind":"role","expected":["application-architect"]},
+  {"query":"business analyst","kind":"role","expected":["business-analyst"]},
+  {"query":"software engineer","kind":"role","expected":["software-engineer"],"selected_status":"HANDOFF_REQUIRED","critical":true},
+  {"query":"Data Product Delivery","kind":"workflow","expected":["data-product-delivery"]},
+  {"query":"production change","kind":"workflow","expected":["production-change"]},
+  {"query":"business case to benefits","kind":"workflow","expected":["business-case-to-benefits"]},
+  {"query":"identity architect","kind":"role","expected":["entra-identity-architect","identity-and-access-management-architect"],"status":"AMBIGUOUS_ROLE"},
+  {"query":"ＳＤＥＴ","kind":"role","expected":["android-test-automation-specialist","test-automation-engineer"],"status":"AMBIGUOUS_ROLE"},
+  {"query":"Diligent HighBond","kind":"role","expected":["diligent-highbond-grc-specialist","diligent-highbond-internal-audit-specialist"],"status":"AMBIGUOUS_ROLE"},
+  {"query":"penetration-tester-api","kind":"role","expected":["penetration-tester-api"],"selected_status":"GUARD_REQUIRED","critical":true},
+  {"query":"supplier-commercial-deal-manager","kind":"role","expected":["supplier-commercial-deal-manager"],"guard":"commercial-coordinator","critical":true},
+  {"query":"qqqwzx123","kind":"role","expected":[],"status":"UNKNOWN"}
+]

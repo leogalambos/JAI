@@ -26,6 +26,12 @@ PURPOSE_CAPABILITIES = {
 KINDS=set(PURPOSE_CAPABILITIES)
 ASSURANCE='LOCAL_OPERATOR_ATTESTATION'
 GOVERNED_DECISIONS={'delivery-change','delivery-accept','delivery-release'}
+GOVERNED_ACTIONS = {
+    'delivery-change': frozenset({'continue', 'reformulate', 'reinstate', 'terminate',
+                                  'speculate', 'resolve_escalation', 'exclude_content'}),
+    'delivery-accept': frozenset({'accept'}),
+    'delivery-release': frozenset({'release'}),
+}
 
 def canonical(value):
     """Encode finite, deterministic request/receipt data."""
@@ -101,13 +107,33 @@ def _regular_bytes(path, maximum):
         return raw
 
 
-def request(kind,purpose,source,target,parameters,permissions='normal user',risk='local output only',ttl=1800):
-    """Create immutable typed handoff data; creation grants no execution authority."""
+def request(kind,purpose,source,target,parameters,permissions='normal user',risk='local output only',ttl=1800,
+            *, deadline=None):
+    """Create immutable typed handoff data without granting execution authority.
+
+    Args:
+        kind: Exact operation identifier.
+        purpose: Human-readable purpose.
+        source: Exact review file whose bytes are bound to the request.
+        target: Target locator for the typed operation.
+        parameters: Operation-specific commitments.
+        permissions: Human-readable permission summary.
+        risk: Human-readable risk summary.
+        ttl: Requested lifetime in seconds, between 1 and 3600.
+        deadline: Optional absolute Unix time in seconds limiting the lifetime.
+    Returns:
+        Closed version 1 operator request with its canonical hash.
+    Raises:
+        ValueError, OSError: Unsupported operation, expired deadline or invalid source.
+    """
     if kind not in KINDS or not 1<=ttl<=3600:raise ValueError('unsupported operation or lifetime')
     p=Path(source).absolute();now=time.time()
+    expires = now + ttl if deadline is None else min(now + ttl, deadline)
+    if expires <= now:
+        raise ValueError('operator request deadline expired')
     value={'schema_version':1,'request_id':str(uuid.uuid4()),'kind':kind,'purpose':purpose,
         'source':{'path':str(p),'sha256':sha(regular(p))},'target':str(target),'parameters':parameters,
-        'permissions':permissions,'risk':risk,'created_at':now,'expires_at':now+ttl}
+        'permissions':permissions,'risk':risk,'created_at':now,'expires_at':expires}
     value['request_hash']=sha(canonical(value));return value
 
 def validate(value,live=True):
@@ -444,9 +470,7 @@ def validate_human_intent_request(req):
         ValueError: Purpose, source, descriptor, subject, policy or closure is stale.
     """
     validate(req)
-    allowed = {'delivery-change': {'continue', 'reformulate', 'reinstate', 'terminate', 'speculate', 'resolve_escalation', 'exclude_content'},
-               'delivery-accept': {'accept'}, 'delivery-release': {'release'}}
-    if req['kind'] not in allowed:
+    if req['kind'] not in GOVERNED_ACTIONS:
         raise ValueError('only purpose-specific human requests may use this console')
     parameters = req['parameters']
     if set(parameters) != {'intent', 'intent_digest'}:
@@ -458,6 +482,8 @@ def validate_human_intent_request(req):
               'profile', 'policy_digest', 'origin', 'issued_at_ms', 'expires_at_ms', 'causes', 'decision'}
     if set(intent) != fields or intent['protocol'] != delivery.PROTOCOL:
         raise ValueError('closed human intent required')
+    if type(intent['expires_at_ms']) is not int or int(time.time() * 1000) >= intent['expires_at_ms']:
+        raise ValueError('human decision intent expired')
     if sha(lifecycle.canonical(intent)) != parameters['intent_digest']:
         raise ValueError('human intent digest mismatch')
     if sha(regular(req['source']['path'])) != req['source']['sha256']:
@@ -465,7 +491,7 @@ def validate_human_intent_request(req):
     if req['source']['sha256'] != sha(lifecycle.canonical(intent)):
         raise ValueError('human review source must contain the exact canonical intent')
     decision = intent['decision']
-    if decision.get('action') not in allowed[req['kind']] or 'authority_proof' in decision:
+    if decision.get('action') not in GOVERNED_ACTIONS[req['kind']] or 'authority_proof' in decision:
         raise ValueError('human purpose cannot widen the action or include its future proof')
     delivery.validator('decision.schema.json').validate({**decision, 'authority_proof': '0' * 64})
     state = lifecycle.Store(req['target'], intent['engagement']).read()
@@ -476,6 +502,7 @@ def validate_human_intent_request(req):
         raise ValueError('human intent policy changed')
     trust = trusted_key(req['kind'])
     delivery._require_scope(trust, intent['engagement'], intent['scope'])
+    delivery._require_policy(trust, profile)
     if intent['origin'] != {'kind': 'authority', 'id': trust['signer']}:
         raise ValueError('human authority identity is not externally enrolled')
     if decision['action'] in {'accept', 'release'}:

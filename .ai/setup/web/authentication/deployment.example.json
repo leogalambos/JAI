@@ -1,0 +1,7 @@
+{
+  "schema_version": "jai-web-deployment/1",
+  "issuer": "https://idp.example.invalid",
+  "introspection_endpoint": "https://idp.example.invalid/oauth/introspect",
+  "resource": "https://localhost:18791/mcp",
+  "introspection_client_id": "replace-with-resource-server-client-id"
+}

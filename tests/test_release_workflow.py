@@ -73,6 +73,49 @@ def test_current_release_policy_requires_real_sources_not_archived_development_r
     assert 'VERSION' in policy['required_release_files']
     assert not set(policy['required_release_files']) & {
         'VALIDATION.md', 'QUALIFICATION-A-H.json', 'COMPATIBILITY.json', 'PROVENANCE.json'}
+    assert policy['signing'] == {
+        'mode': 'automated-ci-release', 'private_key_in_package': False,
+        'publication_requires_manual_approval': False, 'attestation': 'github-oidc-if-supported'}
+
+
+def test_lite_dispatch_checks_dispatched_source_and_only_uploads_the_verified_distribution():
+    source = (ROOT / '.github/workflows/release-lite.yml').read_text(encoding='utf-8')
+    workflow = yaml.load(source, Loader=yaml.BaseLoader)
+    assert set(workflow['on']) == {'workflow_dispatch'}
+    inputs = workflow['on']['workflow_dispatch']['inputs']
+    assert set(inputs) == {'qualified_zip_sha256', 'qualification_scope_sha256'}
+    assert all(value['required'] == 'false' for value in inputs.values())
+    assert workflow['permissions'] == {'contents': 'read'}
+    assert set(workflow['jobs']) == {'prepare'}
+    preparation = workflow['jobs']['prepare']
+    assert 'permissions' not in preparation
+    steps = preparation['steps']
+    checkout = next(step for step in steps if step.get('uses') == 'actions/checkout@v4')
+    assert checkout['with'] == {'ref': '${{ github.sha }}', 'persist-credentials': 'false'}
+
+    commands = '\n'.join(step.get('run', '') for step in steps)
+    assert 'gh release' not in commands
+    assert 'git push' not in commands
+    assert commands.index('git rev-parse HEAD') < commands.index('bash ./install.sh --export-chatgpt-lite')
+    assert commands.index('versioning.py check --root . --tag "release@$version"') < commands.index(
+        'bash ./install.sh --export-chatgpt-lite')
+    assert commands.index('sha256sum --strict -c SHA256SUMS') < commands.index(
+        '.ai/setup/web/lite_package.py --root . verify') < commands.index('scripts/prepare_lite_release.py')
+    assemble = next(step for step in steps if 'scripts/prepare_lite_release.py' in step.get('run', ''))
+    assert assemble['env']['QUALIFIED_ZIP_SHA256'] == '${{ inputs.qualified_zip_sha256 }}'
+    assert assemble['env']['QUALIFICATION_SCOPE_SHA256'] == '${{ inputs.qualification_scope_sha256 }}'
+    assert '--qualified-zip-sha256 "$QUALIFIED_ZIP_SHA256"' in assemble['run']
+    assert '--qualification-scope-sha256 "$QUALIFICATION_SCOPE_SHA256"' in assemble['run']
+
+    assert steps[-1]['uses'] == 'actions/upload-artifact@v4'
+    assert steps[-1]['with']['name'] == 'jai-chatgpt-lite-${{ steps.version.outputs.version }}'
+    assert steps[-1]['with']['path'] == (
+        '${{ steps.version.outputs.export_dir }}/jai-chatgpt-lite-${{ steps.version.outputs.version }}.*'
+    )
+    assert 'git status --porcelain' in commands
+    assert 'scripts/prepare_lite_release.py --verify' in commands
+    assert 'tests/test_installer_lite.py' in commands
+    assert steps[-1]['with']['if-no-files-found'] == 'error'
 
 
 def test_pages_build_checks_generated_catalogues_and_runs_on_their_source_changes():

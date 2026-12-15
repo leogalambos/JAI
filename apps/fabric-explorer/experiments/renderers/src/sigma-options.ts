@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: BSD-4-Clause
+// Copyright (c) 2026 Leo Galambos and the Egothor team
+// https://www.egothor.org
 /** Disposable Sigma options shared by the renderer and real-SDK display-data checks. */
 import { pathLine, pathCurved, pathLoop, extremityArrow } from 'sigma/rendering';
 import { DEFAULT_STYLES } from 'sigma/types';

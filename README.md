@@ -1,7 +1,8 @@
 # JAI — AI IT House
 
 Human-governed AI assistance for enterprise IS/IT, architecture, security and
-delivery, available through Claude Code and Codex.
+delivery through Claude Code and Codex. JAI Lite brings advisory roles and
+workflow drafting to ChatGPT Work through a private Markdown plugin.
 
 JAI combines a complete professional role catalogue, maintained enterprise
 workflows and a dedicated workflow for governed SABSA security architecture.
@@ -98,6 +99,12 @@ standard and its version. JAI prepares the runtime inputs.
 
 JAI 26.12.0 removed the general-purpose `layered` command while its processing
 costs are under analysis. Use Fabric report to inspect existing journals.
+
+JAI Lite starts with release 26.12.1. When the separate Lite ZIP is attached,
+download it and its checksum under **Assets** on the official releases page.
+You can also export it from a universal JAI archive that supports Lite with
+`./install.sh --export-chatgpt-lite`.
+[JAI Releases](https://github.com/leogalambos/JAI/releases) · [JAI Lite guide](docs/getting-started/chatgpt-lite.md)
 
 ## Native subagent permissions
 

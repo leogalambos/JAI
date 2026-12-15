@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: BSD-4-Clause
+// Copyright (c) 2026 Leo Galambos and the Egothor team
+// https://www.egothor.org
 /** Standalone tiny-scene observations; old performance/manual reports keep their original semantics. */
 export const labelCriteria = {
   pathSeparation: 'Can you visually distinguish the three separate paths e0, e1 and reverse e3 between the two vertices, and the e2 self-loop?',

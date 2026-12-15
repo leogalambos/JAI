@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: BSD-4-Clause
+// Copyright (c) 2026 Leo Galambos and the Egothor team
+// https://www.egothor.org
 /** Packaged-local desktop composition; no source-controlled project can choose a runtime executable. */
 import { app } from 'electron';
 import { join } from 'node:path';

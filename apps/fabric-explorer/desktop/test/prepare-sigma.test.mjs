@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: BSD-4-Clause
+// Copyright (c) 2026 Leo Galambos and the Egothor team
+// https://www.egothor.org
 /** Actual prepared-cache API and isolated offline failure behavior; no product source mutation. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

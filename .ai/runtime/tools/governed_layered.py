@@ -17,10 +17,12 @@ import json
 import os
 from pathlib import Path
 import sys
+import tempfile
 import time
 import uuid
 
 import governed_delivery as wire
+from governed_dispatch import Dispatcher
 import governed_native as native
 import governed_telemetry as telemetry
 import governed_native_provider as provider
@@ -873,73 +875,19 @@ class LayeredSession(native.NativeSession):
                 'signing_readiness': readiness, 'authority_granted': False}
 
     def prepare_human(self, payload, purpose='delivery-change', scope='default'):
-        """Prepare exact unsigned L0 change files, never sign or submit the decision.
+        """Prepare exact unsigned lifecycle, acceptance or release handoff files.
 
         Args:
-            payload: Actual proposed human decision, including its explicit effects.
-            purpose: delivery-change; acceptance and release use their existing workflows.
+            payload: Proposed native decision and its exact effects and basis.
+            purpose: Purpose-specific delivery-change, delivery-accept or delivery-release.
             scope: Exact existing use scope.
         Returns:
-            Concrete unsigned message/intent/request package if a matching public
-            key is enrolled, with an exact external sign command and conventional
-            private-key locator (not a private-key read). Otherwise an explicit
-            readiness gap without a signer.
+            Native handoff package or an explicit public enrollment readiness gap.
         Raises:
-            ProtocolError, ValueError, OSError: Invalid action, conflicting proof,
-                malformed proposed effects or unavailable output files.
+            ProtocolError, ValueError, OSError: Invalid, ineligible or conflicting
+                decision or unavailable output files.
         """
-        allowed = {'continue', 'reformulate', 'reinstate', 'terminate', 'speculate',
-                   'resolve_escalation', 'exclude_content'}
-        if purpose != 'delivery-change' or payload.get('action') not in allowed:
-            raise lc.ERROR('P_SCOPE', 'Layered handoff prepares explicit L0 changes, not acceptance or release')
-        if payload.get('authority_proof') not in {None, lc.ZERO}:
-            raise ValueError('Preparation cannot rewrite an existing human proof')
-        state = self.store.read()
-        try:
-            key = operator.trusted_key(purpose)
-            wire._require_scope(key, state.engagement, scope)
-        except (OSError, ValueError):
-            return {'status': 'unavailable', 'required_purpose': purpose,
-                    'reason': 'No current public-key enrollment for the exact engagement and scope',
-                    'proposed_payload': copy.deepcopy(payload), 'message': None,
-                    'request': None, 'authority_granted': False}
-        controller, context = self.workflow.dispatcher._controller(state, scope)
-        profile_ref = state.resolve(context, 'context')['profile']
-        profile = state.resolve(profile_ref, 'profile')
-        now = int(time.time() * 1000)
-        body = copy.deepcopy(payload)
-        body['authority_proof'] = lc.ZERO
-        message = {'protocol': wire.PROTOCOL, 'message_type': 'decision', 'message_id': lc.ZERO,
-            'request_id': str(uuid.uuid4()), 'correlation_id': 'human:' + body['action'],
-            'engagement': state.engagement, 'scope': scope,
-            'sender': {'kind': 'authority', 'id': key['signer']}, 'recipient': controller,
-            'context': context, 'profile': profile_ref, 'expected_head': state.head,
-            'issued_at_ms': now, 'expires_at_ms': now + min(3600000, profile['max_request_duration_ms']),
-            'causes': [], 'attachments': [], 'payload': body}
-        message['message_id'] = wire.message_id(message)
-        wire.validate(message)
-        intent = wire.action_descriptor(message, lc._hash(profile))
-        parameters = {'intent': intent, 'intent_digest': lc._hash(intent)}
-        directory = self.store.path.parent / (state.engagement + '.human') / message['request_id']
-        _write_once(directory / 'unsigned-message.json', lc.canonical(message))
-        _write_once(directory / 'intent.json', lc.canonical(intent))
-        request = operator.request(purpose, 'Review the exact proposed layered decision',
-            directory / 'intent.json', str(self.store.path), parameters,
-            ttl=max(1, min(3600, (message['expires_at_ms'] - now) // 1000)))
-        _write_once(directory / 'request.json', operator.canonical(request))
-        return {'status': 'prepared', 'package': str(directory), 'message': message,
-            'intent': intent, 'request': request, 'authority_granted': False,
-            'external_actions': {'signer_tool': str(Path(operator.__file__).resolve()),
-                'request': str(directory / 'request.json'), 'workspace': str(self.store.path.parent.parent),
-                'private_key': str(operator.default_private_key()),
-                'sign_command': ['python3', str(Path(operator.__file__).resolve()), 'sign',
-                    str(directory / 'request.json'), '--workspace', str(self.store.path.parent.parent)],
-                'bind_command': ['python3', str(Path(__file__).resolve()), 'bind-human',
-                    '--package', str(directory), '--receipt', '<actual-public-receipt-path>'],
-                'submit_command': ['python3', str(Path(__file__).resolve().parents[1] / 'fabric/fabric.py'),
-                    'submit', state.engagement, '--message', str(directory / 'message.json'),
-                    '--authority-proof', str(directory / 'proof.json')],
-                'submit_environment': {'FABRIC_HOME': str(self.store.path.parent)}}}
+        return prepare_human_package(self.store, payload, purpose, scope)
 
     def stencil(self, context, record_type, logical_id, fields, uses=()):
         """Fill exact packet-derived metadata around explicit producer semantic fields.
@@ -1090,17 +1038,122 @@ class ClaudeLayeredSession(LayeredSession):
                     capture = {**capture, 'structured_output': 'jai.semantic-return/1'}
         return super().complete(invocation, raw, capture)
 
-def bind_human(package, receipt):
+def prepare_human_package(store, payload, purpose, scope='default'):
+    """Prepare a purpose-bound native decision over the current Fabric state.
+
+    Args:
+        store: Trusted host enrollment's exact engagement Store.
+        payload: Native decision including exact target, basis and rationale.
+        purpose: Purpose-specific delivery-change, delivery-accept or delivery-release.
+        scope: Exact existing use scope.
+    Returns:
+        Unsigned message, intent and operator request with host handoff paths.
+        Unavailable enrollment returns a readiness gap without package files.
+    Raises:
+        ProtocolError, ValueError, OSError: Invalid purpose, ineligible output
+            basis, conflicting proof or unavailable package files.
+    """
+    if payload.get('action') not in operator.GOVERNED_ACTIONS.get(purpose, ()):
+        raise lc.ERROR('P_SCOPE', 'Human decision must match its exact enrolled purpose')
+    if payload.get('authority_proof') not in {None, lc.ZERO}:
+        raise ValueError('Preparation cannot rewrite an existing human proof')
+    state = store.read()
+    try:
+        key = operator.trusted_key(purpose)
+        wire._require_scope(key, state.engagement, scope)
+    except (OSError, ValueError):
+        return {'status': 'unavailable', 'required_purpose': purpose,
+                'reason': 'No current public-key enrollment for the exact engagement and scope',
+                'proposed_payload': copy.deepcopy(payload), 'message': None,
+                'request': None, 'authority_granted': False}
+    controller, context = Dispatcher._controller(state, scope)
+    profile_ref = state.resolve(context, 'context')['profile']
+    profile = state.resolve(profile_ref, 'profile')
+    wire._require_policy(key, profile)
+    now = int(time.time() * 1000)
+    body = copy.deepcopy(payload)
+    body['authority_proof'] = lc.ZERO
+    message = {'protocol': wire.PROTOCOL, 'message_type': 'decision', 'message_id': lc.ZERO,
+        'request_id': str(uuid.uuid4()), 'correlation_id': 'human:' + body['action'],
+        'engagement': state.engagement, 'scope': scope,
+        'sender': {'kind': 'authority', 'id': key['signer']}, 'recipient': controller,
+        'context': context, 'profile': profile_ref, 'expected_head': state.head,
+        'issued_at_ms': now, 'expires_at_ms': now + min(3600000, profile['max_request_duration_ms']),
+        'causes': [], 'attachments': [], 'payload': body}
+    message['message_id'] = wire.message_id(message)
+    wire.validate(message)
+    if purpose != 'delivery-change':
+        state.assess_output_decision(body, scope)
+    intent = wire.action_descriptor(message, state.policy_digest(message))
+    parameters = {'intent': intent, 'intent_digest': lc._hash(intent)}
+    directory = store.path.parent / (state.engagement + '.human') / message['request_id']
+    _write_once(directory / 'unsigned-message.json', lc.canonical(message))
+    _write_once(directory / 'intent.json', lc.canonical(intent))
+    request = operator.request(purpose, 'Review the exact proposed layered decision',
+        directory / 'intent.json', str(store.path), parameters,
+        ttl=max(1, min(3600, (message['expires_at_ms'] - now) // 1000)),
+        deadline=message['expires_at_ms'] / 1000)
+    _write_once(directory / 'request.json', operator.canonical(request))
+    return {'status': 'prepared', 'package': str(directory), 'message': message,
+        'intent': intent, 'request': request, 'authority_granted': False,
+        'external_actions': {'signer_tool': str(Path(operator.__file__).resolve()),
+            'request': str(directory / 'request.json'), 'workspace': str(store.path.parent.parent),
+            'private_key': str(operator.default_private_key()),
+            'sign_command': ['python3', str(Path(operator.__file__).resolve()), 'sign',
+                str(directory / 'request.json'), '--workspace', str(store.path.parent.parent)],
+            'bind_command': ['python3', str(Path(__file__).resolve()), 'bind-human',
+                '--package', str(directory), '--receipt', '<actual-public-receipt-path>'],
+            'submit_command': ['python3', str(Path(__file__).resolve().parents[1] / 'fabric/fabric.py'),
+                'submit', state.engagement, '--message', str(directory / 'message.json'),
+                '--authority-proof', str(directory / 'proof.json')],
+            'submit_environment': {'FABRIC_HOME': str(store.path.parent)}}}
+
+
+def _publish_bound(directory, files):
+    with lc.store_lock(directory / '.binding', wait=True):
+        pending = []
+        for name, raw in files.items():
+            path = directory / name
+            try:
+                existing = operator.regular(path)
+            except FileNotFoundError:
+                pending.append((path, raw))
+            else:
+                if existing != raw:
+                    raise ValueError('Existing bound authority output differs')
+        for path, raw in pending:
+            fd, temporary = tempfile.mkstemp(prefix='.binding-', dir=directory)
+            try:
+                with os.fdopen(fd, 'wb') as stream:
+                    stream.write(raw)
+                    stream.flush()
+                    os.fsync(stream.fileno())
+                os.replace(temporary, path)
+            finally:
+                Path(temporary).unlink(missing_ok=True)
+        if pending:
+            fd = os.open(directory, os.O_RDONLY | os.O_DIRECTORY)
+            try:
+                os.fsync(fd)
+            finally:
+                os.close(fd)
+
+
+def bind_human(package, receipt, *, authorize=None):
     """Bind an actual external public receipt without submitting an authority act.
 
     Args:
         package: Exact unsigned package produced by prepare_human.
         receipt: Actual public receipt path returned by the external host signer.
+        authorize: Optional trusted transport gate called with the exact request
+            and verified public receipt before bound files are published. A refusal
+            or exception from the gate prevents publication.
     Returns:
         Final message and proof paths; journal_submitted is always False.
     Raises:
         ValueError, ProtocolError, OSError: Stale intent, invalid signature, changed
-            proposal or conflicting existing bound output.
+            proposal or conflicting existing bound output. An interrupted
+            publication can retry the same exact receipt without submitting it.
     """
     directory = Path(package).resolve()
     request = json.loads(operator.regular(directory / 'request.json'))
@@ -1111,11 +1164,12 @@ def bind_human(package, receipt):
         raise ValueError('Unsigned proposal differs from the exact externally approved intent')
     wrapper = {'request': request, 'receipt': observed}
     raw = wire.verify_proof(wrapper, request['kind'], int(time.time() * 1000))['raw']
+    if authorize is not None and authorize(request, observed) is not True:
+        raise ValueError('Public receipt relay was not authorized')
     message['payload']['authority_proof'] = lc.blob(raw)
     message['message_id'] = wire.message_id(message)
     wire.validate(message)
-    _write_once(directory / 'proof.json', raw)
-    _write_once(directory / 'message.json', lc.canonical(message))
+    _publish_bound(directory, {'proof.json': raw, 'message.json': lc.canonical(message)})
     return {'message': str(directory / 'message.json'), 'proof': str(directory / 'proof.json'),
             'journal_submitted': False}
 

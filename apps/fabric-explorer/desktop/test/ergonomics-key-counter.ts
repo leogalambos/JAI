@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: BSD-4-Clause
+// Copyright (c) 2026 Leo Galambos and the Egothor team
+// https://www.egothor.org
 /** Test-owned observation boundary; capture precedes component bubble handlers that consume their keys. */
 export interface KeyCounterTarget {
   /** Register the trusted test listener with an explicit propagation phase. */

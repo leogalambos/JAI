@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: BSD-4-Clause
+// Copyright (c) 2026 Leo Galambos and the Egothor team
+// https://www.egothor.org
 /** Actual SDK lifecycle methods over owned factory collaborators; no real GPU is simulated. */
 import { expect, it, vi } from 'vitest';
 const observed = vi.hoisted(() => ({ nodeOptions: [] as unknown[], killed: 0 }));

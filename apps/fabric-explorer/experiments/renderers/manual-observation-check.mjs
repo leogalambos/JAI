@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: BSD-4-Clause
+// Copyright (c) 2026 Leo Galambos and the Egothor team
+// https://www.egothor.org
 /** Disposable smoke checks: missing/manual answers never become automatic positive verdicts. */
 import assert from 'node:assert/strict';
 import { parseOperatorObservation, unknownObservation } from './operator-observation.mjs';

@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: BSD-4-Clause
+// Copyright (c) 2026 Leo Galambos and the Egothor team
+// https://www.egothor.org
 /** Disposable tiny-scene visual check only: no dense graph, animation, or performance qualification. */
 import { chromium } from '@playwright/test';
 import { mkdir, readFile, writeFile, rename, readdir } from 'node:fs/promises';

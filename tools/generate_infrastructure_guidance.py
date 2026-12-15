@@ -21,7 +21,7 @@ _MODULES = {
 }
 
 
-def _render(compilation):
+def _render(compilation, root=_ROOT):
     overlays, references = {}, {}
     for slug, row in compilation.manifest['roles'].items():
         if row['legacy_anchor'] != slug:
@@ -29,7 +29,7 @@ def _render(compilation):
         if not any(module['id'] in _MODULES for module in row['modules']):
             continue
         relative = row['projection_path']
-        baseline = (_ROOT / '.ai' / relative).read_bytes()
+        baseline = (root / '.ai' / relative).read_bytes()
         instruction = compilation.instructions[slug]
         if not instruction.startswith(baseline):
             raise ValueError(f'{slug}: infrastructure guidance must preserve the exact legacy instruction')
@@ -78,13 +78,13 @@ def _provider_instruction(path, raw, sections, provider_files):
     return raw + f'\n\nFor task-specific guidance, consult [the reference index]({index}).\n'.encode()
 
 
-def _render_install_projection(compilation):
+def _render_install_projection(compilation, root=_ROOT):
     """Produce the stdlib installer input from the exact composed catalogue."""
     runtime, skills, provider, discovery = {}, {}, {}, {}
     for source, raw in compilation.files.items():
         if source.startswith('.ai/runtime/'):
             runtime[source.removeprefix('.ai/runtime/')] = json.loads(raw)
-        elif not (_ROOT / source).is_file() or (_ROOT / source).read_bytes() != raw:
+        elif not (root / source).is_file() or (root / source).read_bytes() != raw:
             skills[source.removeprefix('.ai/')] = raw.decode('utf-8')
     for row in compilation.registry['roles']:
         path, slug = row['path'], row['slug']
@@ -102,14 +102,31 @@ def _render_install_projection(compilation):
                       indent=2) + '\n'
 
 
+def render_projections(compilation, root):
+    """Render the canonical installer inputs for a source checkout.
+
+    Args:
+        compilation: A role compilation produced from the same checkout.
+        root: Repository root containing the baseline role references.
+    Returns:
+        Repository-relative paths mapped to exact UTF-8 document strings.
+    Raises:
+        OSError, ValueError: A baseline cannot be read or disagrees with composition.
+    """
+    root = Path(root)
+    return {
+        _OUTPUT.relative_to(_ROOT).as_posix(): _render(compilation, root),
+        _INSTALL_OUTPUT.relative_to(_ROOT).as_posix(): _render_install_projection(compilation, root),
+    }
+
+
 def main():
     """Write role installation projections or report drift in check mode."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--check', action='store_true')
     args = parser.parse_args()
     compilation = compose(_ROOT)
-    generated = {_OUTPUT: _render(compilation),
-                 _INSTALL_OUTPUT: _render_install_projection(compilation)}
+    generated = {_ROOT / path: raw for path, raw in render_projections(compilation, _ROOT).items()}
     if args.check:
         stale = [str(path.relative_to(_ROOT)) for path, raw in generated.items()
                  if not path.is_file() or path.read_text(encoding='utf-8') != raw]

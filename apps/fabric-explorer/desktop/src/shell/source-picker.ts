@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: BSD-4-Clause
+// Copyright (c) 2026 Leo Galambos and the Egothor team
+// https://www.egothor.org
 /** Main-only project source lookup; file admission remains owned by the read broker. */
 import type { SourceFamily } from '@jai/fabric-explorer-contracts';
 import { lstat, opendir } from 'node:fs/promises';

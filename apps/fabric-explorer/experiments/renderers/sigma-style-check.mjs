@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: BSD-4-Clause
+// Copyright (c) 2026 Leo Galambos and the Egothor team
+// https://www.egothor.org
 /** Disposable failed-first audit of actual Sigma display-data bindings, not an inspector or GPU mock. */
 import assert from 'node:assert/strict';
 import { MultiDirectedGraph } from 'graphology';

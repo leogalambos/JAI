@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: BSD-4-Clause
+// Copyright (c) 2026 Leo Galambos and the Egothor team
+// https://www.egothor.org
 /** Explicit build-input integration: actual official download/cache, extraction and inventory. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

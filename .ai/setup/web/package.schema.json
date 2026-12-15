@@ -1,0 +1,130 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "JAI offline web package manifest",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version", "status", "qualification", "generator_version", "release",
+    "source_revision", "source_digest", "ir_sha256", "ir_schema", "host", "surface",
+    "profile", "format", "assurance_ceiling", "capability_test_ref", "assurance",
+    "files", "provider_manifest", "role_ids", "workflow_ids", "command_map",
+    "required_tools", "unavailable_features", "dependency_versions"
+  ],
+  "properties": {
+    "schema_version": {"const": "web-distribution/1"},
+    "status": {"const": "PREVIEW"},
+    "qualification": {"const": "UNQUALIFIED"},
+    "generator_version": {"const": "jai-web-archive/1"},
+    "release": {"$ref": "#/$defs/textOrNull"},
+    "source_revision": {
+      "anyOf": [{"type": "null"}, {"type": "string", "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64})$(?![\\s\\S])"}]
+    },
+    "source_state": {"enum": [null, "clean", "dirty", "unversioned"]},
+    "source_digest": {"$ref": "#/$defs/sha256"},
+    "ir_sha256": {"anyOf": [{"type": "null"}, {"$ref": "#/$defs/sha256"}]},
+    "ir_schema": {"$ref": "#/$defs/textOrNull"},
+    "host": {"$ref": "#/$defs/text"},
+    "surface": {"$ref": "#/$defs/text"},
+    "profile": {"const": "A"},
+    "format": {"$ref": "#/$defs/text"},
+    "assurance_ceiling": {"$ref": "#/$defs/textSet"},
+    "capability_test_ref": {"type": "null"},
+    "assurance": {"$ref": "#/$defs/assurance"},
+    "files": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "#/$defs/file"}},
+    "provider_manifest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "sha256"],
+      "properties": {"path": {"$ref": "#/$defs/text"}, "sha256": {"$ref": "#/$defs/sha256"}}
+    },
+    "role_ids": {"$ref": "#/$defs/textSet"},
+    "workflow_ids": {"$ref": "#/$defs/textSet"},
+    "command_map": {
+      "type": "object",
+      "propertyNames": {"pattern": "^[a-z0-9][a-z0-9-]*$(?![\\s\\S])"},
+      "additionalProperties": {"enum": ["supported", "draft-only", "unavailable", "deferred"]}
+    },
+    "required_tools": {"const": []},
+    "unavailable_features": {"$ref": "#/$defs/textSet"},
+    "dependency_versions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["archive", "assurance", "adapter"],
+      "properties": {
+        "archive": {"const": "jai-web-archive/1"},
+        "assurance": {"const": "jai-web-profile-matrix/1"},
+        "adapter": {"$ref": "#/$defs/text"}
+      }
+    }
+  },
+  "$defs": {
+    "text": {"type": "string", "minLength": 1},
+    "textOrNull": {"anyOf": [{"type": "null"}, {"$ref": "#/$defs/text"}]},
+    "textSet": {"type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/text"}},
+    "sha256": {"type": "string", "minLength": 64, "maxLength": 64, "pattern": "^[a-f0-9]{64}$(?![\\s\\S])"},
+    "file": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path", "logical_path", "sha256", "canonical_ref", "canonical_id",
+        "source_sha256", "sources", "license"
+      ],
+      "properties": {
+        "path": {"$ref": "#/$defs/text"},
+        "logical_path": {"$ref": "#/$defs/text"},
+        "sha256": {"$ref": "#/$defs/sha256"},
+        "canonical_ref": {"$ref": "#/$defs/text"},
+        "canonical_id": {"$ref": "#/$defs/textOrNull"},
+        "source_sha256": {"$ref": "#/$defs/sha256"},
+        "sources": {"type": "object", "minProperties": 1, "additionalProperties": {"$ref": "#/$defs/sha256"}},
+        "license": {"enum": ["BSD-4-Clause", "MIT"]},
+        "projection": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["path", "sha256"],
+          "properties": {"path": {}, "sha256": {}},
+          "oneOf": [
+            {"properties": {"path": {"$ref": "#/$defs/text"}, "sha256": {"$ref": "#/$defs/sha256"}}},
+            {"properties": {"path": {"type": "null"}, "sha256": {"type": "null"}}}
+          ]
+        }
+      }
+    },
+    "assurance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["decision", "authorization", "effective_capabilities", "profile_matrix_sha256", "capabilities"],
+      "properties": {
+        "decision": {"const": "PREVIEW_ONLY"},
+        "authorization": {"const": "preview-only"},
+        "effective_capabilities": {"const": []},
+        "profile_matrix_sha256": {"$ref": "#/$defs/sha256"},
+        "capabilities": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["provider_state", "qualification", "evidence_id", "reason"],
+            "properties": {
+              "provider_state": {"type": "null"},
+              "qualification": {"const": "unqualified"},
+              "evidence_id": {"type": "null"},
+              "reason": {"$ref": "#/$defs/text"}
+            }
+          }
+        }
+      }
+    },
+    "envelope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema_version", "artifact_digest", "manifest_sha256"],
+      "properties": {
+        "schema_version": {"const": "jai-web-package-envelope/1"},
+        "artifact_digest": {"$ref": "#/$defs/sha256"},
+        "manifest_sha256": {"$ref": "#/$defs/sha256"}
+      }
+    }
+  }
+}

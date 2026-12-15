@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: BSD-4-Clause
+// Copyright (c) 2026 Leo Galambos and the Egothor team
+// https://www.egothor.org
 /** Fixed renderer-facing application methods; no generic IPC, filesystem or process primitive is exposed. */
 import { PROTOCOL, encodeFrame, decodeRequestFrame, decodeResponseFrame, assertResponseForRequest, assertBinding } from '@jai/fabric-explorer-contracts';
 import type { Binding, RequestPayloads, SourceFamily } from '@jai/fabric-explorer-contracts';

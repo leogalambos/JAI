@@ -231,6 +231,7 @@ def test_carrier_only_change_selects_exact_consumers_without_installer_helper_ca
         session + '::test_structured_native_repair_is_targeted_and_bounded_across_resume',
         session + '::test_rejected_lower_layer_returns_are_routed_to_adjacent_owner',
         'tests/test_test_selection.py::test_carrier_only_change_selects_exact_consumers_without_installer_helper_cascade',
+        'tests/test_web_codex_carrier.py',
     }
     selected, _ = runner.python_selection(ROOT, catalog, 'development', [carrier])
     assert set(selected) == expected

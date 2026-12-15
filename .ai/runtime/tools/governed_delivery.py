@@ -35,6 +35,13 @@ def _require_scope(trust, engagement, scope):
         raise ProtocolError('P_SCOPE', 'Known signing key lacks the exact engagement or scope grant')
 
 
+def _require_policy(trust, profile):
+    policy = trust['host_policy']
+    if (profile['authority_policy_id'] not in policy['authority_policy_ids']
+            or profile['routing_policy_id'] not in policy['routing_policy_ids']):
+        raise ProtocolError('P_SCOPE', 'Human authority does not permit the governing profile')
+
+
 def _refs(value):
     if isinstance(value, dict):
         if '$ref' in value:

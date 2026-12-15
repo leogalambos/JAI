@@ -1,0 +1,382 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "JAI canonical web build IR v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "generator_version",
+    "package",
+    "sources",
+    "licenses",
+    "resources",
+    "records"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "jai-web-build-ir/1"
+    },
+    "generator_version": {
+      "const": "1.0.0"
+    },
+    "package": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "release",
+        "revision",
+        "state",
+        "source_sha256"
+      ],
+      "properties": {
+        "release": {
+          "type": "string",
+          "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+        },
+        "revision": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^(?:[0-9a-f]{40}|[0-9a-f]{64})$"
+        },
+        "state": {
+          "enum": [
+            "clean",
+            "dirty",
+            "unversioned"
+          ]
+        },
+        "source_sha256": {
+          "$ref": "#/$defs/sha256"
+        }
+      }
+    },
+    "sources": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/source"
+      },
+      "propertyNames": {
+        "$ref": "#/$defs/path"
+      }
+    },
+    "licenses": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "BSD-4-Clause",
+        "MIT"
+      ],
+      "properties": {
+        "BSD-4-Clause": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/path"
+          },
+          "uniqueItems": true
+        },
+        "MIT": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/path"
+          },
+          "uniqueItems": true
+        }
+      }
+    },
+    "resources": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/resource"
+      },
+      "propertyNames": {
+        "$ref": "#/$defs/path"
+      }
+    },
+    "records": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "agent",
+        "artifact-contract",
+        "category",
+        "command",
+        "policy",
+        "role",
+        "runtime-contract",
+        "schema",
+        "selection-contract",
+        "skill",
+        "workflow"
+      ],
+      "properties": {
+        "agent": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/record"
+          },
+          "propertyNames": {
+            "$ref": "#/$defs/identity"
+          }
+        },
+        "artifact-contract": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/record"
+          },
+          "propertyNames": {
+            "$ref": "#/$defs/identity"
+          }
+        },
+        "category": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/record"
+          },
+          "propertyNames": {
+            "$ref": "#/$defs/identity"
+          }
+        },
+        "command": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/record"
+          },
+          "propertyNames": {
+            "$ref": "#/$defs/identity"
+          }
+        },
+        "policy": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/record"
+          },
+          "propertyNames": {
+            "$ref": "#/$defs/identity"
+          }
+        },
+        "role": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/record"
+          },
+          "propertyNames": {
+            "$ref": "#/$defs/identity"
+          }
+        },
+        "runtime-contract": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/record"
+          },
+          "propertyNames": {
+            "$ref": "#/$defs/identity"
+          }
+        },
+        "schema": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/record"
+          },
+          "propertyNames": {
+            "$ref": "#/$defs/identity"
+          }
+        },
+        "selection-contract": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/record"
+          },
+          "propertyNames": {
+            "$ref": "#/$defs/identity"
+          }
+        },
+        "skill": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/record"
+          },
+          "propertyNames": {
+            "$ref": "#/$defs/identity"
+          }
+        },
+        "workflow": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/record"
+          },
+          "propertyNames": {
+            "$ref": "#/$defs/identity"
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "path": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Canonical contained POSIX repository path. The portable validator additionally rejects private and unsafe components."
+    },
+    "identity": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9_.:/-]*$"
+    },
+    "license": {
+      "enum": [
+        "BSD-4-Clause",
+        "MIT"
+      ]
+    },
+    "export": {
+      "enum": [
+        "candidate",
+        "native-only",
+        "reference-only",
+        "upstream-notice"
+      ]
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sha256",
+        "bytes",
+        "license",
+        "export"
+      ],
+      "properties": {
+        "sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "license": {
+          "$ref": "#/$defs/license"
+        },
+        "export": {
+          "$ref": "#/$defs/export"
+        }
+      }
+    },
+    "resource": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sha256",
+        "bytes",
+        "license",
+        "export",
+        "origin",
+        "source_paths",
+        "content"
+      ],
+      "properties": {
+        "sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "license": {
+          "$ref": "#/$defs/license"
+        },
+        "export": {
+          "$ref": "#/$defs/export"
+        },
+        "origin": {
+          "enum": [
+            "source",
+            "derived"
+          ]
+        },
+        "source_paths": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/path"
+          },
+          "uniqueItems": true,
+          "minItems": 1
+        },
+        "content": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source_paths",
+        "reference",
+        "resources",
+        "export",
+        "data",
+        "data_sha256"
+      ],
+      "properties": {
+        "source_paths": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/path"
+          },
+          "uniqueItems": true,
+          "minItems": 1
+        },
+        "reference": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "resources": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/path"
+          },
+          "uniqueItems": true
+        },
+        "export": {
+          "$ref": "#/$defs/export"
+        },
+        "data": {
+          "type": "object"
+        },
+        "data_sha256": {
+          "$ref": "#/$defs/sha256"
+        }
+      }
+    },
+    "manifest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "ir_sha256",
+        "source_sha256"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": "jai-web-build-ir-manifest/1"
+        },
+        "ir_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "source_sha256": {
+          "$ref": "#/$defs/sha256"
+        }
+      }
+    }
+  }
+}

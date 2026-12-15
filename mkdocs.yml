@@ -106,6 +106,7 @@ nav:
       - Product overview: overview/product-overview.md
       - Coverage matrix: overview/coverage-matrix.md
       - Installation: getting-started/install.md
+      - ChatGPT Work Lite: getting-started/chatgpt-lite.md
       - Sandbox prerequisites: getting-started/sandbox-prerequisites.md
       - 20-minute quick start: getting-started/quick-start.md
   - Architecture:

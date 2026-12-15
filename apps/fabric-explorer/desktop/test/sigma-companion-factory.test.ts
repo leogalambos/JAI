@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: BSD-4-Clause
+// Copyright (c) 2026 Leo Galambos and the Egothor team
+// https://www.egothor.org
 /** Factory control-flow proof only: collaborator counters are not GPU performance evidence. */
 import { expect, it, vi } from 'vitest';
 const counts = vi.hoisted(() => ({ label: 0, backdrop: 0, background: 0, frame: 0, node: 0 }));

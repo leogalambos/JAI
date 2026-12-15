@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: BSD-4-Clause
+// Copyright (c) 2026 Leo Galambos and the Egothor team
+// https://www.egothor.org
 /** Actual standalone runner cancellation/cleanup through browser doubles; never native visual qualification. */
 import assert from 'node:assert/strict';
 import { chromium } from '@playwright/test';

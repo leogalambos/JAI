@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: BSD-4-Clause
+// Copyright (c) 2026 Leo Galambos and the Egothor team
+// https://www.egothor.org
 /** Failed-first actual projection equivalence/visit-count regression, not a native timing claim. */
 import assert from 'node:assert/strict';
 import { createCorpus, visibleProjection } from './src/corpus.ts';

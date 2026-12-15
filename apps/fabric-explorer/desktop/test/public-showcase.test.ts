@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: BSD-4-Clause
+// Copyright (c) 2026 Leo Galambos and the Egothor team
+// https://www.egothor.org
 /** Real canonical public-workflow generation through the fixed broker and actual compiled TypeScript worker. */
 import { expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';

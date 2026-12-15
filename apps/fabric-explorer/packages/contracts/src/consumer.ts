@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: BSD-4-Clause
+// Copyright (c) 2026 Leo Galambos and the Egothor team
+// https://www.egothor.org
 import { ContractError } from './errors.js';
 import { elementKey } from './identity.js';
 import type { Attributes, ElementIdentity } from './model.js';

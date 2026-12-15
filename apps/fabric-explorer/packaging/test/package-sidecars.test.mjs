@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: BSD-4-Clause
+// Copyright (c) 2026 Leo Galambos and the Egothor team
+// https://www.egothor.org
 /** Real filesystem and CLI coverage for manifest-bound external development installers. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

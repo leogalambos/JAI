@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: BSD-4-Clause
+// Copyright (c) 2026 Leo Galambos and the Egothor team
+// https://www.egothor.org
 /** Explicit clone-local source build/install orchestration; prebuilt entry scripts need no Node.js. */
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { dirname, delimiter, isAbsolute, join, resolve } from 'node:path';

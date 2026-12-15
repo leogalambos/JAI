@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: BSD-4-Clause
+// Copyright (c) 2026 Leo Galambos and the Egothor team
+// https://www.egothor.org
 /** Compile-time consumer of emitted declarations; unused expected errors fail the type contract check. */
 import { PROTOCOL, encodeFrame, elementKey } from '@jai/fabric-explorer-contracts';
 import type { ElementIdentity, Operation, Request } from '@jai/fabric-explorer-contracts';

@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: BSD-4-Clause
+// Copyright (c) 2026 Leo Galambos and the Egothor team
+// https://www.egothor.org
 /** Disposable finite-plan control. Functional deadline tests inject the scheduler. */
 export const stages = [
   ['Load graph', 'Automatic load test. The dense graph is deliberately not intended for human inspection.'],

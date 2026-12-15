@@ -50,6 +50,9 @@ Both provider surfaces are installed by default. Use `--claude-only` or
 `--codex-only` if you need only one. See [installer options](#installer-options)
 for managed-file controls and model configuration.
 
+To obtain a plugin for ChatGPT Work, use the separate
+[Lite export option](#export-chatgpt-work-lite).
+
 ### Step 3 — start a fresh provider session
 
 Open a **new** Claude Code or Codex session so it can discover the installed
@@ -495,6 +498,14 @@ Codex surfaces; individual Python tools do not need to be configured by hand.
     ./install.sh --codex-only
     ```
 
+## Export ChatGPT Work Lite
+
+The standard installer can build a private plugin ZIP independently of the
+native installation. Run `./install.sh --export-chatgpt-lite` for the default
+location or add a new destination directory. The Lite guide covers direct
+download, supported export environments, integrity checks and workspace
+import. [JAI Lite for ChatGPT Work](chatgpt-lite.md)
+
 ## Installer options
 
 | Option | Effect |
@@ -503,6 +514,7 @@ Codex surfaces; individual Python tools do not need to be configured by hand.
 | `--force` | Back up and replace locally modified or colliding managed files. |
 | `--force-genkey` | Offer replacement of the default operator key, with confirmation and a private backup; does not change public trust. |
 | `--claude-only` | Install/update only the Claude-facing surface plus common runtime. |
+| `--export-chatgpt-lite [DIRECTORY]` | Export a Work Lite candidate for private import. Defaults to `exports/chatgpt-lite/` in the resolved installation house. An explicit directory requires an existing parent. Supports `--dry-run`. |
 | `--codex-only` | Install/update only the Codex-facing surface plus common runtime. |
 | `--no-claude-md` | Do not add/update the managed AI IT House block in `~/.claude/CLAUDE.md`. |
 | `--no-codex-agents` | Do not add/update the managed AI IT House block in `~/.codex/AGENTS.md`. |

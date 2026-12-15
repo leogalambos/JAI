@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: BSD-4-Clause
+// Copyright (c) 2026 Leo Galambos and the Egothor team
+// https://www.egothor.org
 /** Disposable Chromium/driver memory accounting; RSS totals and diagnostic PSS are distinct. */
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';

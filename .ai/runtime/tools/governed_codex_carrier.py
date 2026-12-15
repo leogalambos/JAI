@@ -6,12 +6,13 @@ from __future__ import annotations
 
 import argparse
 import base64
-from contextlib import ExitStack, contextmanager
+from contextlib import ExitStack, contextmanager, nullcontext
 from contextvars import ContextVar
 from dataclasses import dataclass, field
 from functools import lru_cache
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import selectors
@@ -40,12 +41,19 @@ CARRIER_OUTCOME = 'carrier-outcome.json'
 FRAME_LIMIT = 16 * 1024 * 1024
 INTERRUPT_SECONDS = 3
 SCHEDULER_POLL_SECONDS = 5
+SCOPED_POLL_SECONDS = 1
 ACTIVITY_COLUMNS = 160
 TASK_PREVIEW_CHARS = 100
 DISABLED_FEATURES = ('apps', 'browser_use', 'browser_use_external', 'hooks', 'image_generation',
                      'in_app_browser', 'memories', 'multi_agent', 'multi_agent_v2', 'plugins',
                      'remote_plugin', 'shell_tool', 'skill_mcp_dependency_install', 'skill_search',
                      'unified_exec', 'view_image')
+SCOPED_READS = frozenset({'read', 'read_role_instruction'})
+SCOPED_SELECTION_READS = SCOPED_READS | {'search_roles', 'prepare_selection'}
+_SCOPED_STOP_EVENTS = {'model/rerouted': 'model-rerouted',
+                       'modelProvider/authRecoveryStarted': 'auth-recovery',
+                       'modelProvider/authRecoveryCompleted': 'auth-recovery'}
+_SCOPED_DENIAL_LIMIT = 32
 
 
 class CarrierError(ValueError):
@@ -147,9 +155,23 @@ def _capture_diagnostics(directory, enabled):
 class Stdio:
     """One initialized App Server process with bounded local JSON-line exchanges."""
 
-    def __init__(self, binary, directory):
+    def __init__(self, binary, directory, *, env=None, config=(), quiet=False):
+        """Bind an executable and local App Server process settings.
+
+        Args:
+            binary: Exact executable path. Missing paths raise FileNotFoundError.
+            directory: Working directory for the new App Server.
+            env: Optional complete environment chosen by the trusted host.
+            config: Optional trusted Codex configuration overrides, as key=value strings.
+                Worker isolation settings are always applied after these overrides.
+            quiet: Discard process stderr when the host only retains typed, redacted
+                protocol errors and must not forward raw upstream process diagnostics.
+        """
         self.binary = str(Path(binary).resolve(strict=True))
         self.directory = directory
+        self._env = None if env is None else dict(env)
+        self._config = tuple(config)
+        self._stderr = subprocess.DEVNULL if quiet else None
         self.process = None
         self.instance_id = uuid.uuid4().hex
         self.sequence = 0
@@ -161,10 +183,11 @@ class Stdio:
     def open(self):
         """Start stdio and close only this owned process at exit."""
         restrictions = [flag for feature in DISABLED_FEATURES for flag in ('--disable', feature)]
+        overrides = [flag for setting in self._config for flag in ('-c', setting)]
         self.process = subprocess.Popen(
-            [self.binary, 'app-server', '--stdio', '-c', 'mcp_servers={}',
+            [self.binary, 'app-server', '--stdio', *overrides, '-c', 'mcp_servers={}',
              '-c', 'web_search="disabled"', *restrictions], cwd=self.directory,
-            stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=self._stderr, env=self._env)
         try:
             os.set_blocking(self.process.stdin.fileno(), False)
             initialization = self.call('initialize', {'clientInfo': {'name': 'jai_layered', 'version': '1'},
@@ -279,6 +302,9 @@ class Stdio:
 
 def _save(path, value):
     """Atomically persist a private correlation receipt before the next external effect."""
+    if 'scope_binding' in value:
+        value['scope_sequence'] = value.get('scope_sequence', 0) + 1
+        value['scope_digest'] = _scope_digest(value)
     fd, temporary = tempfile.mkstemp(dir=path.parent, prefix='.receipt-')
     try:
         with os.fdopen(fd, 'wb') as stream:
@@ -295,8 +321,74 @@ def _save(path, value):
         Path(temporary).unlink(missing_ok=True)
 
 
-@lru_cache(maxsize=1)
-def _tool():
+def _scope_digest(receipt):
+    return hashlib.sha256(_encode({key: value for key, value in receipt.items()
+                                   if key != 'scope_digest'})).hexdigest()
+
+
+def _receipt_path(directory, invocation):
+    return directory / (hashlib.sha256(invocation.encode()).hexdigest() + '.json')
+
+
+def _reject_scoped_intent(session, path):
+    canonical = _canonical_carrier_directory(session)
+    for candidate in {path, canonical / path.name}:
+        try:
+            candidate.with_suffix('.w11-intent.json').lstat()
+        except FileNotFoundError:
+            continue
+        raise InvocationError('Scoped launch intent requires its original carrier controls')
+
+
+def read_scoped_receipt(directory, invocation, binding):
+    """Read the exact private carrier receipt for one scoped carrier attempt.
+
+    Args:
+        directory: Canonical private App Server receipt directory controlled by the host.
+        invocation: Exact native invocation identifier.
+        binding: Stable carrier job handle bound to the exact launch.
+    Returns:
+        The previously persisted correlation receipt or None before staging.
+    Raises:
+        InvocationError: The receipt scope, checksum or native correlation is invalid.
+        OSError: A local read failed. Only an absent receipt represents pre-staging.
+    """
+    try:
+        receipt = _decode(operator.regular(_receipt_path(directory, invocation)))
+    except FileNotFoundError:
+        return None
+    if (not isinstance(receipt, dict) or receipt.get('scope_binding') != binding
+            or receipt.get('invocation') != invocation or receipt.get('scope_digest') != _scope_digest(receipt)
+            or type(receipt.get('scope_sequence')) is not int or receipt['scope_sequence'] < 1
+            or receipt.get('stage') not in {'not-dispatched', 'staged', 'sending', 'bound', 'terminal', 'stopped'}):
+        raise InvocationError('Scoped carrier receipt is corrupt or belongs to a different attempt')
+    if receipt['stage'] == 'not-dispatched':
+        capture = receipt.get('capture')
+        if (not isinstance(capture, dict) or capture.get('state') != 'not-dispatched'
+                or capture.get('reason') not in {'deadline', 'permission-ended'} or 'turn' in receipt):
+            raise InvocationError('Invalid scoped local pre-dispatch observation')
+        return receipt
+    if not isinstance(receipt.get('thread'), str) or not receipt['thread']:
+        raise InvocationError('Scoped carrier receipt has no exact thread identity')
+    if receipt['stage'] in {'bound', 'terminal', 'stopped'} and (
+        not isinstance(receipt.get('turn'), str) or not receipt['turn']
+    ):
+        raise InvocationError('Scoped carrier receipt has no exact turn identity')
+    if receipt['stage'] in {'terminal', 'stopped'}:
+        capture = receipt.get('capture')
+        if (not isinstance(capture, dict) or capture.get('transport') != 'codex-app-server'
+                or (capture.get('thread_id'), capture.get('turn_id')) != (receipt['thread'], receipt['turn'])):
+            raise InvocationError('Scoped carrier capture does not bind to its exact thread and turn')
+        if receipt['stage'] == 'terminal' and (
+            not isinstance(receipt.get('raw'), str) or not isinstance(capture.get('item_id'), str)
+            or not capture['item_id']
+        ):
+            raise InvocationError('Scoped carrier capture has no exact terminal item')
+    return receipt
+
+
+@lru_cache(maxsize=3)
+def _tool(*, scoped=False, selection=False):
     """Expose the maintained nonterminal broker request shapes with local references resolved."""
     schema = json.loads((wire.PACKAGE / 'broker-request.schema.json').read_bytes())
     common = json.loads((wire.PACKAGE / 'common.schema.json').read_bytes())['$defs']
@@ -329,6 +421,9 @@ def _tool():
         'operation': {'type': 'string', 'const': 'read_role_instruction'},
         'role': {'type': 'string', 'minLength': 1},
     }, 'required': ['id', 'operation', 'role'], 'additionalProperties': False})
+    if scoped:
+        allowed = SCOPED_SELECTION_READS if selection else SCOPED_READS
+        requests = [item for item in requests if item['properties']['operation']['const'] in allowed]
     return {'type': 'function', 'name': TOOL,
             'description': 'Relay a closed JAI request. For read include id, operation=read and the exact handle. '
                        'In selection, confirm specialties and selection_receipt from a successful '
@@ -337,7 +432,7 @@ def _tool():
                             'required': ['request'], 'additionalProperties': False}}
 
 
-def worker_thread(rpc, deadline, model=None, *, observe=None):
+def worker_thread(rpc, deadline, model=None, *, observe=None, scoped=False, effort=None, selection=False):
     """Open a worker and require host acknowledgments before sending task text.
 
     Args:
@@ -345,6 +440,9 @@ def worker_thread(rpc, deadline, model=None, *, observe=None):
         deadline: Shared absolute monotonic deadline for both requests.
         model: Optional explicit model identifier.
         observe: Optional observer forwarded to the peer.
+        scoped: Require the explicit OpenAI subscription worker settings and attestations.
+        effort: Explicit native reasoning effort for a scoped worker.
+        selection: Expose the additional read-only role selection operations for the issued phase.
 
     Returns:
         The acknowledged thread-start response after checking the MCP inventory.
@@ -353,7 +451,7 @@ def worker_thread(rpc, deadline, model=None, *, observe=None):
         InvocationError: Worker isolation or absence of ambient MCP is unconfirmed.
     """
     params = {'cwd': str(rpc.directory), 'approvalPolicy': 'never', 'sandbox': 'read-only',
-              'environments': [], 'dynamicTools': [_tool()], 'baseInstructions': (
+              'environments': [], 'dynamicTools': [_tool(scoped=scoped, selection=selection)], 'baseInstructions': (
                   'Follow the exact JAI task. Request resources only via jai_member_broker. '
                   'The host binds the sole member; omit member_key from tool calls. '
                   'For reads use request={id: a unique nonempty string, operation: read, handle: the exact handle}. '
@@ -384,12 +482,30 @@ def worker_thread(rpc, deadline, model=None, *, observe=None):
                   'Return the complete semantic envelope as the final message.')}
     if model:
         params['model'] = model
+    if scoped:
+        params.update(modelProvider='openai', allowProviderModelFallback=False,
+                      serviceTier='default', runtimeWorkspaceRoots=[str(rpc.directory)],
+                      ephemeral=False, historyMode='legacy')
+        if effort is not None:
+            params['config'] = {'model_reasoning_effort': effort}
     result = rpc.call('thread/start', params, deadline, observe)
     thread = result['thread']
     sandbox = result.get('sandbox', {})
     if (thread.get('environments') != [] or result.get('approvalPolicy') != 'never'
             or sandbox.get('type') != 'readOnly' or sandbox.get('networkAccess') is not False):
         raise InvocationError('App Server did not confirm an environment-free, network-denied worker')
+    if scoped and (
+        not model or result.get('model') != model or result.get('modelProvider') != 'openai'
+        or result.get('serviceTier') not in {None, 'default'}
+        or result.get('reasoningEffort') != effort
+        or result.get('cwd') != str(rpc.directory)
+        or result.get('runtimeWorkspaceRoots') not in ([], [str(rpc.directory)])
+        or result.get('instructionSources') != [] or thread.get('turns') != []
+        or thread.get('ephemeral') is not False or thread.get('historyMode') != 'legacy'
+        or any(thread.get(key) is not None
+               for key in ('forkedFromId', 'parentThreadId', 'attachedToThreadId'))
+    ):
+        raise InvocationError('App Server did not confirm the exact fresh scoped worker settings')
     inventory = rpc.call('mcpServerStatus/list', {'threadId': thread['id']}, deadline, observe)
     if inventory.get('data') != [] or inventory.get('nextCursor') is not None:
         raise InvocationError('An ambient MCP server is available to the worker')
@@ -530,7 +646,7 @@ def _is_final_answer(item):
     return item.get('type') == 'agentMessage' and item.get('phase') == 'final_answer'
 
 
-def _finish(session, invocation, receipt, path, items, usage):
+def _finish(session, invocation, receipt, path, items, usage, *, control=None):
     final = _terminal(items)
     receipt.update(stage='terminal', raw=final['text'], capture={
         'transport': 'codex-app-server', 'thread_id': receipt['thread'], 'turn_id': receipt['turn'],
@@ -541,6 +657,8 @@ def _finish(session, invocation, receipt, path, items, usage):
     if 'selection_preparation' in receipt:
         receipt['capture']['selection_preparation'] = receipt['selection_preparation']
     _save(path, receipt)
+    if control is not None:
+        return _admit_scoped(session, invocation, receipt, path, control)
     return _admit(session, invocation, receipt)
 
 
@@ -604,7 +722,7 @@ def _provider_failure(turn):
     return {'category': 'unclassified'}
 
 
-def _stop_observed(session, invocation, receipt, path, turn, *, expired=False):
+def _stop_observed(session, invocation, receipt, path, turn, *, expired=False, items=()):
     diagnostic = {'category': 'deadlineExpired'} if expired else _provider_failure(turn)
     if diagnostic['category'] == 'schemaRejected' and 'output_schema_sha256' in receipt:
         diagnostic.update(interface='turn/start.outputSchema', version=receipt.get('app_server_version', 'unknown'),
@@ -612,12 +730,130 @@ def _stop_observed(session, invocation, receipt, path, turn, *, expired=False):
     receipt.update(stage='stopped', capture={'transport': 'codex-app-server',
                    'thread_id': receipt['thread'], 'turn_id': receipt['turn'], 'turn_status': turn['status'],
                    'state': 'terminated', 'provider_error': diagnostic})
+    if receipt.get('app_server_usage') is not None:
+        receipt['capture']['app_server_usage'] = receipt['app_server_usage']
+    if 'scope_binding' in receipt:
+        finals = [item for item in (items or turn.get('items', [])) if _is_final_answer(item)]
+        if len(finals) == 1 and isinstance(finals[0].get('id'), str) and isinstance(finals[0].get('text'), str):
+            final = finals[0]
+            receipt['raw'] = final['text']
+            receipt['capture'].update(item_id=final['id'], output_observed=True)
     if expired:
         receipt['capture'].update(provider_reason='deadline-expired',
             output_observed=(turn['status'] == 'completed' or receipt.get('expired_output_observed', False)
                              or any(_is_final_answer(item) for item in turn.get('items', []))))
     _save(path, receipt)
     return _replay_stop(session, invocation, receipt)
+
+
+def _scope_reason(control, deadline=None):
+    now = time.monotonic()
+    if (deadline is not None and now >= deadline) or now >= control.cutoff():
+        return 'deadline'
+    if not control.permitted():
+        return 'permission-ended'
+    return None
+
+
+def _fence(path, receipt, reason):
+    if reason is not None and 'fenced' not in receipt:
+        receipt['fenced'] = reason
+        _save(path, receipt)
+
+
+def _record_no_dispatch(session, invocation, path, receipt, reason):
+    receipt.update(stage='not-dispatched', fenced=reason,
+                   capture={'state': 'not-dispatched', 'reason': reason})
+    _save(path, receipt)
+    return _replay_no_dispatch(session, invocation, receipt)
+
+
+def _replay_no_dispatch(session, invocation, receipt):
+    status = session.status(invocation)
+    if status['handle'] is not None or status['state'] not in {'issued', 'prepared', 'cancelled'}:
+        raise InvocationError('Scoped local pre-dispatch observation conflicts with native state')
+    if status['state'] != 'cancelled':
+        session.stop(invocation, receipt['capture'])
+    return {'status': 'not-dispatched'}
+
+
+def _admit_scoped(session, invocation, receipt, path, control):
+    if session.status(invocation)['state'] == 'returned':
+        return _admit(session, invocation, receipt)
+    reason = _scope_reason(control)
+    if reason is None and receipt.get('app_server_usage') is None:
+        reason = 'usage-unavailable'
+    if 'fenced' not in receipt and reason is None:
+        admission = getattr(control, 'admission', None)
+        with admission() if admission is not None else nullcontext(True) as granted:
+            if granted is not True:
+                reason = 'permission-ended'
+            elif time.monotonic() >= control.cutoff():
+                reason = 'deadline'
+            else:
+                return _admit(session, invocation, receipt)
+    _fence(path, receipt, reason)
+    # Keep the original raw bytes and actual final item in the private receipt.
+    # An expired web lease cannot admit the captured material into native state.
+    receipt.update(stage='stopped', capture={
+        **receipt['capture'], 'turn_status': 'completed', 'state': 'terminated',
+        'output_observed': True, 'provider_error': {'category': receipt['fenced']}})
+    _save(path, receipt)
+    return _replay_stop(session, invocation, receipt)
+
+
+_TOKEN_FIELDS = {
+    'totalTokens': 'total_tokens', 'inputTokens': 'input_tokens',
+    'cachedInputTokens': 'cached_input_tokens', 'cacheWriteInputTokens': 'cache_write_tokens',
+    'outputTokens': 'output_tokens', 'reasoningOutputTokens': 'reasoning_tokens',
+}
+
+
+def scoped_usage(value):
+    """Project a scoped worker's App Server cumulative token counters.
+
+    Args:
+        value: The exact thread tokenUsage event payload or None when unobserved.
+    Returns:
+        Named native counters, including input and output totals and reported
+        subsets, or None when unobserved. Counters do not represent prices.
+    Raises:
+        InvocationError: The provider counters are malformed or inconsistent.
+    """
+    if value is None:
+        return None
+    counts = value.get('total') if isinstance(value, dict) else None
+    required = {'totalTokens', 'inputTokens', 'outputTokens'}
+    if (not isinstance(counts, dict) or not required <= counts.keys()
+            or any(type(counts[key]) is not int or not 0 <= counts[key] <= 9007199254740991
+                   for key in counts.keys() & _TOKEN_FIELDS.keys())
+            or counts['totalTokens'] != counts['inputTokens'] + counts['outputTokens']
+            or counts.get('cachedInputTokens', 0) > counts['inputTokens']
+            or counts.get('cacheWriteInputTokens', 0) > counts['inputTokens']
+            or counts.get('reasoningOutputTokens', 0) > counts['outputTokens']):
+        raise InvocationError('Scoped App Server usage is invalid')
+    return {_TOKEN_FIELDS[key]: counts[key] for key in _TOKEN_FIELDS if key in counts}
+
+
+def _observe_usage(live, value):
+    receipt, control = live.receipt, live.control
+    if control is None:
+        live.usage = value
+        return
+    try:
+        counts = scoped_usage(value)
+        previous = scoped_usage(receipt.get('app_server_usage')) or {}
+        if counts is None or any(counts.get(key, -1) < amount for key, amount in previous.items()):
+            raise InvocationError('App Server cumulative usage regressed')
+    except InvocationError:
+        receipt['invalid_usage_sha256'] = hashlib.sha256(_encode(value)).hexdigest()
+        receipt.setdefault('fenced', 'invalid-usage')
+    else:
+        live.usage = value
+        receipt['app_server_usage'] = value
+        if counts['total_tokens'] >= control.max_tokens:
+            receipt.setdefault('fenced', 'token-limit')
+    _save(live.path, receipt)
 
 
 def _replay_stop(session, invocation, receipt):
@@ -704,24 +940,31 @@ class LiveTurn:
     items: list = field(default_factory=list)
     usage: dict | None = None
     control_deadline: float | None = None
+    control: object | None = None
 
 
 def _dispatch(session, invocation, member, receipt, path, rpc, prompt, args, deadline,
-              *, route=None, may_dispatch=None, output_schema=None):
+              *, route=None, may_dispatch=None, output_schema=None, control=None):
     turn_params = {'threadId': receipt['thread'], 'input': [{'type': 'text', 'text': prompt, 'textElements': []}]}
     if output_schema is not None:
         turn_params['outputSchema'] = output_schema
     if args.get('reasoning_effort'):
         turn_params['effort'] = args['reasoning_effort']
+    if control is not None:
+        turn_params.update(environments=[], serviceTierForTurn='default')
     run, _ = session._member(invocation, member, running=False)
     run._current(run.context_ref, issued=True)
     if may_dispatch is not None and not may_dispatch():
         session.stop(invocation, {'state': 'not-dispatched', 'reason': 'Work slice paused before turn start.'})
         return {'status': 'slice-undispatched'}
-    if time.monotonic() >= deadline:
+    if control is None and time.monotonic() >= deadline:
         raise InvocationError('Prepared grant expired before App Server dispatch')
     receipt['stage'] = 'sending'
     _save(path, receipt)
+    if control is not None:
+        reason = _scope_reason(control, deadline)
+        if reason is not None:
+            return _record_no_dispatch(session, invocation, path, receipt, reason)
     early = []
     trace = _ProviderTrace(invocation)
     observed_start = None
@@ -750,9 +993,10 @@ def _dispatch(session, invocation, member, receipt, path, rpc, prompt, args, dea
                 # This dedicated thread may report the start before the RPC reply.
                 bind_turn(turn.get('id'))
             return
-        if (params.get('threadId') != receipt['thread']
-                or frame.get('method') not in {'item/tool/call', 'item/completed',
-                                               'thread/tokenUsage/updated', 'turn/completed'}):
+        accepted = {'item/tool/call', 'item/completed', 'thread/tokenUsage/updated', 'turn/completed'}
+        if control is not None:
+            accepted.update(_SCOPED_STOP_EVENTS)
+        if params.get('threadId') != receipt['thread'] or frame.get('method') not in accepted:
             rpc.deny(frame, deadline)
             return
         if len(early) >= 64:
@@ -780,6 +1024,10 @@ def _dispatch(session, invocation, member, receipt, path, rpc, prompt, args, dea
             trace.receive(session, 'turn_started', observed_start)
         trace.timeout(session)
         trace.finish(session, None, 'reconcile')
+        if control is not None:
+            _fence(path, receipt, 'deadline')
+            if receipt['stage'] == 'bound':
+                _interrupt_scoped(rpc, receipt, path, time.monotonic() + INTERRUPT_SECONDS)
         raise
     acknowledged = (time.time_ns(), time.monotonic_ns())
     observe(session, 'provider_dispatch_result', invocation_id=invocation, provider='codex',
@@ -797,8 +1045,13 @@ def _dispatch(session, invocation, member, receipt, path, rpc, prompt, args, dea
     first, phase = min(observed, key=lambda item: item[0][1])
     trace.receive(session, phase, first)
     trace.receive(session, 'turn_acknowledged', acknowledged)
-    return LiveTurn(invocation, member, receipt, path, min(deadline, session._deadline(*session._member(
-        invocation, member))), early, trace)
+    try:
+        deadline = min(deadline, session._deadline(*session._member(invocation, member)))
+    except lc.ERROR as error:
+        if control is None or error.code != 'P_EXPIRED':
+            raise
+        deadline = time.monotonic()
+    return LiveTurn(invocation, member, receipt, path, deadline, early, trace, control=control)
 
 
 def _tool_denial(request, code, message):
@@ -811,15 +1064,52 @@ def _tool_denial(request, code, message):
             'contentItems': [{'type': 'inputText', 'text': _encode(reply).decode('utf-8')}]}
 
 
+def _interrupt_scoped(rpc, receipt, path, deadline, observe_frame=None):
+    if receipt.get('interrupt_requested') or time.monotonic() >= deadline:
+        return
+    receipt['interrupt_requested'] = True
+    _save(path, receipt)
+    try:
+        rpc.call('turn/interrupt', {'threadId': receipt['thread'], 'turnId': receipt['turn']},
+                 deadline, observe_frame)
+    except CarrierError:
+        # A requested interrupt or a lost response never establishes termination.
+        pass
+
+
+def _record_denial(live, category):
+    if live.control is not None:
+        counts = live.receipt.setdefault('broker_denials', {})
+        current = counts.get(category, 0)
+        if current < _SCOPED_DENIAL_LIMIT:
+            counts[category] = current + 1
+            _save(live.path, live.receipt)
+
+
 def _frame(session, rpc, live, frame, observed=None):
     """Apply an observed frame only to its exact active turn and broker grant."""
     method, params = frame.get('method'), frame.get('params', {})
-    receipt, deadline = live.receipt, live.deadline
+    receipt, deadline = live.receipt, live.control_deadline or live.deadline
     if params.get('threadId') == receipt['thread'] and _provider_turn(params, method) == receipt['turn']:
         live.trace.receive(session, _provider_phase(frame), observed)
     if method == 'item/tool/call' and 'id' in frame and _matches(params, receipt['thread'], receipt['turn']):
         began = time.monotonic_ns()
+        arguments = params.get('arguments')
+        request = arguments.get('request') if isinstance(arguments, dict) else None
+        operation = request.get('operation') if isinstance(request, dict) else None
+        denial_category = 'broker-rejected'
         try:
+            if 'fenced' in receipt:
+                denial_category = 'grant-ended'
+                raise lc.ERROR('P_EXPIRED', 'The scoped worker grant ended before the broker request')
+            if live.control is not None:
+                if params.get('tool') != TOOL or params.get('namespace') is not None:
+                    denial_category = 'unlisted-tool'
+                    raise lc.ERROR('P_SCOPE', 'The scoped worker has no such tool')
+                allowed = SCOPED_SELECTION_READS if 'role_selection' in receipt else SCOPED_READS
+                if not isinstance(operation, str) or operation not in allowed:
+                    denial_category = 'non-read-operation'
+                    raise lc.ERROR('P_SCOPE', 'The scoped broker only relays admitted read operations')
             result = _response(session, live.invocation, live.member, params)
             reply = {'success': True, 'contentItems': _relay_items(
                 result, params['arguments']['request'], selection_length=receipt.get('selection_receipt_length', 64))}
@@ -828,9 +1118,6 @@ def _frame(session, rpc, live, frame, observed=None):
                 _save(live.path, receipt)
         except (ValueError, KeyError, TypeError, lc.ERROR) as error:
             code = getattr(error, 'code', 'P_SCOPE')
-            arguments = params.get('arguments')
-            request = arguments.get('request') if isinstance(arguments, dict) else None
-            operation = request.get('operation') if isinstance(request, dict) else None
             message = code
             if code == 'P_SCOPE' and operation == 'read':
                 message = 'Copy a handle verbatim from the current member’s resource descriptor or role index.'
@@ -852,6 +1139,8 @@ def _frame(session, rpc, live, frame, observed=None):
                     status=('success' if reply['success'] else 'denied') if sent else 'send_failed',
                     operation='provider_tool_call',
                     duration_ns=max(0, time.monotonic_ns() - began))
+        if not reply['success']:
+            _record_denial(live, denial_category)
     elif method == 'item/completed' and _matches(params, receipt['thread'], receipt['turn']):
         item = params['item']
         if _is_final_answer(item):
@@ -859,41 +1148,105 @@ def _frame(session, rpc, live, frame, observed=None):
                 raise InvocationError('Multiple final items for one App Server turn')
             live.items.append(item)
     elif method == 'thread/tokenUsage/updated' and _matches(params, receipt['thread'], receipt['turn']):
-        live.usage = params.get('tokenUsage')
+        _observe_usage(live, params.get('tokenUsage'))
+    elif (live.control is not None and method in _SCOPED_STOP_EVENTS
+          and _matches(params, receipt['thread'], receipt['turn'])):
+        reason = _SCOPED_STOP_EVENTS[method]
+        if method == 'model/rerouted' and 'model_reroute' not in receipt:
+            receipt['model_reroute'] = {
+                key: value for key in ('fromModel', 'toModel')
+                if isinstance(value := params.get(key), str) and 0 < len(value) <= 128
+                and value.isascii() and value.isprintable()
+            }
+            receipt.setdefault('fenced', reason)
+            _save(live.path, receipt)
+        else:
+            _fence(live.path, receipt, reason)
     elif (method == 'turn/completed' and params.get('threadId') == receipt['thread']
           and params['turn']['id'] == receipt['turn']):
         if params['turn']['status'] in {'failed', 'interrupted'}:
             live.trace.finish(session, live.usage, params['turn']['status'])
-            return _stop_observed(session, live.invocation, receipt, live.path, params['turn'])
+            return _stop_observed(session, live.invocation, receipt, live.path, params['turn'], items=live.items)
         if params['turn']['status'] != 'completed':
             raise InvocationError('App Server turn has no recognized terminal disposition')
         live.trace.finish(session, live.usage, 'completed')
-        return _finish(session, live.invocation, receipt, live.path, live.items, live.usage)
+        return _finish(session, live.invocation, receipt, live.path, live.items, live.usage,
+                       control=live.control)
     else:
         rpc.deny(frame, deadline)
+        if method == 'item/tool/call' and 'id' in frame:
+            _record_denial(live, 'foreign-binding')
     return None
 
 
 def _observe_live(session, invocation, member, receipt, path, rpc, prompt, args, deadline,
-                  *, output_schema=None):
+                  *, output_schema=None, control=None):
     live = _dispatch(session, invocation, member, receipt, path, rpc, prompt, args, deadline,
-                     output_schema=output_schema)
+                     output_schema=output_schema, control=control)
+    if not isinstance(live, LiveTurn):
+        return live
+
+    next_control_check = time.monotonic()
+
+    def update_control(*, broker=False):
+        nonlocal next_control_check
+        if control is None or 'fenced' in receipt:
+            return
+        now = time.monotonic()
+        if now >= live.deadline:
+            _fence(path, receipt, 'deadline')
+        elif broker or now >= next_control_check:
+            _fence(path, receipt, _scope_reason(control, live.deadline))
+            next_control_check = now + SCOPED_POLL_SECONDS
+
+    def apply_frame(frame, observed=None):
+        if control is not None:
+            update_control(broker=(frame.get('method') == 'item/tool/call' and 'id' in frame
+                                   and _matches(frame.get('params', {}), receipt['thread'], receipt['turn'])))
+            if 'fenced' in receipt and live.control_deadline is None:
+                live.control_deadline = time.monotonic() + INTERRUPT_SECONDS
+        return _frame(session, rpc, live, frame, observed)
+
     for frame, observed in live.early:
-        result = _frame(session, rpc, live, frame, observed)
+        result = apply_frame(frame, observed)
         if result is not None:
             return result
     while True:
+        receive_until = live.deadline
+        if control is not None:
+            update_control()
+            if 'fenced' in receipt:
+                if live.control_deadline is None:
+                    live.control_deadline = time.monotonic() + INTERRUPT_SECONDS
+                result = None
+
+                def on_interrupt(frame):
+                    nonlocal result
+                    if result is None:
+                        result = apply_frame(frame)
+                    else:
+                        rpc.deny(frame, live.control_deadline)
+
+                _interrupt_scoped(rpc, receipt, path, live.control_deadline, on_interrupt)
+                if result is not None:
+                    return result
+                receive_until = live.control_deadline
+            else:
+                receive_until = min(receive_until, next_control_check)
         try:
-            result = _frame(session, rpc, live, rpc.receive(live.deadline))
+            frame = rpc.receive(receive_until)
         except CarrierDeadline:
+            if control is not None and live.control_deadline is None and time.monotonic() >= receive_until:
+                continue
             live.trace.timeout(session)
             live.trace.finish(session, live.usage, 'reconcile')
             raise
+        result = apply_frame(frame)
         if result is not None:
             return result
 
 
-def _recover(session, invocation, receipt, path, rpc, prompt, deadline):
+def _recover(session, invocation, receipt, path, rpc, prompt, deadline, *, control=None):
     result = rpc.call('thread/read', {'threadId': receipt['thread'], 'includeTurns': True}, deadline)
     thread = result['thread']
     if thread['id'] != receipt['thread'] or len(thread['turns']) != 1:
@@ -903,20 +1256,30 @@ def _recover(session, invocation, receipt, path, rpc, prompt, deadline):
     if (len(inputs) != 1 or len(inputs[0]) != 1 or inputs[0][0].get('type') != 'text'
             or inputs[0][0].get('text') != prompt or receipt.get('turn', turn['id']) != turn['id']):
         raise InvocationError('Recovered turn is not the exact prepared input and binding')
-    receipt.update(stage='bound', turn=turn['id'])
-    _save(path, receipt)
+    if receipt['stage'] != 'bound':
+        receipt.update(stage='bound', turn=turn['id'])
+        _save(path, receipt)
     _bind(session, invocation, receipt)
     expired = receipt.get('expired') is True
+    usage = receipt.get('app_server_usage')
+    if control is not None:
+        _fence(path, receipt, _scope_reason(control))
+        if 'fenced' in receipt and turn['status'] == 'inProgress':
+            _interrupt_scoped(rpc, receipt, path, min(deadline, time.monotonic() + INTERRUPT_SECONDS))
+        if turn['status'] == 'completed':
+            # The history identifies the turn and its output, but does not
+            # expose per-turn model reroutes from the interrupted live stream.
+            _fence(path, receipt, 'model-evidence-unavailable')
     if turn['status'] in {'failed', 'interrupted', 'completed'}:
         trace = _ProviderTrace(invocation)
         trace.last = {'phase': 'recovered_history', 'observed_wall_ns': time.time_ns(),
                       'observed_monotonic_ns': time.monotonic_ns()}
-        trace.finish(session, None, turn['status'])
+        trace.finish(session, usage, turn['status'])
     if turn['status'] in {'failed', 'interrupted'} or expired and turn['status'] == 'completed':
         return _stop_observed(session, invocation, receipt, path, turn, expired=expired)
     if turn['status'] != 'completed':
         raise InvocationError('Recovered turn retains its binding and has no completed terminal result')
-    return _finish(session, invocation, receipt, path, turn['items'], None)
+    return _finish(session, invocation, receipt, path, turn['items'], usage, control=control)
 
 
 def _activity_line(message):
@@ -1105,10 +1468,11 @@ def _require_structured(rpc, args, route):
         })
 
 
-def carry(session, invocation, rpc, directory, *, route=None, announce=None, may_dispatch=None, _prepared=None):
+def carry(session, invocation, rpc, directory, *, route=None, announce=None, may_dispatch=None,
+          _prepared=None, control=None, recovery_only=False):
     """Advance one pinned singleton in a fresh thread or reconcile its exact observed turn.
 
-    The caller owns the engagement carrier lock. A sending receipt is never
+    The caller owns the canonical engagement carrier lock. A sending receipt is never
     retried by dispatch. Recovery uses only the original thread and exact bytes.
 
     Args:
@@ -1121,6 +1485,21 @@ def carry(session, invocation, rpc, directory, *, route=None, announce=None, may
         announce: Optional sink for a start or recovery notice and the pinned member view.
         may_dispatch: Optional operational permission to start another turn.
         _prepared: Internal handoff of the exact pinned presentation from the scheduler.
+        control: Optional trusted singleton scope for one carrier job. Its binding
+            is the exact launch handle, permitted() checks current authority,
+            cutoff() returns an absolute monotonic deadline, and max_tokens is
+            an observed cumulative limit. An optional admission() context
+            yields permission while holding the host's final job/lease guard.
+            This path submits the original schema with the worker turn and
+            can send no extra model probe.
+        recovery_only: When true, only observe or admit the existing exact
+            receipt. No new thread or turn may be created.
+    Returns:
+        Native status from one exact dispatch or recovery, or a scheduler-owned
+        LiveTurn when using the existing parallel carrier.
+    Raises:
+        InvocationError: Pinned invocation, scope or correlation cannot be confirmed.
+        CarrierDeadline: The bounded transport did not return in time.
     """
     status = session.status(invocation)
     if not session.single_member or status['provider'] != 'codex' or len(status['members']) != 1:
@@ -1133,26 +1512,45 @@ def carry(session, invocation, rpc, directory, *, route=None, announce=None, may
     prompt_id = hashlib.sha256(b'jai.lifecycle.blob.v2\0' + prompt.encode('utf-8')).hexdigest()
     if prompt_id != prepared['host_delivery']['prompt_blob_id']:
         raise InvocationError('Prepared prompt digest does not match its capture')
-    path = directory / (hashlib.sha256(invocation.encode()).hexdigest() + '.json')
-    try:
-        receipt = _decode(operator.regular(path))
-    except FileNotFoundError:
-        receipt = None
+    path = _receipt_path(directory, invocation)
+    if control is None:
+        _reject_scoped_intent(session, path)
+        try:
+            receipt = _decode(operator.regular(path))
+        except FileNotFoundError:
+            receipt = None
+        if isinstance(receipt, dict) and 'scope_binding' in receipt:
+            raise InvocationError('Scoped receipt requires its original carrier controls')
+    else:
+        binding, cutoff = control.binding, control.cutoff()
+        if (route is not None or not isinstance(binding, str) or len(binding) != 64
+                or any(digit not in '0123456789abcdef' for digit in binding)
+                or not math.isfinite(cutoff) or type(control.max_tokens) is not int or control.max_tokens <= 0):
+            raise InvocationError('Exact bounded singleton carrier controls required')
+        receipt = read_scoped_receipt(directory, invocation, binding)
     if receipt is not None and (not isinstance(receipt, dict) or receipt.get('invocation') != invocation
-            or receipt.get('prompt_id') != prompt_id or receipt.get('stage') not in {'staged', 'sending', 'bound', 'terminal', 'stopped'}
-            or not isinstance(receipt.get('thread'), str) or not receipt['thread']):
+            or receipt.get('prompt_id') != prompt_id or receipt.get('stage') not in {
+                'not-dispatched', 'staged', 'sending', 'bound', 'terminal', 'stopped'}
+            or (receipt['stage'] != 'not-dispatched' and (
+                not isinstance(receipt.get('thread'), str) or not receipt['thread']))):
         raise InvocationError('Existing carrier receipt does not match prepared invocation')
+    if control is not None and receipt and receipt['stage'] == 'not-dispatched':
+        return _replay_no_dispatch(session, invocation, receipt)
     if receipt and receipt['stage'] == 'stopped':
         return _replay_stop(session, invocation, receipt)
     if receipt and receipt['stage'] == 'terminal':
         _bind(session, invocation, receipt)
+        if control is not None:
+            return _admit_scoped(session, invocation, receipt, path, control)
         return _admit(session, invocation, receipt)
     if receipt and receipt['stage'] in {'sending', 'bound'}:
         if announce is not None:
             announce('recover', _activity_member(session, prepared))
         try:
-            return _recover(session, invocation, receipt, path, rpc, prompt, time.monotonic() + 30)
+            return _recover(session, invocation, receipt, path, rpc, prompt, time.monotonic() + 30, control=control)
         except InvocationError:
+            if control is not None:
+                raise
             proof = _observed_exit(directory, receipt)
             if (proof is None or receipt['stage'] != 'bound' or status['state'] != 'running'
                     or status['handle'] != _handle(receipt)
@@ -1164,6 +1562,10 @@ def carry(session, invocation, rpc, directory, *, route=None, announce=None, may
                 'provider_error': {'category': 'carrierExited'}})
             _save(path, receipt)
             return _replay_stop(session, invocation, receipt)
+    if recovery_only:
+        raise InvocationError('Scoped recovery has no durable sent turn to observe')
+    if control is not None and receipt is not None:
+        raise InvocationError('A previously staged scoped worker cannot be recreated')
     if status['state'] != 'prepared':
         raise InvocationError('Dispatch without a matching prepared receipt is uncertain')
     try:
@@ -1174,13 +1576,20 @@ def carry(session, invocation, rpc, directory, *, route=None, announce=None, may
             'model': args.get('model') or 'inherit', 'status': 'unsupported',
             'category': 'canonicalSchemaUnrepresentable', 'problem': str(error),
         }) from None
-    if isinstance(rpc, Stdio):
+    if isinstance(rpc, Stdio) and control is None:
         _require_structured(rpc, args, route)
     _, physical = session._invocation(invocation)
     remaining = physical['deadline_ms'] / 1000 - time.time()
     if remaining <= 0:
         raise InvocationError('Prepared grant expired before App Server dispatch')
     deadline = time.monotonic() + remaining
+    if control is not None:
+        deadline = min(deadline, cutoff)
+        reason = _scope_reason(control, deadline)
+        if reason is not None:
+            receipt = {'invocation': invocation, 'prompt_id': prompt_id, 'scope_binding': binding}
+            receipt['app_server_version'] = getattr(rpc, 'interface_version', 'unknown')
+            return _record_no_dispatch(session, invocation, path, receipt, reason)
     if may_dispatch is not None and not may_dispatch():
         session.stop(invocation, {'state': 'not-dispatched', 'reason': 'Work slice paused before turn start.'})
         return {'status': 'slice-undispatched'}
@@ -1194,10 +1603,28 @@ def carry(session, invocation, rpc, directory, *, route=None, announce=None, may
         run, _ = session._member(invocation, status['members'][0]['member_key'], running=False)
         _role_choices(run.execution)
         thread = worker_thread(rpc, deadline, args.get('model'),
-                               observe=observe if route else None)
+                               observe=observe if route else None, scoped=control is not None,
+                               effort=args.get('reasoning_effort') if control is not None else None,
+                               selection=control is not None and run.execution['phase'] == 'selection')
         receipt = {'invocation': invocation, 'prompt_id': prompt_id, 'thread': thread['thread']['id'], 'stage': 'staged'}
         receipt['output_schema_sha256'] = hashlib.sha256(lc.canonical(output_schema)).hexdigest()
         receipt['app_server_model'] = args.get('model') or 'inherit'
+        if control is not None:
+            receipt.update(scope_binding=binding, observed_model=thread['model'],
+                           observed_effort=thread.get('reasoningEffort'),
+                           app_server_version=getattr(rpc, 'interface_version', 'unknown'),
+                           responsibility=physical['responsibility'], broker_denials={},
+                           worker_policy={
+                               'approval_policy': thread['approvalPolicy'],
+                               'sandbox': thread['sandbox']['type'],
+                               'network_access': thread['sandbox']['networkAccess'],
+                               'environment_count': len(thread['thread']['environments']),
+                               'mcp_server_count': 0,  # worker_thread verified the complete empty inventory
+                               'workspace_root_count': len(thread['runtimeWorkspaceRoots']),
+                               'model_provider': thread['modelProvider'],
+                               'broker_operations_offered': sorted(
+                                   SCOPED_SELECTION_READS if run.execution['phase'] == 'selection' else SCOPED_READS),
+                           })
         if run.execution['phase'] == 'selection':
             length = provider.selection_receipt_length(prepared['output_schema'])
             receipt['role_selection'] = 'catalogue-read/2' if length is not None else 'catalogue-read/1'
@@ -1212,7 +1639,7 @@ def carry(session, invocation, rpc, directory, *, route=None, announce=None, may
         return _dispatch(session, invocation, member, receipt, path, rpc, prompt, args, deadline,
                          route=route, may_dispatch=may_dispatch, output_schema=output_schema)
     return _observe_live(session, invocation, member, receipt, path, rpc, prompt, args, deadline,
-                         output_schema=output_schema)
+                         output_schema=output_schema, control=control)
 
 
 
@@ -1625,6 +2052,11 @@ def _carrier_directory(locator, *, create=False):
     return directory
 
 
+def _canonical_carrier_directory(session, *, create=False):
+    """Derive the shared private effect boundary from the authoritative journal."""
+    return _carrier_directory(session.store.path.with_suffix('.session.json'), create=create)
+
+
 def observe_host(locator, wait_seconds, after=None):
     """Wait for lock release or a new L0 notice on the existing carrier.
 
@@ -1855,7 +2287,9 @@ def main(argv=None, *, sabsa=False, executable=False, launcher=None):
 
     # Lock the private carrier, rather than the Store journal. Ordinary Store
     # transactions keep their own short locks and check the current grants.
-    with (_driver_lock(directory), _capture_diagnostics(directory, args.debug_trace),
+    canonical = _canonical_carrier_directory(session, create=True)
+    locator_lock = _driver_lock(directory) if directory != canonical else nullcontext()
+    with (_driver_lock(canonical), locator_lock, _capture_diagnostics(directory, args.debug_trace),
           tempfile.TemporaryDirectory(prefix='jai-codex-worker-') as work):
         if args.action == 'resume' and args.slice_ms is None and args.slice_tokens is None:
             try:

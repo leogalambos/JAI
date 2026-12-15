@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: BSD-4-Clause
+// Copyright (c) 2026 Leo Galambos and the Egothor team
+// https://www.egothor.org
 /** Disposable failed-first regressions for frame-start versus callback-time measurement ordering. */
 import assert from 'node:assert/strict';
 import { animateProjection } from './src/animation.ts';

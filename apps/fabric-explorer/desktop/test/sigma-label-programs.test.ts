@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: BSD-4-Clause
+// Copyright (c) 2026 Leo Galambos and the Egothor team
+// https://www.egothor.org
 /** Capability regression: opt-out rejects dependencies without weakening ordinary picking. */
 import { describe, expect, it, vi } from 'vitest';
 // Keep upstream Bundler-resolution source outside the application's NodeNext compilation.

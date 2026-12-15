@@ -161,6 +161,97 @@
       "category": "integration",
       "rationale": "DCS foundation contract and adversarial filesystem integration tests. Conservative integration classification: filesystem, process, runtime or repository resources may participate."
     },
+    "tests/test_web_authentication.py": {
+      "category": "integration",
+      "tags": ["security"],
+      "rationale": "Exercise a local TLS introspection responder and connect verified callers to existing web policy and daemon transactions."
+    },
+    "tests/test_web_authority.py": {
+      "category": "integration",
+      "tags": ["security"],
+      "rationale": "Check synthetic purpose-specific native signer, binding and Fabric writer parity for an authority handoff."
+    },
+    "tests/test_web_authority_relay.py": {
+      "category": "integration",
+      "tags": ["security"],
+      "rationale": "Check protected request ownership and native Fabric application of exact public receipts."
+    },
+    "tests/test_web_authority_preparation.py": {
+      "category": "integration",
+      "tags": ["security"],
+      "rationale": "Exercise production output package preparation, the native signer, receipt binding and exact Fabric application."
+    },
+    "tests/test_web_mcp_receipt.py": {
+      "category": "integration",
+      "tags": ["security"],
+      "rationale": "Relay real native signed proofs through the scoped MCP authorization and Fabric writer."
+    },
+    "tests/test_web_assurance.py": {
+      "category": "contract",
+      "rationale": "Check profile ceilings and scoped assurance evidence, including deterministic denial of unsupported effects and compatibility with the canonical build inventory."
+    },
+    "tests/test_web_carrier.py": {
+      "category": "integration",
+      "tags": ["security"],
+      "rationale": "Exercise exact assurance and inventory bindings through an offline carrier, including dispatch and capture boundaries."
+    },
+    "tests/test_web_carrier_budget.py": {
+      "category": "integration",
+      "rationale": "Exercise monetary bounds and durable usage reconciliation against concurrent local transactions and interrupted dispatch."
+    },
+    "tests/test_web_codex_carrier.py": {
+      "category": "integration",
+      "tags": ["security"],
+      "rationale": "Exercise scoped Codex carrier admission and recovery over native protocol fixtures and the real Fabric Store."
+    },
+    "tests/test_web_daemon.py": {
+      "category": "integration",
+      "rationale": "Authorized v1 daemon requests over real SQLite transactions, process crashes, and retained storage."
+    },
+    "tests/test_web_daemon_material.py": {
+      "category": "unit",
+      "rationale": "Bounded artifact inspection and explicit-clock deterministic job transitions."
+    },
+    "tests/test_web_daemon_native.py": {
+      "category": "integration",
+      "rationale": "Read-only adapter over verified native Fabric fixture journals and exact native scope."
+    },
+    "tests/test_web_inventory.py": {
+      "category": "integration",
+      "rationale": "Validate the provider-neutral build inventory, persisted digest envelope and exact composition parity in isolated source trees."
+    },
+    "tests/test_web_mcp_b0.py": {
+      "category": "integration",
+      "tags": ["security"],
+      "rationale": "Exercise typed offline MCP callbacks with the canonical router, scoped OAuth and real draft transactions."
+    },
+    "tests/test_web_mcp_http.py": {
+      "category": "integration",
+      "tags": ["security"],
+      "rationale": "Exercise the pinned SDK and Inspector through verified loopback TLS, authentication introspection and durable local daemon state."
+    },
+    "tests/test_web_release_readiness.py": {
+      "category": "contract",
+      "rationale": "Validate release prerequisites, profile readiness and scope-bound production evidence."
+    },
+    "tests/test_web_packaging.py": {
+      "category": "integration",
+      "rationale": "Exercise the canonical archive, host adapter, explicit source paths and atomic publication boundaries with offline fixtures."
+    },
+    "tests/test_web_routing.py": {
+      "category": "integration",
+      "rationale": "Projects canonical inventory and assurance contracts into a relocated portable reader and checks selection, safeguards and Markdown parity."
+    },
+    "tests/test_web_lite_package.py": {
+      "category": "integration",
+      "tags": ["security"],
+      "rationale": "Build the Work Lite plugin from canonical sources and verify routing, layout, provenance and reproducibility."
+    },
+    "tests/test_work_references.py": {
+      "category": "contract",
+      "tags": ["security"],
+      "rationale": "Validate Markdown destinations and skill containment across supported reference forms."
+    },
     "tests/test_compose_role_library.py": {
       "category": "integration",
       "rationale": "Closed source decoding and deterministic role composition against staged regular files and exact legacy checkout projections."
@@ -542,6 +633,14 @@
       "category": "integration",
       "rationale": "Install-time provider projections preserve canonical runtime bindings. Conservative integration classification: filesystem, process, runtime or repository resources may participate."
     },
+    "tests/test_installer_lite.py": {
+      "category": "integration",
+      "rationale": "Exercise explicit installer export, canonical sidecars, isolated destinations and write failure rollback for Work Lite."
+    },
+    "tests/test_uninstaller.py": {
+      "category": "integration",
+      "rationale": "Verify checksum-owned Work Lite cleanup with preservation of modified and untracked files, and native uninstall helpers."
+    },
     "tests/test_integration_adapters.py": {
       "category": "integration",
       "rationale": "Reference adapters retain dry-run workflows and reject forged local authority. Conservative integration classification: filesystem, process, runtime or repository resources may participate."
@@ -613,6 +712,10 @@
     "tests/test_output_contract_docs.py": {
       "category": "contract",
       "rationale": "Checks maintained producer/consumer schemas, projection or published interface semantics against real repository resources."
+    },
+    "tests/test_prepare_lite_release.py": {
+      "category": "integration",
+      "rationale": "Test assembling a versioned A Lite distribution and binding its release qualification artifact and scope digests."
     },
     "tests/test_prepublish.py": {
       "category": "integration",
@@ -772,6 +875,8 @@
     "tests/test_governed_delivery_protocol.py::test_published_positive_shapes_are_accepted_offline": "Published wire positive shapes accepted by offline schema consumer.",
     "tests/test_governed_delivery_protocol.py::test_closed_contract_rejects_each_invalid_shape": "Closed wire contracts reject invalid producer shapes.",
     "tests/test_governed_delivery_protocol.py::test_message_identities_bind_context_payload_recipient_and_order": "Wire identity binds context, payload, intended recipient and ordering.",
+    "tests/test_web_packaging.py::test_preview_matches_portable_plugin_shape": "Offline archive matches the portable host layout and preserves exact planned resources.",
+    "tests/test_web_packaging.py::test_provider_manifest_rejects_invalid_shape_and_permission_labels": "Closed provider manifest rejects malformed metadata and unrecognized permission fields.",
     "tests/test_governed_delivery_runtime.py::test_stale_head_rejects_without_partial_application": "Real signed runtime rejects stale head atomically.",
     "tests/test_governed_delivery_runtime.py::test_expired_new_request_is_not_a_historical_retry": "Expired permission rejected at real runtime transition boundary.",
     "tests/test_governed_delivery_runtime.py::test_author_cannot_return_its_own_independent_assessment": "Author/reviewer separation enforced across signed runtime message handoff.",
@@ -802,6 +907,14 @@
     "tests/test_governed_native_provider.py::test_assessment_schema_uses_only_assigned_criterion_ids": {
       "category": "contract",
       "tags": ["control"]
+    },
+    "tests/test_web_packaging.py::test_preview_matches_portable_plugin_shape": {
+      "category": "contract",
+      "tags": ["control"]
+    },
+    "tests/test_web_packaging.py::test_provider_manifest_rejects_invalid_shape_and_permission_labels": {
+      "category": "contract",
+      "tags": ["control", "security"]
     },
     "tests/test_governed_session.py::test_structured_native_repair_is_targeted_and_bounded_across_resume": {
       "category": "integration",
@@ -1061,6 +1174,118 @@
   "impact_rules": [
     {
       "paths": [
+        ".github/workflows/release-lite.yml",
+        "scripts/prepare_lite_release.py"
+      ],
+      "tests": [
+        "tests/test_prepare_lite_release.py",
+        "tests/test_release_workflow.py"
+      ],
+      "reason": "The GitHub workflow builds a verified Lite release candidate with optional exact qualification evidence."
+    },
+    {
+      "paths": [
+        ".ai/setup/web/release_readiness.py",
+        ".ai/setup/web/assurance/contracts.py",
+        ".ai/setup/web/assurance/contract.schema.json",
+        "tests/test_web_release_readiness.py"
+      ],
+      "tests": [
+        "tests/test_web_release_readiness.py"
+      ],
+      "reason": "Release prerequisites and current assurance decisions retain exact profile and target bindings."
+    },
+    {
+      "paths": [
+        ".ai/setup/web/release-policy.json",
+        ".ai/runtime/tools/release_bundle.py",
+        "docs/reference/versioning.md"
+      ],
+      "tests": [
+        "tests/test_docs_contract.py",
+        "tests/test_documentation_navigation.py",
+        "tests/test_release_bundle.py",
+        "tests/test_installer_lite.py",
+        "tests/test_release_workflow.py",
+        "tests/test_schema_check.py",
+        "tests/test_web_release_readiness.py"
+      ],
+      "reason": "The publication release policy and the public manual describe the distinct release controls for web artifacts and the universal source archive."
+    },
+    {
+      "paths": [
+        ".ai/setup/web/mcp_b0/**",
+        ".ai/setup/web/assurance/**",
+        ".ai/setup/web/authentication/**",
+        ".ai/setup/web/daemon/**",
+        ".ai/setup/web/routing/**",
+        ".ai/setup/web/ir.py",
+        ".ai/setup/web/ir.schema.json",
+        ".ai/runtime/tools/role_context_contract.py",
+        "tests/test_web_mcp_b0.py",
+        "tests/test_web_mcp_http.py"
+      ],
+      "tests": [
+        "tests/test_web_mcp_b0.py",
+        "tests/test_web_mcp_http.py"
+      ],
+      "reason": "The MCP callback contracts depend on canonical selection, exact OAuth grants, assurance policy and durable daemon state."
+    },
+    {
+      "paths": [
+        ".ai/setup/web/authentication/**",
+        ".ai/setup/web/assurance/**",
+        ".ai/setup/web/daemon/service.py",
+        "tests/test_web_assurance.py",
+        "tests/test_web_daemon.py"
+      ],
+      "tests": [
+        "tests/test_web_authentication.py",
+        "tests/test_web_assurance.py",
+        "tests/test_web_daemon.py"
+      ],
+      "reason": "The authentication boundary composes with existing assurance policy and the local daemon caller contract. The TLS fixture tests both integrations."
+    },
+    {
+      "paths": [
+        ".ai/setup/web/authority/**",
+        ".ai/runtime/fabric/fabric.py",
+        ".ai/runtime/tools/governed_delivery.py",
+        ".ai/runtime/tools/governed_dispatch.py",
+        ".ai/runtime/tools/governed_layered.py",
+        ".ai/runtime/tools/lifecycle.py",
+        ".ai/runtime/tools/operator_actions.py",
+        ".ai/runtime/protocol/governed-delivery/v1/**"
+      ],
+      "tests": [
+        "tests/test_web_authority.py",
+        "tests/test_web_authority_relay.py",
+        "tests/test_web_authority_preparation.py",
+        "tests/test_web_mcp_receipt.py"
+      ],
+      "reason": "The authority channel shares native request preparation, signature verification, binding and the Fabric writer."
+    },
+    {
+      "paths": [
+        ".ai/setup/web/daemon/**",
+        ".ai/setup/web/ir.py",
+        ".ai/setup/web/ir.schema.json",
+        ".ai/setup/web/assurance/**",
+        ".ai/runtime/fabric/fabric.py",
+        ".ai/runtime/tools/lifecycle.py",
+        ".ai/runtime/tools/operator_actions.py",
+        ".ai/runtime/tools/governed_workflow.py",
+        ".ai/runtime/protocol/governed-delivery/v1/**"
+      ],
+      "tests": [
+        "tests/test_web_daemon.py",
+        "tests/test_web_daemon_material.py",
+        "tests/test_web_daemon_native.py"
+      ],
+      "reason": "The local daemon consumes exact IR, assurance authorization, and read-only native lifecycle and control contracts."
+    },
+    {
+      "paths": [
         ".ai/runtime/tools/content_workflow.py",
         ".ai/skills/it-role-workflows/SKILL.md"
       ],
@@ -1164,7 +1389,140 @@
     },
     {
       "paths": [
+        ".ai/setup/web/assurance/**",
+        "tests/fixtures/web-assurance/**"
+      ],
+      "tests": [
+        "tests/test_web_assurance.py"
+      ],
+      "reason": "The standalone web assurance contracts and synthetic host declaration feed closed evaluator and inventory-compatibility tests."
+    },
+    {
+      "paths": [
+        ".ai/setup/web/carrier/**",
+        ".ai/setup/web/assurance/**",
+        ".ai/setup/web/ir.py",
+        ".ai/setup/web/ir.schema.json",
+        ".ai/runtime/tools/model_router.py",
+        ".ai/runtime/protocol/governed-delivery/v1/**",
+        "tests/test_web_carrier.py",
+        "tests/test_web_carrier_budget.py"
+      ],
+      "tests": [
+        "tests/test_web_carrier.py",
+        "tests/test_web_carrier_budget.py"
+      ],
+      "reason": "Carrier admission and accounting consume the exact assurance, inventory and native mapping contracts and share dispatch reservations."
+    },
+    {
+      "paths": [
+        ".ai/setup/web/carrier/codex.py",
+        ".ai/setup/web/daemon/jobs.py",
+        ".ai/runtime/tools/governed_codex_carrier.py",
+        "tests/test_web_codex_carrier.py"
+      ],
+      "tests": [
+        "tests/test_web_codex_carrier.py",
+        "tests/test_governed_codex_carrier.py"
+      ],
+      "reason": "The scoped Codex bridge joins the local daemon lease, carrier launch and native capture without replacing the existing App Server path."
+    },
+    {
+      "paths": [
+        ".ai/setup/web/**",
+        "tests/fixtures/web-inventory/**"
+      ],
+      "tests": [
+        "tests/test_web_inventory.py"
+      ],
+      "reason": "The standalone build inventory has a portable reader and an isolated source/compiler integration test."
+    },
+    {
+      "paths": [
+        ".ai/setup/web/routing/**",
+        ".ai/setup/web/ir.py",
+        ".ai/setup/web/inventory.py",
+        ".ai/setup/web/assurance/**",
+        ".ai/runtime/tools/role_context_contract.py",
+        "tests/fixtures/web-routing/**"
+      ],
+      "tests": [
+        "tests/test_web_routing.py",
+        "tests/test_web_assurance.py"
+      ],
+      "reason": "The portable projection consumes exact inventory, alias normalization and assurance decision contracts."
+    },
+    {
+      "paths": [
+        ".ai/setup/web/packaging_archive.py",
+        ".ai/setup/web/package.schema.json",
+        "tests/preview_package.py",
+        ".ai/setup/web/adapters/**",
+        "tests/fixtures/work-preview/**",
+        ".ai/setup/web/assurance/**",
+        ".ai/setup/web/inventory.py",
+        ".ai/setup/web/ir.py",
+        ".ai/setup/web/ir.schema.json",
+        ".ai/runtime/tools/release_bundle.py",
+        "LICENSE"
+      ],
+      "tests": [
+        "tests/test_web_packaging.py"
+      ],
+      "reason": "The archive consumes assurance policy and exact canonical lineage, and the preview entry point reads only its reviewed fixture files and license notice."
+    },
+    {
+      "paths": [
+        ".ai/setup/web/lite_package.py",
+        ".ai/setup/web/packaging_archive.py",
+        ".ai/setup/web/package.schema.json",
+        ".ai/setup/web/adapters/**",
+        ".ai/setup/web/inventory.py",
+        ".ai/setup/web/ir.py",
+        ".ai/setup/web/ir.schema.json",
+        ".ai/setup/web/routing/**",
+        ".ai/setup/web/assurance/**",
+        ".ai/runtime/tools/role_context_contract.py",
+        ".ai/runtime/roles.json",
+        ".ai/runtime/workflows.json",
+        ".ai/runtime/policy.json",
+        ".ai/role-library/**",
+        ".ai/skills/**",
+        ".ai/agents/**",
+        "LICENSE",
+        "LICENSING.md"
+      ],
+      "tests": [
+        "tests/test_installer_lite.py",
+        "tests/test_web_lite_package.py",
+        "tests/test_work_references.py"
+      ],
+      "reason": "Work Lite transforms catalogue output and consumes the canonical inventory, assurance profile, archive and Work reference contracts."
+    },
+    {
+      "paths": [
+        "README.md",
+        "mkdocs.yml",
+        "docs/getting-started/chatgpt-lite.md",
+        "docs/getting-started/install.md",
+        "docs/getting-started/update-uninstall.md"
+      ],
+      "tests": [
+        "tests/test_docs_contract.py",
+        "tests/test_documentation_navigation.py",
+        "tests/test_installer_lite.py",
+        "tests/test_uninstaller.py"
+      ],
+      "reason": "The installer procedure is covered by documentation contracts and the executable Work Lite export tests."
+    },
+    {
+      "paths": [
         ".ai/setup/installer.py",
+        ".ai/setup/uninstaller.py",
+        "install.sh",
+        "install.cmd",
+        "uninstall.sh",
+        "uninstall.cmd",
         ".ai/setup/role-projection.json",
         "hooks/jai_repository_links.py",
         "tools/generate_infrastructure_guidance.py",
@@ -1182,7 +1540,10 @@
         "tests/test_guide_alias.py",
         "tests/test_hint_integration.py",
         "tests/test_installer.py",
+        "tests/test_installer_lite.py",
+        "tests/test_uninstaller.py",
         "tests/test_provider_projection.py",
+        "tests/test_web_inventory.py",
         "tests/test_release_bundle.py",
         "tests/test_release_workflow.py"
       ],

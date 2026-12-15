@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: BSD-4-Clause
+// Copyright (c) 2026 Leo Galambos and the Egothor team
+// https://www.egothor.org
 /** Controlled UI polling prevents overlapping state reads and drops stale completions. */
 import { afterEach, expect, it, vi } from 'vitest';
 import { pollImportProgress } from '../src/renderer/import-progress.js';

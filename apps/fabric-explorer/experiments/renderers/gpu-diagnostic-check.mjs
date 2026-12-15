@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: BSD-4-Clause
+// Copyright (c) 2026 Leo Galambos and the Egothor team
+// https://www.egothor.org
 /** Actual app GPU-metadata source counters with public SDK accessor; no native GPU/time/memory claim. */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

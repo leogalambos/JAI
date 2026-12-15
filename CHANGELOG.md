@@ -1,5 +1,22 @@
 # Changelog
 
+## 26.12.1
+
+- Add JAI Lite for ChatGPT Work. In an eligible workspace, import the private
+  Markdown plugin to select professional roles or source skills, consult JAI
+  guidance, and prepare advisory outputs and workflow drafts.
+- Prepare a standalone `jai-chatgpt-lite-26.12.1.zip` with SHA-256 verification
+  files, provenance and an SPDX inventory for the official GitHub Release.
+  The Lite download appears under **Assets** after the owner attaches it.
+- Export Lite locally from the universal JAI archive with
+  `./install.sh --export-chatgpt-lite`. Use the default
+  `~/.ai/it-role-house/exports/chatgpt-lite/` or supply a fresh destination
+  directory. The Lite guide covers verification, private import, update and
+  removal. [JAI Lite for ChatGPT Work](docs/getting-started/chatgpt-lite.md)
+- Retain the native Claude Code and Codex integrations for governed execution,
+  verification and accountable approval. Local Lite export and cleanup use
+  Linux, with WSL as the documented route on Windows.
+
 ## 26.12.0
 
 - Retire the generic `layered` command in Claude Code and Codex.

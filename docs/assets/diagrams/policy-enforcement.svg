@@ -1,3 +1,6 @@
+<!-- SPDX-License-Identifier: BSD-4-Clause
+Copyright (c) 2026 Leo Galambos and the Egothor team
+https://www.egothor.org -->
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 919 408" role="img" aria-labelledby="t d">
 <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0e3859"/><stop offset="1" stop-color="#0b6b9a"/></linearGradient><marker id="a" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#3ba9d6"/></marker></defs>
 <title id="t">Enforcement order</title>

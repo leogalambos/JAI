@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: BSD-4-Clause
+Copyright (c) 2026 Leo Galambos and the Egothor team
+https://www.egothor.org -->
 <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
            targetNamespace="http://www.opengroup.org/xsd/archimate/3.0/"
            xmlns:a="http://www.opengroup.org/xsd/archimate/3.0/"

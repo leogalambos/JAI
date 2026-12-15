@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: BSD-4-Clause
+// Copyright (c) 2026 Leo Galambos and the Egothor team
+// https://www.egothor.org
 /** Deterministic phase tests: no timer sleeps, GPU, or source access. */
 import { expect, it, vi } from 'vitest';
 import { PhasedCanvasView, scheduleCanvasTask } from '../src/renderer/canvas-phases.js';

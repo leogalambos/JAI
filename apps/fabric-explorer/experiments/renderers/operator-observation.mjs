@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: BSD-4-Clause
+// Copyright (c) 2026 Leo Galambos and the Egothor team
+// https://www.egothor.org
 /** Disposable manual-observation parser; human feedback remains separate from qualification and authority. */
 /** Exact feature names shown to the operator, with no default positive verdict. */
 export const observationCriteria = ['vertexPointerPicking', 'vertexLabelReadability', 'edgeLabelReadability', 'edgeCanvasLabelReadability', 'parallelEdgePicking', 'selfLoopPicking', 'arrowDirection'];

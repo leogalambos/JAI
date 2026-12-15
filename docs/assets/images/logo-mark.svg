@@ -1,3 +1,6 @@
+<!-- SPDX-License-Identifier: BSD-4-Clause
+Copyright (c) 2026 Leo Galambos and the Egothor team
+https://www.egothor.org -->
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72" role="img" aria-label="AI IT House">
 <g fill="none" stroke="#efc45c" stroke-linejoin="miter">
   <path stroke-width="3.8" d="M7 63 35.5 7 65 63"/>

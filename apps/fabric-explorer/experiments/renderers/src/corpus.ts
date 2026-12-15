@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: BSD-4-Clause
+// Copyright (c) 2026 Leo Galambos and the Egothor team
+// https://www.egothor.org
 /** Disposable deterministic synthetic projection generator; no canonical journal semantics. */
 export type CorpusSize = 'S' | 'M' | 'L';
 export type Vertex = { id: string; label: string; x: number; y: number; group: number };

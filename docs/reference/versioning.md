@@ -11,6 +11,7 @@ Edit `VERSION`, then synchronize and inspect the maintained projections:
 
 ```sh
 python3 scripts/versioning.py sync --root .
+python3 tools/generate_infrastructure_guidance.py
 python3 scripts/versioning.py check --root .
 ```
 
@@ -22,6 +23,9 @@ Do not edit product-version projections individually. Synchronization updates:
 - the generated runtime release manifest;
 - generated resource-inventory sections in the source and runtime READMEs and
   the public compatibility reference.
+
+The infrastructure guidance generator refreshes the packaged role projection at
+`.ai/setup/role-projection.json` from the synchronized sources.
 
 The installed CLI guide has one maintained source:
 `docs/reference/installed-cli-guide.md`. In the source tree,
@@ -61,6 +65,7 @@ Validate documentation and construct a local candidate when needed:
 
 ```sh
 python3 .ai/runtime/tools/generate_docs.py --check --root .
+python3 tools/generate_infrastructure_guidance.py --check
 python3 .ai/runtime/tools/docs_contract.py --root .
 python3 -m mkdocs build --strict
 python3 .ai/runtime/tools/release_bundle.py build --root . --dist dist
@@ -69,9 +74,9 @@ python3 .ai/runtime/tools/release_bundle.py build --root . --dist dist
 The packaging command validates current source contracts and produces
 `ai-it-house-universal-{{ JAI_VERSION }}.zip` and its `.sha256` checksum in a fresh output
 directory. Existing outputs are not overwritten. Private inputs, local journals,
-private keys, build trees, obsolete code and archived development reports are
-excluded. A local build performs no Git operation or remote publication and does
-not replace the comprehensive local regression prerequisite.
+private keys, repository test fixtures, build trees, obsolete code and archived
+development reports are excluded. A local build reads checkout provenance when available. Run the
+comprehensive local regressions separately before release.
 
 ## Tag-driven publication
 
@@ -102,6 +107,72 @@ bytes; it is not a signature. These build controls do not grant business
 acceptance or release permission for an output produced by a JAI engagement.
 
 Corrections to a published release require a new product version and tag.
+
+## ChatGPT Work Lite distribution
+
+Use **Build JAI Lite release candidate** in GitHub Actions. The workflow must
+be on the default branch. Dispatch it at the reviewed source ref whose
+`VERSION` matches the intended release tag. The read-only workflow checks the
+source, builds from the selected commit, verifies the ZIP and sidecars, and
+tests export from the extracted standard archive. Download the seven versioned
+assets from the completed run and retain its URL. The Actions artifact is an
+intermediate transfer to the release owner.
+
+For a local comparison, run the installer export from the reviewed checkout
+and from a fresh extraction of its universal archive. Use the same Python
+and dependencies for both builds, and use fresh output directories. For each
+export, check its `SHA256SUMS` from the output directory, then compare the ZIP,
+package manifest and digest envelope byte for byte.
+
+Leave both optional digest inputs empty when preparing a candidate for
+qualification. If current evidence already applies to the exact ZIP and
+target, supply both `qualified_zip_sha256` and
+`qualification_scope_sha256`. The workflow verifies the ZIP digest and
+records the external evidence reference. Qualification is evaluated separately
+for the exact workspace and artifact.
+
+Approve Lite publication only after verifying the exact GitHub-built candidate,
+its reproducibility, canonical source identity, target qualification and
+manifest digest. The standard release workflow creates the GitHub Release for
+the version tag. The owner verifies that the tag resolves to the Lite build
+commit before attaching the Lite assets. Use a new version for corrections to
+a published release. The owner may publish the ChatGPT Work Lite assets unsigned
+on the official GitHub Release.
+
+From the reviewed checkout at the intended tag, use Python 3.11 or later to
+verify the candidate and
+compare the printed release-manifest digest with the exact approval record.
+`ASSET_DIR` is the directory containing the seven downloaded files.
+
+```sh
+version=$(git show HEAD:VERSION)
+tag="release@$version"
+stem="jai-chatgpt-lite-$version"
+test "$(git rev-parse HEAD)" = "$(git rev-list -n 1 "$tag")"
+python3 scripts/prepare_lite_release.py --verify "$ASSET_DIR/$stem.release-manifest.json" \
+  --source-revision "$(git rev-parse HEAD)"
+python3 -B .ai/setup/web/lite_package.py --root . verify \
+  --archive "$ASSET_DIR/$stem.zip" --manifest "$ASSET_DIR/$stem.manifest.json" \
+  --envelope "$ASSET_DIR/$stem.envelope.json"
+sha256sum "$ASSET_DIR/$stem.release-manifest.json"
+```
+
+The manifest's `provenance.baseline_revision` must match the release tag's
+commit. With explicit owner approval, attach these seven files to the existing
+release with GitHub release editing or the CLI. Keep any existing asset and
+resolve a name collision before proceeding.
+
+```sh
+gh release upload "$tag" --repo leogalambos/JAI \
+  "$ASSET_DIR/$stem.zip" "$ASSET_DIR/$stem.sha256" \
+  "$ASSET_DIR/$stem.manifest.json" "$ASSET_DIR/$stem.envelope.json" \
+  "$ASSET_DIR/$stem.release-manifest.json" "$ASSET_DIR/$stem.release-notes.md" \
+  "$ASSET_DIR/$stem.spdx.json"
+```
+
+Check that all seven are directly downloadable under **Assets** on the
+intended release. See the Lite guide for download and export instructions.
+[JAI Lite for ChatGPT Work](../getting-started/chatgpt-lite.md) · [JAI Releases](https://github.com/leogalambos/JAI/releases)
 
 ## Diagnostics
 

@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: BSD-4-Clause
+// Copyright (c) 2026 Leo Galambos and the Egothor team
+// https://www.egothor.org
 /** Compatibility command: validate the fixed direct-import worker without a Python runtime configuration. */
 import { access } from 'node:fs/promises';
 import { constants } from 'node:fs';

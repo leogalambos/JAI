@@ -4,7 +4,7 @@
 # https://www.egothor.org
 """Remove only AI IS/IT house outputs still matching the recorded install state."""
 from __future__ import annotations
-import argparse,json,os,shutil,sys,time
+import argparse,json,os,re,shutil,sys,time
 from pathlib import Path
 
 def sha(p):
@@ -49,8 +49,57 @@ def remove_block(text,b,e):
  a,x=text.split(b,1);_,c=x.split(e,1)
  return (a.rstrip()+('\n\n' if a.strip() and c.strip() else '')+c.lstrip()).rstrip()+('\n' if a.strip() or c.strip() else '')
 
+def _remove_chatgpt_lite_export(destination, *, dry_run):
+    """Remove only unmodified, checksum-owned Lite export files from one directory."""
+    try:
+        checksums = destination / 'SHA256SUMS'
+        if destination.is_symlink() or checksums.is_symlink() or not checksums.is_file():
+            raise ValueError('a real export directory with its SHA256SUMS file is required')
+        with checksums.open('rb') as stream:
+            raw = stream.read(1025)
+        if len(raw) > 1024:
+            raise ValueError('invalid Lite export checksum manifest')
+        row_pattern = (r'([a-f0-9]{64})  (jai-chatgpt-lite-[0-9]+\.[0-9]+\.[0-9]+)'
+                       r'\.(zip|manifest\.json|envelope\.json)')
+        rows = [re.fullmatch(row_pattern, line) for line in raw.decode('ascii').splitlines()]
+        if (len(rows) != 3 or not all(rows) or len({row[2] for row in rows}) != 1
+                or {row[3] for row in rows} != {'zip', 'manifest.json', 'envelope.json'}):
+            raise ValueError('invalid Lite export checksum manifest')
+
+        modified = False
+        for digest, stem, suffix in (row.groups() for row in rows):
+            path = destination / f'{stem}.{suffix}'
+            if not os.path.lexists(path):
+                continue
+            if path.is_symlink() or not path.is_file() or sha(path) != digest:
+                print(f'Preserving modified file: {path}')
+                modified = True
+                continue
+            print(f'{"Would remove" if dry_run else "Removing"}: {path}')
+            if not dry_run:
+                path.unlink(missing_ok=True)
+        if not modified:
+            print(f'{"Would remove" if dry_run else "Removing"}: {checksums}')
+            if not dry_run:
+                checksums.unlink()
+                if not any(destination.iterdir()):
+                    destination.rmdir()
+    except (OSError, ValueError) as error:
+        print(f'Lite export cleanup failed: {error}', file=sys.stderr)
+        return 1
+    return 0
+
+
 def main():
- ap=argparse.ArgumentParser();ap.add_argument('--dry-run',action='store_true');ap.add_argument('--force',action='store_true');ap.add_argument('--remove-key',action='store_true');a=ap.parse_args()
+ """Remove recorded native outputs or clean up one explicitly selected Work Lite export."""
+ ap=argparse.ArgumentParser();ap.add_argument('--dry-run',action='store_true');ap.add_argument('--force',action='store_true');ap.add_argument('--remove-key',action='store_true')
+ ap.add_argument('--remove-chatgpt-lite-export',type=Path,metavar='DIRECTORY',
+                 help='remove unchanged files owned by the selected Lite export checksum manifest')
+ a=ap.parse_args()
+ if a.remove_chatgpt_lite_export is not None:
+  if a.force or a.remove_key:
+   ap.error('--remove-chatgpt-lite-export accepts only --dry-run alongside the directory')
+  return _remove_chatgpt_lite_export(a.remove_chatgpt_lite_export,dry_run=a.dry_run)
  ai_home=Path(os.path.expanduser(os.environ.get('AI_IT_HOME','~/.ai'))).resolve(); house=Path(os.path.expanduser(os.environ.get('AI_IT_HOUSE',str(ai_home/'it-role-house')))).resolve(); statep=house/'install-state.json'
  if not statep.exists(): print(f'No install state at {statep}; nothing removed.');return 0
  st=load(statep,{}); files=st.get('files',{}); modified=[]; removable=[]

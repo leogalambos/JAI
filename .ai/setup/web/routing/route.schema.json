@@ -1,0 +1,181 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "JAI portable routing contracts v1",
+  "oneOf": [
+    {"$ref": "#/$defs/manifest"},
+    {"$ref": "#/$defs/index"},
+    {"$ref": "#/$defs/result"},
+    {"$ref": "#/$defs/error"}
+  ],
+  "$defs": {
+    "digest": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,127}$"},
+    "kind": {"enum": ["role", "skill", "workflow"]},
+    "profile": {"enum": ["A", "B-read", "B0", "B1", "C"]},
+    "member": {
+      "type": "object",
+      "required": ["sha256", "bytes"],
+      "additionalProperties": false,
+      "properties": {"sha256": {"$ref": "#/$defs/digest"}, "bytes": {"type": "integer", "minimum": 0}}
+    },
+    "manifest": {
+      "type": "object",
+      "required": ["schema_version", "source_sha256", "ir_sha256", "policy_sha256", "files"],
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {"const": "jai-web-route-manifest/1"},
+        "source_sha256": {"$ref": "#/$defs/digest"},
+        "ir_sha256": {"$ref": "#/$defs/digest"},
+        "policy_sha256": {"$ref": "#/$defs/digest"},
+        "files": {"type": "object", "required": ["index.json"], "additionalProperties": {"$ref": "#/$defs/member"}}
+      }
+    },
+    "canonical": {
+      "type": "object",
+      "required": ["record_sha256", "reference", "reference_sha256", "sources", "export"],
+      "additionalProperties": false,
+      "properties": {
+        "record_sha256": {"$ref": "#/$defs/digest"},
+        "reference": {"type": ["string", "null"]},
+        "reference_sha256": {"anyOf": [{"$ref": "#/$defs/digest"}, {"type": "null"}]},
+        "sources": {"type": "array", "items": {"type": "object", "required": ["path", "sha256", "bytes", "license", "export"]}},
+        "export": {"type": "string"}
+      }
+    },
+    "target": {
+      "type": "object",
+      "required": ["kind", "id"],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {"enum": ["role", "agent", "dynamic-specialist", "external-human"]},
+        "id": {"$ref": "#/$defs/id"}
+      }
+    },
+    "entry": {
+      "type": "object",
+      "required": ["id", "kind", "name", "aliases", "categories", "deliverables", "status", "guard", "guards", "reference", "navigation", "canonical"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "kind": {"$ref": "#/$defs/kind"},
+        "name": {"type": "string"},
+        "aliases": {"type": "array", "items": {"type": "string"}},
+        "categories": {"type": "array", "items": {"$ref": "#/$defs/id"}},
+        "deliverables": {"type": "array", "items": {"type": "string"}},
+        "status": {"type": "string"},
+        "guard": {"type": ["string", "null"]},
+        "guards": {"type": "array", "items": {"type": "string"}},
+        "reference": {"type": "string"},
+        "navigation": {"type": "string"},
+        "canonical": {"$ref": "#/$defs/canonical"},
+        "steps": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["step", "reference", "constraints", "variants", "status", "guard", "guards", "target", "variant_targets"],
+            "properties": {
+              "step": {"type": "integer", "minimum": 1},
+              "reference": {"type": "string"},
+              "variants": {"type": "object", "additionalProperties": {"type": "string"}},
+              "status": {"type": "string"},
+              "target": {"$ref": "#/$defs/target"}
+            }
+          }
+        }
+      }
+    },
+    "index": {
+      "type": "object",
+      "required": ["schema_version", "source_sha256", "ir_sha256", "profiles", "categories", "entries", "commands", "guards"],
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {"const": "jai-web-route-index/1"},
+        "source_sha256": {"$ref": "#/$defs/digest"},
+        "ir_sha256": {"$ref": "#/$defs/digest"},
+        "profiles": {"type": "object"},
+        "categories": {"type": "object"},
+        "entries": {
+          "type": "object",
+          "required": ["role", "skill", "workflow"],
+          "additionalProperties": {"not": {}},
+          "properties": {
+            "role": {"type": "object", "additionalProperties": {"$ref": "#/$defs/entry"}},
+            "skill": {"type": "object", "additionalProperties": {"$ref": "#/$defs/entry"}},
+            "workflow": {"type": "object", "additionalProperties": {"$ref": "#/$defs/entry"}}
+          }
+        },
+        "commands": {"type": "object"},
+        "guards": {"type": "object"}
+      }
+    },
+    "context": {
+      "type": "object",
+      "required": ["id", "kind", "step", "variant", "target", "variant_targets", "guard", "canonical", "scope", "sections", "knowledge", "guards", "files", "content_bytes"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "kind": {"$ref": "#/$defs/kind"},
+        "step": {"type": ["integer", "null"], "minimum": 1},
+        "variant": {"type": ["string", "null"]},
+        "target": {"anyOf": [{"$ref": "#/$defs/target"}, {"type": "null"}]},
+        "variant_targets": {"type": ["object", "null"], "additionalProperties": {"anyOf": [{"$ref": "#/$defs/target"}, {"type": "null"}, {"type": "object", "required": ["kind", "id"], "additionalProperties": false, "properties": {"kind": {"const": "engagement-binding"}, "id": {"$ref": "#/$defs/id"}}}]}},
+        "guard": {"type": ["string", "null"]},
+        "canonical": {"$ref": "#/$defs/canonical"},
+        "scope": {"type": "object", "additionalProperties": {"type": "string"}},
+        "sections": {"type": "array", "maxItems": 5, "uniqueItems": true, "items": {"type": "string"}},
+        "knowledge": {"type": "array", "items": {"type": "object", "required": ["id", "scope", "delivery", "canonical", "files"]}},
+        "guards": {"type": "object"},
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["path", "sha256", "content"],
+            "additionalProperties": false,
+            "properties": {
+              "path": {"type": "string"},
+              "sha256": {"$ref": "#/$defs/digest"},
+              "content": {"type": "string"}
+            }
+          }
+        },
+        "content_bytes": {"type": "integer", "minimum": 0}
+      }
+    },
+    "result": {
+      "type": "object",
+      "required": ["schema_version", "status", "requested_profile", "effective_profile", "qualification", "source_sha256", "ir_sha256", "manifest_sha256", "next_action", "result"],
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {"const": "jai-web-route-result/1"},
+        "status": {"type": "string"},
+        "requested_profile": {"$ref": "#/$defs/profile"},
+        "effective_profile": {"type": "null"},
+        "qualification": {"const": "UNQUALIFIED/PREVIEW"},
+        "source_sha256": {"$ref": "#/$defs/digest"},
+        "ir_sha256": {"$ref": "#/$defs/digest"},
+        "manifest_sha256": {"$ref": "#/$defs/digest"},
+        "next_action": {"type": "string"},
+        "result": {
+          "oneOf": [
+            {"$ref": "#/$defs/context"},
+            {"type": "object", "required": ["candidates"], "properties": {
+              "candidates": {"type": "array", "maxItems": 5, "items": {
+                "type": "object", "required": ["id", "kind", "name", "tier", "guard", "status", "navigation", "categories", "score", "matched"],
+                "properties": {"id": {"$ref": "#/$defs/id"}, "kind": {"$ref": "#/$defs/kind"}, "score": {"type": "integer", "minimum": 1}}
+              }}
+            }},
+            {"type": "object", "required": ["id", "surface", "design"]}
+          ]
+        }
+      }
+    },
+    "error": {
+      "type": "object",
+      "required": ["schema_version", "status", "message"],
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {"const": "jai-web-route-result/1"},
+        "status": {"enum": ["INVALID_MANIFEST", "INVALID_ID", "INVALID_QUERY", "CONTENT_UNAVAILABLE", "STALE_DIGEST", "UNSUPPORTED_CAPABILITY", "CONTEXT_OVERFLOW"]},
+        "message": {"type": "string"}
+      }
+    }
+  }
+}

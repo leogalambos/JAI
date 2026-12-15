@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: BSD-4-Clause
+// Copyright (c) 2026 Leo Galambos and the Egothor team
+// https://www.egothor.org
 /** Generate fixed-digest local installers. No installer downloads any input. */
 import { parseManifest, sha256, runtimeExecutable, signatureKeyId } from '../manifest.ts';
 /** Exact manifest and fixed distributor key embedded through the reviewed channel. */

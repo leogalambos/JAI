@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: BSD-4-Clause
+// Copyright (c) 2026 Leo Galambos and the Egothor team
+// https://www.egothor.org
 import { describe, expect, it } from 'vitest';
 import fixture from './fixtures/projection.json' with { type: 'json' };
 import { advanceChunks, assertResponseChunk, decodeChunkFrame, encodeChunkFrame, startChunks } from '../src/chunks.js';

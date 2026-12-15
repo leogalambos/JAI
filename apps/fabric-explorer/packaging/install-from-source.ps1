@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: BSD-4-Clause
+# Copyright (c) 2026 Leo Galambos and the Egothor team
+# https://www.egothor.org
 # Windows routing; existing package installation needs no Node.js/npm/source toolchain.
 $ErrorActionPreference = 'Stop'
 $build = $false; $allow = $false; $dry = $false; $operation = 'install'; $directory = $null

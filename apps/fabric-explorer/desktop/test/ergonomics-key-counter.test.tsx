@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: BSD-4-Clause
+// Copyright (c) 2026 Leo Galambos and the Egothor team
+// https://www.egothor.org
 /** Counter propagation unit contracts; these controlled flags are not native trusted-delivery evidence. */
 import { createElement } from 'react';
 import type { ReactElement } from 'react';

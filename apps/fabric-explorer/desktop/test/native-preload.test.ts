@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: BSD-4-Clause
+// Copyright (c) 2026 Leo Galambos and the Egothor team
+// https://www.egothor.org
 /** Test-only native observation must retain the real preload and report exact sandbox state. */
 import { afterEach, expect, it, vi } from 'vitest';
 const fake = vi.hoisted(() => ({ send: vi.fn(), expose: vi.fn() }));

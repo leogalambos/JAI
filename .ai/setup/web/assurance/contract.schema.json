@@ -1,0 +1,1760 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "JAI web assurance contract v1",
+  "$defs": {
+    "id": {
+      "type": "string",
+      "maxLength": 128,
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.:-]{0,127}$(?![\\s\\S])"
+    },
+    "sha256": {
+      "type": "string",
+      "minLength": 64,
+      "maxLength": 64,
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "utc_seconds": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "profile": {
+      "enum": [
+        "A",
+        "B-read",
+        "B0",
+        "B1",
+        "C"
+      ]
+    },
+    "scope_fields": {
+      "type": "object",
+      "properties": {
+        "host": {
+          "$ref": "#/$defs/id"
+        },
+        "surface": {
+          "$ref": "#/$defs/id"
+        },
+        "plan": {
+          "$ref": "#/$defs/id"
+        },
+        "workspace": {
+          "$ref": "#/$defs/id"
+        },
+        "host_version": {
+          "$ref": "#/$defs/id"
+        },
+        "source": {
+          "$ref": "#/$defs/sha256"
+        },
+        "artifact": {
+          "$ref": "#/$defs/sha256"
+        },
+        "policy": {
+          "$ref": "#/$defs/sha256"
+        },
+        "fixture": {
+          "$ref": "#/$defs/sha256"
+        },
+        "runtime": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/sha256"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "carrier": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/sha256"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "host",
+        "surface",
+        "plan",
+        "workspace",
+        "host_version",
+        "source",
+        "artifact",
+        "policy",
+        "fixture",
+        "runtime",
+        "carrier"
+      ]
+    },
+    "scope": {
+      "$ref": "#/$defs/scope_fields",
+      "unevaluatedProperties": false
+    },
+    "release_scope": {
+      "$ref": "#/$defs/scope_fields",
+      "properties": {
+        "work_observation_sha256": { "$ref": "#/$defs/sha256" }
+      },
+      "unevaluatedProperties": false
+    },
+    "capability_state": {
+      "type": "object",
+      "properties": {
+        "support": {
+          "enum": [
+            "supported",
+            "unsupported",
+            "unknown",
+            "deferred"
+          ]
+        },
+        "configuration": {
+          "enum": [
+            "configured",
+            "not-configured",
+            "unknown",
+            "not-applicable"
+          ]
+        },
+        "availability": {
+          "enum": [
+            "available",
+            "unavailable",
+            "unknown",
+            "not-applicable"
+          ]
+        }
+      },
+      "required": [
+        "support",
+        "configuration",
+        "availability"
+      ],
+      "additionalProperties": false
+    },
+    "evidence_fields": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "capability": {
+          "$ref": "#/$defs/id"
+        },
+        "stage": {
+          "enum": [
+            "research",
+            "host",
+            "production"
+          ]
+        },
+        "evidence_class": {
+          "enum": [
+            "DOCUMENTED_ONLY",
+            "LOCAL_VERIFIED",
+            "OPERATOR_REPORTED_CONTENT_MATCH",
+            "LIVE_VERIFIED",
+            "UNVERIFIED",
+            "BLOCKED",
+            "UNSUPPORTED",
+            "DEFERRED"
+          ]
+        },
+        "outcome": {
+          "enum": [
+            "PASS",
+            "FAIL",
+            "BLOCKED",
+            "NOT_RUN",
+            "NOT_APPLICABLE"
+          ]
+        },
+        "observation": {
+          "enum": [
+            "none",
+            "content",
+            "observed",
+            "trace"
+          ]
+        },
+        "observed_at": {
+          "$ref": "#/$defs/utc_seconds"
+        },
+        "expires_at": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/utc_seconds"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "evidence_refs": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/id"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "capability",
+        "scope",
+        "stage",
+        "evidence_class",
+        "outcome",
+        "observation",
+        "observed_at",
+        "expires_at",
+        "evidence_refs"
+      ]
+    },
+    "evidence": {
+      "$ref": "#/$defs/evidence_fields",
+      "properties": { "scope": { "$ref": "#/$defs/scope" } },
+      "unevaluatedProperties": false
+    },
+    "profile_release_evidence": {
+      "$ref": "#/$defs/evidence_fields",
+      "properties": { "scope": { "$ref": "#/$defs/release_scope" } },
+      "unevaluatedProperties": false
+    },
+    "request": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": "jai-web-request/1"
+        },
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "mode": {
+          "enum": [
+            "design",
+            "live"
+          ]
+        },
+        "profile": {
+          "$ref": "#/$defs/profile"
+        },
+        "operation": {
+          "$ref": "#/$defs/id"
+        },
+        "command": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "tenant": {
+          "$ref": "#/$defs/id"
+        },
+        "engagement": {
+          "$ref": "#/$defs/id"
+        },
+        "object": {
+          "$ref": "#/$defs/id"
+        },
+        "revision": {
+          "$ref": "#/$defs/sha256"
+        },
+        "payload_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "origin": {
+          "enum": [
+            "ordinary",
+            "draft-checkpoint"
+          ]
+        },
+        "carrier": {
+          "enum": [
+            "none",
+            "native",
+            "api"
+          ]
+        },
+        "opt_in": {
+          "type": "boolean"
+        },
+        "purpose": {
+          "enum": [
+            "read",
+            "draft",
+            "execute",
+            "approval",
+            "release"
+          ]
+        }
+      },
+      "required": [
+        "schema_version",
+        "id",
+        "mode",
+        "profile",
+        "operation",
+        "command",
+        "tenant",
+        "engagement",
+        "object",
+        "revision",
+        "payload_sha256",
+        "origin",
+        "carrier",
+        "opt_in",
+        "purpose"
+      ],
+      "additionalProperties": false
+    },
+    "actor": {
+      "type": "object",
+      "properties": {
+        "subject": {
+          "$ref": "#/$defs/id"
+        },
+        "kind": {
+          "enum": [
+            "operator",
+            "reviewer",
+            "service",
+            "authority"
+          ]
+        },
+        "authenticated": {
+          "type": "boolean"
+        },
+        "tenant": {
+          "$ref": "#/$defs/id"
+        },
+        "engagement": {
+          "$ref": "#/$defs/id"
+        },
+        "object": {
+          "$ref": "#/$defs/id"
+        },
+        "revision": {
+          "$ref": "#/$defs/sha256"
+        },
+        "scopes": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/id"
+          }
+        },
+        "operations": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/id"
+          }
+        }
+      },
+      "required": [
+        "subject",
+        "kind",
+        "authenticated",
+        "tenant",
+        "engagement",
+        "object",
+        "revision",
+        "scopes",
+        "operations"
+      ],
+      "additionalProperties": false
+    },
+    "policy": {
+      "type": "object",
+      "properties": {
+        "allowed": {
+          "type": "boolean"
+        },
+        "guard": {
+          "enum": [
+            "not-required",
+            "satisfied",
+            "unverified",
+            "denied"
+          ]
+        },
+        "digest": {
+          "$ref": "#/$defs/sha256"
+        }
+      },
+      "required": [
+        "allowed",
+        "guard",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "carrier": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "none",
+            "native",
+            "api"
+          ]
+        },
+        "configuration": {
+          "enum": [
+            "configured",
+            "not-configured",
+            "unknown",
+            "not-applicable"
+          ]
+        },
+        "assignment": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/sha256"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "kind",
+        "configuration",
+        "assignment"
+      ],
+      "additionalProperties": false
+    },
+    "authority": {
+      "type": "object",
+      "properties": {
+        "verified": {
+          "type": "boolean"
+        },
+        "keyring": {
+          "const": "governed-keyring/1"
+        },
+        "purpose": {
+          "enum": [
+            "delivery-change",
+            "delivery-accept",
+            "delivery-release"
+          ]
+        },
+        "decision": {
+          "enum": [
+            "APPROVE",
+            "DENY"
+          ]
+        },
+        "bound": {
+          "type": "boolean"
+        },
+        "revoked": {
+          "type": "boolean"
+        },
+        "replayed": {
+          "type": "boolean"
+        },
+        "native_request_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "request_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "policy_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "verified_at": {
+          "$ref": "#/$defs/utc_seconds"
+        },
+        "expires_at": {
+          "$ref": "#/$defs/utc_seconds"
+        },
+        "receipt_sha256": {
+          "$ref": "#/$defs/sha256"
+        }
+      },
+      "required": [
+        "verified",
+        "keyring",
+        "purpose",
+        "decision",
+        "bound",
+        "revoked",
+        "replayed",
+        "native_request_sha256",
+        "request_sha256",
+        "policy_sha256",
+        "verified_at",
+        "expires_at",
+        "receipt_sha256"
+      ],
+      "additionalProperties": false
+    },
+    "endorsement": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "capture",
+            "independent-review",
+            "handoff",
+            "accepted-output",
+            "owner-release",
+            "production-release"
+          ]
+        },
+        "outcome": {
+          "enum": [
+            "PASS",
+            "FAIL",
+            "BLOCKED"
+          ]
+        },
+        "request_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "reference": {
+          "$ref": "#/$defs/id"
+        },
+        "expires_at": {
+          "$ref": "#/$defs/utc_seconds"
+        }
+      },
+      "required": [
+        "kind",
+        "outcome",
+        "request_sha256",
+        "reference",
+        "expires_at"
+      ],
+      "additionalProperties": false
+    },
+    "budget": {
+      "type": "object",
+      "properties": {
+        "authorized": {
+          "type": "boolean"
+        },
+        "reserved": {
+          "type": "boolean"
+        },
+        "pricing_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "request_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "remaining_tokens": {
+          "$ref": "#/$defs/utc_seconds"
+        },
+        "estimated_tokens": {
+          "$ref": "#/$defs/utc_seconds"
+        },
+        "remaining_cost_micros": {
+          "$ref": "#/$defs/utc_seconds"
+        },
+        "estimated_cost_micros": {
+          "$ref": "#/$defs/utc_seconds"
+        },
+        "expires_at": {
+          "$ref": "#/$defs/utc_seconds"
+        },
+        "reservation": {
+          "$ref": "#/$defs/id"
+        }
+      },
+      "required": [
+        "authorized",
+        "reserved",
+        "pricing_sha256",
+        "request_sha256",
+        "remaining_tokens",
+        "estimated_tokens",
+        "remaining_cost_micros",
+        "estimated_cost_micros",
+        "expires_at",
+        "reservation"
+      ],
+      "additionalProperties": false
+    },
+    "context": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": "jai-web-context/1"
+        },
+        "scope": {
+          "$ref": "#/$defs/scope"
+        },
+        "disposition": {
+          "enum": [
+            "active",
+            "deferred",
+            "unsupported"
+          ]
+        },
+        "design_profiles": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/profile"
+          }
+        },
+        "configured_profiles": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/profile"
+          }
+        },
+        "capability_state": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/id"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/capability_state"
+          }
+        },
+        "evidence": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/evidence"
+          }
+        },
+        "actor": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/actor"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "policy": {
+          "$ref": "#/$defs/policy"
+        },
+        "carrier": {
+          "$ref": "#/$defs/carrier"
+        },
+        "native_request_sha256": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/sha256"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "authority": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/authority"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "endorsements": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/endorsement"
+          }
+        },
+        "draft_enabled": {
+          "type": "boolean"
+        },
+        "api_enabled": {
+          "type": "boolean"
+        },
+        "budget": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/budget"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "schema_version",
+        "scope",
+        "disposition",
+        "design_profiles",
+        "configured_profiles",
+        "capability_state",
+        "evidence",
+        "actor",
+        "policy",
+        "carrier",
+        "native_request_sha256",
+        "authority",
+        "endorsements",
+        "draft_enabled",
+        "api_enabled",
+        "budget"
+      ],
+      "additionalProperties": false
+    },
+    "release_witnesses": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/evidence"
+      }
+    },
+    "profile_release_witnesses": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "properties": {
+          "profile": { "$ref": "#/$defs/profile" },
+          "evidence": { "$ref": "#/$defs/profile_release_evidence" }
+        },
+        "required": ["profile", "evidence"],
+        "additionalProperties": false
+      }
+    },
+    "release_target": {
+      "type": "object",
+      "properties": {
+        "profile": {
+          "$ref": "#/$defs/profile"
+        },
+        "scope": {
+          "$ref": "#/$defs/release_scope"
+        },
+        "feasibility_scope": {
+          "$ref": "#/$defs/scope"
+        },
+        "lite_mode": {
+          "enum": ["markdown-only", "bundled-script"]
+        },
+        "disposition": {
+          "enum": [
+            "active",
+            "deferred",
+            "unsupported"
+          ]
+        },
+        "evidence": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/release_witnesses"
+            },
+            {
+              "$ref": "#/$defs/profile_release_witnesses"
+            }
+          ]
+        },
+        "carrier": {
+          "enum": [
+            "none",
+            "native",
+            "api"
+          ]
+        }
+      },
+      "required": [
+        "profile",
+        "scope",
+        "disposition",
+        "evidence",
+        "carrier"
+      ],
+      "additionalProperties": false
+    },
+    "release_input": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "enum": ["jai-web-release-input/1", "jai-web-release-input/2"]
+        },
+        "gate": {
+          "enum": [
+            "W06",
+            "W16",
+            "W20",
+            "lite-production",
+            "mcp-production",
+            "release-qualification"
+          ]
+        },
+        "targets": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/release_target"
+          }
+        }
+      },
+      "required": [
+        "schema_version",
+        "gate",
+        "targets"
+      ],
+      "allOf": [
+        {
+          "if": { "properties": { "schema_version": { "const": "jai-web-release-input/1" } } },
+          "then": {
+            "properties": {
+              "targets": {
+                "items": {
+                  "properties": {
+                    "scope": { "$ref": "#/$defs/scope" },
+                    "evidence": { "$ref": "#/$defs/release_witnesses" }
+                  },
+                  "required": ["feasibility_scope"],
+                  "not": { "required": ["lite_mode"] }
+                }
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "targets": {
+                "items": {
+                  "properties": { "evidence": { "$ref": "#/$defs/profile_release_witnesses" } },
+                  "if": { "properties": { "profile": { "const": "A" } } },
+                  "then": { "required": ["lite_mode"] },
+                  "else": {
+                    "required": ["feasibility_scope"],
+                    "not": { "required": ["lite_mode"] }
+                  }
+                }
+              }
+            }
+          }
+        }
+      ],
+      "additionalProperties": false
+    },
+    "manifest": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": "jai-web-contract-manifest/1"
+        },
+        "matrix_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "commands_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "canonical_source_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "policy_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "artifact_sha256": {
+          "$ref": "#/$defs/sha256"
+        }
+      },
+      "required": [
+        "schema_version",
+        "matrix_sha256",
+        "commands_sha256",
+        "canonical_source_sha256",
+        "policy_sha256",
+        "artifact_sha256"
+      ],
+      "additionalProperties": false
+    },
+    "host_declaration": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": "jai-web-host-declaration/1"
+        },
+        "host": {
+          "$ref": "#/$defs/id"
+        },
+        "surfaces": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/id"
+          },
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "disposition": {
+                "enum": [
+                  "active",
+                  "deferred",
+                  "unsupported"
+                ]
+              },
+              "plan": {
+                "$ref": "#/$defs/id"
+              },
+              "workspace": {
+                "$ref": "#/$defs/id"
+              },
+              "host_version": {
+                "$ref": "#/$defs/id"
+              }
+            },
+            "required": [
+              "disposition",
+              "plan",
+              "workspace",
+              "host_version"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "invocation_aliases": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/id"
+          },
+          "additionalProperties": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        },
+        "configured_profiles": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/profile"
+          }
+        },
+        "qualified_profiles": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/profile"
+          }
+        },
+        "api_dispatch": {
+          "enum": [
+            "configured",
+            "not-configured",
+            "unknown",
+            "not-applicable"
+          ]
+        },
+        "browser_signer": {
+          "enum": [
+            "configured",
+            "not-configured",
+            "unknown",
+            "not-applicable"
+          ]
+        },
+        "deployment": {
+          "enum": [
+            "configured",
+            "not-configured",
+            "unknown",
+            "not-applicable"
+          ]
+        },
+        "native_carrier_priority": {
+          "$ref": "#/$defs/id"
+        },
+        "native_carrier_availability": {
+          "enum": [
+            "available",
+            "unavailable",
+            "unknown",
+            "not-applicable"
+          ]
+        }
+      },
+      "required": [
+        "schema_version",
+        "host",
+        "surfaces",
+        "invocation_aliases",
+        "configured_profiles",
+        "qualified_profiles",
+        "api_dispatch",
+        "browser_signer",
+        "deployment",
+        "native_carrier_priority",
+        "native_carrier_availability"
+      ],
+      "additionalProperties": false
+    },
+    "profile_matrix": {
+      "type": "object",
+      "required": [
+        "schema_version",
+        "profiles",
+        "capabilities",
+        "operations"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": "jai-web-profile-matrix/1"
+        },
+        "profiles": {
+          "type": "object",
+          "required": [
+            "A",
+            "B-read",
+            "B0",
+            "B1",
+            "C"
+          ],
+          "properties": {
+            "A": {
+              "type": "object",
+              "required": [
+                "design_supported",
+                "optional",
+                "authorization",
+                "qualification",
+                "transport",
+                "provider_api",
+                "required_capabilities",
+                "operations"
+              ],
+              "properties": {
+                "design_supported": {
+                  "type": "boolean"
+                },
+                "optional": {
+                  "type": "boolean"
+                },
+                "authorization": {
+                  "const": "separate"
+                },
+                "qualification": {
+                  "const": "unqualified"
+                },
+                "transport": {
+                  "enum": [
+                    "mcp",
+                    "local"
+                  ]
+                },
+                "provider_api": {
+                  "enum": [
+                    "disabled",
+                    "optional-authorized"
+                  ]
+                },
+                "required_capabilities": {
+                  "type": "array",
+                  "uniqueItems": true,
+                  "items": {
+                    "$ref": "#/$defs/id"
+                  }
+                },
+                "operations": {
+                  "type": "array",
+                  "uniqueItems": true,
+                  "items": {
+                    "$ref": "#/$defs/id"
+                  }
+                }
+              },
+              "additionalProperties": false
+            },
+            "B-read": {
+              "type": "object",
+              "required": [
+                "design_supported",
+                "optional",
+                "authorization",
+                "qualification",
+                "transport",
+                "provider_api",
+                "required_capabilities",
+                "operations"
+              ],
+              "properties": {
+                "design_supported": {
+                  "type": "boolean"
+                },
+                "optional": {
+                  "type": "boolean"
+                },
+                "authorization": {
+                  "const": "separate"
+                },
+                "qualification": {
+                  "const": "unqualified"
+                },
+                "transport": {
+                  "enum": [
+                    "mcp",
+                    "local"
+                  ]
+                },
+                "provider_api": {
+                  "enum": [
+                    "disabled",
+                    "optional-authorized"
+                  ]
+                },
+                "required_capabilities": {
+                  "type": "array",
+                  "uniqueItems": true,
+                  "items": {
+                    "$ref": "#/$defs/id"
+                  }
+                },
+                "operations": {
+                  "type": "array",
+                  "uniqueItems": true,
+                  "items": {
+                    "$ref": "#/$defs/id"
+                  }
+                }
+              },
+              "additionalProperties": false
+            },
+            "B0": {
+              "type": "object",
+              "required": [
+                "design_supported",
+                "optional",
+                "authorization",
+                "qualification",
+                "transport",
+                "provider_api",
+                "required_capabilities",
+                "operations"
+              ],
+              "properties": {
+                "design_supported": {
+                  "type": "boolean"
+                },
+                "optional": {
+                  "type": "boolean"
+                },
+                "authorization": {
+                  "const": "separate"
+                },
+                "qualification": {
+                  "const": "unqualified"
+                },
+                "transport": {
+                  "enum": [
+                    "mcp",
+                    "local"
+                  ]
+                },
+                "provider_api": {
+                  "enum": [
+                    "disabled",
+                    "optional-authorized"
+                  ]
+                },
+                "required_capabilities": {
+                  "type": "array",
+                  "uniqueItems": true,
+                  "items": {
+                    "$ref": "#/$defs/id"
+                  }
+                },
+                "operations": {
+                  "type": "array",
+                  "uniqueItems": true,
+                  "items": {
+                    "$ref": "#/$defs/id"
+                  }
+                }
+              },
+              "additionalProperties": false
+            },
+            "B1": {
+              "type": "object",
+              "required": [
+                "design_supported",
+                "optional",
+                "authorization",
+                "qualification",
+                "transport",
+                "provider_api",
+                "required_capabilities",
+                "operations"
+              ],
+              "properties": {
+                "design_supported": {
+                  "type": "boolean"
+                },
+                "optional": {
+                  "type": "boolean"
+                },
+                "authorization": {
+                  "const": "separate"
+                },
+                "qualification": {
+                  "const": "unqualified"
+                },
+                "transport": {
+                  "enum": [
+                    "mcp",
+                    "local"
+                  ]
+                },
+                "provider_api": {
+                  "enum": [
+                    "disabled",
+                    "optional-authorized"
+                  ]
+                },
+                "required_capabilities": {
+                  "type": "array",
+                  "uniqueItems": true,
+                  "items": {
+                    "$ref": "#/$defs/id"
+                  }
+                },
+                "operations": {
+                  "type": "array",
+                  "uniqueItems": true,
+                  "items": {
+                    "$ref": "#/$defs/id"
+                  }
+                }
+              },
+              "additionalProperties": false
+            },
+            "C": {
+              "type": "object",
+              "required": [
+                "design_supported",
+                "optional",
+                "authorization",
+                "qualification",
+                "transport",
+                "provider_api",
+                "required_capabilities",
+                "operations"
+              ],
+              "properties": {
+                "design_supported": {
+                  "type": "boolean"
+                },
+                "optional": {
+                  "type": "boolean"
+                },
+                "authorization": {
+                  "const": "separate"
+                },
+                "qualification": {
+                  "const": "unqualified"
+                },
+                "transport": {
+                  "enum": [
+                    "mcp",
+                    "local"
+                  ]
+                },
+                "provider_api": {
+                  "enum": [
+                    "disabled",
+                    "optional-authorized"
+                  ]
+                },
+                "required_capabilities": {
+                  "type": "array",
+                  "uniqueItems": true,
+                  "items": {
+                    "$ref": "#/$defs/id"
+                  }
+                },
+                "operations": {
+                  "type": "array",
+                  "uniqueItems": true,
+                  "items": {
+                    "$ref": "#/$defs/id"
+                  }
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+        },
+        "capabilities": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/id"
+          },
+          "additionalProperties": {
+            "type": "object",
+            "required": [
+              "live_trace_required"
+            ],
+            "properties": {
+              "live_trace_required": {
+                "type": "boolean"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "operations": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/id"
+          },
+          "additionalProperties": {
+            "type": "object",
+            "required": [
+              "effect",
+              "purpose",
+              "scope",
+              "required_capabilities",
+              "authority_purpose",
+              "principal",
+              "qualified_carrier"
+            ],
+            "properties": {
+              "effect": {
+                "enum": [
+                  "read",
+                  "draft",
+                  "helper",
+                  "write",
+                  "dispatch"
+                ]
+              },
+              "purpose": {
+                "enum": [
+                  "read",
+                  "draft",
+                  "execute",
+                  "approval",
+                  "release"
+                ]
+              },
+              "scope": {
+                "$ref": "#/$defs/id"
+              },
+              "required_capabilities": {
+                "type": "array",
+                "uniqueItems": true,
+                "items": {
+                  "$ref": "#/$defs/id"
+                }
+              },
+              "authority_purpose": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "delivery-change",
+                      "delivery-accept",
+                      "delivery-release"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "principal": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "authority",
+                      "operator",
+                      "service"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "qualified_carrier": {
+                "type": "boolean"
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "command_matrix": {
+      "type": "object",
+      "required": [
+        "schema_version",
+        "commands"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": "jai-web-command-matrix/1"
+        },
+        "commands": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/id"
+          },
+          "additionalProperties": {
+            "type": "object",
+            "required": [
+              "source_paths",
+              "native_aliases",
+              "host_aliases",
+              "host_invocation_verified",
+              "profiles"
+            ],
+            "properties": {
+              "source_paths": {
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "native_aliases": {
+                "type": "array",
+                "uniqueItems": true,
+                "items": {
+                  "$ref": "#/$defs/id"
+                }
+              },
+              "host_aliases": {
+                "type": "array",
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                }
+              },
+              "host_invocation_verified": {
+                "const": false
+              },
+              "profiles": {
+                "type": "object",
+                "required": [
+                  "A",
+                  "B-read",
+                  "B0",
+                  "B1",
+                  "C"
+                ],
+                "properties": {
+                  "A": {
+                    "type": "object",
+                    "required": [
+                      "operation",
+                      "support",
+                      "required_capabilities",
+                      "caller_scope",
+                      "qualified_carrier"
+                    ],
+                    "properties": {
+                      "operation": {
+                        "anyOf": [
+                          {
+                            "$ref": "#/$defs/id"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "support": {
+                        "enum": [
+                          "draft-only",
+                          "supported",
+                          "unavailable",
+                          "deferred"
+                        ]
+                      },
+                      "required_capabilities": {
+                        "type": "array",
+                        "uniqueItems": true,
+                        "items": {
+                          "$ref": "#/$defs/id"
+                        }
+                      },
+                      "caller_scope": {
+                        "anyOf": [
+                          {
+                            "$ref": "#/$defs/id"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "qualified_carrier": {
+                        "type": "boolean"
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "B-read": {
+                    "type": "object",
+                    "required": [
+                      "operation",
+                      "support",
+                      "required_capabilities",
+                      "caller_scope",
+                      "qualified_carrier"
+                    ],
+                    "properties": {
+                      "operation": {
+                        "anyOf": [
+                          {
+                            "$ref": "#/$defs/id"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "support": {
+                        "enum": [
+                          "draft-only",
+                          "supported",
+                          "unavailable",
+                          "deferred"
+                        ]
+                      },
+                      "required_capabilities": {
+                        "type": "array",
+                        "uniqueItems": true,
+                        "items": {
+                          "$ref": "#/$defs/id"
+                        }
+                      },
+                      "caller_scope": {
+                        "anyOf": [
+                          {
+                            "$ref": "#/$defs/id"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "qualified_carrier": {
+                        "type": "boolean"
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "B0": {
+                    "type": "object",
+                    "required": [
+                      "operation",
+                      "support",
+                      "required_capabilities",
+                      "caller_scope",
+                      "qualified_carrier"
+                    ],
+                    "properties": {
+                      "operation": {
+                        "anyOf": [
+                          {
+                            "$ref": "#/$defs/id"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "support": {
+                        "enum": [
+                          "draft-only",
+                          "supported",
+                          "unavailable",
+                          "deferred"
+                        ]
+                      },
+                      "required_capabilities": {
+                        "type": "array",
+                        "uniqueItems": true,
+                        "items": {
+                          "$ref": "#/$defs/id"
+                        }
+                      },
+                      "caller_scope": {
+                        "anyOf": [
+                          {
+                            "$ref": "#/$defs/id"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "qualified_carrier": {
+                        "type": "boolean"
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "B1": {
+                    "type": "object",
+                    "required": [
+                      "operation",
+                      "support",
+                      "required_capabilities",
+                      "caller_scope",
+                      "qualified_carrier"
+                    ],
+                    "properties": {
+                      "operation": {
+                        "anyOf": [
+                          {
+                            "$ref": "#/$defs/id"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "support": {
+                        "enum": [
+                          "draft-only",
+                          "supported",
+                          "unavailable",
+                          "deferred"
+                        ]
+                      },
+                      "required_capabilities": {
+                        "type": "array",
+                        "uniqueItems": true,
+                        "items": {
+                          "$ref": "#/$defs/id"
+                        }
+                      },
+                      "caller_scope": {
+                        "anyOf": [
+                          {
+                            "$ref": "#/$defs/id"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "qualified_carrier": {
+                        "type": "boolean"
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "C": {
+                    "type": "object",
+                    "required": [
+                      "operation",
+                      "support",
+                      "required_capabilities",
+                      "caller_scope",
+                      "qualified_carrier"
+                    ],
+                    "properties": {
+                      "operation": {
+                        "anyOf": [
+                          {
+                            "$ref": "#/$defs/id"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "support": {
+                        "enum": [
+                          "draft-only",
+                          "supported",
+                          "unavailable",
+                          "deferred"
+                        ]
+                      },
+                      "required_capabilities": {
+                        "type": "array",
+                        "uniqueItems": true,
+                        "items": {
+                          "$ref": "#/$defs/id"
+                        }
+                      },
+                      "caller_scope": {
+                        "anyOf": [
+                          {
+                            "$ref": "#/$defs/id"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "qualified_carrier": {
+                        "type": "boolean"
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "oneOf": [
+    {
+      "$ref": "#/$defs/request"
+    },
+    {
+      "$ref": "#/$defs/context"
+    },
+    {
+      "$ref": "#/$defs/evidence"
+    },
+    {
+      "$ref": "#/$defs/release_input"
+    },
+    {
+      "$ref": "#/$defs/manifest"
+    },
+    {
+      "$ref": "#/$defs/host_declaration"
+    },
+    {
+      "$ref": "#/$defs/profile_matrix"
+    },
+    {
+      "$ref": "#/$defs/command_matrix"
+    }
+  ]
+}

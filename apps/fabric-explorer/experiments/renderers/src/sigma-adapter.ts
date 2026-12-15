@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: BSD-4-Clause
+// Copyright (c) 2026 Leo Galambos and the Egothor team
+// https://www.egothor.org
 /** Disposable Sigma adapter; graph replacement reuses native contexts without asserting native cost. */
 import Sigma from 'sigma';
 import { MultiDirectedGraph } from 'graphology';

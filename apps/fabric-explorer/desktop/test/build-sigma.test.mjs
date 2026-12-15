@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: BSD-4-Clause
+// Copyright (c) 2026 Leo Galambos and the Egothor team
+// https://www.egothor.org
 /** Real source compiler/public-export bootstrap and a disposable compiler-error negative. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

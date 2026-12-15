@@ -1,0 +1,704 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:jai:web:daemon:1",
+  "title": "JAI local web daemon envelope v1",
+  "$defs": {
+    "opaque_id": {
+      "type": "string",
+      "minLength": 32,
+      "maxLength": 32,
+      "pattern": "^[0-9a-f]{32}$"
+    },
+    "digest": {
+      "type": "string",
+      "minLength": 64,
+      "maxLength": 64,
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "jai_capabilities": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "jai_list_workflows": {
+      "type": "object",
+      "properties": {
+        "after": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:/-]*$(?![\\s\\S])"
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "jai_get_contract": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "agent",
+            "artifact-contract",
+            "category",
+            "command",
+            "policy",
+            "role",
+            "runtime-contract",
+            "schema",
+            "selection-contract",
+            "skill",
+            "workflow"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:/-]*$(?![\\s\\S])"
+        },
+        "revision": {
+          "$ref": "#/$defs/digest"
+        }
+      },
+      "required": [
+        "kind",
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "jai_get_status": {
+      "type": "object",
+      "properties": {
+        "job_id": {
+          "$ref": "#/$defs/opaque_id"
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "jai_verify": {
+      "type": "object",
+      "properties": {
+        "job_id": {
+          "$ref": "#/$defs/opaque_id"
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "jai_create_engagement": {
+      "type": "object",
+      "properties": {
+        "intent": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "workflow_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:/-]*$(?![\\s\\S])"
+        }
+      },
+      "required": [
+        "intent",
+        "workflow_id"
+      ],
+      "additionalProperties": false
+    },
+    "jai_submit_result": {
+      "type": "object",
+      "properties": {
+        "draft": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 16384
+        }
+      },
+      "required": [
+        "draft"
+      ],
+      "additionalProperties": false
+    },
+    "jai_resume": {
+      "type": "object",
+      "properties": {
+        "job_id": {
+          "$ref": "#/$defs/opaque_id"
+        },
+        "action": {
+          "enum": [
+            "recover",
+            "start",
+            "heartbeat",
+            "finish",
+            "abort"
+          ]
+        },
+        "lease_token": {
+          "$ref": "#/$defs/opaque_id"
+        }
+      },
+      "required": [
+        "job_id"
+      ],
+      "additionalProperties": false
+    },
+    "jai_import_evidence": {
+      "type": "object",
+      "properties": {
+        "content": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 349528
+        },
+        "media_type": {
+          "enum": [
+            "text/plain",
+            "application/json",
+            "application/zip"
+          ]
+        },
+        "classification": {
+          "enum": [
+            "internal",
+            "confidential",
+            "public"
+          ]
+        },
+        "sha256": {
+          "$ref": "#/$defs/digest"
+        }
+      },
+      "required": [
+        "content",
+        "media_type",
+        "classification",
+        "sha256"
+      ],
+      "additionalProperties": false
+    },
+    "jai_get_artifact": {
+      "type": "object",
+      "properties": {
+        "artifact_id": {
+          "$ref": "#/$defs/opaque_id"
+        },
+        "sha256": {
+          "$ref": "#/$defs/digest"
+        }
+      },
+      "required": [
+        "artifact_id",
+        "sha256"
+      ],
+      "additionalProperties": false
+    },
+    "request": {
+      "type": "object",
+      "properties": {
+        "api_version": {
+          "const": "jai-web-daemon/1"
+        },
+        "operation": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$(?![\\s\\S])"
+        },
+        "assurance_profile": {
+          "enum": [
+            "A",
+            "B-read",
+            "B0",
+            "B1",
+            "C"
+          ]
+        },
+        "engagement_id": {
+          "$ref": "#/$defs/opaque_id"
+        },
+        "expected_revision": {
+          "$ref": "#/$defs/revision"
+        },
+        "idempotency_key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$(?![\\s\\S])"
+        },
+        "payload": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "api_version",
+        "operation",
+        "assurance_profile",
+        "payload"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "jai_capabilities"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "payload": {
+                "$ref": "#/$defs/jai_capabilities"
+              },
+              "engagement_id": false,
+              "expected_revision": false,
+              "idempotency_key": false
+            },
+            "required": []
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "jai_list_workflows"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "payload": {
+                "$ref": "#/$defs/jai_list_workflows"
+              },
+              "engagement_id": false,
+              "expected_revision": false,
+              "idempotency_key": false
+            },
+            "required": []
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "jai_get_contract"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "payload": {
+                "$ref": "#/$defs/jai_get_contract"
+              },
+              "engagement_id": false,
+              "expected_revision": false,
+              "idempotency_key": false
+            },
+            "required": []
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "jai_get_status"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "payload": {
+                "$ref": "#/$defs/jai_get_status"
+              },
+              "expected_revision": false,
+              "idempotency_key": false
+            },
+            "required": [
+              "engagement_id"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "jai_verify"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "payload": {
+                "$ref": "#/$defs/jai_verify"
+              },
+              "expected_revision": false,
+              "idempotency_key": false
+            },
+            "required": [
+              "engagement_id"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "jai_create_engagement"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "payload": {
+                "$ref": "#/$defs/jai_create_engagement"
+              },
+              "engagement_id": false
+            },
+            "required": [
+              "expected_revision",
+              "idempotency_key"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "jai_submit_result"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "payload": {
+                "$ref": "#/$defs/jai_submit_result"
+              }
+            },
+            "required": [
+              "engagement_id",
+              "expected_revision",
+              "idempotency_key"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "jai_resume"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "payload": {
+                "$ref": "#/$defs/jai_resume"
+              }
+            },
+            "required": [
+              "engagement_id",
+              "expected_revision",
+              "idempotency_key"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "jai_import_evidence"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "payload": {
+                "$ref": "#/$defs/jai_import_evidence"
+              }
+            },
+            "required": [
+              "engagement_id",
+              "expected_revision",
+              "idempotency_key"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "jai_get_artifact"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "payload": {
+                "$ref": "#/$defs/jai_get_artifact"
+              },
+              "expected_revision": false,
+              "idempotency_key": false
+            },
+            "required": [
+              "engagement_id"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "not": {
+                  "enum": [
+                    "jai_capabilities",
+                    "jai_list_workflows",
+                    "jai_get_contract",
+                    "jai_get_status",
+                    "jai_verify",
+                    "jai_create_engagement",
+                    "jai_submit_result",
+                    "jai_resume",
+                    "jai_import_evidence",
+                    "jai_get_artifact"
+                  ]
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "payload": {
+                "type": "object",
+                "properties": {},
+                "required": [],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      ]
+    },
+    "response": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "enum": [
+            "ok",
+            "error"
+          ]
+        },
+        "revision": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/revision"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "assurance_profile": {
+          "anyOf": [
+            {
+              "enum": [
+                "A",
+                "B-read",
+                "B0",
+                "B1",
+                "C"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "data": {
+          "anyOf": [
+            {
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Operation-specific result documented in the local daemon contract. The request operation determines the result fields."
+        },
+        "evidence_refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/artifact_reference"
+          }
+        },
+        "next_actions": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$(?![\\s\\S])"
+          }
+        },
+        "correlation_id": {
+          "$ref": "#/$defs/opaque_id"
+        },
+        "error": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128,
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$(?![\\s\\S])"
+                },
+                "reason": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128,
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$(?![\\s\\S])"
+                },
+                "message": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 320
+                },
+                "retryable": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "code",
+                "reason",
+                "message",
+                "retryable"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "status",
+        "revision",
+        "assurance_profile",
+        "data",
+        "evidence_refs",
+        "next_actions",
+        "correlation_id",
+        "error"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "ok"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "error": {
+                "type": "null"
+              },
+              "data": {
+                "type": "object"
+              },
+              "assurance_profile": {
+                "type": "string"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "error": {
+                "type": "object"
+              },
+              "data": {
+                "type": "null"
+              },
+              "revision": {
+                "type": "null"
+              },
+              "evidence_refs": {
+                "maxItems": 0
+              }
+            }
+          }
+        }
+      ]
+    },
+    "artifact_reference": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "artifact_id",
+        "sha256",
+        "bytes",
+        "media_type",
+        "classification",
+        "imported_at",
+        "status",
+        "provenance"
+      ],
+      "properties": {
+        "artifact_id": {
+          "$ref": "#/$defs/opaque_id"
+        },
+        "sha256": {
+          "$ref": "#/$defs/digest"
+        },
+        "bytes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 262144
+        },
+        "media_type": {
+          "enum": [
+            "text/plain",
+            "application/json",
+            "application/zip"
+          ]
+        },
+        "classification": {
+          "enum": [
+            "internal",
+            "confidential",
+            "public"
+          ]
+        },
+        "imported_at": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "status": {
+          "const": "staged-untrusted"
+        },
+        "provenance": {
+          "const": "authenticated-local-import"
+        }
+      }
+    }
+  }
+}

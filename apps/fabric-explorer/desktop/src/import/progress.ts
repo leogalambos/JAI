@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: BSD-4-Clause
+// Copyright (c) 2026 Leo Galambos and the Egothor team
+// https://www.egothor.org
 /** Bounded scalar import observations; counts describe completed work, never guessed totals. */
 export interface ImportProgress {
   readonly phase: 'processing' | 'indexing' | 'complete';

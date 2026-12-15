@@ -2,10 +2,12 @@
 # Copyright (c) 2026 Leo Galambos and the Egothor team
 """Controlled App Server frames against the real singleton Store and broker."""
 import base64
+from contextlib import contextmanager
 import json
 import sys
 import time
 from textwrap import dedent
+from types import SimpleNamespace
 from unittest.mock import Mock
 
 import pytest
@@ -63,6 +65,19 @@ def test_worker_thread_rejects_unconfirmed_network_denial(worker_peer):
     with pytest.raises(carrier.InvocationError, match='network-denied'):
         carrier.worker_thread(peer, 12)
     peer.call.assert_called_once()
+
+
+def test_scoped_usage_accepts_cumulative_provider_counts_and_preserves_unknown():
+    """Keep actual native counters separate from estimates or money."""
+    assert carrier.scoped_usage(None) is None
+    usage = {'total': {'inputTokens': 9, 'cachedInputTokens': 4, 'outputTokens': 5,
+                       'reasoningOutputTokens': 2, 'totalTokens': 14}}
+    assert carrier.scoped_usage(usage) == {
+        'input_tokens': 9, 'cached_input_tokens': 4, 'output_tokens': 5,
+        'reasoning_tokens': 2, 'total_tokens': 14}
+    usage['total']['totalTokens'] = 1
+    with pytest.raises(carrier.InvocationError, match='usage is invalid'):
+        carrier.scoped_usage(usage)
 
 
 @pytest.mark.parametrize(('terminal', 'text', 'status', 'category'), [
@@ -304,6 +319,279 @@ def test_carrier_binds_tools_and_admits_exact_final_once(ready, capsys):
     assert replay['completion']['status'] == 'already_committed'
     assert capsys.readouterr().err == ''
     assert session.store.read().head == head
+    assert peer.methods == ['thread/start', 'mcpServerStatus/list', 'turn/start']
+
+
+class ScopedAppServer(AppServer):
+    """Script the installed protocol's worker acknowledgments and token frames."""
+
+    def __init__(self, directory, prepared, *, tokens=10, **options):
+        super().__init__(directory, prepared, **options)
+        self.tokens = tokens
+        self.ack_overrides = {}
+        self.offered_operations = set()
+
+    def call(self, method, params, deadline, observe=None):
+        if method == 'turn/interrupt':
+            self.methods.append(method)
+            assert params == {'threadId': self.thread, 'turnId': self.turn}
+            return {}
+        result = super().call(method, params, deadline, observe)
+        if method == 'thread/start':
+            assert params['allowProviderModelFallback'] is False
+            assert params['serviceTier'] == 'default'
+            result.update(model=params['model'], modelProvider='openai', serviceTier='default',
+                          cwd=str(self.directory), runtimeWorkspaceRoots=[str(self.directory)],
+                          instructionSources=[], reasoningEffort=params['config']['model_reasoning_effort'])
+            result['thread'].update(turns=[], historyMode='legacy', ephemeral=False)
+            result.update(self.ack_overrides)
+            schema = params['dynamicTools'][0]['inputSchema']['properties']['request']['anyOf']
+            self.offered_operations = {shape['properties']['operation']['const'] for shape in schema}
+        if method == 'turn/start' and self.tokens is not None:
+            assert params['environments'] == [] and params['serviceTierForTurn'] == 'default'
+            self.frames.insert(0, {'method': 'thread/tokenUsage/updated', 'params': {
+                'threadId': self.thread, 'turnId': self.turn, 'tokenUsage': {'total': {
+                    'inputTokens': 5, 'outputTokens': 5, 'totalTokens': self.tokens}}}})
+        return result
+
+
+def _scope(*, max_tokens=50, permitted=lambda: True):
+    cutoff = time.monotonic() + 10
+    return SimpleNamespace(binding='b' * 64, cutoff=lambda: cutoff,
+                           max_tokens=max_tokens, permitted=permitted)
+
+
+def test_scoped_carrier_pins_model_usage_and_capture(ready):
+    """Scoped success preserves exact native capture, and repeated reads have no model effect."""
+    session, offered, directory = ready
+    invocation, prepared = offered['invocation_id'], offered['prepared']
+    peer, control = ScopedAppServer(directory, prepared), _scope()
+    assert carrier.read_scoped_receipt(directory, invocation, control.binding) is None
+    assert carrier.carry(session, invocation, peer, directory, control=control)['status'] == 'returned'
+    receipt = carrier.read_scoped_receipt(directory, invocation, control.binding)
+    assert receipt['observed_model'] == prepared['invocation']['arguments']['model']
+    assert receipt['observed_effort'] == prepared['invocation']['arguments']['reasoning_effort']
+    assert receipt['worker_policy'] == {
+        'approval_policy': 'never', 'sandbox': 'readOnly', 'network_access': False,
+        'environment_count': 0, 'workspace_root_count': 1, 'mcp_server_count': 0,
+        'model_provider': 'openai', 'broker_operations_offered': sorted(peer.offered_operations),
+    }
+    assert receipt['app_server_usage']['total']['totalTokens'] == 10
+    assert receipt['capture']['item_id'] == peer.final['id'] and receipt['stage'] == 'terminal'
+    assert receipt['raw'] == peer.raw == session.store._blob(
+        session.store.read().invocations[invocation]['raw_return_blob_id']).decode()
+    replay = carrier.carry(session, invocation, peer, directory, control=control, recovery_only=True)
+    assert replay['completion']['status'] == 'already_committed'
+    with pytest.raises(carrier.InvocationError, match='different attempt'):
+        carrier.read_scoped_receipt(directory, invocation, 'a' * 64)
+    with pytest.raises(carrier.InvocationError, match='original carrier controls'):
+        carrier.carry(session, invocation, peer, directory)
+    path, = directory.glob('*.json')
+    path.write_text(json.dumps({**receipt, 'raw': 'partially corrupted capture'}))
+    with pytest.raises(carrier.InvocationError, match='corrupt'):
+        carrier.read_scoped_receipt(directory, invocation, control.binding)
+    assert peer.methods == ['thread/start', 'mcpServerStatus/list', 'turn/start']
+
+
+@pytest.mark.parametrize(('tokens', 'ceiling', 'reason'), [
+    (10, 10, 'token-limit'),
+    (4, 50, 'invalid-usage'),
+    (None, 50, 'usage-unavailable'),
+])
+def test_scoped_carrier_fences_capture_on_missing_or_exhausted_usage(ready, tokens, ceiling, reason):
+    """Capture late output for diagnosis and never admit it after an invalid usage boundary."""
+    session, offered, directory = ready
+    invocation = offered['invocation_id']
+    peer = ScopedAppServer(directory, offered['prepared'], tokens=tokens)
+    control = _scope(max_tokens=ceiling)
+    assert carrier.carry(session, invocation, peer, directory, control=control)['status'] == 'cancelled'
+    receipt = carrier.read_scoped_receipt(directory, invocation, control.binding)
+    assert receipt['stage'] == 'stopped' and receipt['fenced'] == reason
+    assert receipt['raw'] == peer.raw and receipt['capture']['item_id'] == peer.final['id']
+    assert 'raw_return_blob_id' not in session.store.read().invocations[invocation]
+    assert ('turn/interrupt' in peer.methods) == (tokens is not None)
+    if tokens is not None:
+        assert all(not frame.get('result', {}).get('success', False) for frame in peer.sent)
+
+
+def test_scoped_recovery_only_and_model_mismatch_cannot_start_a_turn(ready):
+    session, offered, directory = ready
+    invocation = offered['invocation_id']
+    peer, control = ScopedAppServer(directory, offered['prepared']), _scope()
+    with pytest.raises(carrier.InvocationError, match='no durable sent turn'):
+        carrier.carry(session, invocation, peer, directory, control=control, recovery_only=True)
+    assert not peer.methods
+    peer.ack_overrides['model'] = 'substituted-model'
+    with pytest.raises(carrier.InvocationError, match='exact fresh scoped worker'):
+        carrier.carry(session, invocation, peer, directory, control=control)
+    assert peer.methods == ['thread/start']
+
+
+def test_native_scheduler_respects_scoped_intent_before_any_receipt(ready):
+    """The ordinary native scheduler cannot take over an already reserved carrier invocation."""
+    session, offered, directory = ready
+    invocation = offered['invocation_id']
+    peer = AppServer(directory, offered['prepared'])
+    canonical = carrier._canonical_carrier_directory(session, create=True)
+    intent = carrier._receipt_path(canonical, invocation).with_suffix('.w11-intent.json')
+    intent.write_text('{}')
+    with pytest.raises(carrier.InvocationError, match='Scoped launch intent'):
+        carrier.carry(session, invocation, peer, directory)
+    published = []
+    assert carrier.drive_parallel(session, peer, directory, 1, published.append) == 2
+    assert not peer.methods
+    assert session.status(invocation)['state'] == 'prepared'
+
+
+def test_scoped_broker_excludes_and_denies_an_unadvertised_mutation(ready, monkeypatch):
+    session, offered, directory = ready
+    invocation = offered['invocation_id']
+    peer, control = ScopedAppServer(directory, offered['prepared']), _scope()
+    request, original = session.request, peer.call
+    reached = []
+
+    def relay(invocation, member, request_body):
+        reached.append(request_body['operation'])
+        return request(invocation, member, request_body)
+
+    def malicious_request(method, params, deadline, observe=None):
+        result = original(method, params, deadline, observe)
+        if method == 'turn/start':
+            peer.frames.insert(1, {'id': 42, 'method': 'item/tool/call', 'params': {
+                'threadId': peer.thread, 'turnId': peer.turn, 'tool': carrier.TOOL,
+                'arguments': {'request': {'id': 'outside-grant', 'operation': 'propose'}}}})
+        return result
+
+    monkeypatch.setattr(peer, 'call', malicious_request)
+    monkeypatch.setattr(session, 'request', relay)
+    assert carrier.carry(session, invocation, peer, directory, control=control)['status'] == 'returned'
+    assert peer.offered_operations == {'read', 'read_role_instruction', 'search_roles', 'prepare_selection'}
+    deny, = [frame['result'] for frame in peer.sent if frame['id'] == 42]
+    assert deny['success'] is False
+    assert all(operation == 'read' for operation in reached) and reached
+    receipt = carrier.read_scoped_receipt(directory, invocation, control.binding)
+    assert receipt['broker_denials'] == {'broker-rejected': 1, 'foreign-binding': 1, 'non-read-operation': 1}
+    assert 'outside-grant' not in json.dumps(receipt)
+
+
+@pytest.mark.parametrize('early', [False, True])
+def test_scoped_carrier_preserves_exact_model_reroute_and_fences_completion(ready, monkeypatch, early):
+    session, offered, directory = ready
+    invocation = offered['invocation_id']
+    peer, control = ScopedAppServer(directory, offered['prepared']), _scope()
+    original = peer.call
+
+    def reroute(method, params, deadline, observe=None):
+        result = original(method, params, deadline, observe)
+        if method == 'turn/start':
+            event = {'method': 'model/rerouted', 'params': {
+                'threadId': peer.thread, 'turnId': peer.turn,
+                'fromModel': 'original-model', 'toModel': 'substituted-model'}}
+            if early:
+                observe(event)
+            else:
+                peer.frames.insert(0, event)
+        return result
+
+    monkeypatch.setattr(peer, 'call', reroute)
+    assert carrier.carry(session, invocation, peer, directory, control=control)['status'] == 'cancelled'
+    receipt = carrier.read_scoped_receipt(directory, invocation, control.binding)
+    assert receipt['fenced'] == 'model-rerouted' and receipt['model_reroute']['toModel'] == 'substituted-model'
+    assert receipt['raw'] == peer.raw and receipt['scope_sequence'] >= 4
+    assert peer.methods.count('turn/start') == peer.methods.count('turn/interrupt') == 1
+
+
+def test_scoped_carrier_records_zero_effect_after_clock_crosses_cutoff(ready, monkeypatch):
+    session, offered, directory = ready
+    invocation = offered['invocation_id']
+    peer, control = ScopedAppServer(directory, offered['prepared']), _scope()
+    now = 100
+    monkeypatch.setattr(carrier.time, 'monotonic', lambda: now)
+    control.cutoff = lambda: 101
+    now += 1
+    result = carrier.carry(session, invocation, peer, directory, control=control)
+    assert result['status'] == 'not-dispatched'
+    receipt = carrier.read_scoped_receipt(directory, invocation, control.binding)
+    assert receipt['stage'] == 'not-dispatched'
+    assert receipt['capture'] == {'state': 'not-dispatched', 'reason': 'deadline'}
+    assert session.status(invocation)['state'] == 'cancelled'
+    assert carrier.carry(session, invocation, peer, directory, control=control, recovery_only=True) == result
+    assert not peer.methods
+
+
+@pytest.mark.parametrize('granted', [False, True])
+def test_scoped_carrier_uses_final_host_admission_guard(ready, monkeypatch, granted):
+    session, offered, directory = ready
+    invocation = offered['invocation_id']
+    peer, control = ScopedAppServer(directory, offered['prepared']), _scope()
+    complete = session.complete
+    active = False
+
+    @contextmanager
+    def admit():
+        nonlocal active
+        active = True
+        try:
+            yield granted
+        finally:
+            active = False
+
+    def guarded_complete(*args):
+        assert active and granted
+        return complete(*args)
+
+    control.admission = admit
+    monkeypatch.setattr(session, 'complete', guarded_complete)
+    outcome = carrier.carry(session, invocation, peer, directory, control=control)
+    assert outcome['status'] == ('returned' if granted else 'cancelled')
+    assert not active
+
+
+def test_scoped_recovery_preserves_a_terminal_receipt_across_store_failure(ready, monkeypatch):
+    """Recover the same App Server response after the receipt and Store commit separated."""
+    session, offered, directory = ready
+    invocation = offered['invocation_id']
+    peer, control = ScopedAppServer(directory, offered['prepared']), _scope()
+    complete = session.complete
+
+    def store_unavailable(*args):
+        raise OSError('Controlled interruption before the Store append')
+
+    monkeypatch.setattr(session, 'complete', store_unavailable)
+    with pytest.raises(OSError, match='Controlled interruption'):
+        carrier.carry(session, invocation, peer, directory, control=control)
+    pending = carrier.read_scoped_receipt(directory, invocation, control.binding)
+    assert pending['stage'] == 'terminal'
+    assert carrier.scoped_usage(pending['app_server_usage'])['total_tokens'] == 10
+    assert session.status(invocation)['state'] == 'running'
+    monkeypatch.setattr(session, 'complete', complete)
+    result = carrier.carry(session, invocation, peer, directory, control=control, recovery_only=True)
+    assert result['status'] == 'returned'
+    assert peer.methods == ['thread/start', 'mcpServerStatus/list', 'turn/start']
+
+
+def test_scoped_recovery_rechecks_cancelled_lease_before_admitting_terminal(ready, monkeypatch):
+    """A stored actual final response cannot become applicable after the lease ends."""
+    session, offered, directory = ready
+    invocation = offered['invocation_id']
+    peer = ScopedAppServer(directory, offered['prepared'])
+    permitted = True
+    control = _scope(permitted=lambda: permitted)
+    complete = session.complete
+
+    def store_unavailable(*args):
+        raise OSError('Controlled interruption before the Store append')
+
+    monkeypatch.setattr(session, 'complete', store_unavailable)
+    with pytest.raises(OSError, match='Controlled interruption'):
+        carrier.carry(session, invocation, peer, directory, control=control)
+    permitted = False
+    monkeypatch.setattr(session, 'complete', complete)
+    result = carrier.carry(session, invocation, peer, directory, control=control, recovery_only=True)
+    assert result['status'] == 'cancelled'
+    capture = carrier.read_scoped_receipt(directory, invocation, control.binding)
+    assert capture['fenced'] == 'permission-ended' and capture['raw'] == peer.raw
+    assert 'raw_return_blob_id' not in session.store.read().invocations[invocation]
     assert peer.methods == ['thread/start', 'mcpServerStatus/list', 'turn/start']
 
 
@@ -679,6 +967,35 @@ def test_stdio_roundtrips_utf8_and_rejects_unsolicited_tools(tmp_path):
     reply, = [row for row in rows if row['event'] == 'rpc_reply' and row['id'] == request['frame']['id']]
     assert reply['monotonic_ns'] >= request['monotonic_ns']
     assert rows[-1]['event'] == 'carrier_timing'
+
+
+def test_stdio_applies_explicit_host_settings_without_forwarding_ambient_values(tmp_path, monkeypatch, capfd):
+    """Run a local non-model process with the exact configured environment and logging boundary."""
+    executable = tmp_path / 'fixture-codex'
+    executable.write_text(f'#!{sys.executable}\n' + dedent("""\
+        import json
+        import os
+        import sys
+
+        assert sys.argv[1:3] == ['app-server', '--stdio']
+        assert 'model_provider="openai"' in sys.argv and 'mcp_servers={}' in sys.argv
+        assert os.environ.get('JAI_NATIVE_TEST_ROUTE') == 'native'
+        assert 'JAI_NATIVE_TEST_AMBIENT' not in os.environ
+        assert os.getcwd() == os.environ.get('JAI_NATIVE_TEST_WORKSPACE')
+        print('raw diagnostic fixture', file=sys.stderr, flush=True)
+        request = json.loads(sys.stdin.readline())
+        assert request['method'] == 'initialize'
+        print(json.dumps({'id': request['id'], 'result': {'userAgent': 'local-fixture'}}), flush=True)
+        assert json.loads(sys.stdin.readline()) == {'method': 'initialized'}
+        sys.stdin.readline()
+    """), encoding='utf-8')
+    executable.chmod(0o700)
+    monkeypatch.setenv('JAI_NATIVE_TEST_AMBIENT', 'fixture')
+    peer = carrier.Stdio(executable, tmp_path, env={'JAI_NATIVE_TEST_ROUTE': 'native', 'JAI_NATIVE_TEST_WORKSPACE': str(tmp_path)},
+                         config=('model_provider="openai"',), quiet=True)
+    with peer.open() as rpc:
+        assert rpc.interface_version == 'local-fixture'
+    assert capfd.readouterr().err == ''
 
 
 def test_carrier_stops_an_exact_failed_turn_without_retry(ready):

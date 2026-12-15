@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: BSD-4-Clause
+// Copyright (c) 2026 Leo Galambos and the Egothor team
+// https://www.egothor.org
 /** One outstanding existing-state poll; late completion cannot update a replaced UI operation. */
 import type { ImportProgress } from '../import/progress.js';
 /**

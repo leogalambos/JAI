@@ -1,0 +1,16 @@
+{
+  "schema_version": "jai-web-host-declaration/1",
+  "host": "synthetic-provider",
+  "surfaces": {
+    "interactive": {"disposition": "active", "plan": "synthetic-plan", "workspace": "synthetic-workspace", "host_version": "synthetic-version"},
+    "alternate": {"disposition": "deferred", "plan": "unknown", "workspace": "unknown", "host_version": "unknown"}
+  },
+  "invocation_aliases": {"guide": ["synthetic-help"]},
+  "configured_profiles": [],
+  "qualified_profiles": [],
+  "api_dispatch": "not-configured",
+  "browser_signer": "not-configured",
+  "deployment": "not-configured",
+  "native_carrier_priority": "synthetic-local-carrier",
+  "native_carrier_availability": "unknown"
+}

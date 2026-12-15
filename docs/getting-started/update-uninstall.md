@@ -41,6 +41,22 @@ The runtime records managed ownership in:
 
 This state is what allows safe updates and safe uninstalls.
 
+## ChatGPT Work Lite exports
+
+Manage the imported plugin in ChatGPT Work. To clean up a local export, preview
+the removals and then run the same command without `--dry-run`. Use the default
+path below or substitute your custom export directory. Run these commands from
+the extracted JAI archive or checkout on the same supported export environment.
+[JAI Lite for ChatGPT Work](chatgpt-lite.md#import-update-and-remove)
+
+```bash
+bash ./uninstall.sh --remove-chatgpt-lite-export ~/.ai/it-role-house/exports/chatgpt-lite --dry-run
+bash ./uninstall.sh --remove-chatgpt-lite-export ~/.ai/it-role-house/exports/chatgpt-lite
+```
+
+Cleanup uses the export's `SHA256SUMS` to remove matching files, keeps edited
+or unrelated files, and removes the directory if it is empty.
+
 ## Model override strategy
 
 Do not edit the packaged registry directly. Keep local model policy in:
@@ -77,6 +93,7 @@ or point `AI_HOUSE_MODEL_CONFIG` to an organisation-managed file.
 | `--dry-run` | Show what would be removed without making changes. |
 | `--force` | Remove locally modified managed files after backup. |
 | `--remove-key` | Also remove the Fabric authority key created by installation. |
+| `--remove-chatgpt-lite-export DIRECTORY` | Remove matching files from one local Work Lite export. Supports `--dry-run`. |
 
 ### Default uninstall behaviour
 

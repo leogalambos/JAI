@@ -3,7 +3,8 @@
 JAI — AI IT House combines a catalogue of enterprise IS/IT specialists, maintained
 workflows and a governed SABSA workflow for security architecture. It operates
 through the active Claude Code or Codex session and retains accountable human
-decisions outside the AI's professional work.
+decisions outside the AI's professional work. JAI Lite offers advisory roles
+and workflow drafting through a private Markdown plugin. [JAI Lite for ChatGPT Work](../getting-started/chatgpt-lite.md)
 
 ## Find your route through the guide
 

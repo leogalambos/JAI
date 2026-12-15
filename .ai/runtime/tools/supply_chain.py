@@ -26,10 +26,14 @@ EXCLUDE = {
     "COMPATIBILITY.json",
     "QUALIFICATION-A-H.json",
 }
-MIT_ARCHIMATE_RESOURCES = frozenset({
+MIT_RESOURCES = frozenset({
     '.ai/runtime/ea/vendor/archimate-3.2/' + name for name in (
         'License.txt', 'relationships.xml', 'archimate3_Model.xsd',
-        'archimate3_View.xsd', 'archimate3_Diagram.xsd', 'dc.xsd', 'xml.xsd')})
+        'archimate3_View.xsd', 'archimate3_Diagram.xsd', 'dc.xsd', 'xml.xsd')
+} | {
+    'apps/fabric-explorer/desktop/vendor/sigma/' + name for name in (
+        'LICENSE.txt', 'label-programs.patch', 'package.json')
+})
 
 
 def sha(data: bytes) -> str:
@@ -119,7 +123,7 @@ def sbom(root, out):
     files = []
     for index, path in enumerate(tree_files(root), 1):
         relative = path.relative_to(root).as_posix()
-        license_id = 'MIT' if relative in MIT_ARCHIMATE_RESOURCES else 'BSD-4-Clause'
+        license_id = 'MIT' if relative in MIT_RESOURCES else 'BSD-4-Clause'
         files.append({
             "SPDXID": f"SPDXRef-File-{index}",
             "fileName": "./" + relative,

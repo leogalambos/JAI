@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: BSD-4-Clause
+# Copyright (c) 2026 Leo Galambos and the Egothor team
+schema_version: 1
+slug: baseline-audit-specialist
+name: Baseline Audit Specialist
+extends: chief-information-officer
+aliases:
+  - Fixture catalogue audit
+overrides:
+  scope: Synthetic capacity and inventory audit only.

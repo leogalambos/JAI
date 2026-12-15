@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: BSD-4-Clause
+// Copyright (c) 2026 Leo Galambos and the Egothor team
+// https://www.egothor.org
 /** Controlled-clock progress throttling, counters and private transport boundary. */
 import { expect, it } from 'vitest';
 import { ImportProgressReporter, importProgress, importProgressText, type ImportProgress } from '../src/import/progress.js';

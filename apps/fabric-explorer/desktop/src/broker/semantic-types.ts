@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: BSD-4-Clause
+// Copyright (c) 2026 Leo Galambos and the Egothor team
+// https://www.egothor.org
 /** App-owned canonical helper wire and immutable capture ports; not renderer authority. */
 import type { BytePage, Digest, FindingKind, FindingState, Ownership, Participant, RecordFamily, SemanticValue, Severity, SourceFamily, SourceReference, SourceRevision } from '@jai/fabric-explorer-contracts';
 import type { RecordedLabel } from '../import/recorded-label.js';

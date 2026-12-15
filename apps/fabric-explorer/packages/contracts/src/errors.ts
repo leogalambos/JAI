@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: BSD-4-Clause
+// Copyright (c) 2026 Leo Galambos and the Egothor team
+// https://www.egothor.org
 /** Closed failure categories from structural and contextual contract enforcement. */
 export type ContractErrorCode = 'invalid-message' | 'resource-limit' | 'unsupported-protocol' | 'unknown-operation' | 'session-mismatch' | 'capability-mismatch' | 'stale-generation' | 'cursor-mismatch' | 'invalid-model';
 

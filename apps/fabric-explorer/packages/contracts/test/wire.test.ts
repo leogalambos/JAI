@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: BSD-4-Clause
+// Copyright (c) 2026 Leo Galambos and the Egothor team
+// https://www.egothor.org
 /** Wire-boundary tests use real JSON/UTF-8 behavior, independently of operation schemas. */
 import { describe, expect, it } from 'vitest';
 import { LIMITS } from '../src/model.js';

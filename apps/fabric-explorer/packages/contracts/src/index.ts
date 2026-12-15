@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: BSD-4-Clause
+// Copyright (c) 2026 Leo Galambos and the Egothor team
+// https://www.egothor.org
 /** Public renderer/worker-safe read-only model and transport contracts; no source I/O or authority acts. */
 export * from './model.js';
 export * from './protocol.js';

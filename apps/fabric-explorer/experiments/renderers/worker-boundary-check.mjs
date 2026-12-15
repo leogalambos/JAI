@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: BSD-4-Clause
+// Copyright (c) 2026 Leo Galambos and the Egothor team
+// https://www.egothor.org
 /** Failed-first actual worker payload boundary; full corpus must remain in the worker. */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

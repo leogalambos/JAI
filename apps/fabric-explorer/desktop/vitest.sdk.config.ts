@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: BSD-4-Clause
+// Copyright (c) 2026 Leo Galambos and the Egothor team
+// https://www.egothor.org
 /** Explicit upstream CPU-only scope; instance-registry and remaining browser/GPU suites need native qualification. */
 import { defineConfig } from 'vitest/config';
 export default defineConfig({ test: { environment: 'node', setupFiles: ['test/sigma-sdk-constants.ts'], include: [

@@ -9,6 +9,26 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'.ai/runtime/tools'))
 import operator_actions as op
 
 
+def test_regular_descriptor_opens_only_exact_single_link_files(tmp_path):
+    source = tmp_path / 'source'
+    source.write_bytes(b'')
+    with op.regular_descriptor(source) as fd:
+        assert os.read(fd, 1) == b''
+    source.write_bytes(b'exact')
+    with op.regular_descriptor(source) as fd:
+        assert os.read(fd, 5) == b'exact'
+    alias = tmp_path / 'alias'
+    alias.symlink_to(source)
+    with pytest.raises(OSError):
+        with op.regular_descriptor(alias):
+            pytest.fail('symbolic link was opened')
+    alias.unlink()
+    alias.hardlink_to(source)
+    with pytest.raises(ValueError):
+        with op.regular_descriptor(source):
+            pytest.fail('multiply linked file was opened')
+
+
 def test_capability_refresh_observes_changes_without_writing_configuration(tmp_path):
     manifest = Path(__file__).resolve().parents[1] / 'RELEASE-SCOPE.json'
     original = manifest.read_bytes()

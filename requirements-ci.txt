@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: BSD-4-Clause
+# Copyright (c) 2026 Leo Galambos and the Egothor team
+# https://www.egothor.org
 # JAI enterprise qualification Python environment (Python 3.12).
 # Shared by validate-library and release; never add package names directly to workflows.
 # Documentation dependencies are inherited from the production site requirements.

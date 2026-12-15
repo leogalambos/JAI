@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: BSD-4-Clause
+// Copyright (c) 2026 Leo Galambos and the Egothor team
+// https://www.egothor.org
 /** Read-only projection contracts; successful shape validation never establishes source authority. */
 
 /** Canonical unsigned decimal integer, including zero, without IEEE-754 coercion. */

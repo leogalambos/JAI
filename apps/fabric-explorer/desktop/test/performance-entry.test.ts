@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: BSD-4-Clause
+// Copyright (c) 2026 Leo Galambos and the Egothor team
+// https://www.egothor.org
 /** Actual development bundle entry timestamps preserve the host launch clock and event ordering. */
 import { expect, it } from 'vitest';
 import { readFile } from 'node:fs/promises';

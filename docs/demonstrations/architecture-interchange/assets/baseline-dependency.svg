@@ -1,3 +1,6 @@
+<!-- SPDX-License-Identifier: BSD-4-Clause
+Copyright (c) 2026 Leo Galambos and the Egothor team
+https://www.egothor.org -->
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 300" width="680" height="300" role="img" aria-labelledby="label description">
   <title id="label">Scheduling baseline application and portfolio dependency</title>
   <desc id="description">Booking API v1 serves Portal across project boundaries. The target Booking API has no Serving relationship in the baseline.</desc>

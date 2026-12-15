@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: BSD-4-Clause
+// Copyright (c) 2026 Leo Galambos and the Egothor team
+// https://www.egothor.org
 /** Closed view preferences and stable opaque namespaces live only in private application state. */
 import { randomUUID } from 'node:crypto';
 import { AppStateFile } from './app-state.js';

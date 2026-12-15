@@ -118,9 +118,18 @@ jobs:
 
           Source tag: \`${RELEASE_TAG}\`.
 
-          Download the source archive and verify it with the attached SHA-256
-          checksum. The SPDX inventory describes declared dependencies and source
+          Download the universal archive for Claude Code and Codex and verify it
+          with the attached SHA-256 checksum. The SPDX inventory describes declared dependencies and source
           file identities; it is not a complete installed dependency inventory.
+
+          JAI Lite provides professional role advice and workflow drafts in
+          eligible ChatGPT Work workspaces. When attached, download the private
+          plugin ZIP and its matching checksum and verification files from
+          **Assets**. To build the plugin locally, extract the universal archive
+          and run \`./install.sh --export-chatgpt-lite\`. Supply a fresh directory
+          to override the default \`~/.ai/it-role-house/exports/chatgpt-lite/\`.
+          Verify the ZIP and upload it as a private plugin, then select
+          \`jai-lite\` for your task. [JAI Lite guide](https://github.com/leogalambos/JAI/blob/${RELEASE_TAG}/docs/getting-started/chatgpt-lite.md)
 
           GitHub checks source contracts, public documentation and archive integrity.
           Comprehensive regressions are an operator-run local prepublication step.

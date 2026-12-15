@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: BSD-4-Clause
+// Copyright (c) 2026 Leo Galambos and the Egothor team
+// https://www.egothor.org
 /** Deterministic binary-only package construction with real local archive tools. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

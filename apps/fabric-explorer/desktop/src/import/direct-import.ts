@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: BSD-4-Clause
+// Copyright (c) 2026 Leo Galambos and the Egothor team
+// https://www.egothor.org
 /** Worker-local streaming import; source bytes and facts never pass through a helper process. */
 import { assertSnapshot, type SourceRevision } from '@jai/fabric-explorer-contracts';
 import type { DirectSourceFile, DirectWorkerInput, MaterialAvailability, MaterialExcerpt } from '../broker/direct-types.js';

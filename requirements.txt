@@ -1,6 +1,10 @@
+# SPDX-License-Identifier: BSD-4-Clause
+# Copyright (c) 2026 Leo Galambos and the Egothor team
+# https://www.egothor.org
 mkdocs>=1.6,<2
 mkdocs-material>=9.6,<10
 pymdown-extensions>=10,<11
 mistune>=3,<4
 jsonschema>=4.18,<5
 PyYAML>=6,<7
+Markdown>=3.3,<4

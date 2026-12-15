@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: BSD-4-Clause
+// Copyright (c) 2026 Leo Galambos and the Egothor team
+// https://www.egothor.org
 /** Document-bound sender authentication and fixed preload channel regressions. */
 import { describe, expect, it } from 'vitest';
 import { authenticateSender, assertSafeArguments, CONTENT_SECURITY_POLICY, installSessionPolicy } from '../src/shell/security.js';

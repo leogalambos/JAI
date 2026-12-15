@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: BSD-4-Clause
+// Copyright (c) 2026 Leo Galambos and the Egothor team
+// https://www.egothor.org
 /** Disposable phase ledger; retain overall startup tasks and every cross-boundary overlap. */
 /** Original task interval in browser performance-clock milliseconds. */
 export type TaskEntry = { startTime: number; duration: number; name?: string };

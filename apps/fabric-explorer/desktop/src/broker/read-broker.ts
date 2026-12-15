@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: BSD-4-Clause
+// Copyright (c) 2026 Leo Galambos and the Egothor team
+// https://www.egothor.org
 /** Native selected-file capabilities; no Python, canonical runtime or executable source configuration. */
 import { open, lstat, realpath, stat, type FileHandle } from 'node:fs/promises';
 import { constants, type BigIntStats } from 'node:fs';

@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: BSD-4-Clause
+// Copyright (c) 2026 Leo Galambos and the Egothor team
+// https://www.egothor.org
 /** Authenticated desktop coordination; source semantics remain outside the S05 shell. */
 import { randomUUID } from 'node:crypto';
 import { PROTOCOL, decodeRequestFrame, encodeFrame, assertBinding, encodeWire } from '@jai/fabric-explorer-contracts';

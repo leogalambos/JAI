@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: BSD-4-Clause
+// Copyright (c) 2026 Leo Galambos and the Egothor team
+// https://www.egothor.org
 /** Disposable corpus invariants; run without browser or renderer qualification. */
 import assert from 'node:assert/strict';
 import { createCorpus, visibleProjection, dimensions } from './corpus.ts';

@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: BSD-4-Clause
+// Copyright (c) 2026 Leo Galambos and the Egothor team
+// https://www.egothor.org
 /** Main-owned immutable source cache; source pathnames never enter this module. */
 import { constants, lstatSync, unlinkSync } from 'node:fs';
 import { lstat, mkdir, mkdtemp, open, readdir, realpath, rmdir, unlink, type FileHandle } from 'node:fs/promises';

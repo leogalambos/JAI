@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: BSD-4-Clause
+// Copyright (c) 2026 Leo Galambos and the Egothor team
+// https://www.egothor.org
 /** Exact-byte release metadata shared by build tooling and the installation helper. */
 import { createHash, createPublicKey, verify } from 'node:crypto';
 import { posix } from 'node:path';

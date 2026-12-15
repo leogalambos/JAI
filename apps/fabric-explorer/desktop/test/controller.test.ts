@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: BSD-4-Clause
+// Copyright (c) 2026 Leo Galambos and the Egothor team
+// https://www.egothor.org
 /** Root lifecycle tests use owned broker/dialog ports; no production test backdoor exists. */
 import { describe, expect, it, vi } from 'vitest';
 import { PROTOCOL, encodeFrame, decodeResponseFrame } from '@jai/fabric-explorer-contracts';

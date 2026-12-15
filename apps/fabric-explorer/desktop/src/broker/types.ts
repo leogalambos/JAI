@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: BSD-4-Clause
+// Copyright (c) 2026 Leo Galambos and the Egothor team
+// https://www.egothor.org
 /** Main-process broker ports; native picker paths are never renderer capabilities. */
 import type { AdmittedSource, BytePage, SourceFamily } from '@jai/fabric-explorer-contracts';
 

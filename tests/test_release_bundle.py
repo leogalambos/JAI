@@ -132,12 +132,13 @@ class ReleaseBundleTest(unittest.TestCase):
         with zipfile.ZipFile(target) as archive:
             self.assertEqual(set(archive.namelist()), {'package/' + name for name in self.resources})
 
-    def test_personal_credential_trees_are_pruned_but_generated_skills_remain(self):
-        directories = ('.aws', '.ssh', '.gnupg', '.kube', '.docker', '.config', '.local')
+    def test_local_provider_state_is_pruned_but_packaged_skills_remain(self):
+        directories = ('.aws', '.ssh', '.gnupg', '.kube', '.docker', '.config', '.local', '.codex', '.claude')
         for name in directories: self.write(name + '/sentinel', 'PRIVATE FIXTURE MARKER')
         for name in ('.claude.json', '.claude/settings.json', '.codex/config.toml'):
             self.write(name, 'PRIVATE FIXTURE MARKER')
-        maintained = self.write('.codex/skills/example/SKILL.md', 'Maintained generated skill')
+        self.write('.codex/skills/example/SKILL.md', 'Local provider material')
+        maintained = self.write('.ai/skills/example/SKILL.md', 'Maintained generated skill')
         scandir = os.scandir
         def no_private_scan(path):
             if Path(path) in {self.root / name for name in directories}:
@@ -147,7 +148,7 @@ class ReleaseBundleTest(unittest.TestCase):
             actual = set(bundle.files(self.root))
         self.assertIn(maintained, actual)
         self.assertEqual({p.relative_to(self.root).as_posix() for p in actual},
-                         set(self.resources) | {'.codex/skills/example/SKILL.md'})
+                         set(self.resources) | {'.ai/skills/example/SKILL.md'})
 
     def test_symlink_aliases_never_pull_private_bytes_into_zip(self):
         private = self.write('INBOX/sentinel.txt', 'PRIVATE FIXTURE MARKER')

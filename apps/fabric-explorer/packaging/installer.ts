@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: BSD-4-Clause
+// Copyright (c) 2026 Leo Galambos and the Egothor team
+// https://www.egothor.org
 /** Installation-only filesystem transaction; normal application startup never loads it. */
 import { constants, createReadStream } from 'node:fs';
 import * as fs from 'node:fs/promises';

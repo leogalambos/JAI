@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: BSD-4-Clause
+// Copyright (c) 2026 Leo Galambos and the Egothor team
+// https://www.egothor.org
 /** Bounded reads for installation metadata, before JSON or cryptographic decoding. */
 import { constants } from 'node:fs';
 import { lstat, open } from 'node:fs/promises';

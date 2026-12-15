@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: BSD-4-Clause
+// Copyright (c) 2026 Leo Galambos and the Egothor team
+// https://www.egothor.org
 /** Real native selected-file/filesystem integration; namespace persistence is an owned application port. */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { ExcerptRequest } from '../src/broker/direct-types.js';

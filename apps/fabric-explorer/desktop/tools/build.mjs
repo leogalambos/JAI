@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: BSD-4-Clause
+// Copyright (c) 2026 Leo Galambos and the Egothor team
+// https://www.egothor.org
 /** Build fixed local application assets; sandboxed preload may depend externally only on Electron.
  * --test-assets and --test-performance-assets rebuild test-consumed bundles without deleting
  * unrelated qualification assets. Other supported flags build the corresponding native helper.

@@ -22,6 +22,12 @@ package contains these implementation resources, not the Archi
 application or restricted standard publications. Their inclusion does not
 establish Open Group certification or external-tool interoperability.
 
+The Fabric Explorer build recipe includes Sigma resources under the MIT
+licence, including the upstream-derived package metadata and source patch.
+The accompanying `LICENSE.txt` retains the full notice and credits Alexis
+Jacomy, Guillaume Plique and Benoît Simard. The recipe records the pinned
+Sigma source revision and integrity digests.
+
 ## Project attribution
 
 The release and this documentation attribute the work to **Leo Galambos** and the **Egothor Project Team**.

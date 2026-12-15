@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: BSD-4-Clause
+// Copyright (c) 2026 Leo Galambos and the Egothor team
+// https://www.egothor.org
 /** Controlled sample ordering and clock boundaries; no process launch, sleep or PID manipulation. */
 import { expect, it } from 'vitest';
 import { performanceDrainComplete, performanceDrainWitness } from './performance-drain.js';

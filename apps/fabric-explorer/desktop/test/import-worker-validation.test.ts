@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: BSD-4-Clause
+// Copyright (c) 2026 Leo Galambos and the Egothor team
+// https://www.egothor.org
 /** Worker-generated graph records avoid repeated public schema admission. */
 import { afterEach, expect, it, vi } from 'vitest';
 import * as contracts from '@jai/fabric-explorer-contracts';

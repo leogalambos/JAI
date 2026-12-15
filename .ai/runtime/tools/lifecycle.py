@@ -5479,12 +5479,9 @@ def _verify_human(message, proof, profile, at, live, target=None):
     verified = wire.verify_proof(proof, purpose, at, live=live)
     wire._require_scope(verified['trust'], message['engagement'], message['scope'])
     if live:
-        policy = verified['trust']['host_policy']
         # A new L0 act uses current policy entitlements; historical signatures
         # remain facts when those current entitlements later change.
-        if (profile['authority_policy_id'] not in policy['authority_policy_ids']
-                or profile['routing_policy_id'] not in policy['routing_policy_ids']):
-            raise ERROR('P_SCOPE', 'Human authority does not permit the governing profile')
+        wire._require_policy(verified['trust'], profile)
     if blob(verified['raw']) != message['payload']['authority_proof']:
         raise ERROR('P_IDENTITY', 'Exact human proof bytes differ from the approved message')
     descriptor = wire.action_descriptor(message, _hash(profile))
@@ -5501,9 +5498,7 @@ def _verify_human(message, proof, profile, at, live, target=None):
         raise ERROR('P_SCOPE', 'Human approval intent is not canonical semantic JSON') from error
     if not same_intent or parameters['intent_digest'] != _hash(descriptor):
         raise ERROR('P_SCOPE', 'Human approval does not bind this exact decision intent')
-    allowed = {'delivery-accept': {'accept'}, 'delivery-release': {'release'},
-               'delivery-change': {'continue', 'reformulate', 'reinstate', 'terminate', 'speculate', 'resolve_escalation', 'exclude_content'}}
-    if action not in allowed[purpose]:
+    if action not in operator.GOVERNED_ACTIONS[purpose]:
         raise ERROR('P_SCOPE', 'Human purpose cannot authorize this action')
     return {'purpose': purpose, 'signer': verified['trust']['signer'], 'key_id': verified['trust']['key_id'],
             'identity': verified['wrapper']['request']['request_id'], 'proof_blob': blob(verified['raw'])}
