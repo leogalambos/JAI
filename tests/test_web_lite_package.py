@@ -45,11 +45,23 @@ def members(package):
 
 def test_canonical_lite_build(package, members):
     metadata = json.loads(members["plugin.json"])
-    assert set(metadata) == {"$schema", "name", "version", "description"}
+    assert set(metadata) == {"$schema", "name", "version", "description", "author", "homepage", "extensions"}
     assert metadata["name"] == "jai-lite"
     assert metadata["version"] == (ROOT / "VERSION").read_text().strip()
+    assert metadata["author"] == {"name": "Leo Galambos"}
+    assert metadata["homepage"] == "https://leogalambos.github.io/JAI/getting-started/chatgpt-lite/"
+    assert metadata["extensions"] == {"com.openai": {"interface": {
+        "developerName": "Leo Galambos",
+        "websiteURL": metadata["homepage"],
+        "category": "Productivity",
+        "composerIcon": "./assets/logo-mark.svg",
+        "logo": "./assets/logo-mark.svg",
+    }}}
+    assert members["assets/logo-mark.svg"] == (ROOT / "docs/assets/images/logo-mark.svg").read_bytes()
     assert members[f"{SKILL}/SKILL.md"].startswith(b"---\nname: jai-lite\n")
-    assert set(members) - {"plugin.json", "LICENSE"} == {key for key in members if key.startswith(f"{SKILL}/")}
+    assert set(members) - {"plugin.json", "LICENSE", "assets/logo-mark.svg"} == {
+        key for key in members if key.startswith(f"{SKILL}/")
+    }
     assert f"{CATALOGUE}/workflows/production-change/index.md" in members
     with ZipFile(BytesIO(package.archive)) as packed:
         assert packed.namelist() == sorted(members)
@@ -84,8 +96,11 @@ def test_complete_canonical_provenance(package, members):
             assert source_digest(source) == digest
         assert row["source_sha256"] == (next(iter(sources.values())) if len(sources) == 1
                                         else ir._sha(ir.encode(sources)))
-        if path != "LICENSE":
+        if path not in {"LICENSE", "assets/logo-mark.svg"}:
             assert "projection" in row
+    logo = files["assets/logo-mark.svg"]
+    assert logo["canonical_ref"] == "docs/assets/images/logo-mark.svg"
+    assert logo["license"] == "BSD-4-Clause"
     index = json.loads(members[f"{CATALOGUE}/index.json"])
     assert manifest["command_map"] == {command: row["A"]["support"]
                                        for command, row in index["commands"]["work"].items()}
@@ -250,9 +265,17 @@ def test_lite_adapter_allows_a_package_without_scripts(build_inputs):
     assert adapter.validate({
         "plugin.json": adapter.manifest(),
         "LICENSE": (ROOT / "LICENSE").read_bytes(),
+        "assets/logo-mark.svg": (ROOT / "docs/assets/images/logo-mark.svg").read_bytes(),
         f"{SKILL}/SKILL.md": b"---\nname: jai-lite\ndescription: Preview\n---\nRead [reference](references/example.md).\n",
         f"{SKILL}/references/example.md": b"# Example\n",
     }) is None
+
+
+def test_lite_adapter_rejects_missing_referenced_logo(build_inputs, members):
+    _, adapter, _ = build_inputs
+    incomplete = {path: data for path, data in members.items() if path != "assets/logo-mark.svg"}
+    with pytest.raises(ValueError, match="missing JAI Lite logo"):
+        adapter.validate(incomplete)
 
 
 def test_cli_build_and_verify_rejects_manipulated_sidecar(package, tmp_path):

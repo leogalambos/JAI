@@ -18,6 +18,9 @@ from packaging_archive import AdapterSpec
 
 
 _PLUGIN_SCHEMA = "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json"
+LITE_ICON_PATH = "assets/logo-mark.svg"
+_LITE_DEVELOPER = "Leo Galambos"
+_LITE_HOMEPAGE = "https://leogalambos.github.io/JAI/getting-started/chatgpt-lite/"
 _NAME = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 _VERSION = re.compile(r"(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}")
 _TEXT_REFERENCES = {".json", ".md", ".txt"}
@@ -129,7 +132,7 @@ class ChatGPTAdapter:
         host="chatgpt",
         format="agent-plugins/1.0.0",
         manifest_path="plugin.json",
-        roots=("skills", "LICENSE"),
+        roots=("skills", "LICENSE", "assets"),
         targets=(("work", "A"),),
         deferred_surfaces=("chat",),
     )
@@ -158,6 +161,18 @@ class ChatGPTAdapter:
             "version": self.version,
             "description": self.description,
         }
+        if self.lite:
+            value.update({
+                "author": {"name": _LITE_DEVELOPER},
+                "homepage": _LITE_HOMEPAGE,
+                "extensions": {"com.openai": {"interface": {
+                    "developerName": _LITE_DEVELOPER,
+                    "websiteURL": _LITE_HOMEPAGE,
+                    "category": "Productivity",
+                    "composerIcon": "./" + LITE_ICON_PATH,
+                    "logo": "./" + LITE_ICON_PATH,
+                }}},
+            })
         return (json.dumps(value, ensure_ascii=False, sort_keys=True, indent=2) + "\n").encode("utf-8")
 
     def validate(self, members: Mapping[str, bytes]) -> None:
@@ -175,10 +190,13 @@ class ChatGPTAdapter:
             raise ValueError("invalid Agent Plugins manifest")
         if "LICENSE" not in members or not members["LICENSE"].decode("utf-8").strip():
             raise ValueError("missing Agent Plugins license notice")
+        branding = {LITE_ICON_PATH} if self.lite else set()
+        if not branding <= members.keys():
+            raise ValueError("missing JAI Lite logo referenced by the plugin manifest")
 
         skills, documents = {}, {}
         for path, data in members.items():
-            if path in {"plugin.json", "LICENSE"}:
+            if path in {"plugin.json", "LICENSE"} or path in branding:
                 continue
             parts = path.split("/")
             if len(parts) < 3 or parts[0] != "skills" or not _name(parts[1]):

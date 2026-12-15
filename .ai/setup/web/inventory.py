@@ -32,6 +32,7 @@ _VENDOR = _RUNTIME + "ea/vendor/archimate-3.2/"
 _RELEASE = "RELEASE-SCOPE.json"
 _RELEASE_SCHEMA = _RUNTIME + "schema/release-scope.schema.json"
 _PROJECT_LICENSE = "BSD-4-Clause"
+LITE_BRAND_SOURCE = "docs/assets/images/logo-mark.svg"
 _RUNTIME_FILES = {
     "fabric/fabric.py", "tools/artifacts.py", "tools/content_spec.py", "tools/content_workflow.py",
     "tools/governed_claude_transport.py", "tools/governed_codex_carrier.py", "tools/governed_delivery.py",
@@ -603,6 +604,7 @@ def compile_inventory(root):
         _contracts(sources)
         _workflows(sources, load_bindings)
         _runtime(sources)
+        sources.asset(LITE_BRAND_SOURCE)
         _markdown_references(sources)
         package = _source_identity(root, sources.manifest, reader, version)
         for path, raw in sources.raw.items():

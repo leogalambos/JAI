@@ -351,6 +351,9 @@ def _inputs(root):
     notice = before["LICENSE"]
     files.append(archive.LogicalFile("LICENSE", notice, ir._sha(notice), "LICENSE",
                                      snapshot["sources"]["LICENSE"]["sha256"], "BSD-4-Clause"))
+    logo = snapshot["resources"][inventory.LITE_BRAND_SOURCE]
+    files.append(archive.LogicalFile(chatgpt.LITE_ICON_PATH, logo["content"].encode("utf-8"), logo["sha256"],
+                                     inventory.LITE_BRAND_SOURCE, logo["sha256"], logo["license"]))
     plan = archive.FilePlan(tuple(files), _OMISSIONS, tuple(sorted(build_inputs.items())), command_map)
     version = ".".join(part.lstrip("0") or "0" for part in snapshot["package"]["release"].split("."))
     adapter = ChatGPTAdapter("jai-lite", version,

@@ -13,6 +13,11 @@ link-definition forms, resource paths in inline code and optional
 accepts UTF-8 text references and Python script files. It checks paths and
 metadata without executing packaged content.
 
+The production Lite manifest adds portable author and homepage fields and
+OpenAI interface metadata for the developer, website, category and logo.
+Both icon references resolve to the packaged copy of the project website's
+SVG mark. The package manifest attributes the mark to its canonical source.
+
 The only current target is ChatGPT Work profile A. Chat is deferred. This
 preview has no connector, endpoint, app ID, hook or provider permission.
 OpenAI listing capability metadata is omitted. Live script execution, skill

@@ -42,6 +42,9 @@ def _clone(root, output):
                         ignore=shutil.ignore_patterns("__pycache__"))
     for name in ("LICENSE", "LICENSING.md", "VERSION", "RELEASE-SCOPE.json"):
         shutil.copy2(root / name, output / name)
+    logo = output / inventory.LITE_BRAND_SOURCE
+    logo.parent.mkdir(parents=True)
+    shutil.copy2(root / inventory.LITE_BRAND_SOURCE, logo)
     return output
 
 

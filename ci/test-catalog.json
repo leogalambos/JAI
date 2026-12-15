@@ -1475,6 +1475,7 @@
     {
       "paths": [
         ".ai/setup/web/lite_package.py",
+        "docs/assets/images/logo-mark.svg",
         ".ai/setup/web/packaging_archive.py",
         ".ai/setup/web/package.schema.json",
         ".ai/setup/web/adapters/**",
@@ -1495,6 +1496,7 @@
       ],
       "tests": [
         "tests/test_installer_lite.py",
+        "tests/test_web_inventory.py",
         "tests/test_web_lite_package.py",
         "tests/test_work_references.py"
       ],
