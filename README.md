@@ -100,8 +100,8 @@ standard and its version. JAI prepares the runtime inputs.
 JAI 26.12.0 removed the general-purpose `layered` command while its processing
 costs are under analysis. Use Fabric report to inspect existing journals.
 
-JAI Lite starts with release 26.12.1. When the separate Lite ZIP is attached,
-download it and its checksum under **Assets** on the official releases page.
+JAI Lite starts with release 26.12.1. Download the Lite ZIP and its checksum
+under **Assets** on the official releases page.
 You can also export it from a universal JAI archive that supports Lite with
 `./install.sh --export-chatgpt-lite`.
 [JAI Releases](https://github.com/leogalambos/JAI/releases) · [JAI Lite guide](docs/getting-started/chatgpt-lite.md)

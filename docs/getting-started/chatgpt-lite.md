@@ -17,9 +17,8 @@ trusted records, approval, and release.
 
 ## Get the plugin ZIP
 
-Starting with JAI 26.12.1, the owner can attach a standalone Lite package to
-the official GitHub Release. Once attached, open **Assets** for the intended
-release and download `jai-chatgpt-lite-<version>.zip`, its `.sha256`, package
+Starting with JAI 26.12.1, look under **Assets** on the official GitHub
+Release for `jai-chatgpt-lite-<version>.zip`, its `.sha256`, package
 `.manifest.json`, and `.envelope.json`. The release manifest and SPDX inventory
 provide additional provenance. If the Lite ZIP is absent, use local export
 from a universal JAI archive that supports Lite. [JAI Releases](https://github.com/leogalambos/JAI/releases)

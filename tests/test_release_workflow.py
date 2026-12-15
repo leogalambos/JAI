@@ -1,8 +1,11 @@
 # SPDX-License-Identifier: BSD-4-Clause
 # Copyright (c) 2026 Leo Galambos and the Egothor team
-"""Offline release orchestration checks; no tag or publication is executed."""
-from pathlib import Path
+"""Check release orchestration with disposable tags and offline publication tests."""
+from hashlib import sha256
 import json
+import os
+from pathlib import Path
+import subprocess
 
 import jsonschema
 import yaml
@@ -61,6 +64,118 @@ def test_publication_requires_release_tag_and_successful_validation_job():
     assert 'sha256sum -c' in publication
     assert 'gh release view' in publication
     assert '--verify-tag' in publication
+
+
+def test_release_requires_one_approved_lite_candidate_for_the_checked_out_tag(tmp_path):
+    """Only explicit approval of one Lite manifest enters candidate validation."""
+    root = tmp_path / 'checkout'
+    subprocess.run(['git', 'init', '-q', str(root)], check=True)
+
+    def git(*args):
+        return subprocess.check_output(
+            ['git', '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', *args],
+            cwd=root, text=True,
+        ).strip()
+
+    git('commit', '--allow-empty', '-qm', 'previous source')
+    git('commit', '--allow-empty', '-qm', 'release source')
+    workflow = yaml.load((ROOT / '.github/workflows/release.yml').read_text(), Loader=yaml.BaseLoader)
+    validation = workflow['jobs']['validate']
+    assert validation['permissions']['actions'] == 'read'
+    steps = validation['steps']
+    approval = next(step for step in steps if step.get('id') == 'lite_approval')
+    download = next(step for step in steps if step.get('name') == 'Download the approved Lite artifact')
+    verification = next(step for step in steps if step.get('name') == 'Verify the approved Lite artifact against tagged sources')
+    assert steps.index(approval) < steps.index(download) < steps.index(verification)
+    assert download['with'] == {
+        'name': 'jai-chatgpt-lite-${{ steps.version.outputs.version }}',
+        'path': '${{ runner.temp }}/jai-approved-lite',
+        'github-token': '${{ github.token }}',
+        'repository': '${{ github.repository }}',
+        'run-id': '${{ steps.lite_approval.outputs.run_id }}',
+    }
+    assert verification['env']['APPROVED_MANIFEST_SHA256'] == '${{ steps.lite_approval.outputs.manifest_sha256 }}'
+    assert 'sha256sum --strict -c -' in verification['run']
+    assert '--source-revision "$(git rev-parse HEAD)"' in verification['run']
+    assert '.ai/setup/web/lite_package.py --root . verify' in verification['run']
+
+    digest = 'a' * 64
+    valid = f'Lite-Run-ID: 12345\nLite-Release-Manifest-SHA256: {digest}'
+    cases = (
+        (valid, 'HEAD', True),
+        (valid, 'HEAD^', False),
+        (valid + '\nLite-Run-ID:', 'HEAD', False),
+        (valid + f'\nLite-Release-Manifest-SHA256: {digest}', 'HEAD', False),
+        ('Lite-Run-ID: 12345', 'HEAD', False),
+        (valid.replace(digest, 'abc'), 'HEAD', False),
+        (valid.replace('12345', 'latest'), 'HEAD', False),
+        (None, 'HEAD', False),
+    )
+    for index, (trailers, revision, accepted) in enumerate(cases):
+        tag = f'release@26.12.{index}'
+        if trailers is None:
+            git('tag', tag, revision)
+        else:
+            git('tag', '-a', tag, revision, '-m', 'Fixture release', '-m', trailers)
+        output = tmp_path / f'outputs-{index}'
+        result = subprocess.run(
+            ['bash', '-c', approval['run']], cwd=root,
+            env={**os.environ, 'RELEASE_TAG': tag, 'GITHUB_OUTPUT': str(output)},
+            capture_output=True, text=True,
+        )
+        if accepted:
+            assert result.returncode == 0, result.stderr + result.stdout
+            assert output.read_text() == f'run_id=12345\nmanifest_sha256={digest}\n'
+        else:
+            assert result.returncode != 0, tag
+            assert not output.exists()
+
+
+def test_release_publication_includes_all_lite_assets_in_the_create_call(tmp_path):
+    """Exercise the actual publish shell step against a local GitHub CLI stub."""
+    workflow = yaml.load((ROOT / '.github/workflows/release.yml').read_text(), Loader=yaml.BaseLoader)
+    step = next(item for item in workflow['jobs']['publish']['steps'] if 'run' in item)
+    candidate = tmp_path / 'candidate'
+    candidate.mkdir()
+    universal = 'ai-it-house-universal-26.12.1'
+    lite = 'jai-chatgpt-lite-26.12.1'
+    universal_assets = [f'{universal}.zip', f'{universal}.sha256', 'SBOM.spdx.json']
+    lite_assets = [
+        f'{lite}.{suffix}' for suffix in (
+            'zip', 'sha256', 'manifest.json', 'envelope.json',
+            'release-manifest.json', 'release-notes.md', 'spdx.json',
+        )
+    ]
+    for name in universal_assets + lite_assets:
+        (candidate / name).write_bytes(name.encode())
+    for stem, checked in ((universal, universal_assets[:1]), (lite, [lite_assets[i] for i in (0, 2, 3)])):
+        sums = ''.join(f'{sha256((candidate / file).read_bytes()).hexdigest()}  {file}\n' for file in checked)
+        (candidate / f'{stem}.sha256').write_text(sums)
+    gh = tmp_path / 'gh'
+    gh.write_text(
+        '#!/bin/sh\n'
+        '[ "$1 $2" = "release view" ] && exit 1\n'
+        'printf "%s\\n" "$@" > "$GH_CAPTURE"\n'
+    )
+    gh.chmod(0o755)
+    capture = tmp_path / 'arguments'
+    env = {**os.environ, 'PATH': f'{tmp_path}{os.pathsep}{os.environ["PATH"]}',
+           'GH_CAPTURE': str(capture), 'RUNNER_TEMP': str(tmp_path),
+           'RELEASE_TAG': 'release@26.12.1', 'RELEASE_VERSION': '26.12.1'}
+
+    def publish():
+        return subprocess.run(['bash', '-c', step['run']], cwd=tmp_path, env=env,
+                              capture_output=True, text=True)
+
+    result = publish()
+    assert result.returncode == 0, result.stdout + result.stderr
+    arguments = capture.read_text().splitlines()
+    assert arguments[:3] == ['release', 'create', 'release@26.12.1']
+    assert arguments[3:arguments.index('--verify-tag')] == universal_assets + lite_assets
+    capture.unlink()
+    (candidate / lite_assets[0]).write_bytes(b'changed ZIP')
+    assert publish().returncode != 0
+    assert not capture.exists()
 
 
 def test_current_release_policy_requires_real_sources_not_archived_development_results():
@@ -162,7 +277,6 @@ def test_pages_build_checks_generated_catalogues_and_runs_on_their_source_change
 
 
 def test_release_ancestry_uses_checkout_history_without_network_or_remote_credentials(tmp_path):
-    import subprocess
     root = tmp_path / 'ancestry-checkout'
     subprocess.run(['git', 'init', '-q', '-b', 'main', str(root)], check=True)
     def git(*args, check=True):

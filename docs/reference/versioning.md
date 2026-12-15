@@ -81,24 +81,20 @@ comprehensive local regressions separately before release.
 ## Tag-driven publication
 
 Publication is a separate operator action. First commit and push the reviewed,
-synchronized source to `main`. Only when publication is intended, create and push
-the matching tag. Read its version from the commit you intend to release.
-
-```sh
-version=$(git show HEAD:VERSION)
-git tag -a "release@$version" -m "JAI $version"
-git push origin "refs/tags/release@$version"
-```
+synchronized source to `main`. Prepare and qualify the Lite candidate for that
+commit, then create and push the annotated tag with the approved artifact details
+as shown below.
 
 The `release@YY.MM.VV` tag is the publication trigger. GitHub Actions requires
 that the tagged commit is on `main` and that its version matches the committed
 `VERSION`. GitHub performs bounded source, policy, registry, documentation and
-archive checks. It installs only source/documentation dependencies, builds the
-public site and constructs the archive, checksum and SPDX source/dependency
-inventory. It does not run the comprehensive regression suite or install Office
-renderers; those belong to the local prepublication step above. A separate
-publication job verifies the checksum and creates the GitHub Release only after
-its fast validation succeeds. An existing release is not overwritten.
+archive checks. It installs source and documentation dependencies, builds the
+public site and constructs the universal archive, checksum and SPDX inventory.
+It also verifies the approved Lite distribution against the tagged source.
+Comprehensive regressions and Office renderer checks belong to the local
+prepublication step. A separate publication job creates the GitHub Release
+with both distributions after validation succeeds. An existing release is
+protected against replacement.
 
 The SPDX inventory describes source files and declared dependencies, rather than
 claiming a complete observed dependency environment. GitHub build attestations
@@ -115,8 +111,9 @@ be on the default branch. Dispatch it at the reviewed source ref whose
 `VERSION` matches the intended release tag. The read-only workflow checks the
 source, builds from the selected commit, verifies the ZIP and sidecars, and
 tests export from the extracted standard archive. Download the seven versioned
-assets from the completed run and retain its URL. The Actions artifact is an
-intermediate transfer to the release owner.
+assets from the completed run and retain its run ID. The build summary
+includes the run ID and release manifest SHA-256. Use the artifact before its
+14-day retention period ends.
 
 For a local comparison, run the installer export from the reviewed checkout
 and from a fresh extraction of its universal archive. Use the same Python
@@ -131,24 +128,19 @@ target, supply both `qualified_zip_sha256` and
 records the external evidence reference. Qualification is evaluated separately
 for the exact workspace and artifact.
 
-Approve Lite publication only after verifying the exact GitHub-built candidate,
+Approve publication after verifying the exact GitHub-built candidate,
 its reproducibility, canonical source identity, target qualification and
-manifest digest. The standard release workflow creates the GitHub Release for
-the version tag. The owner verifies that the tag resolves to the Lite build
-commit before attaching the Lite assets. Use a new version for corrections to
-a published release. The owner may publish the ChatGPT Work Lite assets unsigned
+manifest digest. The owner may publish the ChatGPT Work Lite assets unsigned
 on the official GitHub Release.
 
-From the reviewed checkout at the intended tag, use Python 3.11 or later to
-verify the candidate and
-compare the printed release-manifest digest with the exact approval record.
-`ASSET_DIR` is the directory containing the seven downloaded files.
+From the reviewed checkout at the candidate's commit, use Python 3.11 or
+later to verify the candidate and compare the release manifest digest with
+the approval record. Set `ASSET_DIR` to the directory containing the seven
+downloaded files and `LITE_RUN_ID` to the successful Actions run ID.
 
 ```sh
 version=$(git show HEAD:VERSION)
-tag="release@$version"
 stem="jai-chatgpt-lite-$version"
-test "$(git rev-parse HEAD)" = "$(git rev-list -n 1 "$tag")"
 python3 scripts/prepare_lite_release.py --verify "$ASSET_DIR/$stem.release-manifest.json" \
   --source-revision "$(git rev-parse HEAD)"
 python3 -B .ai/setup/web/lite_package.py --root . verify \
@@ -157,21 +149,22 @@ python3 -B .ai/setup/web/lite_package.py --root . verify \
 sha256sum "$ASSET_DIR/$stem.release-manifest.json"
 ```
 
-The manifest's `provenance.baseline_revision` must match the release tag's
-commit. With explicit owner approval, attach these seven files to the existing
-release with GitHub release editing or the CLI. Keep any existing asset and
-resolve a name collision before proceeding.
+When ready to publish, set `LITE_MANIFEST_SHA256` to the approved digest from
+that check. Create and push the annotated tag from the same commit.
 
 ```sh
-gh release upload "$tag" --repo leogalambos/JAI \
-  "$ASSET_DIR/$stem.zip" "$ASSET_DIR/$stem.sha256" \
-  "$ASSET_DIR/$stem.manifest.json" "$ASSET_DIR/$stem.envelope.json" \
-  "$ASSET_DIR/$stem.release-manifest.json" "$ASSET_DIR/$stem.release-notes.md" \
-  "$ASSET_DIR/$stem.spdx.json"
+tag="release@$version"
+git tag -a "$tag" -m "JAI $version" -m "$(printf \
+  'Lite-Run-ID: %s\nLite-Release-Manifest-SHA256: %s' \
+  "$LITE_RUN_ID" "$LITE_MANIFEST_SHA256")"
+git push origin "refs/tags/$tag"
 ```
 
-Check that all seven are directly downloadable under **Assets** on the
-intended release. See the Lite guide for download and export instructions.
+The release workflow downloads the identified Actions artifact and checks its
+manifest SHA-256, source commit, package bytes and verification files before
+publication. An expired, missing or mismatched candidate causes validation to
+fail. Confirm that all seven Lite files and the universal distribution appear
+under **Assets**.
 [JAI Lite for ChatGPT Work](../getting-started/chatgpt-lite.md) · [JAI Releases](https://github.com/leogalambos/JAI/releases)
 
 ## Diagnostics

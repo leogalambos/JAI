@@ -1174,6 +1174,7 @@
   "impact_rules": [
     {
       "paths": [
+        ".github/workflows/release.yml",
         ".github/workflows/release-lite.yml",
         "scripts/prepare_lite_release.py"
       ],
@@ -1181,7 +1182,7 @@
         "tests/test_prepare_lite_release.py",
         "tests/test_release_workflow.py"
       ],
-      "reason": "The GitHub workflow builds a verified Lite release candidate with optional exact qualification evidence."
+      "reason": "Candidate assembly and tag-driven publication bind the exact Lite manifest and publish both verified distributions."
     },
     {
       "paths": [
