@@ -27,7 +27,6 @@ def test_publication_requires_release_tag_and_successful_validation_job():
     validation = workflow['jobs']['validate']
     commands = '\n'.join(step.get('run', '') for step in validation['steps'])
     assert 'validate_release_tag.py --tag "$RELEASE_TAG"' in commands
-    assert 'versioning.py check --tag "$RELEASE_TAG"' in commands
     assert 'git merge-base --is-ancestor HEAD refs/remotes/origin/main' in commands
     assert 'git fetch' not in commands
     checkout = next(step for step in validation['steps'] if step.get('uses') == 'actions/checkout@v4')
@@ -67,8 +66,8 @@ def test_publication_requires_release_tag_and_successful_validation_job():
     assert '--verify-tag' in publication
 
 
-def test_release_requires_one_approved_lite_candidate_for_the_checked_out_tag(tmp_path):
-    """Only explicit approval of one Lite manifest enters candidate validation."""
+def test_release_accepts_plain_and_annotated_tags_at_the_checked_out_commit(tmp_path):
+    """The tag target selects the source independently of tag annotation content."""
     root = tmp_path / 'checkout'
     subprocess.run(['git', 'init', '-q', str(root)], check=True)
 
@@ -80,56 +79,47 @@ def test_release_requires_one_approved_lite_candidate_for_the_checked_out_tag(tm
 
     git('commit', '--allow-empty', '-qm', 'previous source')
     git('commit', '--allow-empty', '-qm', 'release source')
-    workflow = yaml.load((ROOT / '.github/workflows/release.yml').read_text(), Loader=yaml.BaseLoader)
-    validation = workflow['jobs']['validate']
-    assert validation['permissions']['actions'] == 'read'
-    steps = validation['steps']
-    approval = next(step for step in steps if step.get('id') == 'lite_approval')
-    download = next(step for step in steps if step.get('name') == 'Download the approved Lite artifact')
-    verification = next(step for step in steps if step.get('name') == 'Verify the approved Lite artifact against tagged sources')
-    assert steps.index(approval) < steps.index(download) < steps.index(verification)
-    assert download['with'] == {
-        'name': 'jai-chatgpt-lite-${{ steps.version.outputs.version }}',
-        'path': '${{ runner.temp }}/jai-approved-lite',
-        'github-token': '${{ github.token }}',
-        'repository': '${{ github.repository }}',
-        'run-id': '${{ steps.lite_approval.outputs.run_id }}',
-    }
-    assert verification['env']['APPROVED_MANIFEST_SHA256'] == '${{ steps.lite_approval.outputs.manifest_sha256 }}'
-    assert 'sha256sum --strict -c -' in verification['run']
-    assert '--source-revision "$(git rev-parse HEAD)"' in verification['run']
-    assert '.ai/setup/web/lite_package.py --root . verify' in verification['run']
+    git('update-ref', 'refs/remotes/origin/main', 'HEAD')
+    git('tag', 'release@26.12.2', 'HEAD')
+    git('tag', '-a', 'release@26.12.3', 'HEAD', '-m', 'JAI 26.12.3')
+    git('tag', 'release@26.12.1', 'HEAD^')
 
-    digest = 'a' * 64
-    valid = f'Lite-Run-ID: 12345\nLite-Release-Manifest-SHA256: {digest}'
-    cases = (
-        (valid, 'HEAD', True),
-        (valid, 'HEAD^', False),
-        (valid + '\nLite-Run-ID:', 'HEAD', False),
-        (valid + f'\nLite-Release-Manifest-SHA256: {digest}', 'HEAD', False),
-        ('Lite-Run-ID: 12345', 'HEAD', False),
-        (valid.replace(digest, 'abc'), 'HEAD', False),
-        (valid.replace('12345', 'latest'), 'HEAD', False),
-        (None, 'HEAD', False),
-    )
-    for index, (trailers, revision, accepted) in enumerate(cases):
-        tag = f'release@26.12.{index}'
-        if trailers is None:
-            git('tag', tag, revision)
-        else:
-            git('tag', '-a', tag, revision, '-m', 'Fixture release', '-m', trailers)
-        output = tmp_path / f'outputs-{index}'
+    workflow = yaml.load((ROOT / '.github/workflows/release.yml').read_text(), Loader=yaml.BaseLoader)
+    guard = next(step['run'] for step in workflow['jobs']['validate']['steps']
+                 if step.get('name') == 'Require the tagged source on main')
+    for tag, accepted in (
+        ('release@26.12.2', True),
+        ('release@26.12.3', True),
+        ('release@26.12.1', False),
+        ('release@26.12.0', False),
+    ):
         result = subprocess.run(
-            ['bash', '-c', approval['run']], cwd=root,
-            env={**os.environ, 'RELEASE_TAG': tag, 'GITHUB_OUTPUT': str(output)},
+            ['bash', '-c', guard], cwd=root, env={**os.environ, 'RELEASE_TAG': tag},
             capture_output=True, text=True,
         )
-        if accepted:
-            assert result.returncode == 0, result.stderr + result.stdout
-            assert output.read_text() == f'run_id=12345\nmanifest_sha256={digest}\n'
-        else:
-            assert result.returncode != 0, tag
-            assert not output.exists()
+        assert (result.returncode == 0) is accepted, (tag, result.stderr)
+
+
+def test_release_builds_and_verifies_lite_in_the_tagged_run():
+    """The release consumes its own verified build output and needs no prior run."""
+    workflow = yaml.load((ROOT / '.github/workflows/release.yml').read_text(), Loader=yaml.BaseLoader)
+    validation = workflow['jobs']['validate']
+    steps = validation['steps']
+    assert all(step.get('uses') != 'actions/download-artifact@v4' for step in steps)
+    assert all('contents:trailers' not in step.get('run', '') for step in steps)
+    assert 'actions' not in validation['permissions']
+
+    version = next(step for step in steps if step.get('id') == 'version')
+    lite = next(step for step in steps if step.get('name') == 'Build and verify Lite from the tagged source')
+    universal = next(step for step in steps if step.get('name') == 'Build source archive, checksum and dependency inventory')
+    assert steps.index(version) < steps.index(lite) < steps.index(universal)
+    assert lite['env']['RELEASE_VERSION'] == '${{ steps.version.outputs.version }}'
+    assert 'bash ./install.sh --export-chatgpt-lite "$lite"' in lite['run']
+    assert '.ai/setup/web/lite_package.py --root . verify' in lite['run']
+    assert 'scripts/prepare_lite_release.py --export-dir "$lite"' in lite['run']
+    assert '--source-revision "$(git rev-parse HEAD)"' in lite['run']
+    assert 'sha256sum --strict -c "jai-chatgpt-lite-$RELEASE_VERSION.sha256"' in lite['run']
+    assert '"$RUNNER_TEMP/jai-release-lite/jai-chatgpt-lite-$RELEASE_VERSION"' in universal['run']
 
 
 @pytest.mark.parametrize(('version', 'mode'), [('26.12.1', '--latest'), ('26.12.2', '--draft')])
@@ -292,14 +282,18 @@ def test_release_ancestry_uses_checkout_history_without_network_or_remote_creden
     workflow = yaml.load((ROOT / '.github/workflows/release.yml').read_text(), Loader=yaml.BaseLoader)
     guard = next(step['run'] for step in workflow['jobs']['validate']['steps']
                  if step.get('name') == 'Require the tagged source on main')
-    assert guard.strip().splitlines() == [
-        'set -eu', 'git merge-base --is-ancestor HEAD refs/remotes/origin/main']
-    def check_guard():
-        return subprocess.run(['bash', '-c', guard], cwd=root, capture_output=True, text=True).returncode
-    assert check_guard() == 0
+    def check_guard(tag):
+        return subprocess.run(
+            ['bash', '-c', guard], cwd=root, env={**os.environ, 'RELEASE_TAG': tag},
+            capture_output=True, text=True,
+        ).returncode
+
+    git('tag', 'release@26.12.1')
+    assert check_guard('release@26.12.1') == 0
     (root / 'source').write_text('unmerged candidate')
     git('add', 'source')
     git('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-qm', 'unmerged candidate')
-    assert check_guard() == 1
+    git('tag', 'release@26.12.2')
+    assert check_guard('release@26.12.2') == 1
     git('update-ref', '-d', 'refs/remotes/origin/main')
-    assert check_guard() != 0
+    assert check_guard('release@26.12.2') != 0

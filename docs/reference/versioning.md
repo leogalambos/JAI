@@ -80,23 +80,27 @@ comprehensive local regressions separately before release.
 
 ## Tag-driven publication
 
-Publication is a separate operator action. First commit and push the reviewed,
-synchronized source to `main`. Prepare and qualify the Lite candidate for that
-commit, then create and push the annotated tag with the approved artifact details
-as shown below.
+Push the reviewed, synchronized source to `main`. Mark the release commit
+with the product version in `VERSION` and push the tag.
 
-The `release@YY.MM.VV` tag is the publication trigger. GitHub Actions requires
-that the tagged commit is on `main` and that its version matches the committed
-`VERSION`. GitHub performs bounded source, policy, registry, documentation and
-archive checks. It installs source and documentation dependencies, builds the
-public site and constructs the universal archive, checksum and SPDX inventory.
-It also verifies the approved Lite distribution against the tagged source.
-Comprehensive regressions and Office renderer checks belong to the local
-prepublication step. A separate publication job creates the GitHub Release
-with the universal and Lite distributions after validation succeeds. For
-26.12.2, the workflow creates a draft. The release owner adds the authorised
-read-only distribution and publishes the completed draft. An existing release
-is protected against replacement.
+```sh
+version=$(git show HEAD:VERSION)
+git tag "release@$version"
+git push origin "refs/tags/release@$version"
+```
+
+The `release@YY.MM.VV` tag authorises the release workflow. An ordinary or
+annotated tag works. GitHub Actions checks that the tag points to the
+checked-out commit, that the commit is on `main`, and that the version in the
+tag matches `VERSION` in that commit. The workflow performs bounded source,
+policy, registry, documentation and archive checks. It builds and verifies
+the universal and Lite packages from that same source before creating the
+GitHub Release. Comprehensive regressions and Office renderer checks belong
+to the local prepublication step.
+
+For 26.12.2, the workflow creates a draft. The release owner adds the authorised
+read-only distribution and publishes the completed draft. Existing releases
+are protected against replacement.
 
 The SPDX inventory describes source files and declared dependencies, rather than
 claiming a complete observed dependency environment. GitHub build attestations
@@ -151,65 +155,26 @@ sidecars and the signed manifest to the draft before publication.
 
 ## ChatGPT Work Lite distribution
 
-Use **Build JAI Lite release candidate** in GitHub Actions. The workflow must
-be on the default branch. Dispatch it at the reviewed source ref whose
-`VERSION` matches the intended release tag. The read-only workflow checks the
-source, builds from the selected commit, verifies the ZIP and sidecars, and
-tests export from the extracted standard archive. Download the seven versioned
-assets from the completed run and retain its run ID. The build summary
-includes the run ID and release manifest SHA-256. Use the artifact before its
-14-day retention period ends.
+Tag-driven publication builds Lite from the tagged commit, checks the ZIP and
+its matching verification files, and attaches the seven versioned Lite assets
+to the GitHub Release. Lite assets may be published unsigned.
+
+Use **Build JAI Lite release candidate** in GitHub Actions if you want to test
+or inspect a package before tagging. This optional workflow builds and verifies
+Lite from a selected source ref, runs the packaging and routing tests, and
+uploads its output for review. Its files are retained for 14 days.
+
+Leave both optional digest inputs empty when preparing a candidate for
+qualification. If current evidence already applies to the exact ZIP and
+target, supply both `qualified_zip_sha256` and
+`qualification_scope_sha256`. The workflow verifies the ZIP digest and
+records the external evidence reference.
 
 For a local comparison, run the installer export from the reviewed checkout
 and from a fresh extraction of its universal archive. Use the same Python
 and dependencies for both builds, and use fresh output directories. For each
 export, check its `SHA256SUMS` from the output directory, then compare the ZIP,
 package manifest and digest envelope byte for byte.
-
-Leave both optional digest inputs empty when preparing a candidate for
-qualification. If current evidence already applies to the exact ZIP and
-target, supply both `qualified_zip_sha256` and
-`qualification_scope_sha256`. The workflow verifies the ZIP digest and
-records the external evidence reference. Qualification is evaluated separately
-for the exact workspace and artifact.
-
-Approve publication after verifying the exact GitHub-built candidate,
-its reproducibility, canonical source identity, target qualification and
-manifest digest. The owner may publish the ChatGPT Work Lite assets unsigned
-on the official GitHub Release.
-
-From the reviewed checkout at the candidate's commit, use Python 3.11 or
-later to verify the candidate and compare the release manifest digest with
-the approval record. Set `ASSET_DIR` to the directory containing the seven
-downloaded files and `LITE_RUN_ID` to the successful Actions run ID.
-
-```sh
-version=$(git show HEAD:VERSION)
-stem="jai-chatgpt-lite-$version"
-python3 scripts/prepare_lite_release.py --verify "$ASSET_DIR/$stem.release-manifest.json" \
-  --source-revision "$(git rev-parse HEAD)"
-python3 -B .ai/setup/web/lite_package.py --root . verify \
-  --archive "$ASSET_DIR/$stem.zip" --manifest "$ASSET_DIR/$stem.manifest.json" \
-  --envelope "$ASSET_DIR/$stem.envelope.json"
-sha256sum "$ASSET_DIR/$stem.release-manifest.json"
-```
-
-When ready to publish, set `LITE_MANIFEST_SHA256` to the approved digest from
-that check. Create and push the annotated tag from the same commit.
-
-```sh
-tag="release@$version"
-git tag -a "$tag" -m "JAI $version" -m "$(printf \
-  'Lite-Run-ID: %s\nLite-Release-Manifest-SHA256: %s' \
-  "$LITE_RUN_ID" "$LITE_MANIFEST_SHA256")"
-git push origin "refs/tags/$tag"
-```
-
-The release workflow downloads the identified Actions artifact and checks its
-manifest SHA-256, source commit, package bytes and verification files before
-publication. An expired, missing or mismatched candidate causes validation to
-fail. Confirm that all seven Lite files and the universal distribution appear
-under **Assets**.
 [JAI Lite for ChatGPT Work](../getting-started/chatgpt-lite.md) · [JAI Releases](https://github.com/leogalambos/JAI/releases)
 
 ## Diagnostics

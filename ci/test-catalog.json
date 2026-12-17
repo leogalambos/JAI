@@ -1268,7 +1268,7 @@
         "tests/test_prepare_lite_release.py",
         "tests/test_release_workflow.py"
       ],
-      "reason": "Candidate assembly and tag-driven release preparation bind the exact Lite manifest and apply the publication mode for the release."
+      "reason": "Tag-driven releases build and verify Lite from the selected commit. The optional candidate workflow verifies separate review builds."
     },
     {
       "paths": [

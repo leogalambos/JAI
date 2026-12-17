@@ -20,7 +20,6 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
-      actions: read
       contents: read
       id-token: write
       attestations: write
@@ -32,8 +31,11 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - name: Require the tagged source on main
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
         run: |
           set -eu
+          test "$(git rev-parse --verify "refs/tags/$RELEASE_TAG^{commit}")" = "$(git rev-parse HEAD)"
           git merge-base --is-ancestor HEAD refs/remotes/origin/main
       - name: Validate exact release tag and committed version
         id: version
@@ -42,51 +44,11 @@ jobs:
         run: |
           set -eu
           python3 scripts/validate_release_tag.py --tag "$RELEASE_TAG" --root .
-          python3 scripts/versioning.py check --tag "$RELEASE_TAG" --root .
-      - name: Read the approved Lite candidate from the release tag
-        id: lite_approval
-        env:
-          RELEASE_TAG: ${{ github.ref_name }}
-        run: |
-          set -euo pipefail
-          ref="refs/tags/$RELEASE_TAG"
-          run_trailer=$(git for-each-ref --count=1 --format='%(contents:trailers:key=Lite-Run-ID)' "$ref")
-          manifest_trailer=$(git for-each-ref --count=1 --format='%(contents:trailers:key=Lite-Release-Manifest-SHA256)' "$ref")
-          if [[ "$(git cat-file -t "$ref")" != tag || "$(git rev-parse "$ref^{commit}")" != "$(git rev-parse HEAD)" ||
-                ! "$run_trailer" =~ ^Lite-Run-ID:\ [1-9][0-9]*$ ||
-                ! "$manifest_trailer" =~ ^Lite-Release-Manifest-SHA256:\ [a-f0-9]{64}$ ]]; then
-            echo '::error::The annotated release tag must identify one approved Lite run and release manifest SHA-256'
-            exit 1
-          fi
-          printf 'run_id=%s\nmanifest_sha256=%s\n' "${run_trailer#Lite-Run-ID: }" \
-            "${manifest_trailer#Lite-Release-Manifest-SHA256: }" >> "$GITHUB_OUTPUT"
-      - name: Download the approved Lite artifact
-        uses: actions/download-artifact@v4
-        with:
-          name: jai-chatgpt-lite-${{ steps.version.outputs.version }}
-          path: ${{ runner.temp }}/jai-approved-lite
-          github-token: ${{ github.token }}
-          repository: ${{ github.repository }}
-          run-id: ${{ steps.lite_approval.outputs.run_id }}
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
       - name: Install fast source and documentation dependencies
         run: python3 -m pip install --disable-pip-version-check -r requirements.txt
-      - name: Verify the approved Lite artifact against tagged sources
-        env:
-          RELEASE_VERSION: ${{ steps.version.outputs.version }}
-          APPROVED_MANIFEST_SHA256: ${{ steps.lite_approval.outputs.manifest_sha256 }}
-        run: |
-          set -euo pipefail
-          stem="jai-chatgpt-lite-$RELEASE_VERSION"
-          lite="$RUNNER_TEMP/jai-approved-lite"
-          manifest="$lite/$stem.release-manifest.json"
-          printf '%s  %s\n' "$APPROVED_MANIFEST_SHA256" "$manifest" | sha256sum --strict -c -
-          python3 scripts/prepare_lite_release.py --verify "$manifest" --source-revision "$(git rev-parse HEAD)"
-          python3 -B .ai/setup/web/lite_package.py --root . verify \
-            --archive "$lite/$stem.zip" --manifest "$lite/$stem.manifest.json" \
-            --envelope "$lite/$stem.envelope.json" > /dev/null
       - name: Validate current source and public documentation contracts
         run: |
           set -eu
@@ -107,6 +69,21 @@ jobs:
           python3 .ai/runtime/tools/offline_guard.py run --stream --root . -- python3 .ai/runtime/tools/provider_parity.py
       - name: Build public documentation
         run: python3 -m mkdocs build --strict
+      - name: Build and verify Lite from the tagged source
+        env:
+          RELEASE_VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          lite="$RUNNER_TEMP/jai-release-lite"
+          stem="$lite/jai-chatgpt-lite-$RELEASE_VERSION"
+          bash ./install.sh --export-chatgpt-lite "$lite"
+          python3 -B .ai/setup/web/lite_package.py --root . verify \
+            --archive "$stem.zip" --manifest "$stem.manifest.json" \
+            --envelope "$stem.envelope.json" > /dev/null
+          python3 -B scripts/prepare_lite_release.py --export-dir "$lite"
+          python3 -B scripts/prepare_lite_release.py --verify "$stem.release-manifest.json" \
+            --source-revision "$(git rev-parse HEAD)"
+          (cd "$lite" && sha256sum --strict -c "jai-chatgpt-lite-$RELEASE_VERSION.sha256")
       - name: Build source archive, checksum and dependency inventory
         env:
           RELEASE_VERSION: ${{ steps.version.outputs.version }}
@@ -114,7 +91,7 @@ jobs:
           set -eu
           python3 .ai/runtime/tools/release_bundle.py build --root . --dist dist
           python3 .ai/runtime/tools/supply_chain.py sbom --root . --out dist/SBOM.spdx.json
-          lite="$RUNNER_TEMP/jai-approved-lite/jai-chatgpt-lite-$RELEASE_VERSION"
+          lite="$RUNNER_TEMP/jai-release-lite/jai-chatgpt-lite-$RELEASE_VERSION"
           cp -- "$lite".{zip,sha256,manifest.json,envelope.json,release-manifest.json,release-notes.md,spdx.json} dist/
           cd dist
           sha256sum -c ai-it-house-universal-*.sha256
