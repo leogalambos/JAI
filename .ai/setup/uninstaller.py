@@ -49,26 +49,43 @@ def remove_block(text,b,e):
  a,x=text.split(b,1);_,c=x.split(e,1)
  return (a.rstrip()+('\n\n' if a.strip() and c.strip() else '')+c.lstrip()).rstrip()+('\n' if a.strip() or c.strip() else '')
 
-def _remove_chatgpt_lite_export(destination, *, dry_run):
-    """Remove only unmodified, checksum-owned Lite export files from one directory."""
+def _read_export_checksums(checksums, profile):
+    """Read the exact flat checksum layout of a Lite or B-read export."""
+    with checksums.open('rb') as stream:
+        raw = stream.read(1025)
+    if len(raw) > 1024:
+        raise ValueError(f'invalid {profile} export checksum manifest')
+    pattern = r'([a-f0-9]{64})  ([a-z0-9.-]+)'
+    rows = [re.fullmatch(pattern, line) for line in raw.decode('ascii').splitlines()]
+    if not all(rows):
+        raise ValueError(f'invalid {profile} export checksum manifest')
+    entries = [(row[1], row[2]) for row in rows]
+    names = {name for _, name in entries}
+    slug = 'lite' if profile == 'Lite' else 'mcp'
+    archives = {name for name in names if re.fullmatch(rf'jai-chatgpt-{slug}-[0-9]+\.[0-9]+\.[0-9]+\.zip', name)}
+    if len(archives) != 1:
+        raise ValueError(f'invalid {profile} export checksum manifest')
+    archive = archives.pop()
+    if profile == 'Lite':
+        stem = archive.removesuffix('.zip')
+        sidecars = {f'{stem}.manifest.json', f'{stem}.envelope.json'}
+    else:
+        sidecars = {'manifest.json', 'envelope.json', 'sbom.cdx.json'}
+    if len(entries) != len(sidecars) + 1 or names != {archive, *sidecars}:
+        raise ValueError(f'invalid {profile} export checksum manifest')
+    return entries
+
+
+def _remove_chatgpt_export(destination, *, dry_run, profile):
+    """Remove only unmodified, checksum-owned files from one profile's export."""
     try:
         checksums = destination / 'SHA256SUMS'
         if destination.is_symlink() or checksums.is_symlink() or not checksums.is_file():
             raise ValueError('a real export directory with its SHA256SUMS file is required')
-        with checksums.open('rb') as stream:
-            raw = stream.read(1025)
-        if len(raw) > 1024:
-            raise ValueError('invalid Lite export checksum manifest')
-        row_pattern = (r'([a-f0-9]{64})  (jai-chatgpt-lite-[0-9]+\.[0-9]+\.[0-9]+)'
-                       r'\.(zip|manifest\.json|envelope\.json)')
-        rows = [re.fullmatch(row_pattern, line) for line in raw.decode('ascii').splitlines()]
-        if (len(rows) != 3 or not all(rows) or len({row[2] for row in rows}) != 1
-                or {row[3] for row in rows} != {'zip', 'manifest.json', 'envelope.json'}):
-            raise ValueError('invalid Lite export checksum manifest')
-
+        entries = _read_export_checksums(checksums, profile)
         modified = False
-        for digest, stem, suffix in (row.groups() for row in rows):
-            path = destination / f'{stem}.{suffix}'
+        for digest, name in entries:
+            path = destination / name
             if not os.path.lexists(path):
                 continue
             if path.is_symlink() or not path.is_file() or sha(path) != digest:
@@ -85,21 +102,40 @@ def _remove_chatgpt_lite_export(destination, *, dry_run):
                 if not any(destination.iterdir()):
                     destination.rmdir()
     except (OSError, ValueError) as error:
-        print(f'Lite export cleanup failed: {error}', file=sys.stderr)
+        print(f'{profile} export cleanup failed: {error}', file=sys.stderr)
         return 1
     return 0
 
 
 def main():
- """Remove recorded native outputs or clean up one explicitly selected Work Lite export."""
+ """Remove recorded native outputs or clean up one explicitly selected ChatGPT Work export."""
  ap=argparse.ArgumentParser();ap.add_argument('--dry-run',action='store_true');ap.add_argument('--force',action='store_true');ap.add_argument('--remove-key',action='store_true')
- ap.add_argument('--remove-chatgpt-lite-export',type=Path,metavar='DIRECTORY',
-                 help='remove unchanged files owned by the selected Lite export checksum manifest')
+ exports=ap.add_mutually_exclusive_group()
+ exports.add_argument('--remove-chatgpt-lite-export',type=Path,metavar='DIRECTORY',
+                      help='remove unchanged files owned by the selected Lite export checksum manifest')
+ exports.add_argument('--remove-chatgpt-mcp-read-only-export',dest='remove_chatgpt_mcp_b_read_export',
+                      type=Path,metavar='DIRECTORY',
+                      help='remove unchanged files listed in the read-only export checksum manifest')
+ # Keep the prefixes that uniquely selected the earlier read-only option.
+ read_export_prefix='--remove-chatgpt-mcp-'
+ exports.add_argument('--remove-chatgpt-mcp-b-read-export',
+                      *(read_export_prefix[:end] for end in range(len('--remove-chatgpt-m'), len(read_export_prefix)+1)),
+                      dest='remove_chatgpt_mcp_b_read_export',
+                      type=Path,help=argparse.SUPPRESS)
+ # Shorter prefixes already overlapped --remove-key before B-read was added.
+ shared_export_prefix='--remove-chatgpt-'
+ exports.add_argument(*(shared_export_prefix[:end] for end in range(len('--remove-c'), len(shared_export_prefix)+1)),
+                      dest='remove_chatgpt_lite_export',type=Path,help=argparse.SUPPRESS)
  a=ap.parse_args()
- if a.remove_chatgpt_lite_export is not None:
+ for destination, flag, profile in (
+     (a.remove_chatgpt_lite_export, '--remove-chatgpt-lite-export', 'Lite'),
+     (a.remove_chatgpt_mcp_b_read_export, '--remove-chatgpt-mcp-read-only-export', 'Read-only'),
+ ):
+  if destination is None:
+   continue
   if a.force or a.remove_key:
-   ap.error('--remove-chatgpt-lite-export accepts only --dry-run alongside the directory')
-  return _remove_chatgpt_lite_export(a.remove_chatgpt_lite_export,dry_run=a.dry_run)
+   ap.error(f'{flag} accepts only --dry-run alongside the directory')
+  return _remove_chatgpt_export(destination, dry_run=a.dry_run, profile=profile)
  ai_home=Path(os.path.expanduser(os.environ.get('AI_IT_HOME','~/.ai'))).resolve(); house=Path(os.path.expanduser(os.environ.get('AI_IT_HOUSE',str(ai_home/'it-role-house')))).resolve(); statep=house/'install-state.json'
  if not statep.exists(): print(f'No install state at {statep}; nothing removed.');return 0
  st=load(statep,{}); files=st.get('files',{}); modified=[]; removable=[]

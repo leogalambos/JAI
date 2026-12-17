@@ -36,7 +36,7 @@ title: AI IT House Universal
         <p class="ai-home-lead-v31">Specialist AI workflows, traceable reasoning and professional deliverables for enterprise IS/IT and security — with consequential decisions kept under human authority.</p>
 
         <div class="ai-home-actions-v31" aria-label="Get started and obtain JAI">
-          <a class="ai-btn-v31 ai-primary-v31" href="getting-started/quick-start/">Get Started →</a>
+          <a class="ai-btn-v31 ai-primary-v31" href="getting-started/deployment-options/">Choose your JAI setup →</a>
           <a class="ai-btn-v31 ai-download-v31" href="https://github.com/__JAI_GITHUB_REPOSITORY__/releases" target="_blank" rel="noopener noreferrer" aria-label="Download a published JAI release from GitHub">↓ Download JAI</a>
           <a class="ai-home-source-link" href="https://github.com/__JAI_GITHUB_REPOSITORY__" target="_blank" rel="noopener noreferrer" aria-label="View the open-source JAI repository on GitHub">GitHub ↗</a>
         </div>
@@ -49,8 +49,6 @@ title: AI IT House Universal
       </aside>
     </section>
 
-    <!-- JAI_HOME_DEMONSTRATIONS -->
-
     <section class="ai-home-coverage" aria-label="JAI scope and principles">
       <div><svg viewBox="0 0 40 40" aria-hidden="true" focusable="false"><circle cx="20" cy="11" r="6"/><path d="M8 32v-4c0-12 24-12 24 0v4M4 15a5 5 0 0 1 5-5M36 15a5 5 0 0 0-5-5"/></svg><strong>{{ JAI_PACKAGED_ROLE_COVERAGE }}<span>In the standard distribution</span></strong></div>
       <div><svg viewBox="0 0 40 40" aria-hidden="true" focusable="false"><rect x="4" y="14" width="10" height="12" rx="2"/><rect x="26" y="14" width="10" height="12" rx="2"/><path d="M14 20h12m-5-5 5 5-5 5"/></svg><strong>{{ JAI_WORKFLOW_COVERAGE }}<span>{{ JAI_WORKFLOW_PATH_COVERAGE }} · {{ JAI_WORKFLOW_HANDOFF_COVERAGE }}</span></strong></div>
@@ -61,8 +59,8 @@ title: AI IT House Universal
     <section class="ai-home-workbench" aria-label="Choose how to begin">
     <div class="ai-home-pathways" aria-labelledby="ai-home-pathways-title">
       <div class="ai-home-section-heading">
-        <p class="ai-home-eyebrow">ONE LIBRARY. THREE WAYS TO WORK.</p>
-        <h2 id="ai-home-pathways-title">Choose the support your task needs</h2>
+        <p class="ai-home-eyebrow">WORKING WITH JAI</p>
+        <h2 id="ai-home-pathways-title">Choose how to work</h2>
         <p>Start with a specialist, connect a workflow, or trace an engagement through the full matrix.</p>
       </div>
       <div class="ai-home-path-grid">
@@ -139,24 +137,24 @@ title: AI IT House Universal
           </div>
         </article>
       </div>
-      <p class="ai-home-mode-help"><a href="using/usage-modes/">Compare the three ways to use JAI <span aria-hidden="true">→</span></a></p>
+      <p class="ai-home-mode-help"><a href="using/usage-modes/">Compare approaches to a task <span aria-hidden="true">→</span></a></p>
     </div>
 
       <aside class="ai-home-quick" aria-labelledby="ai-home-quick-title">
-        <h2 id="ai-home-quick-title">Get started quickly</h2>
-        <a class="ai-home-quick-card" href="configuration/execution-profiles/">
+        <h2 id="ai-home-quick-title">New to JAI?</h2>
+        <a class="ai-home-quick-card" href="overview/product-overview/">
           <span class="ai-home-quick-icon" aria-hidden="true">⚙</span>
-          <span><strong>Choose models and work style</strong><span>Set model strength, reasoning effort and context before your first task.</span></span>
+          <span><strong>See what JAI does</strong><span>Explore practical uses, then choose a setup.</span></span>
           <span class="ai-home-quick-arrow" aria-hidden="true">›</span>
         </a>
         <a class="ai-home-quick-card" href="using/demo-estate/">
           <span class="ai-home-quick-icon" aria-hidden="true">▷</span>
-          <span><strong>Try a guided demo</strong><span>Practise with fictional inputs and a worked guide.</span></span>
+          <span><strong>Try a guided demo</strong><span>Practise in Codex or Claude Code with fictional project files.</span></span>
           <span class="ai-home-quick-arrow" aria-hidden="true">›</span>
         </a>
         <a class="ai-home-quick-card" href="using/experimental-hint/">
           <span class="ai-home-quick-icon" aria-hidden="true">?</span>
-          <span><strong>Find a starting point</strong><span>Experimental hint: describe a goal; verify the advice before use.</span></span>
+          <span><strong>Find a starting point for a task</strong><span>Experimental hint suggests a role or workflow from your goal.</span></span>
           <span class="ai-home-quick-arrow" aria-hidden="true">›</span>
         </a>
         <a class="ai-home-quick-card" href="reference/output-contracts/">

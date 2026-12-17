@@ -1,5 +1,16 @@
 # Changelog
 
+## 26.12.2
+
+- Add a standalone distribution for read-only access from ChatGPT Work to a
+  private JAI installation operated by one person. Use it to look up existing
+  information and check records. [Read-only deployment guide](docs/getting-started/chatgpt-mcp-read-only.md).
+- Add a guide for choosing between JAI Lite, local installation for Codex or
+  Claude Code, and read-only access. [Choose how to use JAI](docs/getting-started/deployment-options.md).
+- Use `--export-chatgpt-mcp-read-only` for offline export and
+  `--remove-chatgpt-mcp-read-only-export` to clean up a local export. Existing
+  automation can continue to use the previous options.
+
 ## 26.12.1
 
 - Add JAI Lite for ChatGPT Work. In an eligible workspace, import the private

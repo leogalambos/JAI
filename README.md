@@ -9,7 +9,7 @@ workflows and a dedicated workflow for governed SABSA security architecture.
 AI prepares work and evidence.
 accountable humans retain reserved decisions, deployment and publication authority.
 
-## Three ways to use JAI
+## Three ways to work with JAI
 
 | Mode | Choose it when | Start here |
 | --- | --- | --- |
@@ -100,6 +100,8 @@ standard and its version. JAI prepares the runtime inputs.
 JAI 26.12.0 removed the general-purpose `layered` command while its processing
 costs are under analysis. Use Fabric report to inspect existing journals.
 
+Compare the ways to use JAI before installing it. [Choose your JAI setup](docs/getting-started/deployment-options.md).
+
 JAI Lite starts with release 26.12.1. Download the Lite ZIP and its checksum
 under **Assets** on the official releases page.
 You can also export it from a universal JAI archive that supports Lite with
@@ -121,7 +123,7 @@ requires an authenticated launch context.
 ## Documentation
 
 - [Quick start](docs/getting-started/quick-start.md)
-- [Three usage modes](docs/using/usage-modes.md)
+- [Choose how to work](docs/using/usage-modes.md)
 - [Roles by professional category](docs/reference/roles.md)
 - [Enterprise workflow catalogue](docs/reference/workflows.md)
 - [Provider command reference](docs/reference/commands.md)

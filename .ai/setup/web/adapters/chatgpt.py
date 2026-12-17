@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: BSD-4-Clause
 # Copyright (c) 2026 Leo Galambos and the Egothor team
-"""Emit and validate the skills-only Agent Plugins layout for Work."""
+"""Emit and validate portable Agent Plugins layouts for ChatGPT Work."""
 
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import json
 from pathlib import PurePosixPath
 import re
@@ -236,3 +236,54 @@ class ChatGPTAdapter:
             else:
                 _validate_markdown(text, path.rsplit("/", 1)[0], members)
         return kind
+
+
+@dataclass(frozen=True)
+class ChatGPTMCPAdapter(ChatGPTAdapter):
+    """Emit the portable, unbound B-read plugin for one product version.
+
+    The base constructor validates identity. The capabilities keyword argument
+    supplies the exact canonical capability projection bytes for this build.
+    """
+
+    spec: ClassVar[AdapterSpec] = AdapterSpec(
+        host="chatgpt",
+        format="agent-plugins/1.0.0",
+        manifest_path="plugin.json",
+        roots=("skills", "LICENSE"),
+        targets=(("work", "B-read"),),
+        deferred_surfaces=("chat",),
+    )
+    skill_path: ClassVar[str] = "skills/jai-b-read"
+    capability_path: ClassVar[str] = skill_path + "/references/capabilities.json"
+    capabilities: bytes = field(kw_only=True)
+    required_tools: tuple[str, ...] = field(init=False)
+
+    def __post_init__(self):
+        super().__post_init__()
+        object.__setattr__(self, "required_tools", tuple(sorted(_json(self.capabilities)["operations"])))
+
+    def manifest(self) -> bytes:
+        """Return a portable provider manifest declaring only Read capability."""
+        value = _json(super().manifest())
+        value["extensions"] = {"com.openai": {"interface": {
+            "displayName": "JAI with read-only access", "capabilities": ["Read"],
+        }}}
+        return (json.dumps(value, ensure_ascii=False, sort_keys=True, indent=2) + "\n").encode("utf-8")
+
+    def validate(self, members: Mapping[str, bytes]) -> None:
+        """Validate the portable layout, capability reference and provider metadata.
+
+        Args:
+            members: Relative archive paths and exact UTF-8 bytes.
+        Raises:
+            ValueError: Unexpected files, invalid metadata or broken references.
+        """
+        skill = self.skill_path + "/SKILL.md"
+        if members.keys() != {"plugin.json", "LICENSE", skill, self.capability_path}:
+            raise ValueError("unexpected portable B-read package members")
+        if members["plugin.json"] != self.manifest() or not members["LICENSE"].strip():
+            raise ValueError("invalid portable B-read provider manifest or license")
+        if members[self.capability_path] != self.capabilities:
+            raise ValueError("invalid B-read capability reference")
+        _validate_markdown(_skill_body(members[skill], "jai-b-read"), self.skill_path, members)

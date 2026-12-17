@@ -1,7 +1,8 @@
-# Choose how to use JAI
+# Choose how to work
 
 JAI supports three ways of working. Choose the smallest arrangement that matches
-the task, required independence and consequences of an error.
+the task, required independence and consequences of an error. For installation
+and provider requirements, see [Choose your JAI setup](../getting-started/deployment-options.md).
 
 | Mode | Use it for | What JAI coordinates |
 | --- | --- | --- |

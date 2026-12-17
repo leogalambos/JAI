@@ -26,9 +26,20 @@
         "C"
       ]
     },
+    "deployment_authentication": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema_version", "mode", "boundary_sha256"],
+      "properties": {
+        "schema_version": {"const": "jai-web-deployment-authentication/1"},
+        "mode": {"enum": ["oauth", "private-tunnel-single-user"]},
+        "boundary_sha256": {"$ref": "#/$defs/sha256"}
+      }
+    },
     "scope_fields": {
       "type": "object",
       "properties": {
+        "deployment_authentication": {"$ref": "#/$defs/deployment_authentication"},
         "host": {
           "$ref": "#/$defs/id"
         },

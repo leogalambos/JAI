@@ -38,7 +38,7 @@ class SourceHomeCtaTests(unittest.TestCase):
         self.assertIn('href="https://github.com/some-owner/JAI/releases"', rendered)
         self.assertIn('href="https://github.com/some-owner/JAI"', rendered)
         self.assertNotIn('__JAI_GITHUB_', rendered)
-        self.assertIn('href="getting-started/quick-start/"', rendered)
+        self.assertIn('href="getting-started/deployment-options/"', rendered)
         # The contextual homepage introduced in 51c4ded routes through the role,
         # workflow and layered cards, with human authority explained separately.
         for route in ('reference/roles/', 'reference/workflows/',

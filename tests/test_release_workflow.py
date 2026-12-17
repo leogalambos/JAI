@@ -9,6 +9,7 @@ import subprocess
 
 import jsonschema
 import yaml
+import pytest
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -131,14 +132,15 @@ def test_release_requires_one_approved_lite_candidate_for_the_checked_out_tag(tm
             assert not output.exists()
 
 
-def test_release_publication_includes_all_lite_assets_in_the_create_call(tmp_path):
+@pytest.mark.parametrize(('version', 'mode'), [('26.12.1', '--latest'), ('26.12.2', '--draft')])
+def test_release_publication_includes_all_lite_assets_in_the_create_call(tmp_path, version, mode):
     """Exercise the actual publish shell step against a local GitHub CLI stub."""
     workflow = yaml.load((ROOT / '.github/workflows/release.yml').read_text(), Loader=yaml.BaseLoader)
     step = next(item for item in workflow['jobs']['publish']['steps'] if 'run' in item)
     candidate = tmp_path / 'candidate'
     candidate.mkdir()
-    universal = 'ai-it-house-universal-26.12.1'
-    lite = 'jai-chatgpt-lite-26.12.1'
+    universal = f'ai-it-house-universal-{version}'
+    lite = f'jai-chatgpt-lite-{version}'
     universal_assets = [f'{universal}.zip', f'{universal}.sha256', 'SBOM.spdx.json']
     lite_assets = [
         f'{lite}.{suffix}' for suffix in (
@@ -161,7 +163,7 @@ def test_release_publication_includes_all_lite_assets_in_the_create_call(tmp_pat
     capture = tmp_path / 'arguments'
     env = {**os.environ, 'PATH': f'{tmp_path}{os.pathsep}{os.environ["PATH"]}',
            'GH_CAPTURE': str(capture), 'RUNNER_TEMP': str(tmp_path),
-           'RELEASE_TAG': 'release@26.12.1', 'RELEASE_VERSION': '26.12.1'}
+           'RELEASE_TAG': f'release@{version}', 'RELEASE_VERSION': version}
 
     def publish():
         return subprocess.run(['bash', '-c', step['run']], cwd=tmp_path, env=env,
@@ -170,7 +172,8 @@ def test_release_publication_includes_all_lite_assets_in_the_create_call(tmp_pat
     result = publish()
     assert result.returncode == 0, result.stdout + result.stderr
     arguments = capture.read_text().splitlines()
-    assert arguments[:3] == ['release', 'create', 'release@26.12.1']
+    assert arguments[:3] == ['release', 'create', f'release@{version}']
+    assert mode in arguments
     assert arguments[3:arguments.index('--verify-tag')] == universal_assets + lite_assets
     capture.unlink()
     (candidate / lite_assets[0]).write_bytes(b'changed ZIP')

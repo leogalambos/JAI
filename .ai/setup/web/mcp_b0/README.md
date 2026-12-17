@@ -7,6 +7,9 @@ They use no model API. The optional Streamable HTTP adapter binds the same
 callbacks to the Python MCP SDK. The offline callbacks load independently
 of the SDK.
 
+Use the [B-read feasibility runbook](B-READ.md) to start the single-user
+fixture listener and prepare a scoped OAuth attachment.
+
 ## Bootstrap
 
 Use the repository Python environment with the existing requirements. For the

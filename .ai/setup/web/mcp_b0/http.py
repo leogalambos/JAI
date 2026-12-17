@@ -8,9 +8,10 @@ from importlib.metadata import version
 import json
 from urllib.parse import urlsplit
 
-from authentication.config import Deployment, _invalid_constant, _pairs
+from authentication.config import Deployment, OAUTH, _invalid_constant, _pairs
 from authentication.ingress import Rejected
 from authentication.oauth import Authenticator
+from authentication.tunnel import TunnelAuthenticator
 
 from .ingress import ToolIngress
 from .registry import MAX_RESPONSE_BYTES, tool_matrix
@@ -25,13 +26,15 @@ _HTTP_STATUS = {
 }
 
 
-def create_app(deployment: Deployment, authenticator: Authenticator, service: ToolService):
+def create_app(deployment: Deployment, authenticator: Authenticator | TunnelAuthenticator, service: ToolService, *,
+               resource_scopes: frozenset[str] | None = None):
     """Build a stateless ASGI application using MCP SDK 2.3.0.
 
     Args:
         deployment: Validated authentication limits and exact resource URL.
-        authenticator: Current bearer authenticator, also used by the tool service.
+        authenticator: Current bearer or verified local hop resolver, shared by the tool service.
         service: Provider-neutral callbacks backed by the local daemon and live policy.
+        resource_scopes: Exact advertised OAuth scopes for an explicit discovery binding.
     Returns:
         ASGI application requiring lifespan state. Use a TLS listener with trusted
         direct peer metadata, proxy rewriting disabled and request logging disabled.
@@ -46,31 +49,38 @@ def create_app(deployment: Deployment, authenticator: Authenticator, service: To
     from mcp.server.transport_security import TransportSecuritySettings
     from mcp.shared.exceptions import MCPError
     from mcp_types import CallToolResult, ErrorData, ListToolsResult, Tool
-    from starlette.responses import JSONResponse
+    from starlette.responses import JSONResponse, Response
     from starlette.routing import Router
 
     if version("mcp") != _SDK_VERSION:
         raise ValueError(f"MCP SDK {_SDK_VERSION} is required")
     endpoint = urlsplit(deployment.resource)
-    ingress = ToolIngress(deployment, authenticator)
-    bearer_slot = ContextVar("jai_mcp_bearer", default=None)
+    oauth = deployment.auth_mode == OAUTH
+    metadata_url = deployment.protected_resource_metadata_url if oauth else None
+    metadata_path = urlsplit(metadata_url).path if metadata_url is not None else None
+    metadata = None if resource_scopes is None else deployment.protected_resource_metadata(scopes=resource_scopes)
+    if metadata is not None and endpoint.path.startswith("/.well-known/"):
+        raise ValueError("MCP resource path uses the OAuth discovery namespace")
+    ingress = ToolIngress(deployment, authenticator, oauth_discovery=metadata is not None)
+    credential_slot = ContextVar("jai_mcp_credential", default=None)
     schemas = {name: row["tool"]["inputSchema"] for name, row in tool_matrix()["operations"].items()
                if "tool" in row}
 
     async def list_tools(_context, params):
         if params is not None and params.cursor is not None:
             raise MCPError(ErrorData(code=-32602, message="INVALID_INPUT"))
-        envelope = await to_thread.run_sync(service.list_tools, bearer_slot.get())
+        envelope = await to_thread.run_sync(service.list_tools, credential_slot.get())
         if envelope["status"] != "ok":
             raise MCPError(ErrorData(code=-32000, message=envelope["error"]["code"],
                                      data={"correlation_id": envelope["correlation_id"]}))
         return ListToolsResult(tools=[Tool.model_validate(tool) for tool in envelope["data"]["tools"]])
 
     async def call_tool(_context, params):
-        envelope = await to_thread.run_sync(service.call_tool, bearer_slot.get(), params.name, params.arguments)
+        envelope = await to_thread.run_sync(service.call_tool, credential_slot.get(), params.name, params.arguments)
         return CallToolResult(content=[], structuredContent=envelope, isError=envelope["status"] != "ok")
 
-    sdk = Server("JAI B0", version="1", on_list_tools=list_tools, on_call_tool=call_tool,
+    sdk = Server("JAI" if metadata is not None or not oauth else "JAI B0", version="1",
+                 on_list_tools=list_tools, on_call_tool=call_tool,
                  get_tool_input_schema=schemas.get)
     manager = StreamableHTTPSessionManager(
         sdk, stateless=True, json_response=True, max_request_body_size=deployment.max_request_bytes,
@@ -86,14 +96,14 @@ def create_app(deployment: Deployment, authenticator: Authenticator, service: To
 
     lifecycle = Router(lifespan=lifespan)
 
-    async def complete(scope, body, bearer, admission, response, ready):
-        token = bearer_slot.set(bearer)
+    async def complete(scope, body, credential, admission, response, ready):
+        token = credential_slot.set(credential)
         try:
             await manager.handle_request(scope, _replay(body, sleep_forever), response.capture)
         except Exception:
             response.rejection = Rejected("INTEGRITY_FAILURE")
         finally:
-            bearer_slot.reset(token)
+            credential_slot.reset(token)
             admission.__exit__(None, None, None)
             ready.set()
 
@@ -102,7 +112,10 @@ def create_app(deployment: Deployment, authenticator: Authenticator, service: To
         if raw_path is None or scope.get("query_string") or scope.get("root_path"):
             raise Rejected("FORBIDDEN")
         target = raw_path.decode("latin-1")
-        if scope.get("method") != "POST" or scope.get("scheme") != "https" or target != endpoint.path:
+        method = scope.get("method")
+        discovery = metadata is not None and target == metadata_path
+        if (scope.get("scheme") != "https" or (metadata is None and method != "POST")
+                or (not discovery and target != endpoint.path)):
             raise Rejected("FORBIDDEN")
         headers = [(key.decode("latin-1"), val.decode("latin-1")) for key, val in scope["headers"]]
         declared = dict(headers).get("content-length", "0")
@@ -112,10 +125,15 @@ def create_app(deployment: Deployment, authenticator: Authenticator, service: To
             raise Rejected("REQUEST_TOO_LARGE")
         admission = ingress.admit(
             scheme=scope["scheme"], peer=(scope.get("client") or ("", 0))[0],
-            method=scope["method"], target=target, headers=headers, body_bytes=int(declared),
+            method=method, target=target, headers=headers, body_bytes=int(declared), discovery=discovery,
+            transport_proof=scope.get("state", {}).get("jai_mcp_transport_proof") if not oauth else None,
         )
-        bearer = await to_thread.run_sync(admission.__enter__)
+        credential = await to_thread.run_sync(admission.__enter__)
         try:
+            if discovery or method != "POST":
+                admission.__exit__(None, None, None)
+                return (JSONResponse(metadata, headers={"Cache-Control": "no-store"}) if discovery
+                        else Response(status_code=405, headers={"Allow": "POST"}))
             body = await _read_body(receive, deployment.max_request_bytes)
             _check_protocol(headers, body)
             response = _SDKResponse()
@@ -124,7 +142,7 @@ def create_app(deployment: Deployment, authenticator: Authenticator, service: To
             await checkpoint()
             if current_time() >= current_effective_deadline():
                 raise Rejected("REQUEST_TIMEOUT")
-            operations.start_soon(complete, scope, body, bearer, admission, response, ready)
+            operations.start_soon(complete, scope, body, credential, admission, response, ready)
         except BaseException:
             admission.__exit__(None, None, None)
             raise
@@ -141,10 +159,19 @@ def create_app(deployment: Deployment, authenticator: Authenticator, service: To
         try:
             with fail_after(deployment.request_timeout_seconds):
                 response = await dispatch(scope, receive)
-            await response.send(send)
+            if isinstance(response, _SDKResponse):
+                await response.send(send)
+            else:
+                await response(scope, receive, send)
         except (Rejected, TimeoutError) as failure:
             rejected = failure if isinstance(failure, Rejected) else Rejected("REQUEST_TIMEOUT")
-            challenge = {"WWW-Authenticate": "Bearer"} if rejected.code == "UNAUTHENTICATED" else {}
+            challenge = {}
+            if rejected.code == "UNAUTHENTICATED":
+                value = "Bearer"
+                if metadata is not None:
+                    value += f' resource_metadata="{metadata_url}", scope="{" ".join(metadata["scopes_supported"])}"'
+                    challenge["Cache-Control"] = "no-store"
+                challenge["WWW-Authenticate"] = value
             await JSONResponse({"error": rejected.code, "correlation_id": rejected.correlation_id},
                                _HTTP_STATUS[rejected.code], headers=challenge)(scope, receive, send)
 

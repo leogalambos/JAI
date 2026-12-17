@@ -17,7 +17,7 @@ import time
 from urllib.parse import quote_plus, urlencode, urlsplit
 
 from assurance.profiles import OPERATIONS
-from .config import Deployment, _invalid_constant, _pairs
+from .config import Deployment, OAUTH, _invalid_constant, _pairs
 from .secrets import SecretStore, introspection_secret
 
 _OPERATIONS = frozenset(name for name, operation in OPERATIONS.items()
@@ -45,7 +45,7 @@ class Enrollment:
 
 @dataclass(frozen=True)
 class Principal:
-    """Verified caller context excluding credentials. Its kind is always operator."""
+    """Verified operator context. Private tunnel bindings use server-owned issuer and client labels."""
 
     tenant: str
     subject: str
@@ -73,6 +73,8 @@ class Authenticator:
         Raises:
             ValueError: A TLS trust context could not be configured.
         """
+        if deployment.auth_mode != OAUTH:
+            raise ValueError("INVALID_CONFIG")
         try:
             self._tls = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
             if cafile is None:

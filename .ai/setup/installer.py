@@ -23,6 +23,7 @@ from provider_projection import (split_frontmatter, model_mapping, model_selecto
 
 SCHEMA=1
 LITE_EXPORT_PATH = Path('exports/chatgpt-lite')
+B_READ_EXPORT_PATH = Path('exports/chatgpt-mcp-b-read')
 MARKERS={
  "claude":("<!-- BEGIN ai-it-house:claude -->","<!-- END ai-it-house:claude -->"),
  "codex":("<!-- BEGIN ai-it-house:codex -->","<!-- END ai-it-house:codex -->"),
@@ -488,8 +489,36 @@ def _installation_homes():
     return ai_home, ai_house
 
 
-def _export_chatgpt_lite(pkg, destination, *, dry_run, default_house=None):
-    """Build the Work Lite package and write its exact verification files as one export.
+def _build_lite_export(pkg):
+    """Return the version, ZIP filename and managed files from the Lite builder."""
+    from lite_package import build_lite
+
+    package = build_lite(pkg)
+    version = json.loads(package.manifest)['release']
+    stem = 'jai-chatgpt-lite-' + version
+    files = {
+        stem + '.zip': package.archive,
+        stem + '.manifest.json': package.manifest,
+        stem + '.envelope.json': package.envelope,
+    }
+    files['SHA256SUMS'] = ''.join(
+        f'{sha_bytes(data)}  {name}\n' for name, data in files.items()).encode('ascii')
+    return version, stem + '.zip', files
+
+
+def _build_b_read_export(pkg):
+    """Return the version, ZIP filename and managed files from the B-read builder."""
+    from mcp_package import _filename, _sidecars, package_plan
+    from packaging_archive import build
+
+    plan, adapter, options = package_plan(pkg)
+    package = build(plan, adapter, **options)
+    name = _filename(adapter)
+    return adapter.version, name, {name: package.archive, **_sidecars(package, adapter)}
+
+
+def _export_chatgpt(pkg, destination, *, dry_run, default_house, profile, slug, build):
+    """Validate and stage one profile's ZIP and verification files as one export.
 
     Explicit destinations require an existing parent. An implicit destination
     stays within the resolved default_house and may need parent directories.
@@ -504,7 +533,7 @@ def _export_chatgpt_lite(pkg, destination, *, dry_run, default_house=None):
             raise FileExistsError(destination)
         destination = destination.parent.resolve(strict=default_house is None) / destination.name
         if default_house is not None and not destination.is_relative_to(default_house):
-            raise ValueError(f'default Lite export must stay within {default_house}')
+            raise ValueError(f'default {profile} export must stay within {default_house}')
         if destination.is_relative_to(pkg) and destination.relative_to(pkg).parts[0] not in {
             'out', 'build', 'dist',
         }:
@@ -520,20 +549,10 @@ def _export_chatgpt_lite(pkg, destination, *, dry_run, default_house=None):
         web_path = str(pkg / '.ai/setup/web')
         sys.path.insert(0, web_path)
         try:
-            from lite_package import build_lite
-            package = build_lite(pkg)
+            version, archive_name, files = build(pkg)
         finally:
             sys.path.remove(web_path)
-        version = json.loads(package.manifest)['release']
-        stem = 'jai-chatgpt-lite-' + version
-        files = {
-            stem + '.zip': package.archive,
-            stem + '.manifest.json': package.manifest,
-            stem + '.envelope.json': package.envelope,
-        }
         checksums = {name: sha_bytes(data) for name, data in files.items()}
-        files['SHA256SUMS'] = ''.join(f'{digest}  {name}\n' for name, digest in checksums.items()).encode('ascii')
-        checksums['SHA256SUMS'] = sha_bytes(files['SHA256SUMS'])
         if not dry_run:
             for parent in reversed(missing_parents):
                 try:
@@ -543,7 +562,8 @@ def _export_chatgpt_lite(pkg, destination, *, dry_run, default_house=None):
                         raise NotADirectoryError(parent)
                 else:
                     created_parents.append(parent)
-            with tempfile.TemporaryDirectory(prefix='.jai-lite-', dir=destination.parent) as stage:
+            with tempfile.TemporaryDirectory(prefix=f'.jai-{slug.removeprefix("chatgpt-")}-',
+                                             dir=destination.parent) as stage:
                 staged = Path(stage) / destination.name
                 staged.mkdir(mode=0o700)
                 for name, data in files.items():
@@ -560,11 +580,11 @@ def _export_chatgpt_lite(pkg, destination, *, dry_run, default_house=None):
                     raise
                 published = True
     except FileExistsError as error:
-        print(f'Lite export conflict: {error}. Use --export-chatgpt-lite DIRECTORY with a fresh directory.',
+        print(f'{profile} export conflict: {error}. Use --export-{slug} DIRECTORY with a fresh directory.',
               file=sys.stderr)
         return 2
-    except (ImportError, OSError, ValueError, subprocess.SubprocessError) as error:
-        print(f'Lite export failed: {error}', file=sys.stderr)
+    except (ImportError, OSError, ValueError, RecursionError, subprocess.SubprocessError) as error:
+        print(f'{profile} export failed: {error}', file=sys.stderr)
         return 1
     finally:
         if not published:
@@ -574,24 +594,42 @@ def _export_chatgpt_lite(pkg, destination, *, dry_run, default_house=None):
                 except OSError:
                     pass
 
-    print(f'ChatGPT Work Lite {version}')
+    print(f'ChatGPT Work {profile} {version}')
     if dry_run:
         print('Dry run: package built and validated; no export files written.')
     else:
         print('Checksum verification passed for the ZIP, sidecars and SHA256SUMS.')
-    archive_name = stem + '.zip'
     print(f'ZIP: {destination / archive_name}')
     for name in files:
         if name != archive_name:
             print(f'  {destination / name}')
-    if not dry_run:
-        print('In an eligible ChatGPT Work workspace, open plugin management and upload the ZIP as a private plugin.')
-        print('Keep the verification files locally, then select the jai-lite skill in ChatGPT Work.')
     return 0
 
 
+def _export_chatgpt_lite(pkg, destination, *, dry_run, default_house=None):
+    """Build or preview a Work Lite export and print the private upload steps."""
+    result = _export_chatgpt(pkg, destination, dry_run=dry_run, default_house=default_house,
+                             profile='Lite', slug='chatgpt-lite', build=_build_lite_export)
+    if result == 0 and not dry_run:
+        print('In an eligible ChatGPT Work workspace, open plugin management and upload the ZIP as a private plugin.')
+        print('Keep the verification files locally, then select the jai-lite skill in ChatGPT Work.')
+    return result
+
+
+def _export_chatgpt_b_read(pkg, destination, *, dry_run, default_house=None):
+    """Build or preview the unbound Work B-read distribution on a POSIX filesystem."""
+    if os.name != 'posix':
+        print('Read-only export requires a POSIX filesystem. On Windows, use WSL.', file=sys.stderr)
+        return 1
+    result = _export_chatgpt(pkg, destination, dry_run=dry_run, default_house=default_house,
+                             profile='Read-only', slug='chatgpt-mcp-read-only', build=_build_b_read_export)
+    if result == 0:
+        print('The ZIP is unbound. See the JAI read-only deployment guide for setup and binding.')
+    return result
+
+
 def main():
-    """Install/update native providers or explicitly export a Work Lite candidate.
+    """Install/update native providers or explicitly export a ChatGPT Work package.
 
     Returns:
         Zero after successful installation, export or dry run; two for output
@@ -599,7 +637,7 @@ def main():
         drift is backed up and corrected without rewriting
         content; dry runs change neither bytes nor permissions. Uses sys.argv
         for installer options. Successful real installs print runtime setup and
-        optional Work Lite export instructions after provider notices.
+        optional ChatGPT Work export instructions after provider notices.
         Operator-key setup requires an interactive confirmation; --force-genkey
         only offers backed-up replacement, independently of managed-file --force.
         Declined/unavailable key setup does not undo completed software installation.
@@ -607,25 +645,47 @@ def main():
         SystemExit: Invalid CLI options or package validation failure.
         OSError, ValueError: Required resources or managed outputs cannot be used.
     """
-    ap=argparse.ArgumentParser(description='Install/update JAI for Claude Code and Codex or export ChatGPT Work Lite')
+    ap=argparse.ArgumentParser(description='Install/update JAI for Claude Code and Codex or export a ChatGPT Work package')
     g=ap.add_mutually_exclusive_group(); g.add_argument('--claude-only',action='store_true'); g.add_argument('--codex-only',action='store_true')
     g.add_argument('--export-chatgpt-lite', nargs='?', default=argparse.SUPPRESS, type=Path,
                    metavar='DIRECTORY',
                    help='export a private Work Lite candidate to a fresh directory '
                         '(default: AI_IT_HOUSE/exports/chatgpt-lite). Supports --dry-run.')
+    g.add_argument('--export-chatgpt-mcp-read-only', dest='export_chatgpt_mcp_b_read',
+                   nargs='?', default=argparse.SUPPRESS, type=Path, metavar='DIRECTORY',
+                   help='export a read-only ChatGPT Work package before connecting it to JAI. '
+                        'Use a fresh directory. Supports --dry-run.')
+    # Keep the prefixes that uniquely selected the earlier read-only option.
+    read_export_prefix = '--export-chatgpt-mcp-'
+    g.add_argument('--export-chatgpt-mcp-b-read',
+                   *(read_export_prefix[:end] for end in range(len('--export-chatgpt-m'), len(read_export_prefix) + 1)),
+                   dest='export_chatgpt_mcp_b_read',
+                   nargs='?', default=argparse.SUPPRESS, type=Path, help=argparse.SUPPRESS)
+    # Prefixes that previously selected Lite retain that meaning when both exports share them.
+    shared_export_prefix = '--export-chatgpt-'
+    g.add_argument(*(shared_export_prefix[:end] for end in range(3, len(shared_export_prefix) + 1)),
+                   dest='export_chatgpt_lite', nargs='?', default=argparse.SUPPRESS, type=Path,
+                   help=argparse.SUPPRESS)
     ap.add_argument('--dry-run',action='store_true',help='validate and report planned outputs without writing them'); ap.add_argument('--force',action='store_true',help='back up and replace locally modified/colliding managed files')
     ap.add_argument('--force-genkey',action='store_true',help='offer operator key replacement with confirmation and a private backup; never changes public trust')
     ap.add_argument('--no-claude-md',action='store_true'); ap.add_argument('--no-codex-agents',action='store_true'); ap.add_argument('--no-hooks',action='store_true'); ap.add_argument('--model-config',help='JSON override for provider/workload-class model routing')
     a=ap.parse_args()
     pkg=Path(__file__).resolve().parents[2]
-    if hasattr(a, 'export_chatgpt_lite'):
+    exports = (
+        ('export_chatgpt_lite', '--export-chatgpt-lite', LITE_EXPORT_PATH, _export_chatgpt_lite),
+        ('export_chatgpt_mcp_b_read', '--export-chatgpt-mcp-read-only', B_READ_EXPORT_PATH, _export_chatgpt_b_read),
+    )
+    for selection, flag, default_path, export in exports:
+        if not hasattr(a, selection):
+            continue
         if any((a.force, a.force_genkey, a.no_claude_md, a.no_codex_agents, a.no_hooks,
                 a.model_config is not None)):
-            ap.error('--export-chatgpt-lite accepts only --dry-run alongside the destination')
-        if a.export_chatgpt_lite is not None:
-            return _export_chatgpt_lite(pkg, a.export_chatgpt_lite, dry_run=a.dry_run)
+            ap.error(f'{flag} accepts only --dry-run alongside the destination')
+        destination = getattr(a, selection)
+        if destination is not None:
+            return export(pkg, destination, dry_run=a.dry_run)
         _, ai_house = _installation_homes()
-        return _export_chatgpt_lite(pkg, ai_house / LITE_EXPORT_PATH, dry_run=a.dry_run, default_house=ai_house)
+        return export(pkg, ai_house / default_path, dry_run=a.dry_run, default_house=ai_house)
     validate_package(pkg)
     model_registry,model_config_source=load_model_registry(pkg,a.model_config)
     providers={'claude','codex'}
@@ -777,13 +837,17 @@ def main():
     if 'codex' in providers and not a.no_hooks:
         print('Codex: review/approve the installed hook configuration in Codex before relying on enforcement.')
     runtime_setup_instructions(ai_house,{'runtime_dependencies':{'jsonschema':jsonschema_status()}})
-    print('\nOptional ChatGPT Work Lite export:')
+    print('\nOptional ChatGPT Work exports:')
     if os.name == 'nt':
-        print('From the JAI source directory in WSL, run ./install.sh --export-chatgpt-lite')
-        print('Default export in WSL: exports/chatgpt-lite under the WSL JAI installation house.')
+        print('Run these commands from the JAI source directory in Windows Subsystem for Linux (WSL).')
     else:
-        print('From the JAI source directory, run ./install.sh --export-chatgpt-lite')
-        print(f'Default export: {ai_house / LITE_EXPORT_PATH}')
+        print('Run these commands from the JAI source directory.')
+    print('  JAI Lite: ./install.sh --export-chatgpt-lite')
+    print('  JAI with read-only access: ./install.sh --export-chatgpt-mcp-read-only')
+    print('For dependencies and setup, see docs/getting-started/deployment-options.md.')
+    print('The read-only package connects to a separately configured private JAI service.')
+    if os.name != 'nt':
+        print(f'Default Lite export: {ai_house / LITE_EXPORT_PATH}')
     return 0
 
 if __name__=='__main__': raise SystemExit(main())

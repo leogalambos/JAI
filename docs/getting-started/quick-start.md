@@ -1,6 +1,7 @@
-# 20-minute quick start
+# Try a first task in Codex or Claude Code
 
-This tour is intentionally practical. It shows how the system behaves in realistic work rather than only describing features.
+Allow about 20 minutes to try a few tasks with fictional project files.
+Use this tour after installing JAI for Codex or Claude Code.
 
 ## Before you begin
 
@@ -24,7 +25,7 @@ metadata before saving; you do not need to write out the steps again. Follow
 [Remember useful knowledge](../using/remembering-knowledge.md) for examples
 and the limits of experimental capture.
 
-These are short exercises across the demo estate, not a single governed engagement. For a complete reader journey, continue to [How to use JAI](../examples/how-to-use-JAI/index.md): choose the assurance arrangement, then follow the security-assessment, Android-development or commercial-proposal case.
+These are short exercises across the demo estate, not a single governed engagement. For an end-to-end example, continue to [Learn with worked cases](../examples/how-to-use-JAI/index.md): choose the assurance arrangement, then follow the security-assessment, Android-development or commercial-proposal case.
 
 **Run the examples inside your Claude Code or Codex CLI session**; do not paste
 them into a system shell. Run step 1 from a session permitted to create

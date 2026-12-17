@@ -1,5 +1,8 @@
 # Deployment and recovery
 
+[Choose your JAI setup](../getting-started/deployment-options.md) for a
+comparison of native JAI, Lite and connected chat options.
+
 
 This procedure targets journal format **9**, semantic wire format
 `jai.semantic-return/1` and host encoders 2 through 5. Use the actual reviewed

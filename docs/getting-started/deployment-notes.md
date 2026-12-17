@@ -1,8 +1,19 @@
-# Deployment notes
+# Roll out JAI for Codex or Claude Code to a team
+
+Start with the [local installation guide](install.md) and give a small pilot
+group a concrete task. This page covers shared workstation setup and the
+decisions to make as the pilot grows. For a chat-based option, see
+[Choose your JAI setup](deployment-options.md).
 
 ## Operating model for an enterprise deployment
 
-Once installed, **users interact with Claude/Codex**, not a library of manually invoked scripts. Administrators own configuration, permissions, credentials and release qualification. The provider orchestrates specialist agents and authorised internal tool calls; the organisation supplies accountable decision owners and a trusted L0 approval channel. Both providers use external operator signing and exact-state receipt verification for Fabric L0; native permission prompts are distinct. A pilot should verify these distinctions with real provider sessions and representative denial/approval cases, in addition to structural package tests.
+Users work in Claude Code or Codex. Administrators manage the rollout,
+including runtime configuration, permissions and credentials. Assign
+decision owners for work that needs formal approval and give them the
+external signing procedure. The provider's prompts for tool permission
+control what the tool can do. A signed approval records what a human has
+decided about a particular result. Exercise both controls during a pilot.
+[Human authority](../operations/human-authority.md).
 
 ## Recommended adoption path
 
@@ -36,42 +47,8 @@ exposure and release. Give reviewers the exact candidate and evidence.
 
 ## Public documentation and GitHub Releases
 
-The public manual is built from the canonical `docs/` Markdown tree using
-`mkdocs.yml` and `.github/workflows/pages.yml`. Configure **Settings → Pages →
-Build and deployment → GitHub Actions** in the GitHub repository. The Pages
-environment should permit deployment from `main` only. The existing Pages
-workflow builds pull requests for validation but deploys only `main`.
-
-The **Get Started**, **Download JAI**, and **View on GitHub** links are authored
-in `docs/index.md` and styled in `docs/assets/stylesheets/enterprise.css`.
-MkDocs replaces only the repository token within the two source-authored URLs at build time using the
-canonical repository name (`GITHUB_REPOSITORY` in Actions, or
-`JAI_GITHUB_REPOSITORY=owner/JAI` when building locally outside a Git clone).
-No post-build HTML injection is performed. The download link deliberately opens
-the repository's **Releases** page: that route remains valid before the first
-public release, whereas `/releases/latest` would return 404.
-
-Local preview from an unpacked release (without a Git remote):
-
-```sh
-JAI_GITHUB_REPOSITORY=YOUR_OWNER/JAI python -m mkdocs build --strict
-```
-
-For the current procedure, use [Versioning and release policy](../reference/versioning.md).
-The root `VERSION` is the single authority; `.ai/VERSION` and
-`.ai/runtime/VERSION` are projections, not independent authorities.
-Synchronise them with
-`scripts/versioning.py sync`, check and commit the consistent state, then
-create a matching release tag. The workflow checks that committed identity
-and the tag's ancestry in `main`; it does not derive a new version from the
-tag. Publication requires the current qualification checks to succeed.
-
-For an eligible public repository GitHub generates signed OIDC/Sigstore
-attestations for the ZIP. On private GitHub plans without attestations the
-release is still published with a SHA-256 checksum and embedded evidence;
-this does **not** constitute a cryptographically signed provenance claim.
-Protect `release@*` tags and use branch protection on `main`. GitHub Pages
-is public where permitted, so assess documentation classification.
+For publishing JAI itself or its documentation, use the maintainer procedures
+in [Product version and release tags](../reference/versioning.md#host-the-public-documentation).
 
 ## Current operator boundary
 

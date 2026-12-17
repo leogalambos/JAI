@@ -3,6 +3,17 @@
   "title": "JAI offline web package manifest",
   "type": "object",
   "additionalProperties": false,
+  "if": {"properties": {"profile": {"const": "A"}}},
+  "then": {"properties": {"status": {"const": "PREVIEW"}, "required_tools": {"const": []}}},
+  "else": {
+    "properties": {
+      "host": {"const": "chatgpt"},
+      "surface": {"const": "work"},
+      "status": {"const": "PRODUCTION_CANDIDATE"},
+      "command_map": {"const": {}},
+      "required_tools": {"minItems": 1}
+    }
+  },
   "required": [
     "schema_version", "status", "qualification", "generator_version", "release",
     "source_revision", "source_digest", "ir_sha256", "ir_schema", "host", "surface",
@@ -12,7 +23,7 @@
   ],
   "properties": {
     "schema_version": {"const": "web-distribution/1"},
-    "status": {"const": "PREVIEW"},
+    "status": {"enum": ["PREVIEW", "PRODUCTION_CANDIDATE"]},
     "qualification": {"const": "UNQUALIFIED"},
     "generator_version": {"const": "jai-web-archive/1"},
     "release": {"$ref": "#/$defs/textOrNull"},
@@ -25,7 +36,7 @@
     "ir_schema": {"$ref": "#/$defs/textOrNull"},
     "host": {"$ref": "#/$defs/text"},
     "surface": {"$ref": "#/$defs/text"},
-    "profile": {"const": "A"},
+    "profile": {"enum": ["A", "B-read"]},
     "format": {"$ref": "#/$defs/text"},
     "assurance_ceiling": {"$ref": "#/$defs/textSet"},
     "capability_test_ref": {"type": "null"},
@@ -44,7 +55,7 @@
       "propertyNames": {"pattern": "^[a-z0-9][a-z0-9-]*$(?![\\s\\S])"},
       "additionalProperties": {"enum": ["supported", "draft-only", "unavailable", "deferred"]}
     },
-    "required_tools": {"const": []},
+    "required_tools": {"$ref": "#/$defs/textSet"},
     "unavailable_features": {"$ref": "#/$defs/textSet"},
     "dependency_versions": {
       "type": "object",

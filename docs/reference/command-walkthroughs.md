@@ -1,7 +1,7 @@
 # Command walkthroughs and example outcomes
 
 
-Use this page to look up a single command's exercise and expected outputs. For a first end-to-end engagement, follow [How to use JAI](../examples/how-to-use-JAI/index.md): method, provider interaction, then a complete security, Android or commercial case. The examples below do not imply that every domain command automatically creates a six-layer Fabric engagement.
+Use this page to look up a single command's exercise and expected outputs. For a first end-to-end engagement, follow [Learn with worked cases](../examples/how-to-use-JAI/index.md): method, provider interaction, then a complete security, Android or commercial case. The examples below do not imply that every domain command automatically creates a six-layer Fabric engagement.
 
 > **Example compatibility.** This detailed material originated in the 26.10.0 runtime handbook and is retained in the maintained Markdown documentation for its hands-on examples and technical references. AI IT House {{ JAI_VERSION }} has additional capabilities; treat the installed `GUIDE.md`, current `.ai/commands/` contracts, runtime tool `--help`, and versioned schemas as the authoritative behavior. Examples may require adaptation to the deployment context. These notes are not a separate release or documentation system.
 

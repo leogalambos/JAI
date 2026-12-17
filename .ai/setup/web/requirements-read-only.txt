@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: BSD-4-Clause
+# Copyright (c) 2026 Leo Galambos and the Egothor team
+# Read-only ChatGPT Work runtime and local package verification prerequisites.
+PyYAML>=6,<7
+Markdown>=3.3,<4
+mcp==2.3.0
+mcp-types==2.3.0
+uvicorn==0.57.0
+h11==0.16.0
+cryptography==51.0.1
+jsonschema==4.26.0

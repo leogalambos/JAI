@@ -1,4 +1,7 @@
-# Installation
+# Install JAI for Codex or Claude Code
+
+[Choose your JAI setup](deployment-options.md) for a comparison of the native,
+chat and connected options. This guide installs JAI for Codex or Claude Code.
 
 The optional [Fabric Explorer desktop viewer](../fabric-explorer/index.md) is
 installed separately from a prebuilt, platform-specific package. `./install.sh`
@@ -506,6 +509,15 @@ location or add a new destination directory. The Lite guide covers direct
 download, supported export environments, integrity checks and workspace
 import. [JAI Lite for ChatGPT Work](chatgpt-lite.md)
 
+## Export read-only access for ChatGPT Work
+
+Run `./install.sh --export-chatgpt-mcp-read-only "$HOME/jai-read-only-export" --dry-run` to preview a local
+read-only export. Omit `--dry-run` to write the unbound ZIP, manifest, envelope,
+SBOM and checksums. The export runs offline with the source-build dependencies
+already installed. Linux and WSL use the same shell entry point. The deployment
+guide covers account eligibility, separate runtime setup and the limits of
+qualification. [Read-only ChatGPT deployment](chatgpt-mcp-read-only.md)
+
 ## Installer options
 
 | Option | Effect |
@@ -515,6 +527,7 @@ import. [JAI Lite for ChatGPT Work](chatgpt-lite.md)
 | `--force-genkey` | Offer replacement of the default operator key, with confirmation and a private backup; does not change public trust. |
 | `--claude-only` | Install/update only the Claude-facing surface plus common runtime. |
 | `--export-chatgpt-lite [DIRECTORY]` | Export a Work Lite candidate for private import. Defaults to `exports/chatgpt-lite/` in the resolved installation house. An explicit directory requires an existing parent. Supports `--dry-run`. |
+| `--export-chatgpt-mcp-read-only [DIRECTORY]` | Export the unbound read-only ChatGPT Work distribution. Use a fresh directory with an existing parent for an explicit export location. Supports `--dry-run`. |
 | `--codex-only` | Install/update only the Codex-facing surface plus common runtime. |
 | `--no-claude-md` | Do not add/update the managed AI IT House block in `~/.claude/CLAUDE.md`. |
 | `--no-codex-agents` | Do not add/update the managed AI IT House block in `~/.codex/AGENTS.md`. |

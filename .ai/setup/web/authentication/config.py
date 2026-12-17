@@ -16,6 +16,8 @@ _SCHEMA = Draft202012Validator(json.loads(Path(__file__).with_name("config.schem
 _DNS = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?")
 _PATH = re.compile(r"(?:/[A-Za-z0-9._~-]+)*/?")
 _MAX_CONFIG_BYTES = 16_384
+OAUTH = "oauth"
+PRIVATE_TUNNEL = "private-tunnel-single-user"
 
 
 def _pairs(pairs):
@@ -62,10 +64,10 @@ class Deployment:
     """Immutable deployment settings. Use from_json for untrusted configuration bytes."""
 
     schema_version: str
-    issuer: str
-    introspection_endpoint: str
-    resource: str
-    introspection_client_id: str
+    issuer: str | None = None
+    introspection_endpoint: str | None = None
+    resource: str = ""
+    introspection_client_id: str | None = None
     bind: str = "127.0.0.1"
     port: int = 18791
     exposure: str = "loopback"
@@ -76,12 +78,18 @@ class Deployment:
     max_inflight: int = 4
     requests_per_minute: int = 60
     request_timeout_seconds: int = 15
+    auth_mode: str = OAUTH
 
     def __post_init__(self):
         """Reject invalid configuration even when constructed directly by server code."""
         document = vars(self).copy()
-        if self.browser_handoff is None:
-            del document["browser_handoff"]
+        for key in ("issuer", "introspection_endpoint", "introspection_client_id", "browser_handoff"):
+            if document[key] is None:
+                del document[key]
+        if self.auth_mode == PRIVATE_TUNNEL:
+            for key, default in (("clock_skew_seconds", 0), ("introspection_timeout_seconds", 3)):
+                if type(document.get(key)) is int and document[key] == default:
+                    del document[key]
         try:
             if not _SCHEMA.is_valid(document):
                 raise ValueError
@@ -89,11 +97,17 @@ class Deployment:
             if any(type(value) is not int for key, value in document.items()
                    if _SCHEMA.schema["properties"][key].get("type") == "integer"):
                 raise ValueError
+            resource = _https(self.resource)
+            if not resource.path.strip("/"):
+                raise ValueError
+            if self.auth_mode == PRIVATE_TUNNEL:
+                if resource.hostname not in {"localhost", self.bind} or resource.port != self.port:
+                    raise ValueError
+                return
             issuer = _https(self.issuer)
             endpoint = _https(self.introspection_endpoint)
-            resource = _https(self.resource)
             if (issuer.netloc != endpoint.netloc or not endpoint.path.strip("/")
-                    or self.issuer == self.introspection_endpoint or not resource.path.strip("/")
+                    or self.issuer == self.introspection_endpoint
                     or self.introspection_timeout_seconds >= self.request_timeout_seconds):
                 raise ValueError
             if (self.exposure == "loopback") != _local_host(resource.hostname):
@@ -119,16 +133,32 @@ class Deployment:
         except (TypeError, ValueError, RecursionError):
             raise ValueError("INVALID_CONFIG") from None
 
-    def protected_resource_metadata(self) -> dict:
-        """Return RFC 9728 metadata with exact configured resource and issuer identifiers."""
+    def protected_resource_metadata(self, *, scopes: frozenset[str] | None = None) -> dict:
+        """Return RFC 9728 metadata for the exact resource and issuer.
+
+        Args:
+            scopes: An explicit subset of supported MCP scopes, or None for all.
+        Raises:
+            ValueError: A provided scope is outside the MCP vocabulary.
+        """
         from .oauth import MCP_SCOPES
 
+        if self.auth_mode != OAUTH or (scopes is not None and not scopes <= MCP_SCOPES):
+            raise ValueError("INVALID_CONFIG")
         return {
             "resource": self.resource,
             "authorization_servers": [self.issuer],
-            "scopes_supported": sorted(MCP_SCOPES),
+            "scopes_supported": sorted(MCP_SCOPES if scopes is None else scopes),
             "bearer_methods_supported": ["header"],
         }
+
+    @property
+    def protected_resource_metadata_url(self) -> str:
+        """Return the RFC 9728 path-specific discovery URL for the configured resource."""
+        if self.auth_mode != OAUTH:
+            raise ValueError("INVALID_CONFIG")
+        resource = urlsplit(self.resource)
+        return f"https://{resource.netloc}/.well-known/oauth-protected-resource{resource.path}"
 
 
 def main(argv: list[str] | None = None) -> int:

@@ -1,6 +1,6 @@
 # Documentation and installed CLI help — {{ JAI_VERSION }}
 
-For first use, follow [How to use JAI](../examples/how-to-use-JAI/index.md): choose the method and assurance boundary, learn the provider interface, then follow a complete case. This page explains documentation ownership, offline help and maintainer boundaries.
+For first use, follow [Learn with worked cases](../examples/how-to-use-JAI/index.md): choose the method and assurance boundary, learn the provider interface, then follow a complete case. This page explains documentation ownership, offline help and maintainer boundaries.
 
 ## The maintained documentation source
 

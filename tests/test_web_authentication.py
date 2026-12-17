@@ -295,6 +295,12 @@ def test_config_loopback_defaults_metadata_and_doctor(tmp_path, capsys):
     metadata = deploy.protected_resource_metadata()
     assert metadata["resource"] == deploy.resource and metadata["authorization_servers"] == [deploy.issuer]
     assert metadata["bearer_methods_supported"] == ["header"] and "artifact:read" in metadata["scopes_supported"]
+    nested = replace(deploy, resource="https://localhost:18791/jai/mcp")
+    assert nested.protected_resource_metadata_url == (
+        "https://localhost:18791/.well-known/oauth-protected-resource/jai/mcp")
+    assert nested.protected_resource_metadata(scopes=frozenset({"catalog:read"}))["scopes_supported"] == ["catalog:read"]
+    with pytest.raises(ValueError, match="^INVALID_CONFIG$"):
+        nested.protected_resource_metadata(scopes=frozenset({"unknown:read"}))
     example = WEB / "authentication/deployment.example.json"
     assert main([str(example)]) == 0
     assert capsys.readouterr().out == "OK (configuration only)\n"

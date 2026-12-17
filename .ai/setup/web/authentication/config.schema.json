@@ -3,9 +3,10 @@
   "$id": "urn:jai:web:deployment:1",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schema_version", "issuer", "introspection_endpoint", "resource", "introspection_client_id"],
+  "required": ["schema_version", "resource"],
   "properties": {
     "schema_version": {"const": "jai-web-deployment/1"},
+    "auth_mode": {"enum": ["oauth", "private-tunnel-single-user"], "default": "oauth"},
     "issuer": {"$ref": "#/$defs/url"},
     "introspection_endpoint": {"$ref": "#/$defs/url"},
     "resource": {"$ref": "#/$defs/url"},
@@ -21,5 +22,19 @@
     "requests_per_minute": {"type": "integer", "minimum": 1, "maximum": 600},
     "request_timeout_seconds": {"type": "integer", "minimum": 1, "maximum": 60}
   },
+  "if": {"required": ["auth_mode"], "properties": {"auth_mode": {"const": "private-tunnel-single-user"}}},
+  "then": {
+    "required": ["exposure"],
+    "properties": {
+      "exposure": {"const": "private-tunnel"},
+      "issuer": false,
+      "introspection_endpoint": false,
+      "introspection_client_id": false,
+      "browser_handoff": false,
+      "clock_skew_seconds": false,
+      "introspection_timeout_seconds": false
+    }
+  },
+  "else": {"required": ["issuer", "introspection_endpoint", "introspection_client_id"]},
   "$defs": {"url": {"type": "string", "minLength": 9, "maxLength": 1024}}
 }

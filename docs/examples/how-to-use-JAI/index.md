@@ -1,7 +1,7 @@
-# How to use JAI
+# Learn with worked cases
 
 After [installation](../../getting-started/install.md), use the
-[quick start](../../getting-started/quick-start.md) for a short first exercise.
+[first-task guide](../../getting-started/quick-start.md) for a short first exercise.
 Then follow the numbered learning path below: learn the method, check how to
 interact with your provider, and work through one case. JAI's commands select
 procedures; they do not automatically approve a result.

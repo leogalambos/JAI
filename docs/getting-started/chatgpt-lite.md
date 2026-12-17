@@ -1,19 +1,42 @@
-# JAI Lite for ChatGPT Work
+# Set up JAI Lite
 
-JAI Lite is a private plugin for ChatGPT Work. It helps you choose a
-professional role or source skill, consult packaged guidance, and draft
-deliverables for ordered enterprise workflows. It uses packaged Markdown.
-Ask for an output or give a role, skill, or workflow ID. For a workflow, include
-the step and branch if known. Lite asks for clarification on ambiguous
-selections and preserves required handoffs to named owners.
+JAI Lite gives you professional guidance and helps you draft work in a chat.
+For example, ask it to compare suppliers or draft the first step of a
+migration plan. It can suggest a specialist and follow the steps of a
+predefined workflow. It uses reference files in the download and requires no
+separate JAI server or model developer account.
 
-The supported Lite target is an eligible ChatGPT Work workspace that lets you
-upload a private plugin ZIP and select its skill. Availability and Markdown
-reference handling depend on the workspace and ChatGPT version. Lite uses
-packaged Markdown without a connector, MCP server, script execution, or
-separate API account. Use the native JAI integrations in Claude Code or Codex
-for governed execution, including governed SABSA, independent verification,
-trusted records, approval, and release.
+Lite is for advice and drafts. For durable project work, separate reviewers
+and signed decisions, see [Choose your JAI setup](deployment-options.md).
+
+## Check which setup your account allows
+
+**Provider requirements checked:** 16 December 2026.
+
+- **ChatGPT Work is the supported target, starting with JAI 26.12.1.** In
+  ChatGPT on the web, check that the target workspace lets you upload a
+  private plugin and select its skill. This feature can depend on the
+  workspace and account. A managed workspace can require a separate upload
+  permission and an administrator's approval. OpenAI lists Free, Go, Plus,
+  Pro, Business and Enterprise plans, and documents controls for Education
+  workspaces. Check for the upload action before choosing or changing a plan.
+  [OpenAI plugins](https://help.openai.com/en/articles/20001256-plugins-in-chatgpt)
+  · [OpenAI plans](https://chatgpt.com/pricing/).
+- **Observed compatibility with Anthropic products.** The JAI owner has
+  used the ChatGPT Lite ZIP with Anthropic products that accept the package.
+  The product names and versions for those trials are unrecorded.
+  Anthropic documents custom skills for Claude Free, Pro, Max, Ultra, Team
+  and Enterprise when code execution is enabled. Organisation settings can
+  control uploads and use. Cowork is a separate feature with paid-plan and
+  client requirements. These provider features describe where to check for
+  availability. JAI has not qualified those plans or clients individually.
+  [Anthropic skill uploads](https://support.claude.com/en/articles/12512180-use-skills-in-claude)
+  · [Claude Cowork eligibility](https://support.claude.com/en/articles/13345190-get-started-with-claude-cowork)
+  · [Anthropic plans](https://claude.com/pricing/).
+
+Your chat account's usage limits and any subscription or additional usage
+charges still apply. The verified download can be imported without running
+the local export commands below.
 
 ## Get the plugin ZIP
 
@@ -23,7 +46,61 @@ Release for `jai-chatgpt-lite-<version>.zip`, its `.sha256`, package
 provide additional provenance. If the Lite ZIP is absent, use local export
 from a universal JAI archive that supports Lite. [JAI Releases](https://github.com/leogalambos/JAI/releases)
 
-### Export from the standard JAI archive
+## Verify the files
+
+In the download or export directory, run the command for your files. Substitute
+the version from the downloaded filename. Use `shasum -a 256 -c` in place of
+`sha256sum -c` on macOS.
+
+```sh
+# Official GitHub release assets
+version=26.12.1
+sha256sum -c jai-chatgpt-lite-"$version".sha256
+
+```
+
+The checksum verifies that the ZIP, package manifest, and envelope match the
+downloaded digests. Download official verification files from the
+same trusted GitHub Release. Keep the files together for provenance. A
+matching checksum confirms file integrity. Workspace qualification applies to
+the exact tested ZIP and target.
+
+A universal archive built from the same authoritative source and compiler
+inputs preserves the recorded checkout revision and inventory digest. Local
+copies built from different inputs can produce different ZIPs. See the
+maintainer procedure for exact source verification. [Versioning and releases](../reference/versioning.md#chatgpt-work-lite-distribution)
+
+## Import, update, and remove
+
+1. Open plugin management in your ChatGPT Work workspace. Upload only the
+   verified ZIP as a private plugin.
+2. Select **jai-lite** from the workspace's skill picker and describe an
+   advisory or draft task.
+3. To update, verify the new ZIP and use your workspace's update or replacement
+   action. Confirm that the intended version is selected. If the workspace
+   retains a stored version after uninstall, delete that stored plugin before
+   reimporting.
+4. To remove Lite, disable or delete the private plugin in workspace plugin
+   management and confirm that it is absent from the skill picker. To also
+   remove a local installer export, use the local cleanup command.
+   [Update and uninstall](update-uninstall.md#chatgpt-work-lite-exports)
+
+
+For a first task, ask Lite to outline a supplier comparison and list which
+facts you still need to collect. See [Choose how to work](../using/usage-modes.md)
+for examples of requests to specialists or workflows.
+
+## Try the same download in Claude
+
+Use the verified JAI Lite ZIP on an eligible Claude surface that offers
+private plugin upload. Anthropic currently documents **Plugins → Add →
+Upload plugin**. If your account has the older **Customize** interface,
+follow Anthropic's instructions for its available upload control. Select
+the imported skill, then ask for a simple draft using JAI. If upload or use
+is unavailable, check your account and organisation settings for that exact
+surface. [Anthropic upload and troubleshooting instructions](https://support.claude.com/en/articles/12512180-use-skills-in-claude).
+
+## Optional local export from the standard JAI archive { #export-from-the-standard-jai-archive }
 
 Download a JAI universal archive that includes Lite export support. Place the
 ZIP and its matching `.sha256` in the same directory. From that directory,
@@ -60,43 +137,8 @@ paths. A successful export prints the absolute ZIP location, integrity
 verification result, and import steps. It refuses to overwrite a previous
 export.
 
-## Verify the files
-
-In the download or export directory, run the command for your files. Substitute
-the version from the downloaded filename. Use `shasum -a 256 -c` in place of
-`sha256sum -c` on macOS.
+Verify a local export before importing it. Run this from the export directory.
 
 ```sh
-# Official GitHub release assets
-version=26.12.1
-sha256sum -c jai-chatgpt-lite-"$version".sha256
-
-# Installer export
 sha256sum -c SHA256SUMS
 ```
-
-The checksum verifies that the ZIP, package manifest, and envelope match the
-downloaded or exported digests. Download official verification files from the
-same trusted GitHub Release. Keep the files together for provenance. A
-matching checksum confirms file integrity. Workspace qualification applies to
-the exact tested ZIP and target.
-
-A universal archive built from the same authoritative source and compiler
-inputs preserves the recorded checkout revision and inventory digest. Local
-copies built from different inputs can produce different ZIPs. See the
-maintainer procedure for exact source verification. [Versioning and releases](../reference/versioning.md#chatgpt-work-lite-distribution)
-
-## Import, update, and remove
-
-1. Open plugin management in your ChatGPT Work workspace. Upload only the
-   verified ZIP as a private plugin.
-2. Select **jai-lite** from the workspace's skill picker and describe an
-   advisory or draft task.
-3. To update, verify the new ZIP and use your workspace's update or replacement
-   action. Confirm that the intended version is selected. If the workspace
-   retains a stored version after uninstall, delete that stored plugin before
-   reimporting.
-4. To remove Lite, disable or delete the private plugin in workspace plugin
-   management and confirm that it is absent from the skill picker. To also
-   remove a local installer export, use the local cleanup command.
-   [Update and uninstall](update-uninstall.md#chatgpt-work-lite-exports)

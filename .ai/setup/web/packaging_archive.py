@@ -115,12 +115,13 @@ class LogicalFile:
 
 @dataclass(frozen=True)
 class FilePlan:
-    """Declare files, omissions, exact transform inputs and command design support."""
+    """Declare file lineage, command design support and required remote tools."""
 
     files: tuple[LogicalFile, ...]
     omissions: tuple[str, ...] = ()
     projection_inputs: tuple[tuple[str, bytes], ...] = ()
     command_map: tuple[tuple[str, str], ...] = ()
+    required_tools: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -302,7 +303,7 @@ def _check_target(spec, surface, profile, matrix):
     _condition(surface not in spec.deferred_surfaces, "DEFERRED_SURFACE", "the requested surface is deferred")
     _condition((surface, profile) in spec.targets and profile in matrix["profiles"], "UNSUPPORTED_PROFILE",
                "the adapter has no preview for the exact surface/profile pair")
-    _condition(profile == "A", "UNSUPPORTED_PROFILE", "only the offline Lite preview is implemented")
+    _condition(profile in {"A", "B-read"}, "UNSUPPORTED_PROFILE", "unsupported archive profile")
 
 
 def _preview_assurance(spec, surface, profile, source, artifact, matrix, fixture):
@@ -322,7 +323,8 @@ def _preview_assurance(spec, surface, profile, source, artifact, matrix, fixture
     }
     request = {
         "schema_version": "jai-web-request/1", "id": "offline-preview", "mode": "design",
-        "profile": profile, "operation": "read_reference", "purpose": "read", "command": None,
+        "profile": profile, "operation": "read_reference" if profile == "A" else "jai_capabilities",
+        "purpose": "read", "command": None,
         "tenant": "offline", "engagement": "offline", "object": "offline-preview", "revision": source,
         "payload_sha256": fixture, "origin": "ordinary", "carrier": "none", "opt_in": False,
     }
@@ -433,17 +435,36 @@ def _zip(members):
 
 def build(plan: FilePlan, adapter: Adapter, *, surface: str, profile: str,
           limits: Limits = Limits(), inventory: tuple[bytes, bytes] | None = None) -> PackageResult:
-    """Build a reproducible offline preview from a trusted plan and adapter.
+    """Build a reproducible unqualified distribution from a trusted plan.
 
-    If supplied, inventory is the current exact canonical inventory bundle obtained from a
-    stable checkout or pinned compiled inputs. Otherwise sources are
-    caller-owned synthetic fixture bytes. Raises PackagingError on rejection.
+    Args:
+        plan: Selected files, their exact lineage and the required remote tools.
+        adapter: Provider layout and validation for the exact target.
+        surface: Host surface identifier.
+        profile: Profile A or B-read.
+        limits: Member count and aggregate uncompressed byte limits.
+        inventory: Exact canonical inventory and envelope bytes, required for B-read.
+    Returns:
+        Canonical ZIP bytes, assurance manifest and digest envelope.
+    Raises:
+        PackagingError: Unsupported target, invalid provenance, layout or assurance.
     """
     matrix = profile_matrix()
     spec = adapter.spec
     _check_target(spec, surface, profile, matrix)
     snapshot = _load_inventory(inventory)
     command_map = _command_map(plan, snapshot)
+    ceiling = matrix["profiles"][profile]["operations"]
+    tools = plan.required_tools
+    if profile == "B-read":
+        _condition(snapshot is not None and not command_map and type(tools) is tuple and tools
+                   and all(isinstance(tool, str) and tool in ceiling for tool in tools)
+                   and tuple(sorted(set(tools))) == tools
+                   and getattr(adapter, "required_tools", None) == tools,
+                   "INVALID_PLAN", "B-read requires canonical inventory and an exact read tool list")
+        ceiling = list(tools)
+    else:
+        _condition(tools == (), "INVALID_PLAN", "profile A cannot require MCP tools")
     members, files = _collect(plan, adapter, limits, snapshot)
     archive = _zip(members)
     archive_sha = _sha(archive)
@@ -451,20 +472,21 @@ def build(plan: FilePlan, adapter: Adapter, *, surface: str, profile: str,
     package = snapshot["package"] if snapshot else {}
     source = package.get("source_sha256", fixture)
     metadata = {
-        "schema_version": "web-distribution/1", "status": "PREVIEW", "qualification": "UNQUALIFIED",
+        "schema_version": "web-distribution/1",
+        "status": "PREVIEW" if profile == "A" else "PRODUCTION_CANDIDATE", "qualification": "UNQUALIFIED",
         "generator_version": _VERSION, "release": package.get("release"),
         "source_revision": package.get("revision"), "source_state": package.get("state"),
         "source_digest": source,
         "ir_sha256": _sha(inventory[0]) if snapshot else None,
         "ir_schema": snapshot["schema_version"] if snapshot else None,
         "host": spec.host, "surface": surface, "profile": profile, "format": spec.format,
-        "assurance_ceiling": matrix["profiles"][profile]["operations"], "capability_test_ref": None,
+        "assurance_ceiling": ceiling, "capability_test_ref": None,
         "assurance": _preview_assurance(spec, surface, profile, source, archive_sha, matrix, fixture),
         "files": files, "provider_manifest": {"path": spec.manifest_path, "sha256": _sha(members[spec.manifest_path])},
         "role_ids": sorted(row["canonical_id"][5:] for row in files if (row["canonical_id"] or "").startswith("role:")),
         "workflow_ids": sorted(row["canonical_id"][9:] for row in files
                                if (row["canonical_id"] or "").startswith("workflow:")),
-        "command_map": command_map, "required_tools": [],
+        "command_map": command_map, "required_tools": list(tools),
         "unavailable_features": sorted(set(_OMISSIONS + plan.omissions)),
         "dependency_versions": {"archive": _VERSION, "assurance": matrix["schema_version"], "adapter": spec.format},
     }

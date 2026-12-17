@@ -179,15 +179,30 @@ jobs:
           Verify the ZIP and upload it as a private plugin, then select
           \`jai-lite\` for your task. [JAI Lite guide](https://github.com/leogalambos/JAI/blob/${RELEASE_TAG}/docs/getting-started/chatgpt-lite.md)
 
+          [Choose your JAI setup](https://github.com/leogalambos/JAI/blob/${RELEASE_TAG}/docs/getting-started/deployment-options.md)
+
           GitHub checks source contracts, public documentation and archive integrity.
           Comprehensive regressions are an operator-run local prepublication step.
           These checks do not grant business acceptance or qualify every live
           provider environment.
           GitHub build attestations are available where supported by the repository.
           EOF
+          # This release also needs owner-approved, signed read-only assets.
+          if [ "$RELEASE_VERSION" = 26.12.2 ]; then
+            cat >> "$RUNNER_TEMP/jai-release-notes.md" <<EOF
+
+          This release includes JAI with read-only access for a private,
+          single-operator ChatGPT Work connection. See the
+          [read-only setup guide](https://github.com/leogalambos/JAI/blob/${RELEASE_TAG}/docs/getting-started/chatgpt-mcp-read-only.md)
+          for requirements and download verification.
+          EOF
+            set -- --draft
+          else
+            set -- --latest
+          fi
           gh release create "$RELEASE_TAG" \
             "ai-it-house-universal-${RELEASE_VERSION}.zip" \
             "ai-it-house-universal-${RELEASE_VERSION}.sha256" SBOM.spdx.json \
             "$lite".{zip,sha256,manifest.json,envelope.json,release-manifest.json,release-notes.md,spdx.json} \
-            --verify-tag --latest --title "$RELEASE_VERSION" \
+            --verify-tag "$@" --title "$RELEASE_VERSION" \
             --notes-file "$RUNNER_TEMP/jai-release-notes.md"

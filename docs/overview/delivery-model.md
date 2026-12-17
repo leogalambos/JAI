@@ -2,7 +2,7 @@
 
 AI IT House separates work into clearly different concerns.
 
-For the practical reading order—method, provider interaction and a complete case—start with [How to use JAI](../examples/how-to-use-JAI/index.md). This page explains the delivery model; it is not a command sequence.
+For the practical reading order—method, provider interaction and a complete case—start with [Learn with worked cases](../examples/how-to-use-JAI/index.md). This page explains the delivery model; it is not a command sequence.
 
 Read this page to understand responsibilities and hand-offs. Next, use
 [Methodical workflows](../using/methodical-workflows.md) to choose the assurance

@@ -1,6 +1,6 @@
 # Concepts, demonstrations and review controls
 
-Use this page to look up the concepts shared by JAI workflows. For a first engagement, follow [How to use JAI](../examples/how-to-use-JAI/index.md): method, interaction, then a complete case. For a short installation exercise use the [20-minute quick start](../getting-started/quick-start.md).
+Use this page to look up the concepts shared by JAI workflows. For a first engagement, follow [Learn with worked cases](../examples/how-to-use-JAI/index.md): method, interaction, then a complete case. For a short installation exercise use the [first-task guide for Codex and Claude Code](../getting-started/quick-start.md).
 
 This page replaces a duplicated handbook tour. The detailed command exercises remain in [Command walkthroughs](../reference/command-walkthroughs.md); the generated installed handbook has its maintained source in [Installed CLI guide](../reference/installed-cli-guide.md). Those references support lookup rather than establish a second beginner reading order.
 

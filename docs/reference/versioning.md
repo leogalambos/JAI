@@ -93,8 +93,10 @@ public site and constructs the universal archive, checksum and SPDX inventory.
 It also verifies the approved Lite distribution against the tagged source.
 Comprehensive regressions and Office renderer checks belong to the local
 prepublication step. A separate publication job creates the GitHub Release
-with both distributions after validation succeeds. An existing release is
-protected against replacement.
+with the universal and Lite distributions after validation succeeds. For
+26.12.2, the workflow creates a draft. The release owner adds the authorised
+read-only distribution and publishes the completed draft. An existing release
+is protected against replacement.
 
 The SPDX inventory describes source files and declared dependencies, rather than
 claiming a complete observed dependency environment. GitHub build attestations
@@ -103,6 +105,49 @@ bytes; it is not a signature. These build controls do not grant business
 acceptance or release permission for an output produced by a JAI engagement.
 
 Corrections to a published release require a new product version and tag.
+Pushing documentation changes to `main` can publish the site independently
+of the release draft.
+
+## Host the public documentation
+
+MkDocs builds the public site from the `docs/` source. The repository's
+Pages workflow builds documentation for pull requests and publishes from
+`main`. In GitHub, select **Settings → Pages → Build and deployment →
+GitHub Actions** and restrict the Pages environment to `main`.
+
+The homepage links to the repository's Releases page so it works before a
+first release. The build obtains the repository name from the Git remote or
+the Actions environment. To preview the site from an extracted archive
+without a Git remote, set the repository name explicitly.
+
+```sh
+JAI_GITHUB_REPOSITORY=YOUR_OWNER/JAI python3 -m mkdocs build --strict
+```
+
+Protect release tags and the main branch. Check that the documentation is
+suitable for public access before pushing changes to the deployment branch.
+
+## Read-only ChatGPT Work distribution
+
+The owner prepares the read-only package from the clean release commit
+using the offline [read-only export](../getting-started/chatgpt-mcp-read-only.md).
+The release manifest must bind the exact ZIP, matching verification files and
+approved distribution scope. The authorised distributor signs the final
+manifest bytes with an enrolled Ed25519 key. With OpenSSL 3, the signing
+and verification steps are:
+
+```sh
+openssl pkeyutl -sign -inkey "$JAI_DISTRIBUTOR_KEY" -rawin \
+  -in RELEASE-MANIFEST.json -out RELEASE-MANIFEST.json.sig
+openssl pkeyutl -verify -pubin -inkey "$JAI_DISTRIBUTOR_PUBLIC_KEY" -rawin \
+  -in RELEASE-MANIFEST.json -sigfile RELEASE-MANIFEST.json.sig
+sha256sum -c SHA256SUMS
+```
+
+Keep the signing key outside the source and build. Verify the signed manifest
+against the release artifacts, the authorised distributor key and the owner's
+approval for the exact release destination. Attach the ZIP, its matching
+sidecars and the signed manifest to the draft before publication.
 
 ## ChatGPT Work Lite distribution
 

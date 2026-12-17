@@ -19,6 +19,7 @@ from assurance.contracts import evaluate, request_digest
 from assurance.profiles import CEILINGS, OPERATIONS
 from authentication.config import _invalid_constant, _pairs
 from authentication.oauth import Authenticator, Principal as OAuthPrincipal
+from authentication.tunnel import TunnelAuthenticator
 from daemon.native import NativeBridge, NativeViewError
 from daemon.service import AuthorizationTarget, Principal, Response, Service
 from daemon.store import LocalState
@@ -115,12 +116,12 @@ class ToolService:
     """Expose B-read, B0 and opt-in native receipt callbacks without a model SDK."""
 
     def __init__(self, state: LocalState, inventory_bytes: bytes, manifest_bytes: bytes, *,
-                 catalogue: Catalogue, source_sha256: str, authenticator: Authenticator,
+                 catalogue: Catalogue, source_sha256: str, authenticator: Authenticator | TunnelAuthenticator,
                  profile_for: Callable[[OAuthPrincipal], str | None],
                  assurance_context: Callable[[Principal, AuthorizationTarget], dict],
                  native: NativeBridge | None = None, receipt_relay=None,
                  clock: Callable[[], int] = lambda: int(time.time()),
-                 fault: Callable[[str], None] | None = None):
+                 fault: Callable[[str], None] | None = None, read_probe_until: int | None = None):
         """Bind validated catalogue, authentication and the local daemon persistence boundary.
 
         Args:
@@ -129,7 +130,7 @@ class ToolService:
             manifest_bytes: Matching canonical inventory digest envelope.
             catalogue: Independently digest-pinned catalogue projection loaded by trusted bootstrap.
             source_sha256: Trusted pin for the current canonical source.
-            authenticator: authentication live introspection boundary. An offline test may inject a fixture.
+            authenticator: Current OAuth or verified local hop resolver. An offline test may inject a fixture.
             profile_for: Trusted current host-permission resolver over the verified principal.
             assurance_context: Current assurance policy facts for the local daemon target. On discovery the
                 target uses the catalog namespace with no engagement-specific authorization.
@@ -138,9 +139,12 @@ class ToolService:
                 with the same operator enrollment and a qualified boundary.
             clock: Trusted integral UTC clock for assurance evaluation.
             fault: Optional local daemon fault injection for offline crash tests.
+            read_probe_until: Exclusive deadline for trusted synthetic W00-M B-read fixture reads.
         Raises:
             ValueError: Invalid inventory or projection lineage.
         """
+        if read_probe_until is not None and (native is not None or receipt_relay is not None):
+            raise ValueError("feasibility cannot use native bridges")
         inventory = ir.load(inventory_bytes, manifest_bytes)
         self._source = source_sha256
         self._policy = inventory["sources"][".ai/runtime/policy.json"]["sha256"]
@@ -154,9 +158,10 @@ class ToolService:
         self._context = assurance_context
         self._clock = clock
         self._receipt_relay = receipt_relay
+        self._read_probe_until = read_probe_until
         self._daemon = Service(state, inventory_bytes, manifest_bytes, source_sha256=self._source,
                                authenticate=self._reauthenticate, assurance_context=self._context,
-                               native=native, clock=clock, fault=fault)
+                               native=native, clock=clock, fault=fault, read_probe_until=read_probe_until)
 
     def _caller(self, bearer):
         try:
@@ -208,7 +213,8 @@ class ToolService:
                 "request_sha256": target.request_sha256, "policy_sha256": target.policy_sha256}
         else:
             context["endorsements"] = []
-        decision = evaluate(request, context, now=now, receipt_relay=proof is not None)
+        decision = evaluate(request, context, now=now, receipt_relay=proof is not None,
+                            read_probe_until=self._read_probe_until)
         return decision["outcome"] == "allow"
 
     def _available(self, principal, profile):
@@ -221,7 +227,7 @@ class ToolService:
         """Return discovery descriptors for one freshly authenticated caller.
 
         Args:
-            authorization: Bearer header from trusted ingress, separate from tool data.
+            authorization: Authenticated ingress input, separate from tool data.
         Returns:
             Redacted service envelope with tool descriptors or a stable error.
         """
@@ -244,7 +250,7 @@ class ToolService:
         """Validate one typed invocation and apply its existing local policy and transaction.
 
         Args:
-            authorization: Bearer header from trusted ingress.
+            authorization: Bearer header or verified local hop proof from trusted ingress.
             name: Exact tool registry ID.
             arguments: Parsed JSON object satisfying the advertised input schema.
         Returns:

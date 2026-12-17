@@ -2,6 +2,7 @@
 # Copyright (c) 2026 Leo Galambos and the Egothor team
 """Exercise revision 4 readiness and qualification with synthetic receipts."""
 
+from copy import deepcopy
 from datetime import datetime, timezone
 from hashlib import sha256
 import json
@@ -100,6 +101,44 @@ def _release(profile, *, gate="release-qualification", lite_mode="markdown-only"
         {"profile": profile, "evidence": row} for row in evidence if row["capability"] not in excluded
     ]
     return {"schema_version": "jai-web-release-input/2", "gate": gate, "targets": [target]}
+
+
+_TUNNEL_AUTH = {"schema_version": "jai-web-deployment-authentication/1",
+                "mode": "private-tunnel-single-user", "boundary_sha256": _TARGET}
+
+
+@pytest.mark.parametrize("other_auth", [None, _TUNNEL_AUTH | {"mode": "oauth"},
+                                        _TUNNEL_AUTH | {"boundary_sha256": _OTHER_TARGET}])
+def test_w16_rejects_host_evidence_and_completion_for_other_deployment(other_auth):
+    profile = "B-read"
+    candidate = _release(profile, gate="mcp-production")
+    target, = candidate["targets"]
+    target["scope"]["deployment_authentication"] = _TUNNEL_AUTH
+    for row in target["evidence"]:
+        if row["evidence"]["stage"] == "production":
+            row["evidence"]["scope"]["deployment_authentication"] = _TUNNEL_AUTH
+
+    graph = _graph()
+    common = _records(["surface-support", "archive-packaging", "mcp-transport"])
+    host_record, = _records(["mcp-host-support"], profile=profile)
+    if other_auth is not None:
+        target["feasibility_scope"]["deployment_authentication"] = other_auth
+        host_record["deployment_authentication"] = other_auth
+    host_proofs = [row["evidence"] for row in target["evidence"] if row["evidence"]["stage"] == "host"]
+    for evidence in host_proofs:
+        if other_auth is not None:
+            evidence["scope"]["deployment_authentication"] = other_auth
+    assert _qualify(candidate)["status"] == "blocked"
+    assert readiness(graph, "mcp-production", common + [host_record], profile=profile,
+                     deployment_authentication=_TUNNEL_AUTH)["missing"] == ["mcp-host-support"]
+    target["feasibility_scope"]["deployment_authentication"] = _TUNNEL_AUTH
+    assert _qualify(candidate)["status"] == "blocked"
+    for evidence in host_proofs:
+        evidence["scope"]["deployment_authentication"] = _TUNNEL_AUTH
+    assert _qualify(candidate)["status"] == "pass"
+    exact_record = host_record | {"deployment_authentication": _TUNNEL_AUTH}
+    assert readiness(graph, "mcp-production", common + [host_record, exact_record], profile=profile,
+                     deployment_authentication=_TUNNEL_AUTH)["status"] == "ready"
 
 
 def test_legacy_readiness_requires_host_support():
@@ -258,6 +297,238 @@ def _publication_inputs(profile="A"):
                                 "decided_at_utc": datetime.fromtimestamp(NOW, timezone.utc).isoformat()},
         "destination": destination,
     }
+
+
+def _composition_digest(record):
+    return sha256(encode(record)).hexdigest()
+
+
+def _compositional_inputs():
+    inputs = _publication_inputs("B-read")
+    candidate = inputs["candidate"]
+    target, = candidate["targets"]
+    scope = target["scope"]
+    scope.update(plan="unknown", host_version="unknown", deployment_authentication=_TUNNEL_AUTH)
+    feasible = target["feasibility_scope"] = scope | {"artifact": _OTHER_TARGET}
+    live = _proof("mcp-read-feasibility", feasible, stage="host")
+    target["evidence"] = [{"profile": "B-read", "evidence": live}]
+    record = {
+        "schema_version": "jai-web-compositional-qualification/1",
+        "profile": "B-read",
+        "scope": dict(scope),
+        "feasibility_scope": dict(feasible),
+        "host_witness_sha256": _composition_digest(live),
+        "verified_at": NOW - 1,
+        "expires_at": NOW + 20,
+        "predecessors": {name: _composition_digest(name) for name in
+                         ("mcp-host-support", "mcp-production", "installer-verification")},
+        "owner_decision_sha256": _TARGET,
+        "residual_limitations": {name: "NOT_OBSERVED" for name in
+                                 ("zip_import", "zip_attachment", "zip_attached_operations")},
+        "criteria": {
+            name: {"evidence_class": classification, "evidence_sha256": _composition_digest(name)}
+            for name, classification in (
+                ("mcp-binding-production", "COMPOSITIONAL"), ("release-gate-c", "COMPOSITIONAL"),
+                *((f"release-gate-{letter}", "COMPONENT_VERIFIED") for letter in "abdfgh"),
+            )
+        },
+    }
+    candidate.update(schema_version="jai-web-release-input/3")
+    _admit_composition(inputs, record)
+    scope_digest = _composition_digest(scope)
+    for completion in inputs["completions"]:
+        task = completion["task_id"]
+        if task in record["predecessors"]:
+            completion["completion_sha256"] = record["predecessors"][task]
+        if task == "mcp-host-support":
+            completion.update(deployment_authentication=_TUNNEL_AUTH, candidate_sha256=feasible["artifact"],
+                              runtime_manifest_sha256=feasible["runtime"], fixture_snapshot_sha256=feasible["fixture"])
+        if task == "mcp-production":
+            completion.update(deployment_authentication=_TUNNEL_AUTH, qualification_scope=scope,
+                              acceptance_route="COMPOSITIONAL", residual_risk={
+                                  "decision": "OWNER_ACCEPTED",
+                                  "reference": {"sha256": record["owner_decision_sha256"]},
+                              }, **{f"actual_{key}": observation
+                                    for key, observation in record["residual_limitations"].items()})
+        if "scope_sha256" in completion:
+            completion["scope_sha256"] = scope_digest
+    manifest = json.loads(inputs["release_manifest"])
+    manifest["scope_sha256"] = scope_digest
+    manifest["signature"] = {"algorithm": "Ed25519", "file": "RELEASE-MANIFEST.json.sig"}
+    manifest["qualification"] = {"route": "COMPOSITIONAL", "residual_limitations": record["residual_limitations"]}
+    _bind_compositional_manifest(inputs, manifest)
+    return inputs, record
+
+
+def _bind_compositional_manifest(inputs, manifest):
+    inputs["release_manifest"] = encode(manifest)
+    for name in ("verification", "owner_authorisation"):
+        inputs[name].update(scope_sha256=manifest["scope_sha256"],
+                            release_manifest_sha256=sha256(inputs["release_manifest"]).hexdigest())
+
+
+def _admit_composition(inputs, record):
+    reference = _composition_digest(record)
+    inputs["candidate"]["qualification_evidence_sha256"] = reference
+    inputs["verified_qualification_evidence"] = {reference: record}
+
+
+def _qualify_composition(inputs):
+    return qualify_profile(**{name: inputs[name] for name in
+                             ("document", "candidate", "completions", "active_surfaces", "now",
+                              "verified_qualification_evidence")})
+
+
+def test_compositional_qualification_records_live_feasibility_and_distinct_release_criteria():
+    inputs, record = _compositional_inputs()
+    result = _qualify_composition(inputs)
+    assert result["status"] == "pass"
+    assert result["evidence_ids"] == ["witness-host-mcp-read-feasibility"]
+    assert result["acceptance_route"] == "COMPOSITIONAL"
+    assert result["criterion_evidence"] == record["criteria"]
+    assert result["owner_decision_sha256"] == record["owner_decision_sha256"]
+    assert result["residual_limitations"] == record["residual_limitations"]
+    assert next(iter(result["not_applicable"].values())) == [
+        "release-gate-e", "native-carrier-production", "lite-script-production",
+    ]
+
+
+@pytest.mark.parametrize("defect", ["missing", "tampered", "expired", "future", "unapproved-surface", "owner"])
+def test_compositional_qualification_requires_current_admitted_evidence(defect):
+    inputs, record = _compositional_inputs()
+    if defect == "missing":
+        inputs["verified_qualification_evidence"] = None
+    elif defect == "tampered":
+        record["owner_decision_sha256"] = _OTHER_TARGET
+    elif defect == "expired":
+        inputs["now"] = record["expires_at"]
+    elif defect == "future":
+        inputs["now"] = record["verified_at"] - 1
+    elif defect == "unapproved-surface":
+        inputs["active_surfaces"] = set()
+    else:
+        del record["owner_decision_sha256"]
+        _admit_composition(inputs, record)
+    assert _qualify_composition(inputs)["status"] == "blocked"
+
+
+@pytest.mark.parametrize("field,replacement", [
+    ("source", _TARGET), ("policy", _TARGET), ("artifact", _OTHER_TARGET), ("runtime", _OTHER_TARGET),
+    ("fixture", _TARGET), ("workspace", "other-workspace"), ("plan", "other-plan"),
+    ("host_version", "other-version"), ("carrier", _TARGET), ("host", "other-host"), ("surface", "chat"),
+    ("deployment_authentication", _TUNNEL_AUTH | {"boundary_sha256": _OTHER_TARGET}),
+    ("deployment_authentication", _TUNNEL_AUTH | {"mode": "oauth"}),
+])
+def test_compositional_qualification_cannot_transfer_to_a_different_scope(field, replacement):
+    inputs, _ = _compositional_inputs()
+    target, = inputs["candidate"]["targets"]
+    target["scope"][field] = replacement
+    if field != "artifact":
+        target["feasibility_scope"][field] = replacement
+    assert _qualify_composition(inputs)["status"] in {"deny", "blocked"}
+
+
+@pytest.mark.parametrize("profile", ["A", "B0", "B1", "C"])
+def test_compositional_qualification_is_reserved_for_b_read(profile):
+    inputs, _ = _compositional_inputs()
+    target, = inputs["candidate"]["targets"]
+    target["profile"] = profile
+    target["evidence"][0]["profile"] = profile
+    if profile == "A":
+        target["lite_mode"] = "markdown-only"
+    assert _qualify_composition(inputs)["status"] == "deny"
+
+
+@pytest.mark.parametrize("defect", ["class", "scope", "stage", "expired", "unbound"])
+def test_compositional_qualification_requires_exact_live_host_observation(defect):
+    inputs, record = _compositional_inputs()
+    target, = inputs["candidate"]["targets"]
+    live = target["evidence"][0]["evidence"]
+    if defect == "class":
+        live["evidence_class"] = "LOCAL_VERIFIED"
+    elif defect == "scope":
+        live["scope"]["artifact"] = _TARGET
+    elif defect == "stage":
+        live["stage"] = "production"
+    elif defect == "expired":
+        live["expires_at"] = NOW
+    else:
+        live["expires_at"] += 1
+    if defect != "unbound":
+        record["host_witness_sha256"] = _composition_digest(live)
+        _admit_composition(inputs, record)
+    assert _qualify_composition(inputs)["status"] == "blocked"
+
+
+@pytest.mark.parametrize("criterion", ["mcp-binding-production", *(f"release-gate-{letter}" for letter in "abcdfgh")])
+def test_compositional_qualification_requires_every_applicable_criterion(criterion):
+    inputs, record = _compositional_inputs()
+    del record["criteria"][criterion]
+    _admit_composition(inputs, record)
+    result = _qualify_composition(inputs)
+    assert result["status"] == "blocked"
+    assert f"{criterion}:UNVERIFIED_ADMITTED_CRITERION" in next(iter(result["missing"].values()))
+
+
+@pytest.mark.parametrize("criterion", ["release-gate-e", "native-carrier-production", "release-gate-d"])
+def test_compositional_class_cannot_be_used_for_other_requirements(criterion):
+    inputs, record = _compositional_inputs()
+    record["criteria"][criterion] = deepcopy(record["criteria"]["mcp-binding-production"])
+    _admit_composition(inputs, record)
+    assert _qualify_composition(inputs)["status"] == "blocked"
+
+
+@pytest.mark.parametrize("task", ["mcp-host-support", "mcp-production", "installer-verification"])
+def test_compositional_qualification_joins_exact_predecessor_admissions(task):
+    inputs, _ = _compositional_inputs()
+    completion = next(row for row in inputs["completions"] if row["task_id"] == task)
+    completion["completion_sha256"] = _OTHER_TARGET
+    result = _qualify_composition(inputs)
+    assert result["status"] == "blocked"
+    assert next(iter(result["missing_prerequisites"].values())) == [task]
+
+
+@pytest.mark.parametrize("defect", ["owner-digest", "owner-outcome", "attachment"])
+def test_compositional_qualification_requires_w16_owner_approved_unobserved_limitations(defect):
+    inputs, record = _compositional_inputs()
+    w16 = next(row for row in inputs["completions"] if row["task_id"] == "mcp-production")
+    if defect == "owner-digest":
+        record["owner_decision_sha256"] = _OTHER_TARGET
+        _admit_composition(inputs, record)
+    elif defect == "owner-outcome":
+        w16["residual_risk"]["decision"] = "REJECTED"
+    else:
+        w16["actual_zip_attachment"] = "PASS"
+    result = _qualify_composition(inputs)
+    assert result["status"] == "blocked"
+    assert next(iter(result["missing_prerequisites"].values())) == ["mcp-production"]
+
+
+def test_compositional_qualification_preserves_publication_signature_and_owner_controls():
+    inputs, _ = _compositional_inputs()
+    assert _qualify_composition(inputs)["status"] == "pass"
+    assert release_readiness.evaluate_publication(**inputs)["missing"] == ["signature"]
+    inputs["verification"]["signature"] = "PASS"
+    assert release_readiness.evaluate_publication(**inputs)["status"] == "pass"
+    inputs["owner_authorisation"] = None
+    assert release_readiness.evaluate_publication(**inputs)["missing"] == ["owner-authorisation"]
+
+
+@pytest.mark.parametrize("defect", ["absent", "route", "zip_import", "zip_attachment", "zip_attached_operations"])
+def test_compositional_publication_requires_manifest_disclosure_of_all_unobserved_operations(defect):
+    inputs, _ = _compositional_inputs()
+    manifest = json.loads(inputs["release_manifest"])
+    if defect == "absent":
+        del manifest["qualification"]
+    elif defect == "route":
+        manifest["qualification"]["route"] = "LIVE_VERIFIED"
+    else:
+        manifest["qualification"]["residual_limitations"][defect] = "OBSERVED"
+    _bind_compositional_manifest(inputs, manifest)
+    inputs["verification"]["signature"] = "PASS"
+    result = release_readiness.evaluate_publication(**inputs)
+    assert result["status"] == "blocked"
+    assert result["missing"] == ["release-manifest"]
 
 
 def test_publication_accepts_unsigned_qualified_and_authorised_a_lite():

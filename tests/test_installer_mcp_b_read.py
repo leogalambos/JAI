@@ -1,0 +1,238 @@
+# SPDX-License-Identifier: BSD-4-Clause
+# Copyright (c) 2026 Leo Galambos and the Egothor team
+"""Verify offline installer integration for the ChatGPT Work B-read distribution."""
+
+import hashlib
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+from zipfile import ZipFile
+
+import pytest
+
+from test_installer import ROOT, installer
+from test_installer_lite import installer_command
+
+
+pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="B-read export requires POSIX file access")
+EXPORT = "--export-chatgpt-mcp-read-only"
+REMOVE = "--remove-chatgpt-mcp-read-only-export"
+DEFAULT = Path("house/exports/chatgpt-mcp-b-read")
+
+
+@pytest.fixture
+def offline_cli(tmp_path):
+    support = tmp_path / "audit"
+    support.mkdir()
+    (support / "sitecustomize.py").write_text(
+        'import sys\n'
+        'def enforce(event, args):\n'
+        '    if (event.startswith("socket.") or event in {"os.system", "os.exec", "os.posix_spawn", "webbrowser.open"}\n'
+        '            or (event == "subprocess.Popen" and args[0] != "git")):\n'
+        '        raise AssertionError(f"Unexpected operation during local export: {event}")\n'
+        'sys.addaudithook(enforce)\n'
+        'print("Offline audit active", file=sys.stderr)\n',
+        encoding="utf-8",
+    )
+    env = {
+        **os.environ,
+        "PYTHONPATH": str(support),
+        "HOME": str(tmp_path / "home"),
+        "AI_IT_HOME": str(tmp_path / "ai"),
+        "AI_IT_HOUSE": str(tmp_path / "house"),
+        "CLAUDE_HOME": str(tmp_path / "claude"),
+        "CODEX_HOME": str(tmp_path / "codex"),
+        "JAI_PYTHON": sys.executable,
+    }
+    for name in ("OPENAI_API_KEY", "JAI_TUNNEL_ID", "PYTHONDONTWRITEBYTECODE"):
+        env.pop(name, None)
+
+    def invoke(script, *args, source=ROOT):
+        result = subprocess.run(
+            ["sh", str(source / script), *map(str, args)],
+            cwd=tmp_path, env=env, capture_output=True, text=True, timeout=120,
+        )
+        assert "Offline audit active" in result.stderr
+        return result
+
+    return invoke
+
+
+def _contents(directory):
+    return {path.name: path.read_bytes() for path in directory.iterdir()}
+
+
+def test_export_matches_canonical_distribution_and_works_from_universal_source(tmp_path, offline_cli):
+    from release_bundle import build
+
+    checkout_dir = tmp_path / "explicit export"
+    result = offline_cli("install.sh", EXPORT, checkout_dir.name)
+    assert result.returncode == 0, result.stderr
+    files = _contents(checkout_dir)
+    version = (ROOT / "VERSION").read_text().strip()
+    name = f"jai-chatgpt-mcp-{version}.zip"
+    assert files.keys() == {name, "manifest.json", "envelope.json", "sbom.cdx.json", "SHA256SUMS"}
+    assert all(str(checkout_dir / item) in result.stdout for item in files)
+    assert "Read-only" in result.stdout
+    assert files["SHA256SUMS"].decode("ascii").splitlines() == [
+        f"{hashlib.sha256(files[item]).hexdigest()}  {item}" for item in sorted(files.keys() - {"SHA256SUMS"})
+    ]
+    manifest = json.loads(files["manifest.json"])
+    assert (manifest["host"], manifest["surface"], manifest["profile"]) == ("chatgpt", "work", "B-read")
+    assert manifest["qualification"] == "UNQUALIFIED"
+    with ZipFile(checkout_dir / name) as archive:
+        assert archive.testzip() is None
+        assert ".app.json" not in archive.namelist()
+        provider = json.loads(archive.read("plugin.json"))
+        assert provider["extensions"]["com.openai"]["interface"]["displayName"] == "JAI with read-only access"
+        assert json.loads(archive.read("skills/jai-b-read/references/capabilities.json"))["connection"] == "unbound"
+
+    verification = subprocess.run(
+        [sys.executable, "-B", "-P", "-m", "mcp_package", "--root", str(ROOT),
+         "verify", "--distribution", str(checkout_dir)],
+        env={
+            **os.environ,
+            "PYTHONPATH": os.pathsep.join(map(str, (ROOT / ".ai/setup/web", ROOT / ".ai/runtime/tools"))),
+        },
+        capture_output=True, text=True, timeout=120,
+    )
+    assert verification.returncode == 0, verification.stderr
+
+    unzip = shutil.which("unzip")
+    if not unzip:
+        pytest.skip("Universal source export qualification requires unzip to preserve executable modes")
+    archive_path = build(ROOT, tmp_path / "dist")["archive"]
+    extraction = tmp_path / "source"
+    subprocess.run([unzip, "-q", archive_path, "-d", str(extraction)], check=True)
+    source, = extraction.iterdir()
+    assert not (source / ".git").exists()
+    result = offline_cli("install.sh", "--export-chatgpt-mcp-b-read", source=source)
+    assert result.returncode == 0, result.stderr
+    assert _contents(tmp_path / DEFAULT) == files
+
+
+@pytest.mark.parametrize(("explicit", "selector"), [
+    (False, EXPORT),
+    (True, "--export-chatgpt-mcp-b-rea"),
+    (True, "--export-chatgpt-mcp-"),
+])
+def test_export_dry_run_is_offline_and_creates_no_files(tmp_path, offline_cli, explicit, selector):
+    destination = tmp_path / ("export" if explicit else DEFAULT)
+    args = [destination] if explicit else []
+    result = offline_cli("install.sh", selector, *args, "--dry-run")
+    assert result.returncode == 0, result.stderr
+    assert "Dry run" in result.stdout
+    assert str(destination / "SHA256SUMS") in result.stdout
+    assert {path.relative_to(tmp_path).as_posix() for path in tmp_path.rglob("*")} == {
+        "audit", "audit/sitecustomize.py",
+    }
+
+
+@pytest.mark.parametrize("flags", [
+    ["--force"], ["--codex-only"], ["--export-chatgpt-lite"], ["--export-chatgpt-mcp-b0"],
+])
+def test_export_rejects_mixed_and_unsupported_modes(installer_command, tmp_path, flags):
+    result = installer_command(EXPORT, tmp_path / "export", *flags)
+    assert result.returncode == 2, result.stderr
+    assert list(tmp_path.iterdir()) == []
+
+
+@pytest.mark.parametrize("legacy_selector", ["--e", "--export-chatgpt"])
+def test_legacy_lite_prefix_dispatches_to_lite(tmp_path, monkeypatch, legacy_selector):
+    destination = tmp_path / "lite"
+    monkeypatch.setattr(sys, "argv", ["install.sh", f"{legacy_selector}={destination}", "--dry-run"])
+
+    def export_lite(pkg, path, *, dry_run):
+        assert (pkg, path, dry_run) == (ROOT, destination, True)
+        return 0
+
+    monkeypatch.setattr(installer, "_export_chatgpt_lite", export_lite)
+    assert installer.main() == 0
+
+
+def test_export_preserves_occupied_destination_and_rejects_escaped_default(installer_command, tmp_path):
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "notes").write_bytes(b"keep")
+    occupied = tmp_path / "occupied"
+    occupied.symlink_to(outside, target_is_directory=True)
+    assert installer_command(EXPORT, occupied).returncode == 2
+    assert occupied.is_symlink()
+    house = tmp_path / "house"
+    house.mkdir()
+    (house / "exports").symlink_to(outside, target_is_directory=True)
+    assert installer_command(EXPORT).returncode != 0
+    assert installer_command(EXPORT, tmp_path / "missing" / "export").returncode == 1
+    assert _contents(outside) == {"notes": b"keep"}
+
+
+@pytest.mark.parametrize("failure", ["write", "checksum"])
+def test_export_failure_rolls_back_default_destination(tmp_path, monkeypatch, capsys, failure):
+    house = tmp_path / "house"
+    monkeypatch.setenv("AI_IT_HOUSE", str(house))
+    monkeypatch.setattr(sys, "argv", ["install.sh", EXPORT])
+    write = installer.atomic_write
+
+    def write_sidecar(path, data):
+        if path.name == "manifest.json" and failure == "write":
+            raise OSError("injected write failure")
+        write(path, b"wrong bytes" if path.name == "manifest.json" else data)
+
+    monkeypatch.setattr(installer, "atomic_write", write_sidecar)
+    assert installer.main() == 1
+    error = capsys.readouterr().err
+    assert ("injected write failure" if failure == "write" else "Checksum verification failed") in error
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_cleanup_handles_only_owned_files_after_preview(tmp_path, offline_cli):
+    house = tmp_path / "house"
+    lite = house / "exports/chatgpt-lite"
+    lite.mkdir(parents=True)
+    lite_state = lite / "SHA256SUMS"
+    native_state = house / "install-state.json"
+    lite_state.write_bytes(b"prior Lite state")
+    native_state.write_bytes(b"prior native state")
+    result = offline_cli("install.sh", EXPORT)
+    assert result.returncode == 0, result.stderr
+    destination = tmp_path / DEFAULT
+    baseline = _contents(destination)
+    result = offline_cli("uninstall.sh", "--remove-chatgpt-mcp-b-read-export", destination, "--dry-run")
+    assert result.returncode == 0, result.stderr
+    assert _contents(destination) == baseline
+    assert offline_cli("uninstall.sh", "--remove-chatgpt-mcp-", destination, "--dry-run").returncode == 0
+    assert _contents(destination) == baseline
+    lite_cleanup = offline_cli("uninstall.sh", "--remove-chatgpt", destination)
+    assert lite_cleanup.returncode == 1
+    assert "Lite export cleanup" in lite_cleanup.stderr
+    assert _contents(destination) == baseline
+
+    checksums = destination / "SHA256SUMS"
+    checksums.write_bytes(baseline["SHA256SUMS"].replace(b"manifest.json", b"../manifest.json"))
+    assert offline_cli("uninstall.sh", REMOVE, destination).returncode == 1
+    assert _contents(destination).keys() == baseline.keys()
+    checksums.write_bytes(baseline["SHA256SUMS"])
+
+    modified = destination / "manifest.json"
+    modified.write_bytes(b"user edits")
+    missing = destination / "envelope.json"
+    missing.unlink()
+    missing.symlink_to(native_state)
+    extra = destination / "notes.txt"
+    extra.write_bytes(b"retained")
+    assert offline_cli("uninstall.sh", REMOVE, destination).returncode == 0
+    assert set(destination.iterdir()) == {checksums, extra, missing, modified}
+    assert missing.is_symlink()
+    assert modified.read_bytes() == b"user edits"
+    assert extra.read_bytes() == b"retained"
+    assert native_state.read_bytes() == b"prior native state"
+    assert lite_state.read_bytes() == b"prior Lite state"
+
+    modified.write_bytes(baseline[modified.name])
+    missing.unlink()
+    extra.unlink()
+    assert offline_cli("uninstall.sh", REMOVE, destination).returncode == 0
+    assert not destination.exists()

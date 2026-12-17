@@ -284,14 +284,15 @@ def test_bare_python_installs_without_third_party_packages_and_reports_runtime_d
     dry=subprocess.run([*command,'--dry-run'],env=environment,capture_output=True,text=True,timeout=30)
     assert dry.returncode==0, dry.stdout+dry.stderr
     assert 'nothing written' in dry.stdout
-    assert 'Optional ChatGPT Work Lite export' not in dry.stdout
+    assert 'Optional ChatGPT Work exports' not in dry.stdout
     assert not (tmp_path/'home').exists()
     installed=subprocess.run(command,env=environment,capture_output=True,text=True,timeout=150)
     assert installed.returncode==0, installed.stdout+installed.stderr
     assert (tmp_path/'home/.ai/it-role-house/install-state.json').is_file()
     assert 'Installation/update complete.' in installed.stdout
-    assert 'Optional ChatGPT Work Lite export' in installed.stdout
+    assert 'Optional ChatGPT Work exports' in installed.stdout
     assert './install.sh --export-chatgpt-lite' in installed.stdout
+    assert './install.sh --export-chatgpt-mcp-read-only' in installed.stdout
     if sys.platform != 'win32':
         assert str(tmp_path/'home/.ai/it-role-house/exports/chatgpt-lite') in installed.stdout
     assert not (tmp_path/'home/.ai/it-role-house/exports').exists()
@@ -338,9 +339,10 @@ def test_main_prints_macos_runtime_setup_after_all_diagnostics_and_codex_notice(
     assert (tmp_path/'home with space/.ai/it-role-house/install-state.json').is_file()
     assert output.index('Runtime setup required:')>output.index('Codex: review/approve')
     assert output.index('Runtime setup required:')>output.index('Refresh optional capabilities with:')
-    runtime_output, export_instructions = output.rsplit('\nOptional ChatGPT Work Lite export:', 1)
+    runtime_output, export_instructions = output.rsplit('\nOptional ChatGPT Work exports:', 1)
     assert runtime_output.rstrip().endswith('for GUI sessions, use an environment with the same PATH.')
     assert './install.sh --export-chatgpt-lite' in export_instructions
+    assert './install.sh --export-chatgpt-mcp-read-only' in export_instructions
     assert "-m pip install 'jsonschema>=4.18,<5'" in output
 
 
@@ -358,8 +360,9 @@ def test_main_uses_independent_runtime_observation_after_doctor_failure(tmp_path
     with patch.object(installer.sys,'argv',['installer.py','--codex-only']), patch.object(installer.sys,'platform','darwin'), patch.object(installer.subprocess,'run',side_effect=run), patch.object(installer,'jsonschema_status',return_value=observed):
         assert installer.main()==0
     output=capsys.readouterr().out
-    runtime_output, export_instructions = output.rsplit('\nOptional ChatGPT Work Lite export:', 1)
+    runtime_output, export_instructions = output.rsplit('\nOptional ChatGPT Work exports:', 1)
     assert './install.sh --export-chatgpt-lite' in export_instructions
+    assert './install.sh --export-chatgpt-mcp-read-only' in export_instructions
     if state=='ready':
         assert '-m venv' not in output
         assert runtime_output.rstrip().endswith('Codex: review/approve the installed hook configuration in Codex before relying on enforcement.')

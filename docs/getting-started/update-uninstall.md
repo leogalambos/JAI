@@ -1,4 +1,10 @@
-# Update and uninstall
+# Update or remove JAI
+
+Choose the instructions for your setup. For an installation on your computer,
+start with [Updating to a new release](#updating-to-a-new-release). For the
+chat plugins and their export files, follow
+[JAI Lite](#chatgpt-work-lite-exports) or
+[read-only access in ChatGPT Work](#read-only-chatgpt-exports).
 
 ## Updating to a new release
 
@@ -57,6 +63,22 @@ bash ./uninstall.sh --remove-chatgpt-lite-export ~/.ai/it-role-house/exports/cha
 Cleanup uses the export's `SHA256SUMS` to remove matching files, keeps edited
 or unrelated files, and removes the directory if it is empty.
 
+## Read-only ChatGPT exports
+
+Run these commands from the JAI source tree on Linux or WSL. Substitute your
+export directory if you used a custom destination or installation house.
+
+```bash
+sh ./uninstall.sh --remove-chatgpt-mcp-read-only-export "$HOME/jai-read-only-export" --dry-run
+sh ./uninstall.sh --remove-chatgpt-mcp-read-only-export "$HOME/jai-read-only-export"
+```
+
+Cleanup uses `SHA256SUMS` to remove matching distribution files and preserves
+edited or unrelated files. Follow the deployment teardown procedure separately
+for the ChatGPT registration, tunnel, daemon and private binding. To roll back
+an export, select the previously verified distribution from its original
+directory and verify its checksums before use. [Read-only deployment teardown](../operations/read-only-chatgpt-setup.md#troubleshoot-and-maintain)
+
 ## Model override strategy
 
 Do not edit the packaged registry directly. Keep local model policy in:
@@ -94,6 +116,7 @@ or point `AI_HOUSE_MODEL_CONFIG` to an organisation-managed file.
 | `--force` | Remove locally modified managed files after backup. |
 | `--remove-key` | Also remove the Fabric authority key created by installation. |
 | `--remove-chatgpt-lite-export DIRECTORY` | Remove matching files from one local Work Lite export. Supports `--dry-run`. |
+| `--remove-chatgpt-mcp-read-only-export DIRECTORY` | Remove matching files from one local read-only ChatGPT Work export. Supports `--dry-run`. |
 
 ### Default uninstall behaviour
 

@@ -23,7 +23,7 @@ _URI = "urn:jai:web:assurance:1"
 _REGISTRY = Registry().with_resource(_URI, Resource.from_contents(_SCHEMA))
 _TYPES = frozenset({
     "request", "context", "evidence", "release_input", "manifest", "host_declaration",
-    "profile_matrix", "command_matrix",
+    "profile_matrix", "command_matrix", "deployment_authentication",
 })
 _VALIDATORS = {
     kind: Draft202012Validator({"$ref": f"{_URI}#/$defs/{kind}"}, registry=_REGISTRY) for kind in _TYPES
@@ -182,13 +182,14 @@ def _decision(outcome, reason, *, request=None, context=None, required=(), effec
               alternatives=(), trust=None):
     return {
         "outcome": outcome, "reason": reason,
-        "authorization": ("preview-only" if reason == "PREVIEW_ONLY" else "authorized" if outcome == "allow" else outcome),
+        "authorization": ("preview-only" if reason == "PREVIEW_ONLY" else
+                          "feasibility-only" if reason == "FEASIBILITY_READ" else
+                          "authorized" if outcome == "allow" else outcome),
         "requested_profile": request["profile"] if request else None,
         "design_supported_profiles": sorted(context["design_profiles"]) if context else [],
         "effective_capabilities": sorted(effective) if reason == "AUTHORIZED" else [],
         "verified_capabilities": sorted(effective),
-        "qualification": "scope-verified" if outcome == "allow" and reason == "AUTHORIZED" else
-            "preview" if outcome == "allow" else "unqualified",
+        "qualification": {"AUTHORIZED": "scope-verified", "PREVIEW_ONLY": "preview"}.get(reason, "unqualified"),
         "required": sorted(required), "alternatives": list(alternatives), "trust": trust,
         "provenance": {
             "request_sha256": request_digest(request) if request else None,
@@ -340,11 +341,11 @@ def _capabilities(request, context, operation):
     return required
 
 
-def _live_checks(request, context, operation, now, receipt_relay):
+def _live_checks(request, context, operation, now, receipt_relay, read_probe):
     profile, action, scope = request["profile"], request["operation"], context["scope"]
     if profile not in context["configured_profiles"]:
         return "blocked", "PROFILE_NOT_CONFIGURED", (), (), ()
-    if any(scope[key] in _PLAN_UNKNOWN for key in ("plan", "workspace", "host_version")):
+    if not read_probe and any(scope[key] in _PLAN_UNKNOWN for key in ("plan", "workspace", "host_version")):
         return "blocked", "UNOBSERVED_HOST_SCOPE", (), (), ()
     if profile.startswith("B") and scope["runtime"] is None:
         return "blocked", "RUNTIME_IDENTITY_REQUIRED", (), (), ()
@@ -375,6 +376,8 @@ def _live_checks(request, context, operation, now, receipt_relay):
             unmet.add(capability)
             failures.add("CAPABILITY_NOT_AVAILABLE")
             continue
+        if read_probe:
+            continue
         proof, failure = _qualification(context["evidence"], scope, capability, "production", now,
                                         trace=capability in TRACE_REQUIRED)
         if failure:
@@ -393,10 +396,10 @@ def _live_checks(request, context, operation, now, receipt_relay):
         return "blocked", reason, ("receipt-verification",), effective, proof_ids
     if missing := _endorsements(request, context, now):
         return "blocked", "MISSING_INDEPENDENT_GATES", missing, effective, proof_ids
-    return "allow", "AUTHORIZED", (), effective, proof_ids
+    return "allow", "FEASIBILITY_READ" if read_probe else "AUTHORIZED", (), effective, proof_ids
 
 
-def evaluate(request, context, *, now, commands=None, receipt_relay=False):
+def evaluate(request, context, *, now, commands=None, receipt_relay=False, read_probe_until=None):
     """Evaluate an exact operation over trusted server context. Never executes it.
 
     Args:
@@ -408,6 +411,9 @@ def evaluate(request, context, *, now, commands=None, receipt_relay=False):
         receipt_relay: Trusted adapter flag for a native authority effect relayed
             by an operator explicitly granted public receipt submission. All
             native proof, profile and endorsement gates still apply.
+        read_probe_until: Exclusive UTC deadline for a trusted synthetic W00-M
+            fixture. Current caller and capability checks apply. No production
+            qualification or capability evidence is granted.
     Returns:
         Structured allow, deny, blocked or deferred decision, including scope,
         unmet evidence, optional explicit alternatives and request provenance.
@@ -431,6 +437,14 @@ def evaluate(request, context, *, now, commands=None, receipt_relay=False):
     operation = OPERATIONS.get(action)
     if operation is None:
         return decide("deny", "UNSUPPORTED_OPERATION")
+    read_probe = read_probe_until is not None
+    if read_probe and (type(read_probe_until) is not int or now >= read_probe_until
+                       or profile != "B-read" or operation.effect != "read"
+                       or request["mode"] != "live" or request["origin"] != "ordinary"
+                       or command is not None or operation.authority or receipt_relay
+                       or context["scope"]["fixture"] is None
+                       or (context["scope"]["host"], context["scope"]["surface"]) != ("chatgpt", "work")):
+        return decide("deny", "FEASIBILITY_BOUNDARY")
     if receipt_relay and (not operation.authority or request["mode"] != "live" or command is not None):
         return decide("deny", "UNSUPPORTED_OPERATION")
     if operation.purpose != request["purpose"]:
@@ -453,7 +467,8 @@ def evaluate(request, context, *, now, commands=None, receipt_relay=False):
         return decide("deny", "DRAFT_CANNOT_CONFER_AUTHORITY")
     if request["mode"] == "design":
         return decide("allow", "PREVIEW_ONLY")
-    outcome, reason, required, effective, evidence = _live_checks(request, context, operation, now, receipt_relay)
+    outcome, reason, required, effective, evidence = _live_checks(
+        request, context, operation, now, receipt_relay, read_probe)
     trust = None
     if outcome == "allow":
         if profile == "C":
@@ -543,7 +558,8 @@ def release_gate(candidate, *, now, active_surfaces=None, verified_work_observat
             missing[label] = ["verified-work-observation"]
             continue
         if (binding != release_target or (requires_feasibility and (
-                    any(scope[key] != feasible[key] for key in dimensions) or scope["artifact"] == feasible["artifact"]))
+                    any(scope[key] != feasible[key] for key in dimensions) or scope["artifact"] == feasible["artifact"]
+                    or scope.get("deployment_authentication") != feasible.get("deployment_authentication")))
                 or (observation is None and any(
                     scope[key] in _PLAN_UNKNOWN for key in ("plan", "workspace", "host_version")))
                 or (not legacy and profile != "B1" and (target["carrier"] != "none" or scope["carrier"] is not None))

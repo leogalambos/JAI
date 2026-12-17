@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: BSD-4-Clause
 // Copyright (c) 2026 Leo Galambos and the Egothor team
-// Keep the current entry visible by scrolling only the primary navigation.
+// Reveal the current entry when the primary navigation is a scrollable drawer.
 (() => {
   const panel = document.querySelector(".md-sidebar--primary .md-sidebar__scrollwrap");
   if (!panel) return;
@@ -43,6 +43,8 @@
   current.setAttribute("aria-current", "page");
 
   function revealCurrent() {
+    if (getComputedStyle(panel).overflowY === "visible") return;
+
     let viewportElement = panel;
     for (let ancestor = current.parentElement; ancestor && ancestor !== panel;
       ancestor = ancestor.parentElement) {

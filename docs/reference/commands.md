@@ -9,7 +9,7 @@ The slash commands below are **Claude Code conversation commands**. In **Codex C
 
 ## Choosing the workflow boundary
 
-First-time readers should follow [How to use JAI](../examples/how-to-use-JAI/index.md), which places the method before its complete worked cases. This reference is for syntax and lookup after choosing the arrangement.
+First-time readers should follow [Learn with worked cases](../examples/how-to-use-JAI/index.md), which places the method before its complete worked cases. This reference is for syntax and lookup after choosing the arrangement.
 
 `/sabsa` supplies security-architecture methods and a governed architecture
 route. `/commercial` supplies the supplier commercial-delivery profile.

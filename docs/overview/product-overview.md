@@ -1,20 +1,25 @@
-# JAI product overview
+# What JAI does
 
-JAI — AI IT House combines a catalogue of enterprise IS/IT specialists, maintained
-workflows and a governed SABSA workflow for security architecture. It operates
-through the active Claude Code or Codex session and retains accountable human
-decisions outside the AI's professional work. JAI Lite offers advisory roles
-and workflow drafting through a private Markdown plugin. [JAI Lite for ChatGPT Work](../getting-started/chatgpt-lite.md)
+JAI helps people use AI for professional technology and security work. It
+provides specialist guidance for tasks such as reviewing requirements,
+comparing suppliers or planning a migration. It also provides workflows
+that connect several responsibilities and define what each person or
+specialist should hand over.
 
-## Find your route through the guide
+For work that needs formal review and approval, JAI can help maintain the
+records that explain how a result was reached and who decided to accept
+it. The controls available depend on your setup.
 
-| If you want to… | Start with… |
+## Find your next step
+
+| What you want to do | Where to go |
 | --- | --- |
-| Install JAI and try a first task | [Installation](../getting-started/install.md), then the [quick start](../getting-started/quick-start.md) |
-| Understand how the system works | [System architecture](../configuration/system-architecture.md), then [execution and context assembly](execution-context-algorithm.md) |
-| Choose and carry out professional work | [Usage modes](../using/usage-modes.md), then [methodical workflows](../using/methodical-workflows.md) |
-| Run a managed engagement or recover a session | [Operator walkthrough](../operations/operator-walkthrough.md) and [lifecycle recovery](../operations/lifecycle-recovery.md) |
-| Look up a role, command or output | [Role catalogue](../reference/roles.md), [command reference](../reference/commands.md) or [output contracts](../reference/output-contracts/index.md) |
+| Decide how to access JAI | [Choose your JAI setup](../getting-started/deployment-options.md) to compare a chat plugin, local tools and read-only access. |
+| Try a first task after installing JAI for Codex or Claude Code | [Try a first task](../getting-started/quick-start.md) using fictional project files. |
+| Decide how to carry out a task | [Choose how to work](../using/usage-modes.md) to pick a specialist, a workflow or governed security architecture. |
+| Learn from a complete example | [Learn with worked cases](../examples/how-to-use-JAI/index.md) or browse [recorded demonstrations](../demonstrations/index.md). |
+| Find out what the distribution includes | See [Catalogue and runtime coverage](coverage-matrix.md). |
+| Understand how JAI is built | Start with [System architecture](../configuration/system-architecture.md). |
 
 ## Start with a task and its sources
 
@@ -36,7 +41,7 @@ require substantive review; a structured answer is not proof of correctness.
 3. **Use governed SABSA** when the security architecture needs explicit traceability,
    independent review, controlled revisions and an auditable current basis.
 
-Start with [choosing a mode](../using/usage-modes.md). The
+Start with [choosing how to work](../using/usage-modes.md). The
 [full role catalogue](../reference/roles.md) groups all available specialists by
 discipline. The [workflow catalogue](../reference/workflows.md) lists the
 maintained enterprise chains; the [command reference](../reference/commands.md)
@@ -44,7 +49,8 @@ lists the provider-facing entry points.
 
 ## Governed SABSA delivery
 
-The six content perspectives are contextual, conceptual, logical, physical,
+Sherwood Applied Business Security Architecture (SABSA) is a method for
+designing security around business needs. The six content perspectives are contextual, conceptual, logical, physical,
 component and management architecture. Each addresses What, Why, How, Who, Where
 and When at its own level. Management concerns also apply across the other
 perspectives. The [layer model](../architecture/sabsa-layer-model.md) explains
@@ -68,9 +74,8 @@ output. Continuing work, accepting that output and releasing it are separate act
 
 ## Human authority and practical limits
 
-L0 is the human decision boundary, not another autonomous layer. JAI prepares
-exact requests and verifies returned signatures; it cannot approve its own
-reserved decisions. See [human authority](../operations/human-authority.md).
+Humans make the decisions reserved for them. JAI prepares the decision
+request and checks the returned signature. See [human authority](../operations/human-authority.md).
 
 Structured records and independent review improve accountability; they do not
 prove that every natural-language claim is true. Provider behaviour, available
@@ -80,8 +85,8 @@ professional correctness. See [boundaries and limitations](../reference/limitati
 
 ## Gen2 and the 26.11 release family
 
-**Gen2 denotes JAI 26.11.xx; Gen1 denotes the preceding 26.10.xx family.**
-Gen2 replaces the previous engagement evaluator with content-oriented SABSA
+The layered delivery runtime (Gen2) was introduced in JAI 26.11.0.
+It replaces the previous engagement evaluator with content-oriented SABSA
 perspectives, local setter–author–reviewer work and explicit version-scoped
 justification. It also exposes concrete [output content contracts](../reference/output-contracts/index.md)
 through the role and workflow catalogues.

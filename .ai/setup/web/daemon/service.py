@@ -153,7 +153,7 @@ class Service:
                  source_sha256: str, authenticate: Callable[[object], Principal | None],
                  assurance_context: Callable[[Principal, AuthorizationTarget], dict],
                  native: NativeBridge | None = None, clock: Callable[[], int] = lambda: int(time.time()),
-                 fault: Callable[[str], None] | None = None):
+                 fault: Callable[[str], None] | None = None, read_probe_until: int | None = None):
         """Bind the runtime to owned state and an exact compiled input projection.
 
         Args:
@@ -166,9 +166,12 @@ class Service:
             native: Optional read-only native bridge with enrollment specified by the operator.
             clock: Trusted UTC wall clock returning integral seconds.
             fault: Optional trusted test seam at the local transaction boundaries.
+            read_probe_until: Exclusive deadline for trusted synthetic W00-M B-read fixture reads.
         Raises:
             ValueError: Incompatible, malformed or stale inventory.
         """
+        if read_probe_until is not None and native is not None:
+            raise ValueError("feasibility cannot use native bridges")
         self._state = state
         self._inventory = ir.load(inventory_bytes, manifest_bytes)
         self._source = self._inventory["package"]["source_sha256"]
@@ -180,6 +183,7 @@ class Service:
         self._native = native
         self._clock = clock
         self._fault = fault
+        self._read_probe_until = read_probe_until
 
     def execute(self, session: object, request: dict) -> Response:
         """Authorize and execute one closed request or return a redacted error.
@@ -343,7 +347,7 @@ class Service:
             "profile": profile, "operation": target.operation, "purpose": operation.purpose,
             "command": None, "carrier": carrier_kind, "origin": "ordinary", "opt_in": False,
             "payload_sha256": fingerprint, **fields,
-        }, context, now=now)
+        }, context, now=now, read_probe_until=self._read_probe_until)
         if decision["outcome"] != "allow":
             reason = decision["reason"]
             if reason in {"OPERATION_NOT_AUTHORIZED", "NATIVE_POLICY_DENIED", "PRINCIPAL_NOT_AUTHORIZED",

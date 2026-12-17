@@ -225,6 +225,15 @@
       "tags": ["security"],
       "rationale": "Exercise typed offline MCP callbacks with the canonical router, scoped OAuth and real draft transactions."
     },
+    "tests/test_read_only_operator.py": {
+      "category": "integration",
+      "tags": ["security"]
+    },
+    "tests/test_read_probe.py": {
+      "category": "integration",
+      "tags": ["security"],
+      "rationale": "Verify the pinned B-read fixture launch, OAuth discovery and server-enforced read boundary over TLS."
+    },
     "tests/test_web_mcp_http.py": {
       "category": "integration",
       "tags": ["security"],
@@ -241,6 +250,16 @@
     "tests/test_web_routing.py": {
       "category": "integration",
       "rationale": "Projects canonical inventory and assurance contracts into a relocated portable reader and checks selection, safeguards and Markdown parity."
+    },
+    "tests/test_mcp_package.py": {
+      "category": "integration",
+      "tags": ["security"],
+      "rationale": "Check the canonical B-read package, relocation, reproducibility and exclusion of private material."
+    },
+    "tests/test_mcp_binding.py": {
+      "category": "integration",
+      "tags": ["security"],
+      "rationale": "Check private registered MCP mapping, exact scope joins, output ownership and controlled-clock expiry."
     },
     "tests/test_web_lite_package.py": {
       "category": "integration",
@@ -636,6 +655,11 @@
     "tests/test_installer_lite.py": {
       "category": "integration",
       "rationale": "Exercise explicit installer export, canonical sidecars, isolated destinations and write failure rollback for Work Lite."
+    },
+    "tests/test_installer_mcp_b_read.py": {
+      "category": "integration",
+      "tags": ["security"],
+      "rationale": "Verify offline B-read installer export, universal source parity, write rollback and selective checksum-owned cleanup."
     },
     "tests/test_uninstaller.py": {
       "category": "integration",
@@ -1174,6 +1198,68 @@
   "impact_rules": [
     {
       "paths": [
+        "read-only-chatgpt.sh",
+        ".ai/setup/web/read_only_operator.py",
+        ".ai/setup/web/read-only-supervisor.sh",
+        ".ai/setup/web/requirements-read-only.txt",
+        "tests/test_read_only_operator.py"
+      ],
+      "tests": [
+        "tests/test_read_only_operator.py",
+        "tests/test_installer_mcp_b_read.py",
+        "tests/test_mcp_binding.py"
+      ],
+      "reason": "The private operator commands consume the exported ZIP, reviewed binding records and the pinned listener lifecycle."
+    },
+    {
+      "paths": [
+        "VERSION",
+        ".ai/VERSION",
+        ".ai/runtime/VERSION",
+        "scripts/versioning.py"
+      ],
+      "tests": [
+        "tests/test_jai_pages_and_release.py",
+        "tests/test_docs_contract.py",
+        "tests/test_documentation_navigation.py",
+        "tests/test_release_bundle.py",
+        "tests/test_prepare_lite_release.py",
+        "tests/test_mcp_package.py",
+        "tests/test_evaluation_package.py"
+      ],
+      "reason": "The release version is consumed by tag validation, generated documentation, package identities and the evaluation descriptor."
+    },
+    {
+      "paths": [
+        "docs/examples/how-to-use-JAI/index.md",
+        "docs/getting-started/deployment-notes.md",
+        "docs/getting-started/deployment-options.md",
+        "docs/getting-started/quick-start.md",
+        "docs/assets/javascripts/current-navigation.js",
+        "docs/assets/stylesheets/enterprise.css",
+        "docs/index.md",
+        "docs/operations/gen2-deployment-recovery.md",
+        "docs/operations/read-only-chatgpt-setup.md",
+        "docs/overview/coverage-matrix.md",
+        "docs/overview/product-overview.md",
+        "docs/overview/delivery-model.md",
+        "docs/reference/command-walkthroughs.md",
+        "docs/reference/commands.md",
+        "docs/reference/inventory.md",
+        "docs/runtime-reference/current-help.md",
+        "docs/using/concepts-and-tour.md",
+        "docs/using/workflows.md",
+        "docs/using/usage-modes.md"
+      ],
+      "tests": [
+        "tests/test_docs_contract.py",
+        "tests/test_documentation_navigation.py",
+        "tests/test_jai_pages_and_release.py"
+      ],
+      "reason": "The public task, setup, overview, coverage and operator guides share navigation, generated catalogue coverage and documentation links."
+    },
+    {
+      "paths": [
         ".github/workflows/release.yml",
         ".github/workflows/release-lite.yml",
         "scripts/prepare_lite_release.py"
@@ -1182,7 +1268,7 @@
         "tests/test_prepare_lite_release.py",
         "tests/test_release_workflow.py"
       ],
-      "reason": "Candidate assembly and tag-driven publication bind the exact Lite manifest and publish both verified distributions."
+      "reason": "Candidate assembly and tag-driven release preparation bind the exact Lite manifest and apply the publication mode for the release."
     },
     {
       "paths": [
@@ -1223,10 +1309,12 @@
         ".ai/setup/web/ir.py",
         ".ai/setup/web/ir.schema.json",
         ".ai/runtime/tools/role_context_contract.py",
+        "tests/test_read_probe.py",
         "tests/test_web_mcp_b0.py",
         "tests/test_web_mcp_http.py"
       ],
       "tests": [
+        "tests/test_read_probe.py",
         "tests/test_web_mcp_b0.py",
         "tests/test_web_mcp_http.py"
       ],
@@ -1474,6 +1562,35 @@
     },
     {
       "paths": [
+        ".ai/setup/web/PACKAGING.md",
+        ".ai/setup/web/mcp_package.py",
+        ".ai/setup/web/mcp_binding.py",
+        ".ai/setup/web/packaging_archive.py",
+        ".ai/setup/web/package.schema.json",
+        ".ai/setup/web/adapters/chatgpt.py",
+        ".ai/setup/web/inventory.py",
+        ".ai/setup/web/ir.py",
+        ".ai/setup/web/ir.schema.json",
+        ".ai/setup/web/mcp_b0/**",
+        ".ai/setup/web/authentication/**",
+        ".ai/setup/web/assurance/**",
+        ".ai/setup/web/daemon/**",
+        ".ai/runtime/policy.json",
+        "LICENSE",
+        "tests/test_mcp_package.py",
+        "tests/test_mcp_binding.py"
+      ],
+      "tests": [
+        "tests/test_mcp_package.py",
+        "tests/test_mcp_binding.py",
+        "tests/test_installer_mcp_b_read.py",
+        "tests/test_read_probe.py",
+        "tests/test_web_release_readiness.py"
+      ],
+      "reason": "The B-read distribution projects exact canonical and runtime inputs; binding joins a verified private host observation with the package and deployed dependencies."
+    },
+    {
+      "paths": [
         ".ai/setup/web/lite_package.py",
         "docs/assets/images/logo-mark.svg",
         ".ai/setup/web/packaging_archive.py",
@@ -1507,6 +1624,7 @@
         "README.md",
         "mkdocs.yml",
         "docs/getting-started/chatgpt-lite.md",
+        "docs/getting-started/chatgpt-mcp-read-only.md",
         "docs/getting-started/install.md",
         "docs/getting-started/update-uninstall.md"
       ],
@@ -1514,9 +1632,10 @@
         "tests/test_docs_contract.py",
         "tests/test_documentation_navigation.py",
         "tests/test_installer_lite.py",
+        "tests/test_installer_mcp_b_read.py",
         "tests/test_uninstaller.py"
       ],
-      "reason": "The installer procedure is covered by documentation contracts and the executable Work Lite export tests."
+      "reason": "Documentation contracts and executable Lite and read-only export tests cover the installer procedures."
     },
     {
       "paths": [
@@ -1544,6 +1663,7 @@
         "tests/test_hint_integration.py",
         "tests/test_installer.py",
         "tests/test_installer_lite.py",
+        "tests/test_installer_mcp_b_read.py",
         "tests/test_uninstaller.py",
         "tests/test_provider_projection.py",
         "tests/test_web_inventory.py",
@@ -1551,6 +1671,16 @@
         "tests/test_release_workflow.py"
       ],
       "reason": "The installer and generated role payload feed provider discovery, installed routing, release archives, and public catalogue coverage."
+    },
+    {
+      "paths": [
+        ".ai/runtime/tools/release_bundle.py",
+        "tests/test_installer_lite.py"
+      ],
+      "tests": [
+        "tests/test_installer_mcp_b_read.py"
+      ],
+      "reason": "B-read export builds from an extracted universal source archive and uses the existing installer test launcher for CLI boundaries."
     },
     {
       "paths": [

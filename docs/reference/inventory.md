@@ -15,4 +15,4 @@ and [review and release readiness](../operations/validation.md) for those bounda
 
 For responsibilities and role selection, use [Roles and disciplines](../using/roles.md) and the [full role catalogue](roles.md). Source behavioural contracts are under `.ai/agents/`; their installed equivalents are under `~/.ai/it-role-house/agents/`. The [agent contract reference](runtime-tools-detailed.md#agent-contract-reference) explains contract/tool-tier concepts and explicitly marks its earlier-release illustrative subset. Current canonical contracts and provider configuration determine effective permissions.
 
-Start with [How to use JAI](../examples/how-to-use-JAI/index.md) for method selection and complete worked cases; use this page for package inventory lookup.
+Start with [Learn with worked cases](../examples/how-to-use-JAI/index.md) for method selection and complete worked cases; use this page for package inventory lookup.

@@ -2,7 +2,7 @@
 
 The enterprise library contains **{{ JAI_WORKFLOW_COVERAGE }}** with **{{ JAI_WORKFLOW_PATH_COVERAGE }}**. A workflow connects
 roles, stages, gates and outcomes. Use this chooser after selecting your
-assurance arrangement in [How to use JAI](../examples/how-to-use-JAI/index.md).
+assurance arrangement in [Learn with worked cases](../examples/how-to-use-JAI/index.md).
 The `/commercial` extension adds supplier-side coordination; it is distinct
 from these enterprise chains and their buyer-side sourcing processes.
 

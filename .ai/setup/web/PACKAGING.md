@@ -18,11 +18,27 @@ OpenAI interface metadata for the developer, website, category and logo.
 Both icon references resolve to the packaged copy of the project website's
 SVG mark. The package manifest attributes the mark to its canonical source.
 
-The only current target is ChatGPT Work profile A. Chat is deferred. This
+The skills-only target is ChatGPT Work profile A. Chat is deferred. This
 preview has no connector, endpoint, app ID, hook or provider permission.
 OpenAI listing capability metadata is omitted. Live script execution, skill
 activation, reference loading and production import require separate Work
 evidence. The preview has no standalone skill or public submission variant.
+
+## ChatGPT Work B-read layout
+
+The B-read builder projects the canonical inventory and existing server tool
+registry into a portable Agent Plugins ZIP. Its manifest declares Read, and
+its only skill references the seven eligible operations, three required read
+scopes and external runtime dependencies. The archive engine validates
+canonical lineage and writes the same deterministic format.
+
+The generic package is a production candidate with unqualified assurance.
+The separate private binding uses the registered ChatGPT connection ID, the
+exact archive and source, the current verified runtime and deployment
+boundary, and a time-limited owner-reviewed host observation. The private
+folder adds the provider extension and its registered mapping. The generic
+ZIP contains neither. See the [deployment guide](../../../docs/getting-started/chatgpt-mcp-read-only.md)
+for build, attachment and rollback.
 
 ## Common API
 
