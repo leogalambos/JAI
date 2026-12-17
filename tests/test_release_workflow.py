@@ -61,7 +61,7 @@ def test_publication_requires_release_tag_and_successful_validation_job():
     assert 'release_ga.py' not in source
     assert 'QUALIFICATION-A-H.json' not in source
     publication = '\n'.join(step.get('run', '') for step in publish['steps'])
-    assert 'sha256sum -c' in publication
+    assert 'sha256sum --strict -c "jai-release-$RELEASE_VERSION.sha256"' in publication
     assert 'gh release view' in publication
     assert '--verify-tag' in publication
 
@@ -100,7 +100,7 @@ def test_release_accepts_plain_and_annotated_tags_at_the_checked_out_commit(tmp_
         assert (result.returncode == 0) is accepted, (tag, result.stderr)
 
 
-def test_release_builds_and_verifies_lite_in_the_tagged_run():
+def test_release_builds_and_verifies_chat_packages_in_the_tagged_run():
     """The release consumes its own verified build output and needs no prior run."""
     workflow = yaml.load((ROOT / '.github/workflows/release.yml').read_text(), Loader=yaml.BaseLoader)
     validation = workflow['jobs']['validate']
@@ -111,38 +111,39 @@ def test_release_builds_and_verifies_lite_in_the_tagged_run():
 
     version = next(step for step in steps if step.get('id') == 'version')
     lite = next(step for step in steps if step.get('name') == 'Build and verify Lite from the tagged source')
-    universal = next(step for step in steps if step.get('name') == 'Build source archive, checksum and dependency inventory')
-    assert steps.index(version) < steps.index(lite) < steps.index(universal)
+    read_only = next(step for step in steps if step.get('name') == 'Build and verify read-only access from the tagged source')
+    assemble = next(step for step in steps if step.get('name') == 'Assemble release downloads')
+    assert steps.index(version) < steps.index(lite) < steps.index(read_only) < steps.index(assemble)
     assert lite['env']['RELEASE_VERSION'] == '${{ steps.version.outputs.version }}'
     assert 'bash ./install.sh --export-chatgpt-lite "$lite"' in lite['run']
     assert '.ai/setup/web/lite_package.py --root . verify' in lite['run']
     assert 'scripts/prepare_lite_release.py --export-dir "$lite"' in lite['run']
     assert '--source-revision "$(git rev-parse HEAD)"' in lite['run']
     assert 'sha256sum --strict -c "jai-chatgpt-lite-$RELEASE_VERSION.sha256"' in lite['run']
-    assert '"$RUNNER_TEMP/jai-release-lite/jai-chatgpt-lite-$RELEASE_VERSION"' in universal['run']
+    assert '"$RUNNER_TEMP/jai-release-lite/jai-chatgpt-lite-$RELEASE_VERSION"' in assemble['run']
+    assert 'bash ./install.sh --export-chatgpt-mcp-read-only "$read_only"' in read_only['run']
+    assert 'sh ./read-only-chatgpt.sh verify-package --distribution "$read_only"' in read_only['run']
 
 
-@pytest.mark.parametrize(('version', 'mode'), [('26.12.1', '--latest'), ('26.12.2', '--draft')])
-def test_release_publication_includes_all_lite_assets_in_the_create_call(tmp_path, version, mode):
+@pytest.mark.parametrize('version', ['26.12.2', '26.12.3'])
+def test_release_publication_includes_all_assets_in_the_public_create_call(tmp_path, version):
     """Exercise the actual publish shell step against a local GitHub CLI stub."""
     workflow = yaml.load((ROOT / '.github/workflows/release.yml').read_text(), Loader=yaml.BaseLoader)
     step = next(item for item in workflow['jobs']['publish']['steps'] if 'run' in item)
     candidate = tmp_path / 'candidate'
     candidate.mkdir()
-    universal = f'ai-it-house-universal-{version}'
-    lite = f'jai-chatgpt-lite-{version}'
-    universal_assets = [f'{universal}.zip', f'{universal}.sha256', 'SBOM.spdx.json']
-    lite_assets = [
-        f'{lite}.{suffix}' for suffix in (
-            'zip', 'sha256', 'manifest.json', 'envelope.json',
-            'release-manifest.json', 'release-notes.md', 'spdx.json',
-        )
+    archives = [
+        f'ai-it-house-universal-{version}.zip',
+        f'jai-chatgpt-lite-{version}.zip',
+        f'jai-chatgpt-read-only-{version}.zip',
     ]
-    for name in universal_assets + lite_assets:
+    checksum = f'jai-release-{version}.sha256'
+    for name in archives:
         (candidate / name).write_bytes(name.encode())
-    for stem, checked in ((universal, universal_assets[:1]), (lite, [lite_assets[i] for i in (0, 2, 3)])):
-        sums = ''.join(f'{sha256((candidate / file).read_bytes()).hexdigest()}  {file}\n' for file in checked)
-        (candidate / f'{stem}.sha256').write_text(sums)
+    (candidate / checksum).write_text(''.join(
+        f'{sha256((candidate / file).read_bytes()).hexdigest()}  {file}\n'
+        for file in archives
+    ))
     gh = tmp_path / 'gh'
     gh.write_text(
         '#!/bin/sh\n'
@@ -163,12 +164,17 @@ def test_release_publication_includes_all_lite_assets_in_the_create_call(tmp_pat
     assert result.returncode == 0, result.stdout + result.stderr
     arguments = capture.read_text().splitlines()
     assert arguments[:3] == ['release', 'create', f'release@{version}']
-    assert mode in arguments
-    assert arguments[3:arguments.index('--verify-tag')] == universal_assets + lite_assets
+    assert '--latest' in arguments
+    assert '--draft' not in arguments
+    assert arguments[3:arguments.index('--verify-tag')] == archives + [checksum]
     capture.unlink()
-    (candidate / lite_assets[0]).write_bytes(b'changed ZIP')
-    assert publish().returncode != 0
-    assert not capture.exists()
+    for archive in archives:
+        (candidate / archive).write_bytes(b'changed ZIP')
+        result = publish()
+        assert result.returncode != 0
+        assert f'{archive}: FAILED' in result.stdout
+        assert not capture.exists()
+        (candidate / archive).write_bytes(archive.encode())
 
 
 def test_current_release_policy_requires_real_sources_not_archived_development_results():

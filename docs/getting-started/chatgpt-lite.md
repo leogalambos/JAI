@@ -40,35 +40,12 @@ the local export commands below.
 
 ## Get the plugin ZIP
 
-Starting with JAI 26.12.1, look under **Assets** on the official GitHub
-Release for `jai-chatgpt-lite-<version>.zip`, its `.sha256`, package
-`.manifest.json`, and `.envelope.json`. The release manifest and SPDX inventory
-provide additional provenance. If the Lite ZIP is absent, use local export
-from a universal JAI archive that supports Lite. [JAI Releases](https://github.com/leogalambos/JAI/releases)
+Starting with JAI 26.12.1, look under **Assets** for
+`jai-chatgpt-lite-<version>.zip`. [JAI Releases](https://github.com/leogalambos/JAI/releases)
 
-## Verify the files
-
-In the download or export directory, run the command for your files. Substitute
-the version from the downloaded filename. Use `shasum -a 256 -c` in place of
-`sha256sum -c` on macOS.
-
-```sh
-# Official GitHub release assets
-version=26.12.1
-sha256sum -c jai-chatgpt-lite-"$version".sha256
-
-```
-
-The checksum verifies that the ZIP, package manifest, and envelope match the
-downloaded digests. Download official verification files from the
-same trusted GitHub Release. Keep the files together for provenance. A
-matching checksum confirms file integrity. Workspace qualification applies to
-the exact tested ZIP and target.
-
-A universal archive built from the same authoritative source and compiler
-inputs preserves the recorded checkout revision and inventory digest. Local
-copies built from different inputs can produce different ZIPs. See the
-maintainer procedure for exact source verification. [Versioning and releases](../reference/versioning.md#chatgpt-work-lite-distribution)
+[Check the ZIP before importing it](../reference/versioning.md#verify-a-download).
+If the Lite ZIP is absent, use the local export from the matching universal
+archive below.
 
 ## Import, update, and remove
 
@@ -102,13 +79,10 @@ surface. [Anthropic upload and troubleshooting instructions](https://support.cla
 
 ## Optional local export from the standard JAI archive { #export-from-the-standard-jai-archive }
 
-Download a JAI universal archive that includes Lite export support. Place the
-ZIP and its matching `.sha256` in the same directory. From that directory,
-run `sha256sum -c ai-it-house-universal-26.12.1.sha256`, replacing `26.12.1`
-with the version in the filename if needed. On macOS, use `shasum -a 256 -c`
-in place of `sha256sum -c`. Extract the verified archive and open a terminal
-in its root. The same export commands work in a full Git checkout. You can
-export before running the native installer.
+Download a JAI universal archive that includes Lite export support and
+[check its checksum](../reference/versioning.md#verify-a-download). Extract
+the archive and open a terminal in its root. The same export commands work
+in a full Git checkout. You can export before running the native installer.
 
 Use Python 3.10 or later with `PyYAML>=6,<7`, `Markdown>=3.3,<4`, and
 `jsonschema>=4.18,<5`.

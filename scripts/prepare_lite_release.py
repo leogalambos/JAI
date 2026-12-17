@@ -148,10 +148,10 @@ get advice, and draft workflow deliverables in an eligible ChatGPT Work workspac
 Use native JAI in Claude Code or Codex for governed execution, verification,
 trusted records and accountable approval.
 
-- After publication, download the versioned ZIP and verification files from
-  **Assets** on the official GitHub Release. Run `sha256sum -c {stem}.sha256`
-  in the download directory to check the ZIP, package manifest and digest
-  envelope. Keep those files with `{stem}.release-manifest.json` for provenance.
+- After publication, download the versioned ZIP from **Assets** on the official
+  GitHub Release and compare its checksum with `jai-release-{version}.sha256`.
+- To inspect this build's verification files, place them beside the ZIP and run
+  `sha256sum -c {stem}.sha256` to check the ZIP, package manifest and envelope.
 - Upload the verified `{stem}.zip` as a private plugin in ChatGPT Work and
   select `jai-lite` from the skill picker.
 - To build the plugin locally, run `./install.sh --export-chatgpt-lite` from

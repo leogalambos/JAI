@@ -99,37 +99,23 @@ versions match the read-only package. If your organisation requires offline
 installation, use its approved package files and the
 [offline pip command](../operations/read-only-chatgpt-setup.md#offline-dependency-installation) instead.
 
-### 2. Get the plugin ZIP
+### 2. Get the read-only package
 
-An offline export is useful when you already have the universal archive.
-Run this in the same terminal to create the ZIP and its matching verification
-files. The directory must be new.
+Download `jai-chatgpt-read-only-{{ JAI_VERSION }}.zip` for the same JAI version
+as your universal archive. [JAI Releases](https://github.com/leogalambos/JAI/releases)
+
+[Check the download](../reference/versioning.md#verify-a-download), then extract
+it and set `JAI_DIST` to the directory containing the extracted files. Keep
+those files together. When ChatGPT Work asks for the plugin, upload the inner
+`jai-chatgpt-mcp-{{ JAI_VERSION }}.zip`.
+
+If you already have the universal archive and prefer to work offline, run
+this in the same terminal to create the ZIP and the matching files. The
+destination directory must be new.
 
 ```sh
 export JAI_DIST="$JAI_RUN/distribution"
 ./install.sh --export-chatgpt-mcp-read-only "$JAI_DIST"
-(cd "$JAI_DIST" && sha256sum -c SHA256SUMS)
-```
-
-For a published download, get the ZIP, sidecars and signed release manifest
-from the same [JAI release](https://github.com/leogalambos/JAI/releases).
-Get the distributor's Ed25519 public key from an authenticated maintainer
-channel. From the download directory, verify the signature and check the
-hash of the verification list.
-
-```sh
-openssl pkeyutl -verify -pubin -inkey /path/to/trusted-distributor-public.pem \
-  -rawin -in RELEASE-MANIFEST.json -sigfile RELEASE-MANIFEST.json.sig
-sha256sum SHA256SUMS
-```
-
-Compare the displayed digest to the `SHA256SUMS` entry in the signed
-manifest. If it matches, run `sha256sum -c SHA256SUMS`. Set `JAI_DIST` to
-the download directory. To check the ZIP and sidecars against the
-corresponding JAI source, run:
-
-```sh
-sh "$JAI_ROOT/read-only-chatgpt.sh" verify-package --distribution "$JAI_DIST"
 ```
 
 ### 3. Start JAI and connect it in ChatGPT Work

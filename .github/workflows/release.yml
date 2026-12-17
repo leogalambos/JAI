@@ -84,17 +84,35 @@ jobs:
           python3 -B scripts/prepare_lite_release.py --verify "$stem.release-manifest.json" \
             --source-revision "$(git rev-parse HEAD)"
           (cd "$lite" && sha256sum --strict -c "jai-chatgpt-lite-$RELEASE_VERSION.sha256")
-      - name: Build source archive, checksum and dependency inventory
+      - name: Build and verify read-only access from the tagged source
+        run: |
+          set -eu
+          read_only="$RUNNER_TEMP/jai-release-read-only"
+          bash ./install.sh --export-chatgpt-mcp-read-only "$read_only"
+          sh ./read-only-chatgpt.sh verify-package --distribution "$read_only"
+      - name: Assemble release downloads
         env:
           RELEASE_VERSION: ${{ steps.version.outputs.version }}
         run: |
           set -eu
           python3 .ai/runtime/tools/release_bundle.py build --root . --dist dist
-          python3 .ai/runtime/tools/supply_chain.py sbom --root . --out dist/SBOM.spdx.json
+          dist="$PWD/dist"
+          records="$dist/verification"
+          mkdir -p "$records"/{universal,lite}
+          python3 .ai/runtime/tools/supply_chain.py sbom --root . --out "$records/universal/SBOM.spdx.json"
           lite="$RUNNER_TEMP/jai-release-lite/jai-chatgpt-lite-$RELEASE_VERSION"
-          cp -- "$lite".{zip,sha256,manifest.json,envelope.json,release-manifest.json,release-notes.md,spdx.json} dist/
-          cd dist
-          sha256sum -c ai-it-house-universal-*.sha256
+          cp -- "$lite.zip" "$dist/"
+          cp -- "$lite".{sha256,manifest.json,envelope.json,release-manifest.json,release-notes.md,spdx.json} "$records/lite/"
+          read_only="$RUNNER_TEMP/jai-release-read-only"
+          read_only_archive="jai-chatgpt-read-only-$RELEASE_VERSION.zip"
+          (cd "$read_only" && zip -q "$dist/$read_only_archive" \
+            "jai-chatgpt-mcp-$RELEASE_VERSION.zip" SHA256SUMS manifest.json envelope.json sbom.cdx.json)
+          universal="ai-it-house-universal-$RELEASE_VERSION"
+          (cd "$dist" && sha256sum --strict -c "$universal.sha256")
+          mv -- "$dist/$universal.sha256" "$records/universal/"
+          cd "$dist"
+          sha256sum "$universal.zip" "jai-chatgpt-lite-$RELEASE_VERSION.zip" \
+            "$read_only_archive" > "jai-release-$RELEASE_VERSION.sha256"
       - name: Attest the source archive when supported
         if: ${{ !github.event.repository.private || vars.JAI_ATTEST_PRIVATE == 'true' }}
         uses: actions/attest@v4
@@ -108,9 +126,7 @@ jobs:
           path: |
             dist/*.zip
             dist/*.sha256
-            dist/SBOM.spdx.json
-            dist/jai-chatgpt-lite-*.json
-            dist/jai-chatgpt-lite-*.release-notes.md
+            dist/verification/**
 
   publish:
     needs: validate
@@ -131,9 +147,7 @@ jobs:
         run: |
           set -eu
           cd candidate
-          lite="jai-chatgpt-lite-$RELEASE_VERSION"
-          sha256sum -c "ai-it-house-universal-${RELEASE_VERSION}.sha256"
-          sha256sum --strict -c "$lite.sha256"
+          sha256sum --strict -c "jai-release-$RELEASE_VERSION.sha256"
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
             echo '::error::Release already exists; refusing replacement'
             exit 1
@@ -143,18 +157,23 @@ jobs:
 
           Source tag: \`${RELEASE_TAG}\`.
 
-          Download the universal archive for Claude Code and Codex and verify it
-          with the attached SHA-256 checksum. The SPDX inventory describes declared dependencies and source
-          file identities; it is not a complete installed dependency inventory.
+          Download the universal ZIP for Claude Code and Codex.
 
           JAI Lite provides professional role advice and workflow drafts in
-          eligible ChatGPT Work workspaces. Download the private plugin ZIP and
-          its matching verification files from **Assets**. To build the plugin
+          eligible ChatGPT Work workspaces. Download the Lite ZIP from
+          **Assets**. To build the plugin
           locally, extract the universal archive
           and run \`./install.sh --export-chatgpt-lite\`. Supply a fresh directory
           to override the default \`~/.ai/it-role-house/exports/chatgpt-lite/\`.
           Verify the ZIP and upload it as a private plugin, then select
           \`jai-lite\` for your task. [JAI Lite guide](https://github.com/leogalambos/JAI/blob/${RELEASE_TAG}/docs/getting-started/chatgpt-lite.md)
+
+          JAI with read-only access connects ChatGPT Work to a private JAI
+          installation operated by one person. Extract the read-only download
+          to get the plugin ZIP and the files used by the local service.
+          [Read-only setup guide](https://github.com/leogalambos/JAI/blob/${RELEASE_TAG}/docs/getting-started/chatgpt-mcp-read-only.md)
+
+          Use \`jai-release-${RELEASE_VERSION}.sha256\` to verify any download.
 
           [Choose your JAI setup](https://github.com/leogalambos/JAI/blob/${RELEASE_TAG}/docs/getting-started/deployment-options.md)
 
@@ -164,22 +183,10 @@ jobs:
           provider environment.
           GitHub build attestations are available where supported by the repository.
           EOF
-          # This release also needs owner-approved, signed read-only assets.
-          if [ "$RELEASE_VERSION" = 26.12.2 ]; then
-            cat >> "$RUNNER_TEMP/jai-release-notes.md" <<EOF
-
-          This release includes JAI with read-only access for a private,
-          single-operator ChatGPT Work connection. See the
-          [read-only setup guide](https://github.com/leogalambos/JAI/blob/${RELEASE_TAG}/docs/getting-started/chatgpt-mcp-read-only.md)
-          for requirements and download verification.
-          EOF
-            set -- --draft
-          else
-            set -- --latest
-          fi
           gh release create "$RELEASE_TAG" \
             "ai-it-house-universal-${RELEASE_VERSION}.zip" \
-            "ai-it-house-universal-${RELEASE_VERSION}.sha256" SBOM.spdx.json \
-            "$lite".{zip,sha256,manifest.json,envelope.json,release-manifest.json,release-notes.md,spdx.json} \
-            --verify-tag "$@" --title "$RELEASE_VERSION" \
+            "jai-chatgpt-lite-$RELEASE_VERSION.zip" \
+            "jai-chatgpt-read-only-$RELEASE_VERSION.zip" \
+            "jai-release-$RELEASE_VERSION.sha256" \
+            --verify-tag --latest --title "$RELEASE_VERSION" \
             --notes-file "$RUNNER_TEMP/jai-release-notes.md"

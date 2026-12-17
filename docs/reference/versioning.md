@@ -94,23 +94,32 @@ annotated tag works. GitHub Actions checks that the tag points to the
 checked-out commit, that the commit is on `main`, and that the version in the
 tag matches `VERSION` in that commit. The workflow performs bounded source,
 policy, registry, documentation and archive checks. It builds and verifies
-the universal and Lite packages from that same source before creating the
-GitHub Release. Comprehensive regressions and Office renderer checks belong
-to the local prepublication step.
+the universal, Lite and read-only ChatGPT Work packages from that same source
+before publishing them together on GitHub Releases. Existing releases are
+protected against replacement. Comprehensive regressions and Office renderer
+checks belong to the local prepublication step.
 
-For 26.12.2, the workflow creates a draft. The release owner adds the authorised
-read-only distribution and publishes the completed draft. Existing releases
-are protected against replacement.
-
-The SPDX inventory describes source files and declared dependencies, rather than
-claiming a complete observed dependency environment. GitHub build attestations
-are attached where supported by the repository. A checksum alone identifies
-bytes; it is not a signature. These build controls do not grant business
-acceptance or release permission for an output produced by a JAI engagement.
+The build retains package manifests and software inventories in the Actions
+artifact for review. GitHub build attestations are attached where supported
+by the repository.
 
 Corrections to a published release require a new product version and tag.
 Pushing documentation changes to `main` can publish the site independently
-of the release draft.
+of the product release.
+
+## Verify a download
+
+Download `jai-release-{{ JAI_VERSION }}.sha256` from the same GitHub release as
+your ZIP. Open a terminal in the download directory and check the ZIP against
+the corresponding line in the checksum file. For example, on Linux:
+
+```sh
+sha256sum ai-it-house-universal-{{ JAI_VERSION }}.zip
+```
+
+On macOS, use `shasum -a 256` with the same filename. The printed value must
+match the line for that ZIP. For earlier releases, use the checksum file
+attached to the individual package.
 
 ## Host the public documentation
 
@@ -133,31 +142,16 @@ suitable for public access before pushing changes to the deployment branch.
 
 ## Read-only ChatGPT Work distribution
 
-The owner prepares the read-only package from the clean release commit
-using the offline [read-only export](../getting-started/chatgpt-mcp-read-only.md).
-The release manifest must bind the exact ZIP, matching verification files and
-approved distribution scope. The authorised distributor signs the final
-manifest bytes with an enrolled Ed25519 key. With OpenSSL 3, the signing
-and verification steps are:
-
-```sh
-openssl pkeyutl -sign -inkey "$JAI_DISTRIBUTOR_KEY" -rawin \
-  -in RELEASE-MANIFEST.json -out RELEASE-MANIFEST.json.sig
-openssl pkeyutl -verify -pubin -inkey "$JAI_DISTRIBUTOR_PUBLIC_KEY" -rawin \
-  -in RELEASE-MANIFEST.json -sigfile RELEASE-MANIFEST.json.sig
-sha256sum -c SHA256SUMS
-```
-
-Keep the signing key outside the source and build. Verify the signed manifest
-against the release artifacts, the authorised distributor key and the owner's
-approval for the exact release destination. Attach the ZIP, its matching
-sidecars and the signed manifest to the draft before publication.
+The workflow uses the [offline read-only export](../getting-started/chatgpt-mcp-read-only.md)
+and verifies the result against the tagged source. It packs the plugin ZIP
+together with the files the local service uses to verify and prepare the
+deployment. The public checksum covers that download.
 
 ## ChatGPT Work Lite distribution
 
-Tag-driven publication builds Lite from the tagged commit, checks the ZIP and
-its matching verification files, and attaches the seven versioned Lite assets
-to the GitHub Release. Lite assets may be published unsigned.
+Tag-driven publication builds Lite from the tagged commit and checks the ZIP
+and its matching verification files. It publishes the plugin ZIP and includes
+it in the shared release checksum file.
 
 Use **Build JAI Lite release candidate** in GitHub Actions if you want to test
 or inspect a package before tagging. This optional workflow builds and verifies
