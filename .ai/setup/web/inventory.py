@@ -46,12 +46,14 @@ _RUNTIME_FILES = {
     "policy/managed-policy.json", "artifacts/contracts/commercial-specialists.native-v3.json",
     "artifacts/contracts/role-deliverables.v2.json",
 }
-# These build-time programs affect Lite even when their bytes are absent from its catalogue.
+# These build-time inputs affect Lite exports even when absent from their catalogues.
 BUILD_SOURCE_PATHS = frozenset({
     ".ai/setup/web/adapters/chatgpt.py", ".ai/setup/web/adapters/work_references.py",
     ".ai/setup/web/assurance/contracts.py", ".ai/setup/web/assurance/contract.schema.json",
     ".ai/setup/web/assurance/profiles.py", ".ai/setup/web/inventory.py",
     ".ai/setup/web/ir.py", ".ai/setup/web/ir.schema.json", ".ai/setup/web/lite_package.py",
+    ".ai/setup/web/lite_modular.py", ".ai/setup/web/lite-modular-policy.json",
+    ".ai/setup/web/adapters/standalone_skill.py",
     ".ai/setup/web/packaging_archive.py", ".ai/setup/web/package.schema.json",
     ".ai/setup/web/routing/compiler.py", ".ai/setup/web/routing/route.py",
     ".ai/setup/web/routing/route.schema.json", ".ai/runtime/tools/provider_projection.py",

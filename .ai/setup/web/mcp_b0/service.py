@@ -26,7 +26,7 @@ from daemon.store import LocalState
 import ir
 from routing.route import Catalogue, RouteError
 
-from .registry import MAX_RESPONSE_BYTES, tool_matrix
+from .registry import MAX_RESPONSE_BYTES, MAX_WORKFLOW_DISCOVERY_BYTES, tool_matrix
 
 _MATRIX = tool_matrix()["operations"]
 _INPUTS = {name: Draft202012Validator(row["tool"]["inputSchema"])
@@ -121,7 +121,8 @@ class ToolService:
                  assurance_context: Callable[[Principal, AuthorizationTarget], dict],
                  native: NativeBridge | None = None, receipt_relay=None,
                  clock: Callable[[], int] = lambda: int(time.time()),
-                 fault: Callable[[str], None] | None = None, read_probe_until: int | None = None):
+                 fault: Callable[[str], None] | None = None, read_probe_until: int | None = None,
+                 workflow_probe_until: int | None = None, workflow_admission=None):
         """Bind validated catalogue, authentication and the local daemon persistence boundary.
 
         Args:
@@ -140,6 +141,8 @@ class ToolService:
             clock: Trusted integral UTC clock for assurance evaluation.
             fault: Optional local daemon fault injection for offline crash tests.
             read_probe_until: Exclusive deadline for trusted synthetic W00-M B-read fixture reads.
+            workflow_probe_until: Exclusive deadline for an operator-enrolled disposable workflow fixture.
+            workflow_admission: Optional verified in-process deployment admission from the managed listener.
         Raises:
             ValueError: Invalid inventory or projection lineage.
         """
@@ -159,9 +162,12 @@ class ToolService:
         self._clock = clock
         self._receipt_relay = receipt_relay
         self._read_probe_until = read_probe_until
+        self._workflow_probe_until = workflow_probe_until
+        self._workflow_admission = workflow_admission
         self._daemon = Service(state, inventory_bytes, manifest_bytes, source_sha256=self._source,
                                authenticate=self._reauthenticate, assurance_context=self._context,
-                               native=native, clock=clock, fault=fault, read_probe_until=read_probe_until)
+                               native=native, clock=clock, fault=fault, read_probe_until=read_probe_until,
+                               workflow_probe_until=workflow_probe_until, workflow_admission=workflow_admission)
 
     def _caller(self, bearer):
         try:
@@ -214,7 +220,8 @@ class ToolService:
         else:
             context["endorsements"] = []
         decision = evaluate(request, context, now=now, receipt_relay=proof is not None,
-                            read_probe_until=self._read_probe_until)
+                            read_probe_until=self._read_probe_until, workflow_probe_until=self._workflow_probe_until,
+                            workflow_admission=self._workflow_admission)
         return decision["outcome"] == "allow"
 
     def _available(self, principal, profile):
@@ -240,7 +247,8 @@ class ToolService:
             tools = [_MATRIX[name]["tool"] for name in self._available(principal, profile)]
             data = {"tools": deepcopy(tools)}
             result = _ok(profile, data)
-            if len(_encode(result)) <= MAX_RESPONSE_BYTES:
+            limit = MAX_WORKFLOW_DISCOVERY_BYTES if profile == "B0" else MAX_RESPONSE_BYTES
+            if len(_encode(result)) <= limit:
                 return result
             return _error("UNSUPPORTED_CAPABILITY", "RESPONSE_LIMIT", profile=profile)
         except Exception:

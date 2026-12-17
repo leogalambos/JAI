@@ -10,11 +10,13 @@ import stat
 from time import time
 from zipfile import ZipFile
 
-from adapters.chatgpt import ChatGPTMCPAdapter
+from adapters.chatgpt import ChatGPTMCPAdapter, ChatGPTWorkflowAdapter
 from assurance.contracts import validate
 from authentication.config import PRIVATE_TUNNEL
+from authentication.oauth import _identifier
 import ir
 from mcp_b0.read_probe import _private_bytes
+from packaging_archive import _zip
 
 
 _CONNECTION = re.compile(r"plugin_asdk_app_[0-9a-f]{32}")
@@ -32,6 +34,37 @@ _SCOPE = _SCOPE_JOIN | {"schema_version", "approved_from", "approved_until"}
 _OBSERVATION = _SCOPE_JOIN | {
     "schema_version", "connection_id", "acquisition", "observed_at", "expires_at",
 }
+_WORKFLOW_PINS = _PINS | {"product_sha256"}
+_WORKFLOW_FIELDS = {"product_sha256", "tunnel_id"}
+_BINDING_PINS = {"observation_sha256", "scope_sha256", "manifest_sha256", "envelope_sha256"}
+
+
+def _is_digest(value):
+    return isinstance(value, str) and _DIGEST.fullmatch(value) is not None
+
+
+def _validate_registration(observed, *, workflow):
+    revision = 2 if workflow else 1
+    fields = _OBSERVATION | _WORKFLOW_FIELDS if workflow else _OBSERVATION
+    target = _TARGET | {"profile": "B0"} if workflow else _TARGET
+    pins = _WORKFLOW_PINS if workflow else _PINS
+    if type(observed) is not dict or observed.keys() != fields:
+        raise ValueError("invalid registration observation fields")
+    if (observed["schema_version"] != f"jai-chatgpt-mcp-registration/{revision}"
+            or observed["acquisition"] != "chatgpt-registered-mcp-browser-url"
+            or any(observed[key] != value for key, value in target.items())):
+        label = "persistent workflow management" if workflow else "B-read"
+        raise ValueError(f"registration does not apply to ChatGPT Work {label}")
+    if (not isinstance(observed["connection_id"], str) or not _CONNECTION.fullmatch(observed["connection_id"])
+            or (workflow and (not _identifier(observed["tunnel_id"]) or observed["plan"] is None))
+            or any(not _is_digest(observed[key]) for key in pins)
+            or any(observed[key] is not None and
+                   (not isinstance(observed[key], str) or not _LABEL.fullmatch(observed[key]))
+                   for key in ("plan", "workspace_type", "host_version"))):
+        raise ValueError("malformed registration ID, evidence digest or host metadata")
+    auth = validate("deployment_authentication", observed["deployment_authentication"])
+    if auth["mode"] != PRIVATE_TUNNEL:
+        raise ValueError("the registration uses a different deployment or authentication mode")
 
 
 def prepare(package, observation, observation_sha256, *, deployment_scope, scope_sha256, runtime_manifest, now=None):
@@ -50,25 +83,25 @@ def prepare(package, observation, observation_sha256, *, deployment_scope, scope
     Raises:
         ValueError, OSError: An input is malformed, stale, out of scope or unreadable.
     """
+    manifest = ir._decode(package.manifest)
+    profile = manifest.get("profile")
+    if profile == "B0":
+        target = _TARGET | {"profile": "B0"}
+        revision = 2
+        adapter = ChatGPTWorkflowAdapter
+        join = _SCOPE_JOIN | _WORKFLOW_FIELDS | {"connection_id"}
+    elif profile == "B-read":
+        target = _TARGET
+        revision = 1
+        adapter = ChatGPTMCPAdapter
+        join = _SCOPE_JOIN
+    else:
+        raise ValueError("unsupported MCP product")
     raw = _private_bytes(observation, 16_384)
     if ir._sha(raw) != observation_sha256:
         raise ValueError("registration observation differs from its trusted digest")
     observed = ir._decode(raw)
-    if type(observed) is not dict or observed.keys() != _OBSERVATION:
-        raise ValueError("invalid registration observation fields")
-    if (observed["schema_version"] != "jai-chatgpt-mcp-registration/1"
-            or observed["acquisition"] != "chatgpt-registered-mcp-browser-url"
-            or any(observed[key] != value for key, value in _TARGET.items())):
-        raise ValueError("registration does not apply to ChatGPT Work B-read")
-    if (not isinstance(observed["connection_id"], str) or not _CONNECTION.fullmatch(observed["connection_id"])
-            or any(not isinstance(observed[key], str) or not _DIGEST.fullmatch(observed[key]) for key in _PINS)
-            or any(observed[key] is not None and
-                   (not isinstance(observed[key], str) or not _LABEL.fullmatch(observed[key]))
-                   for key in ("plan", "workspace_type", "host_version"))):
-        raise ValueError("malformed registration ID, evidence digest or host metadata")
-    auth = validate("deployment_authentication", observed["deployment_authentication"])
-    if auth["mode"] != PRIVATE_TUNNEL:
-        raise ValueError("the registration uses a different deployment or authentication mode")
+    _validate_registration(observed, workflow=profile == "B0")
     now = int(time()) if now is None else now
     start, end = observed["observed_at"], observed["expires_at"]
     if any(type(value) is not int for value in (start, end, now)) or not 0 <= start <= now < end <= start + 86400:
@@ -78,17 +111,16 @@ def prepare(package, observation, observation_sha256, *, deployment_scope, scope
     if ir._sha(scope_bytes) != scope_sha256:
         raise ValueError("deployment scope differs from its trusted digest")
     scope = ir._decode(scope_bytes)
-    if (type(scope) is not dict or scope.keys() != _SCOPE
-            or scope["schema_version"] != "jai-chatgpt-mcp-deployment-scope/1"
-            or any(scope[key] != observed[key] for key in _SCOPE_JOIN)):
+    if (type(scope) is not dict or scope.keys() != _SCOPE | join
+            or scope["schema_version"] != f"jai-chatgpt-mcp-deployment-scope/{revision}"
+            or any(scope[key] != observed[key] for key in join)):
         raise ValueError("registration differs from the approved deployment scope")
     approved_from, approved_until = scope["approved_from"], scope["approved_until"]
     if (any(type(value) is not int for value in (approved_from, approved_until))
             or not 0 <= approved_from <= start < end <= approved_until <= approved_from + 86400):
         raise ValueError("registration is outside the approved deployment window")
 
-    manifest = ir._decode(package.manifest)
-    if (any(manifest.get(key) != value for key, value in _TARGET.items())
+    if (any(manifest.get(key) != value for key, value in target.items())
             or manifest["status"] != "PRODUCTION_CANDIDATE"
             or observed["artifact_sha256"] != package.sha256
             or observed["source_sha256"] != manifest["source_digest"]):
@@ -97,8 +129,8 @@ def prepare(package, observation, observation_sha256, *, deployment_scope, scope
     # The caller supplies verified canonical ZIP bytes. Never extract untrusted ZIPs.
     with ZipFile(BytesIO(package.archive)) as z:
         files = {f"plugin/{name}": z.read(name) for name in z.namelist()}
-    capability = ir._decode(files["plugin/" + ChatGPTMCPAdapter.capability_path])
-    runtime_bytes = _private_bytes(runtime_manifest, 65_536)
+    capability = ir._decode(files["plugin/" + adapter.capability_path])
+    runtime_bytes = _private_bytes(runtime_manifest, 1_048_576 if profile == "B0" else 65_536)
     if ir._sha(runtime_bytes) != observed["runtime_sha256"] or observed["policy_sha256"] != capability["policy_sha256"]:
         raise ValueError("registration has a different runtime or policy")
     runtime = ir._decode(runtime_bytes)
@@ -111,9 +143,10 @@ def prepare(package, observation, observation_sha256, *, deployment_scope, scope
     provider = ir._decode(files["plugin/plugin.json"])
     provider["extensions"]["com.openai"]["apps"] = "./.app.json"
     files["plugin/plugin.json"] = ir.encode(provider)
-    files["plugin/.app.json"] = ir.encode({"apps": {"jai-b-read": {"id": observed["connection_id"]}}})
+    skill = adapter.skill_path.rsplit("/", 1)[-1]
+    files["plugin/.app.json"] = ir.encode({"apps": {skill: {"id": observed["connection_id"]}}})
     files["binding.json"] = ir.encode({
-        "schema_version": "jai-chatgpt-mcp-binding/1",
+        "schema_version": f"jai-chatgpt-mcp-binding/{revision}",
         "qualification": "UNQUALIFIED", "registration": observed,
         "observation_sha256": observation_sha256, "scope_sha256": scope_sha256,
         "manifest_sha256": ir._sha(package.manifest),
@@ -156,15 +189,79 @@ def verify_private(directory, files):
         ValueError, OSError: Unexpected, unsafe, missing or different file or directory.
     """
     directory = Path(directory)
+    _verify_layout(directory, files.keys())
+    for name, expected in files.items():
+        if _private_bytes(directory / name, len(expected)) != expected:
+            raise ValueError("private binding differs from the current verified registration")
+
+
+def _verify_layout(directory, files):
     dirs = _directories(files)
     for name in (".", *sorted(dirs)):
         parent = directory / name
         info = parent.lstat()
         if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077:
             raise ValueError("private binding directory required")
-        expected = {Path(path).name for path in dirs | files.keys() if Path(path).parent == Path(name)}
+        expected = {Path(path).name for path in dirs | files if Path(path).parent == Path(name)}
         if {path.name for path in parent.iterdir()} != expected:
             raise ValueError("unexpected private binding directory members")
-    for name, expected in files.items():
-        if _private_bytes(directory / name, len(expected)) != expected:
-            raise ValueError("private binding differs from the current verified registration")
+
+
+def read_workflow_binding(path, read):
+    """Verify a local workflow binding and reconstruct the exact registered unbound artifact.
+
+    Args:
+        path: Absolute path to the owner-private binding.json output.
+        read: Trusted bounded private reader called with a path and byte limit.
+    Returns:
+        The binding bytes, registration observation and packaged capability reference.
+    Raises:
+        ValueError, OSError: An input, local mapping or registered artifact pin differs.
+    """
+    fixed = {"schema_version": "jai-chatgpt-mcp-binding/2", "qualification": "UNQUALIFIED"}
+    raw = read(path, 32_768)
+    binding = ir._decode(raw)
+    if (path.name != "binding.json" or type(binding) is not dict
+            or binding.keys() != fixed.keys() | _BINDING_PINS | {"registration", "bound_plugin_files"}
+            or any(binding[key] != value for key, value in fixed.items())
+            or any(not _is_digest(binding[key]) for key in _BINDING_PINS)):
+        raise ValueError("invalid workflow binding record")
+    observed = binding["registration"]
+    _validate_registration(observed, workflow=True)
+    adapter_type = ChatGPTWorkflowAdapter
+    product = adapter_type.skill_path.rsplit("/", 1)[-1]
+    paths = {".app.json", "plugin.json", "LICENSE", adapter_type.skill_path + "/SKILL.md",
+             adapter_type.capability_path, adapter_type.binding_path}
+    expected = {"plugin/" + name for name in paths}
+    digests = binding["bound_plugin_files"]
+    if type(digests) is not dict or digests.keys() != expected or any(not _is_digest(value) for value in digests.values()):
+        raise ValueError("invalid workflow binding member list")
+    _verify_layout(path.parent, expected | {"binding.json"})
+    members = {name: read(path.parent / "plugin" / name, 262_144) for name in sorted(paths)}
+    if any(ir._sha(content) != digests["plugin/" + name] for name, content in members.items()):
+        raise ValueError("bound plugin member differs from the reviewed binding")
+    app = {"apps": {product: {"id": observed["connection_id"]}}}
+    if members.pop(".app.json") != ir.encode(app):
+        raise ValueError("bound workflow plugin points to a different connection")
+    capability = ir._decode(members[adapter_type.capability_path])
+    provider = ir._decode(members["plugin.json"])
+    identity = {"schema_version": "jai-chatgpt-mcp-capabilities/2", "profile": "B0", "host": "chatgpt",
+                "surface": "work", "connection": "unbound", "source_sha256": observed["source_sha256"],
+                "policy_sha256": observed["policy_sha256"]}
+    if (type(capability) is not dict or type(provider) is not dict
+            or any(capability.get(key) != value for key, value in identity.items())
+            or type(capability.get("tools")) is not dict or type(capability.get("operations")) is not dict
+            or capability["tools"].keys() != capability["operations"].keys()):
+        raise ValueError("bound plugin lacks the matching workflow capability reference")
+    adapter = adapter_type(product, capability.get("release"), provider.get("description"),
+                           capabilities=members[adapter_type.capability_path],
+                           binding_template=members[adapter_type.binding_path])
+    original = ir._decode(adapter.manifest())
+    original["extensions"]["com.openai"]["apps"] = "./.app.json"
+    if members["plugin.json"] != ir.encode(original):
+        raise ValueError("invalid bound workflow provider manifest")
+    members["plugin.json"] = adapter.manifest()
+    adapter.validate(members)
+    if ir._sha(_zip(members)) != observed["artifact_sha256"]:
+        raise ValueError("bound workflow plugin does not reproduce the registered ZIP")
+    return raw, observed, capability

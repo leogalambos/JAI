@@ -1,0 +1,70 @@
+# SPDX-License-Identifier: BSD-4-Clause
+# Copyright (c) 2026 Leo Galambos and the Egothor team
+# https://www.egothor.org
+"""Publish the generated JAI Lite Modular catalogue in the public product manual."""
+
+import importlib.util
+import json
+import os
+from pathlib import Path
+import sys
+
+
+_ROOT = Path(__file__).resolve().parents[1]
+_PAGE = "getting-started/jai-lite-modular-catalogue.md"
+_MARKER = "{{ JAI_LITE_MODULAR_CATALOGUE }}"
+_TARGETS = (("chatgpt-work", ""), ("standalone-skill", "-skill"))
+_RENDERER = importlib.util.spec_from_file_location(
+    "jai_render_lite_modular_catalogue", _ROOT / "scripts/render_lite_modular_catalogue.py",
+)
+_RENDER_MODULE = importlib.util.module_from_spec(_RENDERER)
+_RENDERER.loader.exec_module(_RENDER_MODULE)
+
+
+def _build_catalogues(release, names):
+    module_path = str(_ROOT / ".ai/setup/web")
+    tool_path = str(_ROOT / ".ai/runtime/tools")
+    original = sys.path[:]
+    sys.path[:0] = [module_path, tool_path]
+    try:
+        from lite_modular import build_export
+
+        catalogues = []
+        for target, name in names:
+            version, files = build_export(_ROOT, target=target)
+            if version != release:
+                raise ValueError("the generated Modular catalogue differs from the manual's release")
+            catalogues.append(json.loads(files[name]))
+        return catalogues
+    finally:
+        sys.path[:] = original
+
+
+def on_page_markdown(markdown, *, page, config, files):
+    """Render the catalogue page from the tagged outputs or current source.
+
+    Args:
+        markdown: Source page text, containing the catalogue marker on the catalogue page.
+        page: MkDocs page being processed.
+        config: Active MkDocs configuration.
+        files: MkDocs file collection.
+    Returns:
+        Markdown with the marker expanded for the catalogue page.
+    Raises:
+        OSError, ValueError: The release artefacts or catalogue are invalid.
+    """
+    if page.file.src_uri != _PAGE:
+        return markdown
+    if markdown.count(_MARKER) != 1:
+        raise ValueError("the Modular catalogue page must contain its generated-content marker once")
+    release = (_ROOT / "VERSION").read_text(encoding="utf-8").strip()
+    names = [(target, f"jai-lite-modular-{release}{suffix}.catalogue.json")
+             for target, suffix in _TARGETS]
+    release_dir = os.environ.get("JAI_LITE_MODULAR_RELEASE_DIR")
+    if release_dir:
+        catalogues = [json.loads((Path(release_dir) / name).read_bytes()) for _, name in names]
+        if any(catalogue["release"] != release for catalogue in catalogues):
+            raise ValueError("the supplied Modular catalogues differ from the manual's release")
+    else:
+        catalogues = _build_catalogues(release, names)
+    return markdown.replace(_MARKER, _RENDER_MODULE.render_catalogue(*catalogues).rstrip())

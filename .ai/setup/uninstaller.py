@@ -49,11 +49,33 @@ def remove_block(text,b,e):
  a,x=text.split(b,1);_,c=x.split(e,1)
  return (a.rstrip()+('\n\n' if a.strip() and c.strip() else '')+c.lstrip()).rstrip()+('\n' if a.strip() or c.strip() else '')
 
+_MODULAR_PROFILE = 'JAI Lite Modular'
+_MODULAR_CHECKSUMS = re.compile(r'jai-lite-modular-([0-9]+\.[0-9]+\.[0-9]+)(-skill)?\.sha256')
+
+
+def _modular_export_names(checksums, names):
+    match = _MODULAR_CHECKSUMS.fullmatch(checksums.name)
+    if not match:
+        raise ValueError(f'invalid {_MODULAR_PROFILE} checksum filename')
+    version, variant = match.groups()
+    release_suffix = re.escape(version + (variant or ''))
+    package = re.compile(rf'jai-lite-modular-[a-z0-9]+(?:-[a-z0-9]+)*-{release_suffix}\.zip')
+    archives = {name for name in names if package.fullmatch(name)}
+    family = checksums.stem
+    expected = {f'{family}.catalogue.json', f'{family}.catalogue.md'}
+    for name in archives:
+        stem = name.removesuffix('.zip')
+        expected.update({name, f'{stem}.manifest.json', f'{stem}.envelope.json'})
+    if not archives or names != expected:
+        raise ValueError(f'invalid {_MODULAR_PROFILE} export checksum manifest')
+
+
 def _read_export_checksums(checksums, profile):
-    """Read the exact flat checksum layout of a Lite or B-read export."""
+    """Read the exact flat checksum layout for the selected export product."""
+    limit = 1024 * 1024 if profile == _MODULAR_PROFILE else 1024
     with checksums.open('rb') as stream:
-        raw = stream.read(1025)
-    if len(raw) > 1024:
+        raw = stream.read(limit + 1)
+    if len(raw) > limit:
         raise ValueError(f'invalid {profile} export checksum manifest')
     pattern = r'([a-f0-9]{64})  ([a-z0-9.-]+)'
     rows = [re.fullmatch(pattern, line) for line in raw.decode('ascii').splitlines()]
@@ -61,8 +83,17 @@ def _read_export_checksums(checksums, profile):
         raise ValueError(f'invalid {profile} export checksum manifest')
     entries = [(row[1], row[2]) for row in rows]
     names = {name for _, name in entries}
-    slug = 'lite' if profile == 'Lite' else 'mcp'
-    archives = {name for name in names if re.fullmatch(rf'jai-chatgpt-{slug}-[0-9]+\.[0-9]+\.[0-9]+\.zip', name)}
+    if profile == _MODULAR_PROFILE:
+        if len(entries) != len(names):
+            raise ValueError(f'invalid {profile} export checksum manifest')
+        _modular_export_names(checksums, names)
+        return entries
+    slug = {
+        'Lite': 'jai-chatgpt-lite',
+        'Read-only': 'jai-chatgpt-mcp',
+        'Persistent Workflow Management': 'jai-persistent-workflow-management',
+    }[profile]
+    archives = {name for name in names if re.fullmatch(rf'{slug}-[0-9]+\.[0-9]+\.[0-9]+\.zip', name)}
     if len(archives) != 1:
         raise ValueError(f'invalid {profile} export checksum manifest')
     archive = archives.pop()
@@ -76,12 +107,20 @@ def _read_export_checksums(checksums, profile):
     return entries
 
 
-def _remove_chatgpt_export(destination, *, dry_run, profile):
+def _remove_portable_export(destination, *, dry_run, profile):
     """Remove only unmodified, checksum-owned files from one profile's export."""
     try:
-        checksums = destination / 'SHA256SUMS'
-        if destination.is_symlink() or checksums.is_symlink() or not checksums.is_file():
-            raise ValueError('a real export directory with its SHA256SUMS file is required')
+        if destination.is_symlink() or not destination.is_dir():
+            raise ValueError('a real export directory with its checksum manifest is required')
+        if profile == _MODULAR_PROFILE:
+            candidates = [path for path in destination.iterdir() if _MODULAR_CHECKSUMS.fullmatch(path.name)]
+            if len(candidates) != 1:
+                raise ValueError('expected one versioned Modular export checksum manifest')
+            checksums = candidates[0]
+        else:
+            checksums = destination / 'SHA256SUMS'
+        if checksums.is_symlink() or not checksums.is_file():
+            raise ValueError(f'a regular {checksums.name} file is required')
         entries = _read_export_checksums(checksums, profile)
         modified = False
         for digest, name in entries:
@@ -108,14 +147,19 @@ def _remove_chatgpt_export(destination, *, dry_run, profile):
 
 
 def main():
- """Remove recorded native outputs or clean up one explicitly selected ChatGPT Work export."""
+ """Remove recorded native outputs or clean up one explicitly selected portable export."""
  ap=argparse.ArgumentParser();ap.add_argument('--dry-run',action='store_true');ap.add_argument('--force',action='store_true');ap.add_argument('--remove-key',action='store_true')
  exports=ap.add_mutually_exclusive_group()
  exports.add_argument('--remove-chatgpt-lite-export',type=Path,metavar='DIRECTORY',
                       help='remove unchanged files owned by the selected Lite export checksum manifest')
+ exports.add_argument('--remove-jai-lite-modular-export',type=Path,metavar='DIRECTORY',
+                      help='remove unchanged files owned by the selected Modular export checksum manifest')
  exports.add_argument('--remove-chatgpt-mcp-read-only-export',dest='remove_chatgpt_mcp_b_read_export',
                       type=Path,metavar='DIRECTORY',
                       help='remove unchanged files listed in the read-only export checksum manifest')
+ exports.add_argument('--remove-chatgpt-persistent-workflow-management-export',
+                      type=Path,metavar='DIRECTORY',
+                      help='remove unchanged files listed in the persistent workflow management export checksum manifest')
  # Keep the prefixes that uniquely selected the earlier read-only option.
  read_export_prefix='--remove-chatgpt-mcp-'
  exports.add_argument('--remove-chatgpt-mcp-b-read-export',
@@ -129,13 +173,16 @@ def main():
  a=ap.parse_args()
  for destination, flag, profile in (
      (a.remove_chatgpt_lite_export, '--remove-chatgpt-lite-export', 'Lite'),
+     (a.remove_jai_lite_modular_export, '--remove-jai-lite-modular-export', _MODULAR_PROFILE),
      (a.remove_chatgpt_mcp_b_read_export, '--remove-chatgpt-mcp-read-only-export', 'Read-only'),
+     (a.remove_chatgpt_persistent_workflow_management_export,
+      '--remove-chatgpt-persistent-workflow-management-export', 'Persistent Workflow Management'),
  ):
   if destination is None:
    continue
   if a.force or a.remove_key:
    ap.error(f'{flag} accepts only --dry-run alongside the directory')
-  return _remove_chatgpt_export(destination, dry_run=a.dry_run, profile=profile)
+  return _remove_portable_export(destination, dry_run=a.dry_run, profile=profile)
  ai_home=Path(os.path.expanduser(os.environ.get('AI_IT_HOME','~/.ai'))).resolve(); house=Path(os.path.expanduser(os.environ.get('AI_IT_HOUSE',str(ai_home/'it-role-house')))).resolve(); statep=house/'install-state.json'
  if not statep.exists(): print(f'No install state at {statep}; nothing removed.');return 0
  st=load(statep,{}); files=st.get('files',{}); modified=[]; removable=[]

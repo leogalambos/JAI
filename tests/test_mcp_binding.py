@@ -7,7 +7,7 @@ from zipfile import ZipFile
 
 import pytest
 
-from test_mcp_package import package, plan, ir
+from test_mcp_package import package, plan, ir, workflow_package
 import mcp_binding
 
 
@@ -131,3 +131,81 @@ def test_binding_rejects_expired_observation_at_exact_deadline(package, registra
     with pytest.raises(ValueError, match="stale"):
         mcp_binding.prepare(package, path, _write(path, observed), deployment_scope=scope,
                             scope_sha256=scope_sha, runtime_manifest=runtime, now=observed["expires_at"])
+
+
+@pytest.fixture
+def workflow_registration(workflow_package, registration, tmp_path):
+    legacy, path, runtime, _, _ = registration
+    adapter = mcp_binding.ChatGPTWorkflowAdapter
+    with ZipFile(BytesIO(workflow_package.archive)) as packed:
+        capability = ir._decode(packed.read(adapter.capability_path))
+        template = ir._decode(packed.read(adapter.binding_path))
+    requirements = capability["external_runtime"]
+    runtime_sha = _write(runtime, {
+        "source_files": requirements["source_files"], "distributions": requirements["admitted_direct_versions"],
+    })
+    observed = template["observation"]
+    observed.update({key: legacy[key] for key, value in observed.items() if value is None and key in legacy})
+    observed.update(
+        tunnel_id="fixture-workflow-tunnel", plan="fixture-plan",
+        product_sha256="6" * 64, artifact_sha256=workflow_package.sha256,
+        source_sha256=capability["source_sha256"], policy_sha256=capability["policy_sha256"],
+        runtime_sha256=runtime_sha,
+    )
+    scope = template["approved_scope"]
+    scope.update({key: observed[key] for key, value in scope.items() if value is None and key in observed})
+    scope.update(approved_from=_NOW, approved_until=_NOW + 60)
+    scope_path = tmp_path / "workflow-scope.json"
+    return observed, path, runtime, scope_path, _write(scope_path, scope)
+
+
+def test_workflow_binding_keeps_observed_connection_private_and_never_grants_admission(
+    workflow_package, workflow_registration, tmp_path,
+):
+    observed, path, runtime, scope, scope_sha = workflow_registration
+    files = mcp_binding.prepare(workflow_package, path, _write(path, observed), deployment_scope=scope,
+                                scope_sha256=scope_sha, runtime_manifest=runtime, now=_NOW)
+    assert _CONNECTION.encode() not in workflow_package.archive
+    assert ir._decode(files["plugin/.app.json"]) == {
+        "apps": {"jai-persistent-workflow-management": {"id": _CONNECTION}},
+    }
+    record = ir._decode(files["binding.json"])
+    assert record["schema_version"] == "jai-chatgpt-mcp-binding/2"
+    assert record["registration"] == observed and record["qualification"] == "UNQUALIFIED"
+    dest = tmp_path / "private"
+    mcp_binding.write_private(dest, files)
+    mcp_binding.verify_private(dest, files)
+    raw, registered, capability = mcp_binding.read_workflow_binding(dest / "binding.json", mcp_binding._private_bytes)
+    assert raw == files["binding.json"] and registered == observed and capability["connection"] == "unbound"
+    (dest / "plugin/.app.json").write_bytes(b"{}")
+    with pytest.raises(ValueError, match="current verified registration"):
+        mcp_binding.verify_private(dest, files)
+    with pytest.raises(ValueError, match="differs from the reviewed binding"):
+        mcp_binding.read_workflow_binding(dest / "binding.json", mcp_binding._private_bytes)
+    record["bound_plugin_files"]["plugin/.app.json"] = ir._sha(b"{}")
+    _write(dest / "binding.json", record)
+    with pytest.raises(ValueError, match="different connection"):
+        mcp_binding.read_workflow_binding(dest / "binding.json", mcp_binding._private_bytes)
+
+
+@pytest.mark.parametrize(("field", "value"), [
+    ("product_sha256", "0" * 64),
+    ("tunnel_id", "fixture-read-tunnel"),
+    ("connection_id", "plugin_asdk_app_" + "0" * 32),
+    ("artifact_sha256", "0" * 64),
+])
+def test_workflow_binding_rejects_drift_from_approved_product_or_connection(
+    workflow_package, workflow_registration, field, value,
+):
+    observed, path, runtime, scope, scope_sha = workflow_registration
+    observed[field] = value
+    with pytest.raises(ValueError, match="approved deployment scope"):
+        mcp_binding.prepare(workflow_package, path, _write(path, observed), deployment_scope=scope,
+                            scope_sha256=scope_sha, runtime_manifest=runtime, now=_NOW)
+
+
+def test_workflow_binding_rejects_read_only_registration(workflow_package, registration):
+    observed, path, runtime, scope, scope_sha = registration
+    with pytest.raises(ValueError, match="observation fields"):
+        mcp_binding.prepare(workflow_package, path, _write(path, observed), deployment_scope=scope,
+                            scope_sha256=scope_sha, runtime_manifest=runtime, now=_NOW)

@@ -10,6 +10,7 @@
       "host": {"const": "chatgpt"},
       "surface": {"const": "work"},
       "status": {"const": "PRODUCTION_CANDIDATE"},
+      "provider_manifest": {"type": "object"},
       "command_map": {"const": {}},
       "required_tools": {"minItems": 1}
     }
@@ -36,14 +37,14 @@
     "ir_schema": {"$ref": "#/$defs/textOrNull"},
     "host": {"$ref": "#/$defs/text"},
     "surface": {"$ref": "#/$defs/text"},
-    "profile": {"enum": ["A", "B-read"]},
+    "profile": {"enum": ["A", "B-read", "B0"]},
     "format": {"$ref": "#/$defs/text"},
     "assurance_ceiling": {"$ref": "#/$defs/textSet"},
     "capability_test_ref": {"type": "null"},
     "assurance": {"$ref": "#/$defs/assurance"},
     "files": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "#/$defs/file"}},
     "provider_manifest": {
-      "type": "object",
+      "type": ["object", "null"],
       "additionalProperties": false,
       "required": ["path", "sha256"],
       "properties": {"path": {"$ref": "#/$defs/text"}, "sha256": {"$ref": "#/$defs/sha256"}}
@@ -93,7 +94,15 @@
           "type": "object",
           "additionalProperties": false,
           "required": ["path", "sha256"],
-          "properties": {"path": {}, "sha256": {}},
+          "properties": {
+            "path": {},
+            "sha256": {},
+            "components": {
+              "type": "object",
+              "minProperties": 1,
+              "additionalProperties": {"$ref": "#/$defs/sha256"}
+            }
+          },
           "oneOf": [
             {"properties": {"path": {"$ref": "#/$defs/text"}, "sha256": {"$ref": "#/$defs/sha256"}}},
             {"properties": {"path": {"type": "null"}, "sha256": {"type": "null"}}}

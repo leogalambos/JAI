@@ -24,7 +24,7 @@ from authentication.oauth import Principal
 from daemon.native import NativeBinding, NativeBridge
 from daemon.store import LocalState
 from mcp_b0.ingress import ToolIngress
-from mcp_b0.registry import API_VERSION, MAX_RESPONSE_BYTES, tool_matrix
+from mcp_b0.registry import API_VERSION, MAX_RESPONSE_BYTES, MAX_WORKFLOW_DISCOVERY_BYTES, tool_matrix
 from mcp_b0.service import ToolService
 
 pytestmark = pytest.mark.integration
@@ -89,7 +89,8 @@ def test_closed_discovery_matches_registry_and_current_grants(local):
     matrix = tool_matrix()["operations"]
     assert matrix == tool_matrix()["operations"]
     assert set(name for name, row in matrix.items() if "tool" in row) - {"jai_submit_receipt"} == set(writer)
-    assert set(reader) == {name for name, row in writer.items() if row["annotations"]["readOnlyHint"]}
+    assert set(reader) == {name for name in writer if matrix[name]["profiles"]["B-read"] == "offline-handler"}
+    assert "jai_get_draft" in writer and "jai_get_draft" not in reader
     assert "jai_get_assignment" not in writer
     for name, entry in writer.items():
         assert entry == matrix[name]["tool"]
@@ -97,7 +98,8 @@ def test_closed_discovery_matches_registry_and_current_grants(local):
             Draft202012Validator.check_schema(entry[key])
             assert entry[key]["additionalProperties"] is False
         assert entry["annotations"]["idempotentHint"]
-    assert len(json.dumps(service.list_tools("owner"), separators=(",", ":")).encode()) <= MAX_RESPONSE_BYTES
+    assert len(json.dumps(service.list_tools("owner"), separators=(",", ":")).encode()) <= MAX_WORKFLOW_DISCOVERY_BYTES
+    assert len(json.dumps(service.list_tools("reader"), separators=(",", ":")).encode()) <= MAX_RESPONSE_BYTES
     capabilities = service.call_tool("reader", "jai_capabilities", _args())
     assert capabilities["data"]["available_tools"] == sorted(reader)
     assert capabilities["data"]["qualification"] == "unqualified"
@@ -190,6 +192,70 @@ def test_write_race_and_reply_loss_do_not_duplicate_effect(local):
     assert (first["error"] or second["error"])["code"] == "STALE_REVISION"
     status = service.call_tool("owner", "jai_get_status", _args(engagement=engagement))
     assert status["data"]["job_count"] == 1
+
+
+def test_resume_validates_a_saved_draft_after_restart(local, tmp_path):
+    service = _service(local)
+    engagement = _create(service, local.bundle[3])["data"]["engagement_id"]
+    submitted = service.call_tool("owner", "jai_submit_result", _args(
+        {"draft": "Stored checklist"}, engagement=engagement, revision=1, key="result"))
+    job = submitted["data"]["job"]["job_id"]
+    arguments = _args({"job_id": job, "action": "validate"}, engagement=engagement, revision=2, key="validate")
+    cold = _service(local, state=LocalState(tmp_path / "draft"))
+    _error(cold.call_tool("reader", "jai_resume", arguments), "FORBIDDEN")
+    _error(cold.call_tool("foreign", "jai_resume", arguments), "NOT_FOUND")
+    checked = cold.call_tool("owner", "jai_resume", arguments)
+    assert checked["status"] == "ok", checked
+    assert checked["revision"] == 3 and checked["data"]["job"]["state"] == "RESULT_VALIDATED"
+    assert cold.call_tool("owner", "jai_resume", arguments) == checked
+    _error(cold.call_tool("owner", "jai_resume",
+                          arguments | {"expected_revision": 3, "idempotency_key": "repeat"}),
+           "UNSUPPORTED_CAPABILITY")
+    assert cold.call_tool("owner", "jai_get_status", _args({"job_id": job}, engagement=engagement))[
+        "revision"] == 3
+
+
+def test_resume_validation_leaves_a_corrupt_draft_at_its_original_revision(local):
+    service = _service(local)
+    engagement = _create(service, local.bundle[3])["data"]["engagement_id"]
+    submitted = service.call_tool("owner", "jai_submit_result", _args(
+        {"draft": "Original"}, engagement=engagement, revision=1, key="result"))
+    job = submitted["data"]["job"]["job_id"]
+    with local.state.transaction(write=True) as db:
+        db.execute("UPDATE job SET draft = ? WHERE id = ?", ("Changed", job))
+    before = local.state.snapshot()
+    _error(service.call_tool("owner", "jai_resume", _args(
+        {"job_id": job, "action": "validate"}, engagement=engagement, revision=2, key="validate")),
+        "INTEGRITY_FAILURE")
+    assert local.state.snapshot() == before
+
+
+def test_owned_draft_content_is_recoverable_in_bounded_pages_after_restart(local, tmp_path):
+    service = _service(local)
+    engagement = _create(service, local.bundle[3])["data"]["engagement_id"]
+    draft = '🌍"\\\n' * 4096
+    arguments = _args({"draft": draft}, engagement=engagement, revision=1, key="result")
+    submitted = service.call_tool("owner", "jai_submit_result", arguments)
+    job = submitted["data"]["job"]["job_id"]
+    cold = _service(local, state=LocalState(tmp_path / "draft"))
+    listing = _args(engagement=engagement)
+    result = cold.call_tool("owner", "jai_get_draft", listing)
+    assert result["revision"] == 2 and result["data"]["jobs"] == [job]
+    assert result["data"]["next_after"] is None
+    before = local.state.snapshot()
+    _error(cold.call_tool("reader", "jai_get_draft", listing), "FORBIDDEN")
+    _error(cold.call_tool("foreign", "jai_get_draft", listing), "NOT_FOUND")
+    parts = []
+    for offset in range(0, len(draft), 4096):
+        response = cold.call_tool("owner", "jai_get_draft",
+                                  _args({"job_id": job, "offset": offset}, engagement=engagement))
+        page = response["data"]
+        parts.append(page["content"])
+        assert page["next_offset"] == (offset + 4096 if offset + 4096 < len(draft) else None)
+    assert "".join(parts) == draft
+    _error(cold.call_tool("owner", "jai_get_draft",
+                          _args({"job_id": job, "offset": len(draft)}, engagement=engagement)), "INVALID_INPUT")
+    assert local.state.snapshot() == before
 
 
 def test_revoked_scope_or_profile_cannot_replay(local):

@@ -179,19 +179,22 @@ def _roles(snapshot, files, guards, role_rows):
     return result
 
 
-def _category_pages(snapshot, files, roles):
+def _category_pages(snapshot, files, roles, *, selected=None):
     categories = {}
     links = ["# Category index", "", "Choose a category and open only the relevant role navigation page.", ""]
     for category, record in sorted(snapshot["records"]["category"].items()):
+        if selected is not None and category not in selected:
+            continue
         entry = record["data"]
         path = f"categories/{category}.md"
         skill = ir.lookup(snapshot, "skill", category)["record"]["data"]["native"]
         description = skill["description"].split(". ", 1)[0].rstrip(".") + "."
         categories[category] = {"id": category, "label": entry["label"], "description": description, "navigation": path,
-                                "roles": list(entry["roles"]), "canonical": _canonical(snapshot, record)}
+                                "roles": [slug for slug in entry["roles"] if slug in roles],
+                                "canonical": _canonical(snapshot, record)}
         links.append(f'- {_markdown_link("categories.md", path, entry["label"])} — {description}')
         lines = [f'# {entry["label"]}', "", description, "", "Compare deliverables, then check scope and activation.", ""]
-        for slug in entry["roles"]:
+        for slug in categories[category]["roles"]:
             role = roles[slug]
             lead = "; ".join(role["deliverables"])
             lines.append(f'- {_markdown_link(path, role["navigation"], role["name"])} (`{slug}`) — {lead}')

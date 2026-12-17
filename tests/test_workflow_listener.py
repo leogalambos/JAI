@@ -1,0 +1,403 @@
+# SPDX-License-Identifier: BSD-4-Clause
+# Copyright (c) 2026 Leo Galambos and the Egothor team
+"""Exercise persistent workflow startup and authenticated writes over the installed SDK."""
+
+from contextlib import closing, contextmanager
+from hashlib import sha256
+from http.client import HTTPSConnection
+import json
+import os
+from pathlib import Path
+import ssl
+from tempfile import TemporaryDirectory
+from threading import Event, Thread
+
+import pytest
+
+from test_mcp_package import workflow_package
+from test_read_probe import probe, tunnel_certificates, tunnel_probe
+from test_web_authentication import certificate, idp
+from test_web_assurance import _proof
+from test_web_authority import authority_lab
+from test_web_authority_relay import _sign, relay_fixture
+from test_web_mcp_b0 import _args, inputs, local, routing_bundle
+from test_web_mcp_http import _request, _rpc
+from daemon.store import LocalState
+from workflow_listener import _build, main
+
+
+pytestmark = pytest.mark.integration
+
+
+def _configuration(base, config_path, *, fixture_root=None, native_journals=None):
+    pins = base["pins"]
+    if fixture_root is None:
+        fixture_root = config_path.parent / "workflow-qualification"
+        fixture_root.mkdir(mode=0o700)
+    fixture = fixture_root / "manifest.json"
+    fixture.touch(mode=0o600)
+    fixture.write_text(json.dumps({"label": "disposable workflow test", "native_journals": native_journals or {}}))
+    config = {key: value for key, value in base.items() if key not in {"profile", "pins", "probe_until"}}
+    return config | {
+        "schema_version": "jai-web-persistent-workflow/1",
+        "scope": {"host": "chatgpt", "surface": "work", "plan": "fixture-plan", "workspace": "fixture-team",
+                  "host_version": "fixture-host", "source": pins["source"], "policy": pins["policy"],
+                  "artifact": pins["catalogue"], "fixture": sha256(fixture.read_bytes()).hexdigest(),
+                  "runtime": None, "carrier": None},
+        "listener_until": base["probe_until"], "state_directory": str(fixture_root / "state"),
+        "fixture_manifest": str(fixture), "evidence": [], "native": None,
+    }
+
+
+@contextmanager
+def _serve(path, secret, sock, idp, *, qualification=True):
+    listener, _ = _build(path, secret, clock=lambda: idp.now, approved_edge=False,
+                         qualification_fixture=qualification)
+    started = Event()
+    startup = listener.startup
+
+    async def notify(sockets=None):
+        await startup(sockets=sockets)
+        started.set()
+
+    listener.startup = notify
+    thread = Thread(target=listener.run, kwargs={"sockets": [sock.dup()]}, daemon=True)
+    thread.start()
+    try:
+        assert started.wait(8) and listener.started
+        yield
+    finally:
+        listener.should_exit = True
+        thread.join(8)
+        assert not thread.is_alive()
+
+
+def _call(invoke, tool, args, *, error=None):
+    status, payload, _ = invoke(_rpc("tools/call", {"name": tool, "arguments": args}))
+    assert status == 200 and payload["result"]["isError"] == bool(error), payload
+    envelope = payload["result"]["structuredContent"]
+    if error:
+        assert envelope["error"]["code"] == error
+    return envelope
+
+
+def _tunnel_request(sock, certificate, message, *, adapter, path="/jai/mcp"):
+    context = ssl.create_default_context(cafile=str(certificate[0]))
+    if adapter is not None:
+        context.load_cert_chain(*adapter)
+    with closing(HTTPSConnection("127.0.0.1", sock.getsockname()[1], context=context, timeout=5)) as client:
+        headers = {"Accept": "application/json, text/event-stream", "Content-Type": "application/json"}
+        client.request("POST", path, json.dumps(message), headers)
+        response = client.getresponse()
+        return response.status, json.loads(response.read()), response.getheader("WWW-Authenticate")
+
+
+def test_workflow_doctor_requires_explicit_pinned_disposable_fixture(probe, idp, capsys):
+    base, config_path, secret, _, _ = probe
+    config = _configuration(base, config_path)
+    argv = ["doctor", "--config", str(config_path), "--introspection-secret-file", str(secret)]
+    clock = lambda: idp.now
+    config_path.write_text(json.dumps(config))
+    assert main(argv, clock=clock) == 2
+    assert main([*argv, "--qualification-fixture"], clock=clock) == 0
+    boundary = json.loads(capsys.readouterr().out.splitlines()[-1])
+    assert boundary["mode"] == "oauth"
+    for override in (
+        {"state_directory": base["state_directory"]},
+        {"scope": config["scope"] | {"fixture": "0" * 64}},
+        {"scope": config["scope"] | {"runtime": "0" * 64}},
+        {"scope": config["scope"] | {"deployment_authentication": boundary | {"boundary_sha256": "0" * 64}}},
+        {"listener_until": idp.now},
+        {"idp_ca": None},
+        {"fixture_manifest": None},
+    ):
+        config_path.write_text(json.dumps(config | override))
+        assert main([*argv, "--qualification-fixture"], clock=clock) == 2
+    assert not idp.calls
+
+
+def test_oauth_persistent_workflow_validates_and_replays_after_transport_restart(probe, idp, certificate):
+    base, config_path, secret, sock, (workflow, *_) = probe
+    config = _configuration(base, config_path)
+    config_path.write_text(json.dumps(config))
+    invoke = lambda body: _request(sock.getsockname()[1], certificate, body, target="/jai/mcp")
+    with _serve(config_path, secret, sock, idp):
+        http, wire, _ = invoke(_rpc("tools/list"))
+        assert http == 200 and {"jai_create_engagement", "jai_get_draft", "jai_resume"} <= {
+            entry["name"] for entry in wire["result"]["tools"]}
+        created = _call(invoke, "jai_create_engagement", _args(
+            {"intent": "Continue a checklist", "workflow_id": workflow}, key="create"))
+        engagement = created["data"]["engagement_id"]
+        args = _args({"draft": "Stored fixture draft"}, engagement=engagement, revision=1, key="result")
+        submitted = _call(invoke, "jai_submit_result", args)
+        job = submitted["data"]["job"]["job_id"]
+        _call(invoke, "jai_submit_receipt", _args(), error="FORBIDDEN")
+
+    with _serve(config_path, secret, sock, idp):
+        assert _call(invoke, "jai_submit_result", args) == submitted
+        jobs = _call(invoke, "jai_get_draft", _args(engagement=engagement))["data"]["jobs"]
+        assert jobs == [job]
+        draft = _call(invoke, "jai_get_draft", _args({"job_id": jobs[0]}, engagement=engagement))
+        assert draft["data"]["content"] == "Stored fixture draft"
+        validate = _args({"action": "validate", "job_id": job}, engagement=engagement, revision=2, key="resume")
+        result = _call(invoke, "jai_resume", validate)
+        assert result["data"]["job"]["state"] == "RESULT_VALIDATED" and result["revision"] == 3
+        idp.document["scope"] = "catalog:read engagement:read"
+        _call(invoke, "jai_resume", validate, error="FORBIDDEN")
+        status = _call(invoke, "jai_get_status", _args({"job_id": job}, engagement=engagement))
+        assert status["revision"] == 3
+
+
+def test_managed_listener_requires_live_evidence_for_the_exact_deployment(probe, idp, certificate):
+    base, config_path, secret, sock, (workflow, *_) = probe
+    config = _configuration(base, config_path)
+    config_path.write_text(json.dumps(config))
+    _, scope = _build(config_path, secret, clock=lambda: idp.now, approved_edge=False, qualification_fixture=True)
+    invoke = lambda body: _request(sock.getsockname()[1], certificate, body, target="/jai/mcp")
+    config["state_directory"] = str(config_path.parent / "managed-state")
+    state = LocalState(Path(config["state_directory"]))
+    capabilities = {"activation", "transport-attach", "authentication", "read", "write", "persistence-recovery"}
+    evidence = [_proof(cap, scope) | {"observed_at": idp.now - 1, "expires_at": idp.now + 10}
+                for cap in sorted(capabilities)]
+    config.update(fixture_manifest=None, evidence=evidence)
+    config_path.write_text(json.dumps(config))
+    with _serve(config_path, secret, sock, idp, qualification=False):
+        assert _call(invoke, "jai_create_engagement", _args(
+            {"intent": "Managed draft", "workflow_id": workflow}, key="create"))["revision"] == 1
+    before = state.snapshot()
+    # Keep every other prerequisite qualified while replacing the write witness.
+    next(row for row in evidence if row["capability"] == "write")["evidence_class"] = "LOCAL_VERIFIED"
+    config_path.write_text(json.dumps(config))
+    with _serve(config_path, secret, sock, idp, qualification=False):
+        _call(invoke, "jai_create_engagement", _args(
+            {"intent": "Unsigned draft", "workflow_id": workflow}, key="create"), error="UNSUPPORTED_CAPABILITY")
+    assert state.snapshot() == before
+
+
+def test_exclusive_tunnel_requires_verified_hop_to_write(tunnel_probe, tunnel_certificates, idp, certificate):
+    base, config_path, sock, (workflow, *_) = tunnel_probe
+    config = _configuration(base, config_path)
+    config_path.write_text(json.dumps(config))
+    trust, foreign = tunnel_certificates
+    message = _rpc("tools/list")
+    with _serve(config_path, None, sock, idp):
+        state = LocalState(Path(config["state_directory"]))
+        before = state.snapshot()
+        for adapter in (None, foreign):
+            with pytest.raises(OSError):
+                _tunnel_request(sock, certificate, message, adapter=adapter)
+        assert state.snapshot() == before
+        invoke = lambda body: _tunnel_request(sock, certificate, body, adapter=trust)
+        created = _call(invoke, "jai_create_engagement", _args(
+            {"intent": "Private persistent checklist", "workflow_id": workflow}, key="create"))
+        assert created["revision"] == 1
+        idp.now = config["listener_until"]
+        assert invoke(message)[0] == 403
+
+
+@pytest.mark.security
+def test_tunnel_listener_relays_only_enrolled_native_lifecycle_receipts(
+        tunnel_probe, tunnel_certificates, idp, certificate, relay_fixture, monkeypatch, capsys):
+    base, config_path, sock, _ = tunnel_probe
+    store, binding, _, prepared, workspace, _, keyring, _ = relay_fixture
+    workspace.chmod(0o700)
+    config = _configuration(base, config_path, fixture_root=workspace,
+                            native_journals={store.path.name: sha256(store.path.read_bytes()).hexdigest()})
+    engagement = "ab" * 16
+    config["native"] = {"root": str(store.path.parent), "bindings": [{
+        "engagement": engagement, "native_id": binding.native_id, "ledger": binding.relative_ledger,
+        "scope": binding.scope, "trust_sha256": sha256(keyring.read_bytes()).hexdigest(),
+    }]}
+    config_path.write_text(json.dumps(config))
+    invoke = lambda body: _tunnel_request(sock, certificate, body, adapter=tunnel_certificates[0])
+    indirect = store.path.parent / "indirect.jsonl"
+    indirect.symlink_to(store.path)
+    pipe = store.path.parent / "pipe.jsonl"
+    os.mkfifo(pipe)
+    for path in (indirect, pipe):
+        unsafe = {"root": str(store.path.parent),
+                  "bindings": [config["native"]["bindings"][0] | {"ledger": path.name}]}
+        config_path.write_text(json.dumps(config | {"native": unsafe}))
+        argv = ["doctor", "--qualification-fixture", "--config", str(config_path)]
+        assert main(argv, clock=lambda: idp.now) == 2
+        assert not Path(config["state_directory"]).exists()
+    config_path.write_text(json.dumps(config))
+    receipt = _sign(relay_fixture, monkeypatch, capsys, "APPROVE")
+    head = prepared["message"]["expected_head"]
+    payload = {"handle": prepared["message"]["request_id"], "expected_head": head,
+               "receipt_json": json.dumps(receipt)}
+    with _serve(config_path, None, sock, idp):
+        http, wire, _ = invoke(_rpc("tools/list"))
+        assert http == 200 and "jai_submit_receipt" in {entry["name"] for entry in wire["result"]["tools"]}
+        _call(invoke, "jai_submit_receipt", _args(payload, engagement="cd" * 16), error="NOT_FOUND")
+        forged = payload | {"receipt_json": json.dumps(receipt | {"accepted": False})}
+        _call(invoke, "jai_submit_receipt", _args(forged, engagement=engagement), error="BLOCKED_AUTHORITY")
+        assert store.read().head == head
+        applied = _call(invoke, "jai_submit_receipt", _args(payload, engagement=engagement))["data"]
+        assert applied["status"] == "applied" and applied["native_head"] != head
+    with _serve(config_path, None, sock, idp):
+        replay = _call(invoke, "jai_submit_receipt", _args(payload, engagement=engagement))["data"]
+        assert replay == applied | {"status": "already_applied"}
+        status = _call(invoke, "jai_get_status", _args(engagement=engagement))["data"]
+        assert store.read().head == status["native_head"] == applied["native_head"]
+
+
+def _write_private(path, value):
+    path.touch(mode=0o600)
+    path.write_text(json.dumps(value))
+
+
+@pytest.fixture
+def admin_approval(monkeypatch):
+    """Use actual protected-path checks under a temporary simulated administrator anchor."""
+    from authentication import workflow_admission
+
+    root = Path(__file__).resolve().parents[1]
+    with TemporaryDirectory(dir=root, prefix=".workflow-admin-test-") as directory:
+        approval = Path(directory) / "admin-approval.json"
+        monkeypatch.setattr(workflow_admission, "_APPROVAL", approval)
+        monkeypatch.setattr(workflow_admission, "_ADMIN_UID", os.getuid())
+        yield approval
+
+
+@pytest.mark.security
+def test_managed_compositional_admission_is_exact_and_revocable(
+        tunnel_probe, tunnel_certificates, idp, certificate, admin_approval, workflow_package, capsys):
+    """Use a synthetic binding and an isolated administrator anchor with no provider call."""
+    import ir
+    import mcp_binding
+    from scoped_qualification import validate_completion
+    from workflow_listener import product_runtime_manifest, product_tool_schema_digest
+
+    base, config_path, sock, (workflow, *_) = tunnel_probe
+    config = _configuration(base, config_path)
+    product_path = config_path.parent / "product.json"
+    binding = config_path.parent / "private-binding" / "binding.json"
+    approval = admin_approval
+    config.update(schema_version="jai-web-persistent-workflow/2", fixture_manifest=None,
+                  state_directory=str(config_path.parent / "managed-state"), binding_path=None,
+                  product_receipt=str(product_path), tunnel_id="synthetic-tunnel")
+    path = "/jai/workflows/mcp"
+    config["deployment"]["resource"] = config["deployment"]["resource"].replace("/jai/mcp", path)
+    config["tunnel"]["connection_id"] = "plugin_asdk_app_" + "b" * 32
+    config["scope"].update(fixture="2" * 64, host_version="unobserved")
+    runtime_path = config_path.parent / "runtime.json"
+    runtime_path.touch(mode=0o600)
+    runtime_bytes = ir.encode(product_runtime_manifest())
+    runtime_path.write_bytes(runtime_bytes)
+    runtime = ir._sha(runtime_bytes)
+    product = {
+        "schema_version": "jai-web-scoped-completion/1", "task_id": "mcp-host-support",
+        "dag_revision": 4, "status": "PASS", "acceptance_route": "COMPOSITIONAL",
+        "scope": {"schema_version": "jai-web-qualification-scope/1", "kind": "PRODUCT", "profile": "B0",
+                  "host": "chatgpt", "surface": "work", "auth_mode": "private-tunnel-single-user",
+                  "source_sha256": config["scope"]["source"], "policy_sha256": config["scope"]["policy"],
+                  "runtime_sha256": runtime, "tool_schema_sha256": product_tool_schema_digest()},
+        "witnesses": dict.fromkeys(("read_host", "local_delta", "native_authority", "owner_decision",
+                                    "compatibility"), "2" * 64),
+        "limitations": dict.fromkeys(("chatgpt_write_discovery", "chatgpt_write_invocation",
+                                       "host_write_approval_interface", "remote_lifecycle_update",
+                                       "exact_zip_import", "exact_zip_attachment"), "NOT_OBSERVED"),
+    }
+    product_sha = validate_completion(product)
+    _write_private(product_path, product)
+    _write_private(config_path, config)
+
+    clock = lambda: idp.now
+    probe = ["--config", str(config_path)]
+    assert main(["admission-scope", *probe], clock=clock) == 0
+    preflight = json.loads(capsys.readouterr().out)
+    assert preflight["product_sha256"] == product_sha
+    assert preflight["runtime_sha256"] == runtime
+    assert not Path(config["state_directory"]).exists()
+    scope, tunnel = config["scope"], config["tunnel"]
+    registered = {
+        "schema_version": "jai-chatgpt-mcp-registration/2", "host": "chatgpt", "surface": "work", "profile": "B0",
+        "artifact_sha256": workflow_package.sha256, "product_sha256": product_sha, "runtime_sha256": runtime,
+        "source_sha256": scope["source"], "policy_sha256": scope["policy"], "catalogue_sha256": scope["artifact"],
+        "workspace_sha256": ir._sha(scope["workspace"].encode()),
+        "owner_sha256": ir._sha(config["enrollment"]["subject"].encode()),
+        "deployment_authentication": preflight["deployment_authentication"], "plan": scope["plan"],
+        "access_evidence_sha256": tunnel["access_boundary_sha256"],
+        "connection_id": tunnel["connection_id"], "tunnel_id": config["tunnel_id"],
+        "observed_at": idp.now, "expires_at": config["listener_until"],
+        "acquisition": "chatgpt-registered-mcp-browser-url", "workspace_type": "Test", "host_version": None,
+        "state_sha256": "5" * 64,
+    }
+    observed_path = config_path.parent / "observation.json"
+    _write_private(observed_path, registered)
+    approved_scope = {key: value for key, value in registered.items()
+                      if key not in {"acquisition", "observed_at", "expires_at", "schema_version"}}
+    approved_scope.update(schema_version="jai-chatgpt-mcp-deployment-scope/2",
+                          approved_from=idp.now, approved_until=config["listener_until"])
+    scope_path = config_path.parent / "approved-scope.json"
+    _write_private(scope_path, approved_scope)
+    binding_files = mcp_binding.prepare(
+        workflow_package, observed_path, ir._sha(observed_path.read_bytes()), deployment_scope=scope_path,
+        scope_sha256=ir._sha(scope_path.read_bytes()), runtime_manifest=runtime_path, now=idp.now)
+    mcp_binding.write_private(binding.parent, binding_files)
+    private_binding = ir._decode(binding_files["binding.json"])
+    config["binding_path"] = str(binding)
+    _write_private(config_path, config)
+    assert main(["admission-scope", *probe], clock=clock) == 0
+    candidate = json.loads(capsys.readouterr().out)
+
+    def rejected():
+        assert main(["doctor", *probe], clock=clock) == 2
+        assert capsys.readouterr().out == "PERSISTENT_WORKFLOW_STARTUP_REFUSED\n"
+
+    rejected()
+    assert not Path(config["state_directory"]).exists()
+    _write_private(config_path, config | {"deployment": base["deployment"]})
+    rejected()
+    _write_private(config_path, config)
+    grant = {key: candidate[key] for key in ("deployment_sha256", "product_sha256",
+                                             "access_boundary_sha256", "service_uid")}
+    grant.update(schema_version="jai-web-workflow-admission/1", decision="APPROVE",
+                 approved_from=idp.now, approved_until=config["listener_until"])
+    for changed in (
+        {"deployment_sha256": "0" * 64},
+        {"product_sha256": "0" * 64},
+        {"access_boundary_sha256": "0" * 64},
+        {"service_uid": os.getuid() + 1},
+        {"approved_from": idp.now + 1},
+        {"approved_until": idp.now},
+    ):
+        _write_private(approval, grant | changed)
+        rejected()
+    _write_private(approval, grant)
+    approval.chmod(0o666)
+    rejected()
+    approval.chmod(0o600)
+    _write_private(product_path, product | {"scope": product["scope"] | {"kind": "DISTRIBUTION"}})
+    rejected()
+    _write_private(product_path, product)
+    for field in ("connection_id", "tunnel_id", "owner_sha256", "runtime_sha256"):
+        _write_private(binding, private_binding | {"registration": registered | {field: "different"}})
+        rejected()
+    binding.write_bytes(binding_files["binding.json"])
+    member = binding.parent / "plugin" / ".app.json"
+    member.write_bytes(b"{}")
+    rejected()
+    member.write_bytes(binding_files["plugin/.app.json"])
+    assert not Path(config["state_directory"]).exists()
+
+    invoke = lambda body: _tunnel_request(sock, certificate, body, adapter=tunnel_certificates[0], path=path)
+    discovery = _rpc("tools/list")
+    with _serve(config_path, None, sock, idp, qualification=False):
+        status, wire, _ = invoke(discovery)
+        assert status == 200 and "jai_create_engagement" in {tool["name"] for tool in wire["result"]["tools"]}
+        assert _call(invoke, "jai_create_engagement", _args(
+            {"intent": "Verify scoped deployment admission", "workflow_id": workflow}, key="create"))["revision"] == 1
+        member.write_bytes(b"{}")
+        assert invoke(discovery)[0] == 403
+    member.write_bytes(binding_files["plugin/.app.json"])
+    with _serve(config_path, None, sock, idp, qualification=False):
+        assert invoke(discovery)[0] == 200
+        approval.unlink()
+        assert invoke(discovery)[0] == 403
+    _write_private(approval, grant)
+    with _serve(config_path, None, sock, idp, qualification=False):
+        idp.now = grant["approved_until"]
+        assert invoke(discovery)[0] == 403
+    assert not idp.calls

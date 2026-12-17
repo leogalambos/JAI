@@ -4,6 +4,7 @@
 """Build a ChatGPT Work Lite plugin from current canonical JAI sources."""
 
 import argparse
+from dataclasses import dataclass
 from pathlib import Path
 import sys
 
@@ -31,6 +32,20 @@ _TOOLS = {
 _OMISSIONS = ("chat", "mcp", "paid-api", "native-workers", "governed-sabsa",
               "standalone-skill", "live-script-execution")
 _TARGET = {"surface": "work", "profile": "A"}
+
+
+@dataclass(frozen=True)
+class _Projection:
+    snapshot: dict
+    before: dict
+    projected: dict
+    index: dict
+    manifest: dict
+    origins: dict
+    build_inputs: dict
+    command_map: tuple
+    inventory: tuple
+
 
 _ENTRY = """---
 name: jai-lite
@@ -273,7 +288,7 @@ def _origins(snapshot, index):
     return origins
 
 
-def _logical(snapshot, before, build_inputs, path, target, content, origin):
+def _logical(snapshot, before, build_inputs, path, target, content, origin, *, components=()):
     reference, paths, identifier = origin
     sources = {}
     for source in paths | {_IMPLEMENTATION, _COMPILER}:
@@ -285,6 +300,7 @@ def _logical(snapshot, before, build_inputs, path, target, content, origin):
         path if path in before else None,
         before.get(path),
         tuple(sorted(sources)),
+        tuple((name, before[name]) for name in sorted(components)),
     )
     return archive.LogicalFile(
         target, content, ir._sha(content), reference, ir._sha(ir.encode(sources)),
@@ -292,7 +308,7 @@ def _logical(snapshot, before, build_inputs, path, target, content, origin):
     )
 
 
-def _inputs(root):
+def _projection(root):
     root = Path(root)
     snapshot = inventory.compile_inventory(root)
     raw = ir.encode(snapshot)
@@ -337,15 +353,23 @@ def _inputs(root):
         origins[path] = (_COMPILER, catalogue_sources, None)
     if set(origins) != set(projected) | {"SKILL.md"}:
         raise ValueError("the Lite projection and its canonical origins do not cover the same members")
+    return _Projection(snapshot, before, projected, index, manifest, origins, build_inputs,
+                       command_map, (raw, envelope))
+
+
+def _inputs(root):
+    source = _projection(root)
+    snapshot, before, projected = source.snapshot, source.before, source.projected
+    origins, build_inputs, command_map = source.origins, source.build_inputs, source.command_map
     files = [_logical(snapshot, before, build_inputs, path, f"{_SKILL}/{_CATALOGUE}/{path}",
                       content, origins[path])
              for path, content in projected.items()]
     files.append(_logical(snapshot, before, build_inputs, "SKILL.md", f"{_SKILL}/SKILL.md",
                           _ENTRY.format(catalogue=_CATALOGUE, release=snapshot["package"]["release"],
                                         source=snapshot["package"]["source_sha256"]).encode(), origins["SKILL.md"]))
-    for name, source in _TOOLS.items():
+    for name, reference in _TOOLS.items():
         files.append(_logical(snapshot, before, build_inputs, name, f"{_SKILL}/scripts/{name}",
-                              before[name], (source, {source}, None)))
+                              before[name], (reference, {reference}, None)))
     files.append(_logical(snapshot, before, build_inputs, "lite_route.py", f"{_SKILL}/scripts/lite_route.py",
                           _LAUNCHER.encode(), (_IMPLEMENTATION, {_TOOLS["route.py"]}, None)))
     notice = before["LICENSE"]
@@ -358,7 +382,7 @@ def _inputs(root):
     version = ".".join(part.lstrip("0") or "0" for part in snapshot["package"]["release"].split("."))
     adapter = ChatGPTAdapter("jai-lite", version,
                              "JAI Lite advisory roles and enterprise workflows for ChatGPT Work.", lite=True)
-    return plan, adapter, {"inventory": (raw, envelope), **_TARGET}
+    return plan, adapter, {"inventory": source.inventory, **_TARGET}
 
 
 def build_lite(root):

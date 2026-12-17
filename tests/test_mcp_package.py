@@ -135,3 +135,57 @@ def test_adapter_rejects_modified_capability_document(plan, changes):
     changed = replace(files, files=tuple(altered if file is member else file for file in files.files))
     with pytest.raises(archive.PackagingError, match="invalid B-read capability"):
         archive.build(changed, adapter, **options)
+
+
+@pytest.fixture(scope="module")
+def workflow_package():
+    files, adapter, options = mcp_package.package_plan(ROOT, profile="B0")
+    return archive.build(files, adapter, **options)
+
+
+def test_workflow_package_is_unbound_and_projects_only_the_listener(workflow_package):
+    from workflow_listener import _OPERATIONS
+
+    manifest = ir._decode(workflow_package.manifest)
+    Draft202012Validator(ir._decode((WEB / "package.schema.json").read_bytes())).validate(manifest)
+    names = _OPERATIONS | {"jai_submit_receipt"}
+    assert manifest["required_tools"] == manifest["assurance_ceiling"] == sorted(names)
+    assert manifest["assurance"]["effective_capabilities"] == []
+    assert {"formal-acceptance", "release", "governed-worker-capture"} <= set(manifest["unavailable_features"])
+    with ZipFile(BytesIO(workflow_package.archive)) as packed:
+        assert packed.namelist() == [
+            "LICENSE", "plugin.json", "skills/jai-persistent-workflow-management/SKILL.md",
+            "skills/jai-persistent-workflow-management/references/capabilities.json",
+            "skills/jai-persistent-workflow-management/references/connection-binding.json",
+        ]
+        provider = ir._decode(packed.read("plugin.json"))
+        assert provider["name"] == "jai-persistent-workflow-management"
+        assert provider["extensions"]["com.openai"]["interface"]["capabilities"] == ["Read", "Write"]
+        assert "apps" not in provider["extensions"]["com.openai"]
+        capabilities = ir._decode(packed.read(mcp_package.chatgpt.ChatGPTWorkflowAdapter.capability_path))
+        assert capabilities["connection"] == "unbound"
+        assert capabilities["external_runtime"]["entry_point"] == "workflow_listener"
+        assert capabilities["authority"]["purpose"] == "delivery-change"
+        assert capabilities["integration"]["deployment_admission"] == "required"
+        registered = tool_matrix()["operations"]
+        assert capabilities["tools"] == {name: registered[name]["tool"] for name in names}
+
+
+def test_workflow_package_reproducibility_and_exact_sidecars(tmp_path):
+    clone = _clone(ROOT, tmp_path / "source")
+    (clone / "private-account.json").write_text("SYNTHETIC_PRIVATE_INPUT_MUST_STAY_LOCAL", encoding="utf-8")
+    cmd = ["--root", str(clone), "--product", "persistent-workflow-management"]
+    first, second = tmp_path / "distribution", tmp_path / "rebuild"
+    for location in (first, second):
+        assert mcp_package.main([*cmd, "build", "--distribution", str(location)]) == 0
+        assert mcp_package.main([*cmd, "verify", "--distribution", str(location)]) == 0
+    files = {path.name: path.read_bytes() for path in first.iterdir()}
+    assert files == {path.name: path.read_bytes() for path in second.iterdir()}
+    assert all(b"SYNTHETIC_PRIVATE_INPUT_MUST_STAY_LOCAL" not in raw for raw in files.values())
+    artifact = next(name for name in files if name.endswith(".zip"))
+    assert artifact == "jai-persistent-workflow-management-" + (ROOT / "VERSION").read_text().strip() + ".zip"
+    sbom = ir._decode(files["sbom.cdx.json"])
+    assert sbom["metadata"]["component"]["hashes"][0]["content"] == ir._sha(files[artifact])
+    assert any(item["bom-ref"] == "jai-workflow-listener" for item in sbom["components"])
+    (first / "sbom.cdx.json").write_bytes(b"{}")
+    assert mcp_package.main([*cmd, "verify", "--distribution", str(first)]) == 1

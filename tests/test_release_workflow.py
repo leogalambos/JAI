@@ -5,11 +5,14 @@ from hashlib import sha256
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 
 import jsonschema
 import yaml
 import pytest
+
+from test_prepare_lite_modular_release import REVISION, export_fixture
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -125,36 +128,94 @@ def test_release_builds_and_verifies_chat_packages_in_the_tagged_run():
     assert 'sh ./read-only-chatgpt.sh verify-package --distribution "$read_only"' in read_only['run']
 
 
-@pytest.mark.parametrize('version', ['26.12.2', '26.12.3'])
-def test_release_publication_includes_all_assets_in_the_public_create_call(tmp_path, version):
-    """Exercise the actual publish shell step against a local GitHub CLI stub."""
+def test_release_builds_and_verifies_modular_formats_before_assembly():
+    """Each targeted installer export has exact verification and distinct records."""
     workflow = yaml.load((ROOT / '.github/workflows/release.yml').read_text(), Loader=yaml.BaseLoader)
-    step = next(item for item in workflow['jobs']['publish']['steps'] if 'run' in item)
-    candidate = tmp_path / 'candidate'
+    steps = workflow['jobs']['validate']['steps']
+    build = next(step for step in steps if step.get('name') == 'Build and verify Lite Modular from the tagged source')
+    assemble = next(step for step in steps if step.get('name') == 'Assemble release downloads')
+    docs = next(step for step in steps if step.get('name') == 'Build public documentation')
+    assert steps.index(build) < steps.index(assemble) < steps.index(docs)
+    for step in (build, assemble):
+        subprocess.run(['bash', '-n', '-c', step['run']], check=True)
+    assert 'for target in chatgpt-work standalone-skill; do' in build['run']
+    assert 'modular="$RUNNER_TEMP/jai-lite-modular-$target"' in build['run']
+    assert 'PYTHONHASHSEED=1 bash ./install.sh --export-jai-lite-modular "$modular" --modular-target "$target"' in build['run']
+    assert 'PYTHONHASHSEED=2 python3 -B .ai/setup/web/lite_modular.py --root . verify' in build['run']
+    assert '--directory "$modular" --target "$target"' in build['run']
+    assert 'scripts/prepare_lite_modular_release.py assemble --directory "$dist"' in assemble['run']
+    assert '--work-dir "$RUNNER_TEMP/jai-lite-modular-chatgpt-work"' in assemble['run']
+    assert '--standalone-dir "$RUNNER_TEMP/jai-lite-modular-standalone-skill"' in assemble['run']
+    assert '--source-revision "$RELEASE_SOURCE_REVISION"' in assemble['run']
+    assert docs['env']['JAI_LITE_MODULAR_RELEASE_DIR'] == '${{ github.workspace }}/dist'
+
+
+@pytest.mark.parametrize(('version', 'modules'), [
+    ('26.12.3', ['leadership']),
+    ('27.01.4', ['architecture', 'quality-engineering', 'service-design']),
+])
+def test_release_publication_includes_all_assets_in_the_public_create_call(tmp_path, version, modules):
+    """Exercise the candidate handoff and publish shell using a local GitHub CLI stub."""
+    workflow = yaml.load((ROOT / '.github/workflows/release.yml').read_text(), Loader=yaml.BaseLoader)
+    publish_steps = workflow['jobs']['publish']['steps']
+    step = next(item for item in publish_steps if 'run' in item)
+    download = next(item['with'] for item in publish_steps if item.get('uses') == 'actions/download-artifact@v4')
+    upload = next(item['with'] for item in workflow['jobs']['validate']['steps']
+                  if item.get('uses') == 'actions/upload-artifact@v4')
+    assert download['name'] == upload['name']
+    candidate = tmp_path / download['path']
     candidate.mkdir()
-    archives = [
+    dist = tmp_path / 'dist'
+    dist.mkdir()
+    (tmp_path / 'scripts').symlink_to(ROOT / 'scripts', target_is_directory=True)
+    assets = [
         f'ai-it-house-universal-{version}.zip',
         f'jai-chatgpt-lite-{version}.zip',
         f'jai-chatgpt-read-only-{version}.zip',
     ]
+    for name in assets:
+        (dist / name).write_bytes(name.encode())
+    work = tmp_path / 'work'
+    skills = tmp_path / 'skills'
+    export_fixture(work, version, 'chatgpt-work', modules)
+    export_fixture(skills, version, 'standalone-skill', modules)
+    assembled = subprocess.run([
+        'python3', '-B', str(ROOT / 'scripts/prepare_lite_modular_release.py'), 'assemble',
+        '--work-dir', str(work), '--standalone-dir', str(skills), '--directory', str(dist),
+        '--release', version, '--source-revision', REVISION,
+    ], capture_output=True, text=True, check=True)
+    modular_assets = assembled.stdout.splitlines()
+    assets.extend(modular_assets)
     checksum = f'jai-release-{version}.sha256'
-    for name in archives:
-        (candidate / name).write_bytes(name.encode())
-    (candidate / checksum).write_text(''.join(
-        f'{sha256((candidate / file).read_bytes()).hexdigest()}  {file}\n'
-        for file in archives
-    ))
+    checksum_text = ''.join(f'{sha256((dist / file).read_bytes()).hexdigest()}  {file}\n'
+                            for file in assets)
+    (dist / checksum).write_text(checksum_text)
+    # The upload paths share dist/ as their common root. Download restores
+    # each matched path relative to that root.
+    for pattern in upload['path'].splitlines():
+        for path in tmp_path.glob(pattern):
+            if path.is_file():
+                restored = candidate / path.relative_to(dist)
+                restored.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(path, restored)
+    assert all((candidate / name).is_file() for name in (*assets, checksum))
     gh = tmp_path / 'gh'
     gh.write_text(
         '#!/bin/sh\n'
         '[ "$1 $2" = "release view" ] && exit 1\n'
+        'if [ "$1" = api ]; then\n'
+        '    [ "$2" = "repos/$GH_REPO/commits/refs%2Ftags%2F$RELEASE_TAG" ] || exit 3\n'
+        '    printf "%s\\n" "$GH_TAG_SOURCE"\n'
+        '    exit\n'
+        'fi\n'
         'printf "%s\\n" "$@" > "$GH_CAPTURE"\n'
     )
     gh.chmod(0o755)
     capture = tmp_path / 'arguments'
     env = {**os.environ, 'PATH': f'{tmp_path}{os.pathsep}{os.environ["PATH"]}',
            'GH_CAPTURE': str(capture), 'RUNNER_TEMP': str(tmp_path),
-           'RELEASE_TAG': f'release@{version}', 'RELEASE_VERSION': version}
+           'RELEASE_TAG': f'release@{version}', 'RELEASE_VERSION': version,
+           'RELEASE_SOURCE_REVISION': REVISION, 'GH_REPO': 'leogalambos/JAI', 'GH_TAG_SOURCE': REVISION}
 
     def publish():
         return subprocess.run(['bash', '-c', step['run']], cwd=tmp_path, env=env,
@@ -164,17 +225,37 @@ def test_release_publication_includes_all_assets_in_the_public_create_call(tmp_p
     assert result.returncode == 0, result.stdout + result.stderr
     arguments = capture.read_text().splitlines()
     assert arguments[:3] == ['release', 'create', f'release@{version}']
-    assert '--latest' in arguments
-    assert '--draft' not in arguments
-    assert arguments[3:arguments.index('--verify-tag')] == archives + [checksum]
+    expected_visibility = '--draft' if version == '26.12.3' else '--latest'
+    assert arguments[arguments.index('--verify-tag') + 1:arguments.index('--title')] == [expected_visibility]
+    assert arguments[3:arguments.index('--verify-tag')] == assets + [checksum]
+    notes = Path(arguments[arguments.index('--notes-file') + 1]).read_text()
+    assert f'jai-lite-modular-{version}.modules.md' in notes
+    assert 'getting-started/jai-lite-modular.md' in notes
     capture.unlink()
-    for archive in archives:
-        (candidate / archive).write_bytes(b'changed ZIP')
-        result = publish()
-        assert result.returncode != 0
-        assert f'{archive}: FAILED' in result.stdout
-        assert not capture.exists()
-        (candidate / archive).write_bytes(archive.encode())
+
+    env['GH_TAG_SOURCE'] = 'b' * 40
+    result = publish()
+    assert result.returncode != 0 and 'Release tag no longer identifies' in result.stdout
+    assert not capture.exists()
+    env['GH_TAG_SOURCE'] = REVISION
+
+    verification_file = next(name for name in modular_assets if name.endswith('.envelope.json'))
+    (candidate / verification_file).write_bytes(b'changed asset')
+    result = publish()
+    assert result.returncode != 0 and f'{verification_file}: FAILED' in result.stdout
+    assert not capture.exists()
+
+    # A missing checksum row is rejected even if the corresponding asset survived upload.
+    shutil.copyfile(dist / verification_file, candidate / verification_file)
+    (candidate / checksum).write_text(''.join(line for line in checksum_text.splitlines(keepends=True)
+                                             if not line.endswith(f'  {verification_file}\n')))
+    result = publish()
+    assert result.returncode != 0 and 'aggregate checksums must list every modular release asset' in result.stderr
+    assert not capture.exists()
+    (candidate / verification_file).unlink()
+    result = publish()
+    assert result.returncode != 0 and 'Modular release rejected' in result.stderr
+    assert not capture.exists()
 
 
 def test_current_release_policy_requires_real_sources_not_archived_development_results():
@@ -239,6 +320,8 @@ def test_pages_build_checks_generated_catalogues_and_runs_on_their_source_change
     for event in ('push', 'pull_request'):
         paths = workflow['on'][event]['paths']
         for dependency in ('tools/generate_output_contract_docs.py',
+                           'scripts/render_lite_modular_catalogue.py',
+                           '.ai/setup/web/**',
                            'tools/generate_workflow_diagrams.py',
                            'tools/content_catalog_definitions.py',
                            'tools/content_reference_definitions.py',
@@ -303,3 +386,33 @@ def test_release_ancestry_uses_checkout_history_without_network_or_remote_creden
     assert check_guard('release@26.12.2') == 1
     git('update-ref', '-d', 'refs/remotes/origin/main')
     assert check_guard('release@26.12.2') != 0
+
+
+def test_persistent_workflow_candidate_is_reproducible_and_separate_from_publication():
+    """The clean-source candidate uses the installer and has an isolated upload path."""
+    workflow = yaml.load((ROOT / '.github/workflows/release.yml').read_text(), Loader=yaml.BaseLoader)
+    candidate = workflow['jobs']['persistent-workflow-candidate']
+    assert candidate['permissions'] == {'contents': 'read'}
+    command = next(step['run'] for step in candidate['steps']
+                   if step.get('name') == 'Build and verify the persistent workflow candidate')
+    subprocess.run(['bash', '-n', '-c', command], check=True)
+    assert 'git status --porcelain --untracked-files=all' in command
+    assert 'scripts/versioning.py check' in command
+    assert 'PYTHONHASHSEED=1 bash ./install.sh --export-chatgpt-persistent-workflow-management' in command
+    assert 'PYTHONHASHSEED=2 python3 -B .ai/setup/web/mcp_package.py' in command
+    assert '--product persistent-workflow-management build --distribution "$rebuild"' in command
+    assert '--product persistent-workflow-management verify --distribution "$candidate"' in command
+    assert 'diff -r "$candidate" "$rebuild"' in command and 'sha256sum --strict -c SHA256SUMS' in command
+    upload = next(step['with'] for step in candidate['steps'] if step.get('uses') == 'actions/upload-artifact@v4')
+    assert upload['name'] == 'jai-persistent-workflow-management-${{ needs.validate.outputs.version }}-candidate'
+    assert upload['path'] == '${{ runner.temp }}/jai-persistent-workflow-management/'
+
+    validate = workflow['jobs']['validate']
+    assemble = next(step['run'] for step in validate['steps'] if step.get('name') == 'Assemble release downloads')
+    assert 'scripts/assemble_read_only_download.py --export-dir "$read_only"' in assemble
+    public = workflow['jobs']['publish']
+    assert public['needs'] == 'validate'
+    download = next(step['with'] for step in public['steps'] if step.get('uses') == 'actions/download-artifact@v4')
+    assert download['name'] == 'jai-release-candidate' and download['name'] != upload['name']
+    publish = next(step['run'] for step in public['steps'] if 'gh release create' in step.get('run', ''))
+    assert 'jai-persistent-workflow-management-' not in publish.split('gh release create', 1)[1]

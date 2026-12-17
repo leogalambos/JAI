@@ -1,4 +1,4 @@
-# Set up JAI Lite
+# Set up JAI Lite Complete
 
 JAI Lite gives you professional guidance and helps you draft work in a chat.
 For example, ask it to compare suppliers or draft the first step of a
@@ -9,7 +9,15 @@ separate JAI server or model developer account.
 Lite is for advice and drafts. For durable project work, separate reviewers
 and signed decisions, see [Choose your JAI setup](deployment-options.md).
 
+**JAI Lite Complete** contains the full advisory library in the original
+`jai-chatgpt-lite-<version>.zip`. **JAI Lite Modular** lets you select and
+install smaller packages by professional area, starting with JAI 26.12.3.
+Both use the same JAI role and workflow sources. Follow the Complete
+instructions below or [choose modules](jai-lite-modular.md).
+
 ## Check which setup your account allows
+
+This section describes provider access for JAI Lite Complete.
 
 **Provider requirements checked:** 16 December 2026.
 
@@ -107,12 +115,21 @@ directory. If the extraction tool omitted execute permissions, run the same
 commands with `sh ./install.sh`.
 
 A dry run builds and validates the package in memory and shows its planned
-paths. A successful export prints the absolute ZIP location, integrity
-verification result, and import steps. It refuses to overwrite a previous
-export.
+paths. A successful export builds the ZIP from the current source, writes its
+checksums to `SHA256SUMS`, and prints the ZIP location and import steps. It
+refuses to overwrite a previous export.
 
-Verify a local export before importing it. Run this from the export directory.
+To check the exported files before importing the ZIP, run this from the export
+directory on Linux.
 
 ```sh
 sha256sum -c SHA256SUMS
 ```
+
+On macOS, use `shasum -a 256 -c SHA256SUMS`.
+
+## JAI Lite Modular
+
+Install smaller packages by professional area and choose the ZIP for your
+provider's upload mechanism. [Set up JAI Lite Modular](jai-lite-modular.md)
+· [Browse the module catalogue](jai-lite-modular-catalogue.md)

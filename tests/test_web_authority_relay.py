@@ -133,7 +133,7 @@ def test_native_relay_preserves_exact_receipt_across_append_reconciliation(relay
         fault.setattr(os, "unlink", interrupt)
         with pytest.raises(NativeViewError) as error:
             _submit(relay_fixture, receipt, lambda *args: True)
-        assert error.value.code == "BLOCKED_AUTHORITY"
+        assert error.value.code == "JOB_PENDING"
     assert pending.is_file()
     with pytest.raises(NativeViewError) as error:
         _submit(relay_fixture, receipt, lambda *args: True)

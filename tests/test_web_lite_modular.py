@@ -1,0 +1,222 @@
+# SPDX-License-Identifier: BSD-4-Clause
+# Copyright (c) 2026 Leo Galambos and the Egothor team
+"""Verify Modular projection, coverage, capacity, lineage and exact import layouts."""
+
+from collections import Counter
+from copy import deepcopy
+from io import BytesIO
+import json
+from pathlib import Path
+import re
+import sys
+from zipfile import ZipFile
+
+import pytest
+from jsonschema import Draft202012Validator
+
+ROOT = Path(__file__).resolve().parents[1]
+WEB = ROOT / ".ai/setup/web"
+sys.path.insert(0, str(WEB))
+
+import lite_modular as modular
+import lite_package as lite
+from routing import route
+
+
+@pytest.fixture(scope="module")
+def canonical():
+    """Load the same routing projection consumed by Complete."""
+    return lite._projection(ROOT)
+
+
+@pytest.fixture(scope="module", params=modular._TARGETS)
+def export(request):
+    """Build both complete families without provider access."""
+    target = request.param
+    version, files = modular.build_export(ROOT, target=target)
+    suffix = "-skill" if target == "standalone-skill" else ""
+    stem = f"jai-lite-modular-{version}{suffix}"
+    return target, files, json.loads(files[stem + ".catalogue.json"])
+
+
+def _members(raw):
+    with ZipFile(BytesIO(raw)) as zipped:
+        return {member.filename: zipped.read(member) for member in zipped.infolist()}
+
+
+def _structured(text):
+    return [json.loads(block) for block in re.findall(rb"^\x60{3}json\n(.*?)^\x60{3}", text, re.M | re.S)]
+
+
+def _reader(files, module, directory):
+    members = _members(files[module["archive"]])
+    prefix = next(key.removesuffix("manifest.json") for key in members if key.endswith("catalogue/manifest.json"))
+    for name, raw in members.items():
+        if name.startswith(prefix):
+            target = directory / name.removeprefix(prefix)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(raw)
+    return route.Catalogue(directory, modular.ir._sha(members[prefix + "manifest.json"]))
+
+
+def test_family_coverage_layout_and_lineage(export, canonical):
+    """Compare every shipped identity, guard, step and variant to Complete."""
+    target, files, catalogue = export
+    observed = {kind: Counter() for kind in canonical.index["entries"]}
+    schema = Draft202012Validator(json.loads((WEB / "package.schema.json").read_bytes()))
+    names = set()
+    for module in catalogue["modules"]:
+        path = module["archive"]
+        name = module["skill_name"]
+        assert name not in names and name.startswith("jai-lite-modular-")
+        names.add(name)
+        members = _members(files[path])
+        assert len(members) == module["members"] <= catalogue["policy"]["max_members"] <= 100
+        assert module["capacity_warning"] == (len(members) >= catalogue["policy"]["warn_members"])
+        assert sum(map(len, members.values())) == module["uncompressed_bytes"]
+        assert len(files[path]) == module["archive_bytes"]
+        assert module["archive_sha256"] == modular.ir._sha(files[path])
+        stem = path.removesuffix(".zip")
+        manifest = json.loads(files[stem + ".manifest.json"])
+        schema.validate(manifest)
+        envelope = json.loads(files[stem + ".envelope.json"])
+        assert envelope["manifest_sha256"] == modular.ir._sha(files[stem + ".manifest.json"])
+        assert envelope["artifact_digest"] == module["archive_sha256"]
+        declared = {file["path"]: file for file in manifest["files"]}
+        qualified = manifest["provider_manifest"]
+        if target == "chatgpt-work":
+            root = f"skills/{name}"
+            assert json.loads(members["plugin.json"])["name"] == name
+            assert set(members) - set(declared) == {qualified["path"]} == {"plugin.json"}
+        else:
+            root = name
+            assert qualified is None and set(members) == set(declared)
+            assert all(member.startswith(root + "/") for member in members)
+            assert root + "/LICENSE" in members
+        assert f"name: {name}".encode() in members[root + "/SKILL.md"]
+        assert b"OUT_OF_SCOPE" in members[root + "/SKILL.md"]
+        catalogue_path = root + "/references/catalogue/"
+        index = json.loads(members[catalogue_path + "index.json"])
+        assert index["commands"] == canonical.index["commands"]
+        assert index["guards"] == canonical.index["guards"]
+        for kind, entries in index["entries"].items():
+            observed[kind].update(entries.keys())
+            for key, row in entries.items():
+                original = canonical.index["entries"][kind][key]
+                assert row["canonical"] == original["canonical"]
+                assert row["status"] == original["status"]
+                if kind == "role":
+                    assert row["knowledge"] == original["knowledge"]
+                    assert row["reference"] == row["navigation"]
+                    for part in row["knowledge"]:
+                        for reference in part["files"]:
+                            assert members[catalogue_path + reference] == canonical.projected[reference]
+                    projection = declared[catalogue_path + row["reference"]]["projection"]
+                    assert projection["components"][original["reference"]] == modular.ir._sha(
+                        canonical.projected[original["reference"]])
+                elif kind == "workflow":
+                    assert modular._workflow_roles(row) <= index["entries"]["role"].keys()
+                    assert len(row["steps"]) == len(original["steps"])
+                    for step, original_step in zip(row["steps"], original["steps"]):
+                        assert step["status"] == original_step["status"]
+                        assert step["variant_targets"] == original_step["variant_targets"]
+                        assert step["guards"] == original_step["guards"]
+                        assert step["variants"] == dict.fromkeys(original_step["variants"], step["reference"])
+                        expected = [original_step["reference"], *original_step["variants"].values()]
+                        assert _structured(members[catalogue_path + step["reference"]]) == [
+                            block for reference in expected for block in _structured(canonical.projected[reference])
+                        ]
+        assert set(manifest["role_ids"]) == set(index["entries"]["role"])
+        assert set(manifest["workflow_ids"]) == set(index["entries"]["workflow"])
+    for kind, counts in observed.items():
+        assert counts.keys() == canonical.index["entries"][kind].keys()
+        assert catalogue["coverage"][kind]["copies"] == sum(counts.values())
+        assert catalogue["coverage"][kind]["duplicated"] == {key: count for key, count in counts.items() if count > 1}
+    assert observed["workflow"] == dict.fromkeys(canonical.index["entries"]["workflow"], 1)
+
+
+def test_portable_routing_keeps_scoped_reads_and_missing_capability_handoffs(export, tmp_path):
+    """A portable reader opens matching knowledge only and reports module scope."""
+    _, files, catalogue = export
+    row = next(item for item in catalogue["modules"] if item["id"] == "architecture")
+    reader = _reader(files, row, tmp_path)
+    role = reader.index["entries"]["role"]["cloud-architect"]
+    part = next(entry for entry in role["knowledge"] if entry["delivery"] == "optional")
+    scope = {name: values[0] for name, values in part["scope"].items()}
+    assert not reader.context("role", role["id"], scope=scope)["result"]["knowledge"]
+    result = reader.context("role", role["id"], scope=scope, sections=[part["id"]])
+    assert [entry["id"] for entry in result["result"]["knowledge"]] == [part["id"]]
+    assert set(part["files"]) <= {entry["path"] for entry in result["result"]["files"]}
+    assert reader.shortlist("qqqzzzxxyy")["status"] == "OUT_OF_SCOPE"
+    with pytest.raises(route.RouteError) as error:
+        reader.context("workflow", "production-change")
+    assert error.value.code == "OUT_OF_SCOPE"
+
+    service = next(item for item in catalogue["modules"] if item["id"] == "service-design")
+    reader = _reader(files, service, tmp_path / "service")
+    workflow = "design-to-operational-readiness"
+    base = reader.context("workflow", workflow, step=1)
+    assert len(_structured(base["result"]["files"][0]["content"].encode())) == 1
+    selected = reader.context("workflow", workflow, step=1, variant="aws-assessment")
+    document = selected["result"]["files"][0]
+    blocks = _structured(document["content"].encode())
+    assert len(blocks) == 2 and blocks[1]["variant"] == "aws-assessment"
+    assert document["member_sha256"] == reader.manifest["files"][document["path"]]["sha256"]
+    assert document["sha256"] == modular.ir._sha(document["content"].encode())
+    schema = Draft202012Validator(json.loads((WEB / "routing/route.schema.json").read_bytes()))
+    schema.validate(reader.index)
+    schema.validate(selected)
+    dependency = next(key for key, row in reader.index["entries"]["role"].items() if
+                      row["module_role"] == "workflow-dependency")
+    assert reader.shortlist(dependency)["result"]["candidates"][0]["module_role"] == "workflow-dependency"
+    skill = reader.context("skill", "it-role-workflows")["result"]["files"][0]["content"]
+    assert skill.count("## Source skill ") == 1
+    assert "## Source skill it-role-workflows" in skill
+
+    malformed = deepcopy(reader.index)
+    step = malformed["entries"]["workflow"][workflow]["steps"][0]
+    step["sections"]["base"][1] += 1
+    with pytest.raises(route.RouteError, match="Invalid index"):
+        route._validate_metadata(reader.manifest, malformed)
+
+
+def test_partition_keeps_existing_roles_when_new_canonical_items_are_added(canonical):
+    """A new workflow receives its own stable slot and new roles follow their category."""
+    policy, _, _ = modular._policy(ROOT, None)
+    partition = modular._partition(canonical.index, policy)
+    changed = deepcopy(canonical.index)
+    workflows = changed["entries"]["workflow"]
+    workflows["synthetic-new-delivery"] = workflows["production-change"]
+    roles = changed["entries"]["role"]
+    roles["synthetic-technical-architect"] = roles["enterprise-architect"]
+    after = modular._partition(changed, policy)
+    assert after["architecture"].roles == partition["architecture"].roles | {"synthetic-technical-architect"}
+    assert after["workflow-synthetic-new-delivery"].workflows == {"synthetic-new-delivery"}
+    assert all(after[key].workflows == before.workflows for key, before in partition.items())
+
+
+def test_over_budget_modules_report_semantic_partition_inputs(tmp_path):
+    """Reject a complete workflow or category over budget without writing an archive."""
+    policy, _, _ = modular._policy(ROOT, None)
+    path = tmp_path / "policy.json"
+    policy.update(max_members=20, warn_members=19)
+    path.write_text(json.dumps(policy))
+    with pytest.raises(ValueError, match=r"architecture: .* ZIP members exceed .*workflow dependencies.*"
+                                         r"Scoped knowledge members.*intact workflow.*ancestry branch"):
+        modular.build_export(ROOT, modules=("architecture",), policy_path=path)
+    policy["max_members"] = 101
+    path.write_text(json.dumps(policy))
+    with pytest.raises(ValueError, match=r"max_members <= 100"):
+        modular.build_export(ROOT, policy_path=path)
+
+
+def test_verify_requires_the_exact_archive_and_sidecars(tmp_path):
+    """The verifier detects altered bytes and treats the export as one file set."""
+    args = ["--root", str(ROOT), "verify", "--directory", str(tmp_path), "--module", "leadership"]
+    _, files = modular.build_export(ROOT, modules=("leadership",))
+    for name, data in files.items():
+        (tmp_path / name).write_bytes(data)
+    assert modular.main(args) == 0
+    sidecar = next(name for name in files if name.endswith(".envelope.json"))
+    (tmp_path / sidecar).write_bytes(b"{}")
+    assert modular.main(args) == 1

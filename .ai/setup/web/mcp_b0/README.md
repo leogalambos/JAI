@@ -64,8 +64,10 @@ projection's identity. Treat navigation values as catalogue references.
 
 B0 creation uses `expected_revision: 0` and an idempotency key. A draft can
 then be submitted using its server-issued engagement ID, the current
-revision, a new idempotency key and `payload.draft`. The local daemon result supplies
-the job ID, which can be passed to status, verify or recover-only resume.
+revision, a new idempotency key and `payload.draft`. Use `jai_get_draft` with
+the engagement ID to recover job IDs and read saved draft pages. Pass the
+job ID to status, verify or resume. The `validate` action on resume checks
+the stored draft and atomically records the validated checkpoint.
 The stored draft is untrusted text. B0 submission issues no native
 assignment or provider capture. Retrying an uncertain call uses the original
 key and unchanged arguments. local daemon rechecks grants and ownership, then returns

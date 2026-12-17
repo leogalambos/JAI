@@ -67,7 +67,7 @@ def test_installer_exports_work_lite_with_exact_sidecars(installer_command, tmp_
     for path in destination.iterdir():
         assert str(path) in result.stdout
     assert f"ChatGPT Work Lite {version}" in result.stdout
-    assert "Checksum verification passed" in result.stdout
+    assert "Export complete." in result.stdout
     assert "upload the ZIP as a private plugin" in result.stdout
     expected_checksums = {
         path.name: hashlib.sha256(path.read_bytes()).hexdigest() for path in (archive, manifest, envelope)
@@ -111,7 +111,7 @@ def test_installer_lite_defaults_to_resolved_installation_house(installer_comman
     archive = destination / f"jai-chatgpt-lite-{(ROOT / 'VERSION').read_text().strip()}.zip"
     assert archive.is_file()
     assert f"ZIP: {archive}" in result.stdout
-    assert "Checksum verification passed" in result.stdout
+    assert "Export complete." in result.stdout
     assert not (tmp_path / "unused ai").exists()
     for path in ("claude", "codex", f"{house}/install-state.json"):
         assert not (tmp_path / path).exists()
@@ -173,7 +173,7 @@ def test_installer_lite_help_describes_default_and_explicit_destination(installe
     assert "AI_IT_HOUSE/exports/chatgpt-lite" in result.stdout
 
 
-@pytest.mark.parametrize("selector", ["--export-chatgpt-lite", "--export-chatgpt-lit"])
+@pytest.mark.parametrize("selector", ["--export-chatgpt-lite", "--export-chatgpt-lit", "--export-jai-lite-modular"])
 def test_shell_lite_mode_avoids_bytecode_writes(tmp_path, selector):
     bash = shutil.which("bash")
     if not bash:
@@ -219,23 +219,24 @@ def test_installer_lite_rolls_back_after_write_failure(tmp_path, monkeypatch, ca
     assert list(tmp_path.iterdir()) == []
 
 
-@pytest.mark.parametrize("corrupted", [".zip", "SHA256SUMS"])
-def test_installer_lite_checksum_failure_rolls_back_default_export(tmp_path, monkeypatch, capsys, corrupted):
+def test_installer_lite_exports_without_rereading_staged_checksums(tmp_path, monkeypatch):
     house = tmp_path / "new home" / "house"
     destination = house / "exports/chatgpt-lite"
     package = SimpleNamespace(archive=b"zip", manifest=b'{"release":"26.12.0"}', envelope=b"envelope")
     monkeypatch.setitem(sys.modules, "lite_package", SimpleNamespace(build_lite=lambda _: package))
-    write = installer.atomic_write
 
-    def corrupt_staged_file(path, data):
-        write(path, b"corrupted" if path.name.endswith(corrupted) else data)
+    def reject_readback(path):
+        pytest.fail(f"Lite export tried to hash staged output {path.name}")
 
-    monkeypatch.setattr(installer, "atomic_write", corrupt_staged_file)
-    assert installer._export_chatgpt_lite(ROOT, destination, dry_run=False, default_house=house) == 1
-    result = capsys.readouterr()
-    assert "Checksum verification failed" in result.err
-    assert not result.out
-    assert list(tmp_path.iterdir()) == []
+    monkeypatch.setattr(installer, "sha_file", reject_readback)
+    assert installer._export_chatgpt_lite(ROOT, destination, dry_run=False, default_house=house) == 0
+    stem = "jai-chatgpt-lite-26.12.0"
+    expected = {stem + ".zip": package.archive, stem + ".manifest.json": package.manifest,
+                stem + ".envelope.json": package.envelope}
+    assert {name: (destination / name).read_bytes() for name in expected} == expected
+    assert (destination / "SHA256SUMS").read_text() == "".join(
+        f"{hashlib.sha256(data).hexdigest()}  {name}\n" for name, data in expected.items()
+    )
 
 @pytest.mark.skipif(sys.platform == "win32", reason="archive export requires POSIX file access")
 def test_universal_archive_preserves_exact_checkout_lite_export(tmp_path):

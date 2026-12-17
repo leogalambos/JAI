@@ -51,12 +51,14 @@ class AdapterSpec:
     """Declare one ZIP format, its manifest and output roots, and target pairs.
 
     Targets contain (surface, profile) pairs. Deferred surfaces take priority
-    over target selection. Roots are top-level POSIX components.
+    over target selection. Roots are top-level POSIX components. A format
+    with no separate provider manifest uses None and models its entry point
+    as a regular planned file.
     """
 
     host: str
     format: str
-    manifest_path: str
+    manifest_path: str | None
     roots: tuple[str, ...]
     targets: tuple[tuple[str, str], ...]
     deferred_surfaces: tuple[str, ...] = ()
@@ -71,8 +73,8 @@ class Adapter(Protocol):
         """Return the single output path for a logical file without changing bytes."""
         ...
 
-    def manifest(self) -> bytes:
-        """Return the provider's exact UTF-8 manifest for the configured fixture."""
+    def manifest(self) -> bytes | None:
+        """Return the provider manifest bytes, or None for a manifestless format."""
         ...
 
     def validate(self, members: Mapping[str, bytes]) -> None:
@@ -86,12 +88,14 @@ class ProjectionOrigin:
 
     The member and bytes refer to the untransformed projection, when present.
     Generated members have neither. Sources name canonical IR or explicitly
-    supplied build inputs.
+    supplied build inputs. Components pin the other catalogue members merged
+    into this projection.
     """
 
     member: str | None
     content: bytes | None
     sources: tuple[str, ...]
+    components: tuple[tuple[str, bytes], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -126,10 +130,11 @@ class FilePlan:
 
 @dataclass(frozen=True)
 class Limits:
-    """Bound ZIP members and aggregate file bytes, including the host manifest."""
+    """Bound ZIP member count, uncompressed bytes and optional ZIP wire bytes."""
 
     max_members: int = 2048
     max_bytes: int = 32 * 1024 * 1024
+    max_wire_bytes: int | None = None
 
 
 @dataclass(frozen=True)
@@ -225,6 +230,9 @@ def _projected_sources(file, snapshot, inputs):
                "INVALID_PROVENANCE", "projection member and original bytes must occur together")
     if origin.member is not None:
         _path(origin.member)
+    _paths(path for path, _ in origin.components)
+    _condition(all(path != origin.member and type(raw) is bytes for path, raw in origin.components),
+               "INVALID_PROVENANCE", "invalid consolidated projection components")
     _condition(type(origin.sources) is tuple and bool(origin.sources),
                "INVALID_PROVENANCE", "projected file must name its source inputs")
     _paths(origin.sources)
@@ -303,7 +311,9 @@ def _check_target(spec, surface, profile, matrix):
     _condition(surface not in spec.deferred_surfaces, "DEFERRED_SURFACE", "the requested surface is deferred")
     _condition((surface, profile) in spec.targets and profile in matrix["profiles"], "UNSUPPORTED_PROFILE",
                "the adapter has no preview for the exact surface/profile pair")
-    _condition(profile in {"A", "B-read"}, "UNSUPPORTED_PROFILE", "unsupported archive profile")
+    _condition(profile in {"A", "B-read", "B0"}, "UNSUPPORTED_PROFILE", "unsupported archive profile")
+    _condition(profile == "A" or spec.manifest_path is not None, "INVALID_LAYOUT",
+               "a connected package requires its provider manifest")
 
 
 def _preview_assurance(spec, surface, profile, source, artifact, matrix, fixture):
@@ -342,7 +352,9 @@ def _preview_assurance(spec, surface, profile, source, artifact, matrix, fixture
 
 def _check_limits(limits):
     _condition(type(limits.max_members) is int and 1 <= limits.max_members < zipfile.ZIP_FILECOUNT_LIMIT
-               and type(limits.max_bytes) is int and 1 <= limits.max_bytes <= 1024**3,
+               and type(limits.max_bytes) is int and 1 <= limits.max_bytes <= 1024**3
+               and (limits.max_wire_bytes is None or
+                    (type(limits.max_wire_bytes) is int and 1 <= limits.max_wire_bytes <= 1024**3)),
                "INVALID_LIMIT", "ZIP limits must fit the supported non-Zip64 format")
 
 
@@ -361,7 +373,8 @@ def _command_map(plan, snapshot):
 def _collect(plan, adapter, limits, snapshot):
     spec = adapter.spec
     _check_limits(limits)
-    _condition(type(plan.files) is tuple and 0 < len(plan.files) < limits.max_members,
+    _condition(type(plan.files) is tuple and 0 < len(plan.files)
+               and len(plan.files) + (spec.manifest_path is not None) <= limits.max_members,
                "LIMIT_EXCEEDED", "empty plan or member count exceeds the declared limit")
     _condition(type(plan.omissions) is tuple and all(isinstance(item, str) and _IDENTIFIER.fullmatch(item)
                                                    for item in plan.omissions)
@@ -372,9 +385,10 @@ def _collect(plan, adapter, limits, snapshot):
         manifest = adapter.manifest()
     except ValueError as error:
         raise PackagingError("INVALID_LAYOUT", "adapter rejected its provider metadata") from error
-    _condition(type(manifest) is bytes and all(type(file.content) is bytes for file in plan.files),
+    _condition((manifest is None if spec.manifest_path is None else type(manifest) is bytes)
+               and all(type(file.content) is bytes for file in plan.files),
                "INVALID_FILE", "plan members must contain immutable bytes")
-    _condition(len(manifest) + sum(len(file.content) for file in plan.files) <= limits.max_bytes,
+    _condition(len(manifest or b"") + sum(len(file.content) for file in plan.files) <= limits.max_bytes,
                "LIMIT_EXCEEDED", "uncompressed member bytes exceed the declared limit")
     _condition(type(plan.projection_inputs) is tuple and (not plan.projection_inputs or snapshot is not None),
                "INVALID_PROVENANCE", "projection inputs require canonical inventory")
@@ -384,9 +398,11 @@ def _collect(plan, adapter, limits, snapshot):
         _condition(path not in snapshot["sources"] and type(content) is bytes,
                    "INVALID_PROVENANCE", "non-IR projection inputs cannot shadow canonical sources")
         inputs[path] = _sha(content)
-    members = {spec.manifest_path: manifest}
-    _text(manifest)
-    paths = [spec.manifest_path]
+    members = {}
+    if spec.manifest_path is not None:
+        _text(manifest)
+        members[spec.manifest_path] = manifest
+    paths = list(members)
     files = {}
     file_records, identities = [], set()
     for file in plan.files:
@@ -413,6 +429,10 @@ def _collect(plan, adapter, limits, snapshot):
             before = file.projection.content
             file_records[-1]["projection"] = {"path": file.projection.member,
                                                "sha256": _sha(before) if before is not None else None}
+            if file.projection.components:
+                file_records[-1]["projection"]["components"] = {
+                    name: _sha(raw) for name, raw in file.projection.components
+                }
     _paths(paths, emitted=True)
     _check_notices(files)
     try:
@@ -441,32 +461,58 @@ def build(plan: FilePlan, adapter: Adapter, *, surface: str, profile: str,
         plan: Selected files, their exact lineage and the required remote tools.
         adapter: Provider layout and validation for the exact target.
         surface: Host surface identifier.
-        profile: Profile A or B-read.
-        limits: Member count and aggregate uncompressed byte limits.
-        inventory: Exact canonical inventory and envelope bytes, required for B-read.
+        profile: Profile A, B-read or B0.
+        limits: Member count, uncompressed size and optional wire size limits.
+        inventory: Exact canonical inventory and envelope bytes, required for MCP packages.
     Returns:
         Canonical ZIP bytes, assurance manifest and digest envelope.
     Raises:
         PackagingError: Unsupported target, invalid provenance, layout or assurance.
     """
+    snapshot = _load_inventory(inventory)
+    return _build(plan, adapter, surface, profile, limits, snapshot, profile_matrix(),
+                  _sha(inventory[0]) if snapshot else None)
+
+
+def build_many(plans, *, limits, inventory):
+    """Yield packages for (plan, adapter, surface, profile) tuples.
+
+    Args:
+        plans: Iterable of plans with their exact adapters and target pairs.
+        limits: Member and byte bounds applied separately to each package.
+        inventory: Shared canonical inventory and envelope bytes, or None for fixtures.
+    Yields:
+        Validated package results in input order.
+    Raises:
+        PackagingError: The shared inventory or any package is invalid.
+    """
+    snapshot = _load_inventory(inventory)
     matrix = profile_matrix()
+    digest = _sha(inventory[0]) if snapshot else None
+    for plan, adapter, surface, profile in plans:
+        yield _build(plan, adapter, surface, profile, limits, snapshot, matrix, digest)
+
+
+def _build(plan, adapter, surface, profile, limits, snapshot, matrix, digest):
     spec = adapter.spec
     _check_target(spec, surface, profile, matrix)
-    snapshot = _load_inventory(inventory)
     command_map = _command_map(plan, snapshot)
     ceiling = matrix["profiles"][profile]["operations"]
     tools = plan.required_tools
-    if profile == "B-read":
+    if profile in {"B-read", "B0"}:
         _condition(snapshot is not None and not command_map and type(tools) is tuple and tools
                    and all(isinstance(tool, str) and tool in ceiling for tool in tools)
                    and tuple(sorted(set(tools))) == tools
                    and getattr(adapter, "required_tools", None) == tools,
-                   "INVALID_PLAN", "B-read requires canonical inventory and an exact read tool list")
+                   "INVALID_PLAN",
+                   f"{profile} requires canonical inventory and an exact "
+                   f"{'read ' if profile == 'B-read' else 'workflow '}tool list")
         ceiling = list(tools)
     else:
         _condition(tools == (), "INVALID_PLAN", "profile A cannot require MCP tools")
     members, files = _collect(plan, adapter, limits, snapshot)
     archive = _zip(members)
+    _condition(len(archive) <= _wire_limit(limits), "LIMIT_EXCEEDED", "ZIP exceeds its wire bound")
     archive_sha = _sha(archive)
     fixture = _sha(ir.encode(sorted((row["logical_path"], row["source_sha256"]) for row in files)))
     package = snapshot["package"] if snapshot else {}
@@ -477,17 +523,21 @@ def build(plan: FilePlan, adapter: Adapter, *, surface: str, profile: str,
         "generator_version": _VERSION, "release": package.get("release"),
         "source_revision": package.get("revision"), "source_state": package.get("state"),
         "source_digest": source,
-        "ir_sha256": _sha(inventory[0]) if snapshot else None,
+        "ir_sha256": digest,
         "ir_schema": snapshot["schema_version"] if snapshot else None,
         "host": spec.host, "surface": surface, "profile": profile, "format": spec.format,
         "assurance_ceiling": ceiling, "capability_test_ref": None,
         "assurance": _preview_assurance(spec, surface, profile, source, archive_sha, matrix, fixture),
-        "files": files, "provider_manifest": {"path": spec.manifest_path, "sha256": _sha(members[spec.manifest_path])},
+        "files": files, "provider_manifest": (
+            {"path": spec.manifest_path, "sha256": _sha(members[spec.manifest_path])}
+            if spec.manifest_path is not None else None
+        ),
         "role_ids": sorted(row["canonical_id"][5:] for row in files if (row["canonical_id"] or "").startswith("role:")),
         "workflow_ids": sorted(row["canonical_id"][9:] for row in files
                                if (row["canonical_id"] or "").startswith("workflow:")),
         "command_map": command_map, "required_tools": list(tools),
-        "unavailable_features": sorted(set(_OMISSIONS + plan.omissions)),
+        "unavailable_features": sorted(set(
+            (("live-qualification", "release") if profile == "B0" else _OMISSIONS) + plan.omissions)),
         "dependency_versions": {"archive": _VERSION, "assurance": matrix["schema_version"], "adapter": spec.format},
     }
     manifest = ir.encode(metadata)
@@ -498,7 +548,8 @@ def build(plan: FilePlan, adapter: Adapter, *, surface: str, profile: str,
 
 def _wire_limit(limits):
     _check_limits(limits)
-    return limits.max_bytes + (limits.max_members * (76 + 2 * 240)) + 22
+    bound = limits.max_bytes + (limits.max_members * (76 + 2 * 240)) + 22
+    return min(bound, limits.max_wire_bytes) if limits.max_wire_bytes is not None else bound
 
 
 def validate_archive(raw: bytes, plan: FilePlan, adapter: Adapter, *, surface: str, profile: str,

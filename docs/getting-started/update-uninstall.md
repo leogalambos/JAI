@@ -3,8 +3,10 @@
 Choose the instructions for your setup. For an installation on your computer,
 start with [Updating to a new release](#updating-to-a-new-release). For the
 chat plugins and their export files, follow
-[JAI Lite](#chatgpt-work-lite-exports) or
-[read-only access in ChatGPT Work](#read-only-chatgpt-exports).
+[JAI Lite Complete](#chatgpt-work-lite-exports),
+[JAI Lite Modular](#jai-lite-modular-exports),
+[read-only access in ChatGPT Work](#read-only-chatgpt-exports) or
+[JAI Persistent Workflow Management](#persistent-workflow-management-exports).
 
 ## Updating to a new release
 
@@ -63,6 +65,22 @@ bash ./uninstall.sh --remove-chatgpt-lite-export ~/.ai/it-role-house/exports/cha
 Cleanup uses the export's `SHA256SUMS` to remove matching files, keeps edited
 or unrelated files, and removes the directory if it is empty.
 
+## JAI Lite Modular exports
+
+To update or roll back an imported module, verify the intended version and
+replace it in the provider's plugin or skill manager. Remove any module you
+no longer need from that same manager.
+[Manage imported modules](jai-lite-modular.md#use-update-or-remove-modules)
+
+To remove a local export, use the directory from your original export.
+The cleanup checks the versioned checksum file, removes matching files,
+and preserves edited or unrelated files.
+
+~~~sh
+./uninstall.sh --remove-jai-lite-modular-export "$HOME/jai-modular" --dry-run
+./uninstall.sh --remove-jai-lite-modular-export "$HOME/jai-modular"
+~~~
+
 ## Read-only ChatGPT exports
 
 Run these commands from the JAI source tree on Linux or WSL. Substitute your
@@ -78,6 +96,25 @@ edited or unrelated files. Follow the deployment teardown procedure separately
 for the ChatGPT registration, tunnel, daemon and private binding. To roll back
 an export, select the previously verified distribution from its original
 directory and verify its checksums before use. [Read-only deployment teardown](../operations/read-only-chatgpt-setup.md#troubleshoot-and-maintain)
+
+## Persistent Workflow Management exports
+
+On Linux x86-64, use the matching source to verify a new export before
+replacing a bound deployment. An updated package and runtime require a new
+binding and a fresh approval for the changed deployment. Keep the existing
+deployment and draft backups until the new setup is verified.
+[Persistent workflow management](../operations/persistent-workflow-management.md)
+
+To clean up the local export, preview the removals and run the same command
+without `--dry-run` when ready.
+
+```sh
+sh ./uninstall.sh --remove-chatgpt-persistent-workflow-management-export "$HOME/jai-workflow-export" --dry-run
+sh ./uninstall.sh --remove-chatgpt-persistent-workflow-management-export "$HOME/jai-workflow-export"
+```
+
+Cleanup removes checksum-matching export files. Stop the listener, revoke
+approval and manage state retention separately.
 
 ## Model override strategy
 
@@ -116,7 +153,9 @@ or point `AI_HOUSE_MODEL_CONFIG` to an organisation-managed file.
 | `--force` | Remove locally modified managed files after backup. |
 | `--remove-key` | Also remove the Fabric authority key created by installation. |
 | `--remove-chatgpt-lite-export DIRECTORY` | Remove matching files from one local Work Lite export. Supports `--dry-run`. |
+| `--remove-jai-lite-modular-export DIRECTORY` | Remove matching ZIPs, catalogues and verification files from one JAI Lite Modular export. Supports `--dry-run`. |
 | `--remove-chatgpt-mcp-read-only-export DIRECTORY` | Remove matching files from one local read-only ChatGPT Work export. Supports `--dry-run`. |
+| `--remove-chatgpt-persistent-workflow-management-export DIRECTORY` | Remove matching files from one local persistent workflow export. Supports `--dry-run`. |
 
 ### Default uninstall behaviour
 

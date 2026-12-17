@@ -94,14 +94,27 @@ annotated tag works. GitHub Actions checks that the tag points to the
 checked-out commit, that the commit is on `main`, and that the version in the
 tag matches `VERSION` in that commit. The workflow performs bounded source,
 policy, registry, documentation and archive checks. It builds and verifies
-the universal, Lite and read-only ChatGPT Work packages from that same source
-before publishing them together on GitHub Releases. Existing releases are
+the universal, JAI Lite Complete, JAI Lite Modular and read-only ChatGPT
+Work packages from that same source before assembling them together on
+GitHub Releases. For 26.12.3, the workflow creates a draft release so the
+owner can attach the separately qualified and signed Persistent Workflow
+Management distribution before making all downloads public. Existing releases are
 protected against replacement. Comprehensive regressions and Office renderer
 checks belong to the local prepublication step.
 
 The build retains package manifests and software inventories in the Actions
 artifact for review. GitHub build attestations are attached where supported
 by the repository.
+
+The same workflow builds JAI Persistent Workflow Management from the clean
+tagged checkout and retains its ZIP and verification files in a separate
+Actions candidate artifact. For 26.12.3, the owner verifies qualification
+and the detached Ed25519 signature for that clean-build release manifest,
+authorizes the exact artifact, manifest and GitHub Release destination,
+then adds the approved distribution to the draft before publishing.
+Working-tree candidates are preparation evidence. The clean release commit
+has a new source identity and requires exact artifact and manifest verification.
+[Persistent workflow management](../operations/persistent-workflow-management.md)
 
 Corrections to a published release require a new product version and tag.
 Pushing documentation changes to `main` can publish the site independently
@@ -147,7 +160,7 @@ and verifies the result against the tagged source. It packs the plugin ZIP
 together with the files the local service uses to verify and prepare the
 deployment. The public checksum covers that download.
 
-## ChatGPT Work Lite distribution
+## JAI Lite Complete distribution { #chatgpt-work-lite-distribution }
 
 Tag-driven publication builds Lite from the tagged commit and checks the ZIP
 and its matching verification files. It publishes the plugin ZIP and includes
@@ -170,6 +183,18 @@ and dependencies for both builds, and use fresh output directories. For each
 export, check its `SHA256SUMS` from the output directory, then compare the ZIP,
 package manifest and digest envelope byte for byte.
 [JAI Lite for ChatGPT Work](../getting-started/chatgpt-lite.md) · [JAI Releases](https://github.com/leogalambos/JAI/releases)
+
+## JAI Lite Modular distribution
+
+From JAI 26.12.3, the tagged release build exports and verifies both the
+ChatGPT Work plugin layout and the standalone Agent Skills layout. The job
+rebuilds each export with a different Python hash seed to compare its exact
+bytes. Find module ZIP links in `jai-lite-modular-{{ JAI_VERSION }}.modules.md`
+under **Assets**. Each layout also has Markdown and JSON catalogues, an
+export checksum file and a package manifest and digest envelope per ZIP.
+The release build runs offline package verification. Provider import
+qualification is separate.
+[JAI Lite Modular](../getting-started/jai-lite-modular.md) · [Module catalogue](../getting-started/jai-lite-modular-catalogue.md)
 
 ## Diagnostics
 

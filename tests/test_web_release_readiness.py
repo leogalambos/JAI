@@ -18,7 +18,7 @@ sys.path.insert(0, str(ROOT / ".ai/setup/web"))
 
 from assurance.contracts import release_gate
 import release_readiness
-from release_readiness import qualify_profile, readiness, validate_dag
+from release_readiness import evaluate_publication, qualify_profile, readiness, validate_dag
 from ir import encode
 
 
@@ -752,3 +752,188 @@ def test_work_observation_is_reserved_for_v2_markdown_work(change):
         scope["surface"] = change
     result = release_gate(candidate, now=NOW, active_surfaces={("chatgpt", "work")})
     assert result["reason"] == "INVALID_RELEASE_INPUT"
+
+
+def _scoped_workflow():
+    """Return independent synthetic product, artifact and installer acceptances."""
+    from scoped_qualification import _LIMITATIONS, validate_completion, validate_scope
+
+    product = {"schema_version": "jai-web-qualification-scope/1", "kind": "PRODUCT", "profile": "B0",
+               "host": "chatgpt", "surface": "work", "auth_mode": "private-tunnel-single-user",
+               **dict.fromkeys(("source_sha256", "runtime_sha256", "tool_schema_sha256", "policy_sha256"), _TARGET)}
+    distribution = {key: value for key, value in product.items() if not key.endswith("_sha256")}
+    distribution |= {"kind": "DISTRIBUTION", "platform": "linux", "install_scope": "local-offline-export",
+                     "product_scope_sha256": validate_scope(product), "artifact_sha256": _OTHER_TARGET}
+    shared = [record | {"completion_sha256": _TARGET} for record in
+              _records(["surface-support", "archive-packaging", "mcp-transport", "authority-relay"])]
+    shared[-1].update(native_purpose="delivery-change", evidence_class="LOCAL_VERIFIED")
+    common = {"schema_version": "jai-web-scoped-completion/1", "dag_revision": 4, "status": "PASS",
+              "acceptance_route": "COMPOSITIONAL", "limitations": dict.fromkeys(_LIMITATIONS, "NOT_OBSERVED")}
+    host = common | {"scope": product, "task_id": "mcp-host-support", "witnesses": dict.fromkeys(
+        ("read_host", "local_delta", "native_authority", "owner_decision", "compatibility"), _TARGET)}
+    package = common | {"scope": distribution, "task_id": "mcp-production", "witnesses": {
+        "product": validate_completion(host), "archive_packaging": _TARGET, "mcp_transport": _TARGET,
+        "native_authority": _TARGET, "distribution_verification": _TARGET}}
+    install = common | {"scope": distribution, "task_id": "installer-verification", "witnesses": {
+        "distribution": validate_completion(package), "installer_verification": _TARGET}}
+    return shared, product, distribution, {validate_completion(record): record for record in (host, package, install)}
+
+
+def test_scoped_workflow_progresses_offline_with_no_deployment_grant():
+    """Product admission leads to exact export readiness without a deployment or release grant."""
+    shared, product, distribution, verified = _scoped_workflow()
+    graph = _graph()
+
+    def evaluate(task, scope, receipts):
+        return readiness(graph, task, shared, profile="B0", scoped_target=scope, verified_scoped_completions=receipts)
+
+    host, package, _ = verified
+    assert evaluate("mcp-host-support", product, {host: verified[host]})["status"] == "accepted"
+    assert evaluate("mcp-production", product, {host: verified[host]})["status"] == "ready"
+    assert evaluate("mcp-production", distribution, verified)["status"] == "accepted"
+    assert evaluate("installer-verification", distribution, {host: verified[host], package: verified[package]})[
+        "status"] == "ready"
+    assert evaluate("installer-verification", distribution, verified)["status"] == "accepted"
+    assert evaluate("release-qualification", distribution, verified)["status"] == "ready"
+    assert evaluate("publication-readiness", distribution, verified)["missing"] == ["release-qualification"]
+    assert readiness(graph, "mcp-production", shared + list(verified.values()), profile="B0",
+                     deployment_authentication=_TUNNEL_AUTH)["missing"] == ["mcp-host-support"]
+
+
+def test_scoped_workflow_rejects_artifact_drift_untrusted_and_ambiguous_evidence():
+    """Check receipt bytes, product lineage, native authority and exact target lookup."""
+    from scoped_qualification import validate_completion
+
+    shared, product, distribution, verified = _scoped_workflow()
+    graph = _graph()
+
+    def evaluate(receipts, *, target=distribution, predecessors=shared):
+        return readiness(graph, "installer-verification", predecessors, profile="B0", scoped_target=target,
+                         verified_scoped_completions=receipts)
+
+    assert evaluate({})["status"] == "blocked"
+    assert evaluate(verified, target=distribution | {"artifact_sha256": _TARGET})["status"] == "blocked"
+    assert evaluate(verified, target=distribution | {"product_scope_sha256": _TARGET})["status"] == "blocked"
+    assert evaluate(verified, predecessors=shared[:-1])["status"] == "blocked"
+    with pytest.raises(ValueError, match="ambiguous prerequisite"):
+        evaluate(verified, predecessors=[shared[0] | {"status": "BLOCKED"}, *shared])
+    with pytest.raises(ValueError, match="distinct"):
+        readiness(graph, "mcp-production", shared, profile="B0", scoped_target=product,
+                  deployment_authentication=_TUNNEL_AUTH, verified_scoped_completions=verified)
+    with pytest.raises(ValueError, match="unsupported offline"):
+        evaluate(verified, target=distribution | {"kind": "DEPLOYMENT"})
+    with pytest.raises(ValueError, match="invalid qualification scope"):
+        evaluate(verified, target=distribution | {"workspace": "fixture"})
+    with pytest.raises(ValueError, match="invalid qualification scope"):
+        evaluate(verified, target=distribution | {"auth_mode": "oauth"})
+    with pytest.raises(ValueError, match="digest mismatch"):
+        evaluate(verified | {"f" * 64: next(iter(verified.values()))})
+    host = next(iter(verified.values()))
+    with pytest.raises(ValueError, match="invalid scoped completion"):
+        validate_completion(host | {"acceptance_route": "LIVE_VERIFIED"})
+    alternative = host | {"witnesses": host["witnesses"] | {"read_host": _OTHER_TARGET}}
+    with pytest.raises(ValueError, match="ambiguous scoped completion"):
+        evaluate(verified | {validate_completion(alternative): alternative})
+
+
+def _unbound_release():
+    """Prepare one exact unbound release input with typed synthetic predecessor evidence."""
+    shared, product, distribution, scoped = _scoped_workflow()
+    host, package, install = scoped
+    evidence = {"schema_version": "jai-web-distribution-release-evidence/1", "scope": distribution,
+                "verified_at": NOW - 1, "expires_at": NOW + 1,
+                "predecessors": dict(zip(("mcp-host-support", "mcp-production", "installer-verification"), scoped)),
+                "criteria": dict.fromkeys("ABCDEFGH", "3" * 64) | {"C": package, "E": _TARGET}}
+    pin = sha256(encode(evidence)).hexdigest()
+    candidate = {"schema_version": "jai-web-release-input/4", "gate": "W20",
+                 "targets": [{"profile": "B0", "scope": distribution}], "qualification_evidence_sha256": pin}
+    return shared, product, candidate, evidence, scoped
+
+
+def test_unbound_release_requires_all_eight_gates_and_exact_current_inputs():
+    """Exercise target, expiry, trust, installer and actual native authority gates."""
+    shared, _, candidate, evidence, scoped = _unbound_release()
+    graph = _graph()
+
+    def evaluate(admission=evidence, *, target=candidate, receipts=scoped, now=NOW, trusted=True):
+        digest = sha256(encode(admission)).hexdigest()
+        return qualify_profile(graph, target | {"qualification_evidence_sha256": digest}, shared,
+                               active_surfaces={("chatgpt", "work")}, now=now,
+                               verified_qualification_evidence={digest: admission} if trusted else {},
+                               verified_scoped_completions=receipts)
+
+    passed = evaluate()
+    assert passed["status"] == "pass" and passed["deployment_status"] == "NOT_VERIFIED"
+    assert passed["acceptance_route"] == "COMPOSITIONAL"
+    assert set(passed["residual_limitations"].values()) == {"NOT_OBSERVED"}
+    for gate in "ABCDEFGH":
+        missing = dict(evidence["criteria"])
+        missing.pop(gate)
+        assert list(evaluate(evidence | {"criteria": missing})["missing"].values()) == [[f"release-gate-{gate.lower()}"]]
+    for gate in "CE":
+        swapped = evidence["criteria"] | {gate: "f" * 64}
+        assert list(evaluate(evidence | {"criteria": swapped})["missing"].values()) == [[f"release-gate-{gate.lower()}"]]
+    assert list(evaluate(now=NOW + 1)["missing"].values()) == [["stale-qualification-evidence"]]
+    assert list(evaluate(trusted=False)["missing"].values()) == [["verified-qualification-evidence"]]
+    host, package, install = scoped
+    assert list(evaluate(receipts={host: scoped[host], package: scoped[package]})["missing"].values()) == [["installer-verification"]]
+    other = evidence["predecessors"] | {"installer-verification": "f" * 64}
+    assert list(evaluate(evidence | {"predecessors": other})["missing"].values()) == [["exact-predecessor-evidence"]]
+    target, = candidate["targets"]
+    drift = candidate | {"targets": [target | {"scope": target["scope"] | {"artifact_sha256": "f" * 64}}]}
+    assert evaluate(target=drift)["status"] == "blocked"
+    deployment = candidate | {"targets": [target | {"scope": target["scope"] | {"kind": "DEPLOYMENT"}}]}
+    assert evaluate(target=deployment)["status"] == "deny"
+
+
+def test_unbound_publication_requires_w20_signature_and_exact_destination_approval():
+    """Evaluate signed and unsigned publication paths with synthetic trust inputs."""
+    from scoped_qualification import validate_scope
+
+    shared, product, candidate, evidence, scoped = _unbound_release()
+    release_pin = candidate["qualification_evidence_sha256"]
+    scope = evidence["scope"]
+    completion = {"schema_version": "jai-web-distribution-release-completion/1", "task_id": "release-qualification",
+                  "status": "PASS", "scope": scope, "installer_sha256": evidence["predecessors"]["installer-verification"],
+                  "qualification_evidence_sha256": release_pin}
+    manifest = {"scope_sha256": validate_scope(scope), "target_scope": scope,
+                "artifacts": [{"sha256": scope["artifact_sha256"]}],
+                "qualification": {"status": "PASS", "route": "COMPOSITIONAL", "deployment_status": "NOT_VERIFIED",
+                                  "gates": dict.fromkeys("ABCDEFGH", "PASS") | {"C": "COMPOSITIONAL"},
+                                  "residual_limitations": next(iter(scoped.values()))["limitations"]},
+                "provenance": {"canonical_source_sha256": product["source_sha256"],
+                               "baseline_revision": "0" * 40, "ir_sha256": "0" * 64},
+                "signature": {"algorithm": "Ed25519", "file": "RELEASE-MANIFEST.json.sig"}}
+    policy = {"schema_version": "jai-web-release-policy/1", "artifact_signing_default": "required",
+              "chatgpt_work_a_lite_signing": "not-required"}
+    destination = "fixture-release-destination"
+
+    def evaluate(*, signed=False, approved=None, receipt=completion, target=destination,
+                 release_manifest=manifest, now=NOW):
+        raw = encode(release_manifest)
+        pins = {"scope_sha256": manifest["scope_sha256"], "artifact_sha256": scope["artifact_sha256"],
+                "release_manifest_sha256": sha256(encode(manifest)).hexdigest()}
+        verification = pins | dict.fromkeys(("integrity", "provenance", "reproducibility"), "PASS")
+        if signed:
+            verification["signature"] = "PASS"
+        owner = None if approved is None else pins | {"outcome": "approve", "profile": "B0", "owner": "Fixture owner",
+                    "destination": approved, "decided_at_utc": datetime.fromtimestamp(NOW, timezone.utc).isoformat()}
+        receipts = scoped if receipt is None else scoped | {sha256(encode(receipt)).hexdigest(): receipt}
+        return evaluate_publication(_graph(), candidate, shared, release_policy=policy, release_manifest=raw,
+                                    verification=verification, owner_authorisation=owner, destination=target,
+                                    active_surfaces={("chatgpt", "work")}, now=now,
+                                    verified_qualification_evidence={release_pin: evidence}, verified_scoped_completions=receipts)
+
+    unsigned = evaluate(target=None)
+    assert unsigned["artifact_signing"] == "required"
+    assert unsigned["missing"] == ["signature", "distribution-destination", "owner-authorisation"]
+    assert evaluate(signed=True, approved=destination)["status"] == "pass"
+    assert evaluate(signed=True, approved="other")["missing"] == ["owner-authorisation"]
+    assert evaluate(signed=True, approved=destination, receipt=None)["missing"] == ["qualification"]
+    expired = evaluate(signed=True, approved=destination, now=NOW + 1)
+    assert expired["missing"][0] == "qualification"
+    assert expired["publication_readiness"]["status"] == "blocked"
+    assert evaluate(signed=True, approved=destination, receipt=completion | {"qualification_evidence_sha256": "f" * 64})[
+        "missing"] == ["qualification"]
+    stripped = manifest | {"qualification": manifest["qualification"] | {"residual_limitations": {}}}
+    assert "release-manifest" in evaluate(signed=True, approved=destination, release_manifest=stripped)["missing"]

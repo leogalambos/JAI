@@ -1,5 +1,27 @@
 # Changelog
 
+## 26.12.3
+
+- Add JAI Lite Modular for selective installation by professional scope.
+  Export ChatGPT Work plugins or standalone Agent Skills ZIPs with
+  `./install.sh --export-jai-lite-modular`. The generated catalogue lists
+  workflows, roles, archive member counts and import instructions. The
+  release catalogue links to each module ZIP and its verification files.
+  Both layouts have offline verification. [Set up JAI Lite Modular](docs/getting-started/jai-lite-modular.md)
+- Add an offline export for JAI Persistent Workflow Management. On Linux
+  x86-64, use `./install.sh --export-chatgpt-persistent-workflow-management`
+  to build the unbound ZIP with a connection template and verification files.
+  The local service can save and resume drafts, check their integrity, and
+  relay a human-signed lifecycle update for an enrolled engagement.
+  [Persistent workflow management](docs/operations/persistent-workflow-management.md)
+- A connected workspace needs a dedicated private tunnel and separate operator
+  approval. ChatGPT write calls and live import of the exact archive remain
+  unobserved. Standalone publication requires its own verified signature and
+  authorization.
+- JAI Lite Complete, read-only ChatGPT Work access, and the universal archive for
+  Codex and Claude Code remain separate distribution options.
+  [Choose your JAI setup](docs/getting-started/deployment-options.md)
+
 ## 26.12.2
 
 - Add a standalone distribution for read-only access from ChatGPT Work to a

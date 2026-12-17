@@ -24,6 +24,7 @@ MAX_QUERY = 512
 DEFAULT_BYTES = 48 * 1024
 MAX_BYTES = 128 * 1024
 _METADATA_BYTES = 8 * 1024 * 1024
+_MERGED_BYTES = 256 * 1024
 _ID = re.compile(r"[a-z0-9][a-z0-9-]{0,127}")
 _TERM = re.compile(r"[^\W_]+", re.UNICODE)
 _SECTION = re.compile(r"[a-z0-9][a-z0-9-]*(?:/[a-z0-9][a-z0-9-]*){0,15}")
@@ -173,9 +174,35 @@ def _paths_in(files, *paths):
         raise ValueError("unlisted reference")
 
 
+def _validate_span(files, path, span):
+    size = files[path]["bytes"]
+    if not (isinstance(span, list) and len(span) == 2 and all(type(value) is int for value in span)
+            and 0 <= span[0] < span[1] <= size <= _MERGED_BYTES):
+        raise ValueError("invalid consolidated member section")
+
+
+def _validate_step_sections(files, step):
+    sections = step["sections"]
+    ir._keys(sections, "base variants")
+    path = step["reference"]
+    if (sections["variants"].keys() != step["variants"].keys()
+            or any(reference != path for reference in step["variants"].values())):
+        raise ValueError("consolidated variant coverage mismatch")
+    spans = [sections["base"], *sections["variants"].values()]
+    for span in spans:
+        _validate_span(files, path, span)
+    if (spans[0][0] != 0 or sorted(spans) != spans or spans[-1][1] != files[path]["bytes"]
+            or any(left[1] != right[0] for left, right in zip(spans, spans[1:]))):
+        raise ValueError("consolidated step sections must cover the member in order")
+
+
 def _validate_metadata(manifest, index):
     try:
-        ir._keys(index, "schema_version source_sha256 ir_sha256 profiles categories entries commands guards")
+        keys = "schema_version source_sha256 ir_sha256 profiles categories entries commands guards"
+        if "module" in index:
+            _identity(index["module"])
+            keys += " module"
+        ir._keys(index, keys)
         if index["schema_version"] != INDEX:
             raise ValueError("unsupported route index")
         for field in ("source_sha256", "ir_sha256"):
@@ -194,6 +221,12 @@ def _validate_metadata(manifest, index):
                 if row["id"] != identifier or row["kind"] != kind:
                     raise ValueError("typed identity mismatch")
                 _paths_in(files, row["reference"], row["navigation"], *row["guards"])
+                if "module" in index and kind == "skill":
+                    _validate_span(files, row["reference"], row["section"])
+                if "module" in index and kind == "role" and row["module_role"] not in {
+                    "primary", "workflow-dependency",
+                }:
+                    raise ValueError("invalid role scope in modular index")
                 for field in ("name", "category_label"):
                     if not isinstance(row[field], str):
                         raise ValueError("invalid label")
@@ -208,6 +241,8 @@ def _validate_metadata(manifest, index):
                     _paths_in(files, step["reference"], step["constraints"], *step["guards"], *step["variants"].values())
                     if step["variants"].keys() != step["variant_targets"].keys():
                         raise ValueError("variant target coverage mismatch")
+                    if "module" in index and step["variants"]:
+                        _validate_step_sections(files, step)
     except (ValueError, TypeError, KeyError, AttributeError) as error:
         raise RouteError("INVALID_MANIFEST", "Invalid index, provenance, or allowlist.") from error
 
@@ -295,6 +330,11 @@ class Catalogue:
             raise RouteError("INVALID_ID", "Use an exact role, skill or workflow identity.")
         return self.index["entries"][kind].get(_identity(identifier))
 
+    def _outside_scope(self, message):
+        if "module" in self.index:
+            return RouteError("OUT_OF_SCOPE", "Consult the JAI Lite Modular catalogue or hand off to native JAI.")
+        return RouteError("INVALID_ID", message)
+
     def shortlist(self, query, *, kind="role", profile="A", category=None, limit=MAX_CANDIDATES,
                   role_override=None, opt_in=False):
         """Return at most five reproducible advisory candidates from index data.
@@ -316,7 +356,7 @@ class Catalogue:
         if not isinstance(kind, str) or kind not in _KINDS or type(limit) is not int or not 1 <= limit <= MAX_CANDIDATES:
             raise RouteError("INVALID_QUERY", "Select a known kind and a limit from one to five.")
         if category is not None and _identity(category) not in self.index["categories"]:
-            raise RouteError("INVALID_ID", "Unknown exact category.")
+            raise self._outside_scope("Unknown exact category.")
         normalized = _query(query)
         terms = _tokens(normalized)
         entries = self.index["entries"][kind]
@@ -325,7 +365,7 @@ class Catalogue:
                 raise RouteError("INVALID_ID", "Overrides must select a role.")
             role = self._entry(kind, role_override)
             if role is None or (category and category not in role["categories"]):
-                raise RouteError("INVALID_ID", "Unknown role override in the requested category.")
+                raise self._outside_scope("Unknown role override in the requested category.")
             ranked = [(10000, role_override, ["explicit-role-override"])]
         else:
             ranked = []
@@ -339,6 +379,9 @@ class Catalogue:
         if ranked and ranked[0][0] == 10000:
             ranked = [item for item in ranked if item[0] == 10000]
         if not ranked:
+            if "module" in self.index:
+                return self._result("OUT_OF_SCOPE", profile, {"candidates": []},
+                                    "Refine the request or consult the JAI Lite Modular catalogue for a handoff.")
             return self._result("UNKNOWN", profile, {"candidates": []}, "Refine the requested deliverable or select an exact ID.")
         ambiguous = len(ranked) > 1 and ranked[0][0] == ranked[1][0]
         candidates = [
@@ -347,6 +390,9 @@ class Catalogue:
              "score": score, "matched": factors}
             for score, identifier, factors in ranked[:limit]
         ]
+        if "module" in self.index and kind == "role":
+            for candidate in candidates:
+                candidate["module_role"] = entries[candidate["id"]]["module_role"]
         status = "AMBIGUOUS_ROLE" if ambiguous and kind == "role" else "AMBIGUOUS" if ambiguous else "CANDIDATES"
         next_action = "Compare scope and activation before selecting. Send guarded work to its named gate."
         return self._result(status, profile, {"ambiguous": ambiguous, "candidates": candidates}, next_action)
@@ -430,7 +476,8 @@ class Catalogue:
             opt_in: Explicit draft opt-in for C.
         Returns:
             Preview context, typed handoff or guard status, source witnesses and
-            only the selected files' exact verified text.
+            verified text. Consolidated members include their pinned whole-member
+            digest and the content digest of only the returned sections.
         Raises:
             RouteError: Invalid selection, unsafe or unavailable content, stale
                 digest, unsupported capability, or context overflow.
@@ -438,7 +485,7 @@ class Catalogue:
         self._profile(profile, opt_in)
         row = self._entry(kind, identifier)
         if row is None:
-            raise RouteError("INVALID_ID", "Unknown exact canonical identity.")
+            raise self._outside_scope("Unknown exact canonical identity.")
         if script_available is not True:
             raise RouteError("UNSUPPORTED_CAPABILITY", "Script unavailable; use the Markdown indexes.")
         if references_available is not True:
@@ -446,6 +493,7 @@ class Catalogue:
         if type(limit_bytes) is not int or not 1 <= limit_bytes <= MAX_BYTES:
             raise RouteError("INVALID_QUERY", "The response byte limit is outside the supported range.")
         status, target, variant_targets, guard, knowledge = row["status"], None, None, row["guard"], []
+        spans = {}
         next_action = "Keep the work in the selected scope and follow the named guard or operator handoff."
         if step is not None or variant is not None:
             if kind != "workflow":
@@ -457,8 +505,15 @@ class Catalogue:
                 status = _variant_status(status, variant_targets, self.index["entries"]["role"])
             if variant is None and selected["variants"]:
                 next_action = "Choose the applicable canonical variant explicitly before continuing."
+            if "module" in self.index and "sections" in selected:
+                sections_in_step = selected["sections"]
+                spans[selected["reference"]] = [sections_in_step["base"]]
+                if variant is not None:
+                    spans[selected["reference"]].append(sections_in_step["variants"][variant])
         else:
             paths = [row["reference"], *row["guards"]]
+            if "module" in self.index and "section" in row:
+                spans[row["reference"]] = [row["section"]]
         target_role = row if kind == "role" else (
             self._entry("role", target["id"]) if target and target["kind"] == "role" else None
         )
@@ -474,15 +529,23 @@ class Catalogue:
         paths = list(dict.fromkeys(paths))
         if any(path not in self.manifest["files"] for path in paths):
             raise RouteError("CONTENT_UNAVAILABLE", "The selected context has a missing packaged member.")
-        if sum(self.manifest["files"][path]["bytes"] for path in paths) > limit_bytes:
+        sizes = {path: sum(end - start for start, end in spans[path]) if path in spans
+                 else self.manifest["files"][path]["bytes"] for path in paths}
+        if sum(sizes.values()) > limit_bytes:
             raise RouteError("CONTEXT_OVERFLOW", "Required context exceeds the limit; continue with a narrower selection.")
         for path in paths:
-            raw = self._member(path, limit_bytes)
+            raw = self._member(path, _MERGED_BYTES if path in spans else limit_bytes)
+            member_digest = self.manifest["files"][path]["sha256"]
+            if path in spans:
+                raw = b"".join(raw[start:end] for start, end in spans[path])
             try:
                 content = raw.decode("utf-8")
             except UnicodeError as error:
                 raise RouteError("CONTENT_UNAVAILABLE", "Selected content is not valid UTF-8.") from error
-            files.append({"path": path, "sha256": self.manifest["files"][path]["sha256"], "content": content})
+            file = {"path": path, "sha256": member_digest, "content": content}
+            if path in spans:
+                file.update(sha256=ir._sha(raw), member_sha256=member_digest)
+            files.append(file)
         result = self._result(status, profile, {
             "id": identifier, "kind": kind, "step": step, "variant": variant, "target": target,
             "variant_targets": variant_targets, "guard": guard,
@@ -492,6 +555,8 @@ class Catalogue:
             "guards": {key: value for key, value in self.index["guards"].items() if value["path"] in paths},
             "content_bytes": sum(len(row["content"].encode("utf-8")) for row in files),
         }, next_action)
+        if "module_role" in row:
+            result["result"]["module_role"] = row["module_role"]
         if len(ir.encode(result)) > limit_bytes:
             raise RouteError("CONTEXT_OVERFLOW", "Required context exceeds the limit; continue with a narrower selection.")
         return result

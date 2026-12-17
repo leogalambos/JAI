@@ -256,6 +256,9 @@ class ChatGPTMCPAdapter(ChatGPTAdapter):
     )
     skill_path: ClassVar[str] = "skills/jai-b-read"
     capability_path: ClassVar[str] = skill_path + "/references/capabilities.json"
+    product_label: ClassVar[str] = "B-read"
+    display_name: ClassVar[str] = "JAI with read-only access"
+    interface_capabilities: ClassVar[tuple[str, ...]] = ("Read",)
     capabilities: bytes = field(kw_only=True)
     required_tools: tuple[str, ...] = field(init=False)
 
@@ -264,10 +267,10 @@ class ChatGPTMCPAdapter(ChatGPTAdapter):
         object.__setattr__(self, "required_tools", tuple(sorted(_json(self.capabilities)["operations"])))
 
     def manifest(self) -> bytes:
-        """Return a portable provider manifest declaring only Read capability."""
+        """Return a portable provider manifest with the product's interface capabilities."""
         value = _json(super().manifest())
         value["extensions"] = {"com.openai": {"interface": {
-            "displayName": "JAI with read-only access", "capabilities": ["Read"],
+            "displayName": self.display_name, "capabilities": list(self.interface_capabilities),
         }}}
         return (json.dumps(value, ensure_ascii=False, sort_keys=True, indent=2) + "\n").encode("utf-8")
 
@@ -280,10 +283,38 @@ class ChatGPTMCPAdapter(ChatGPTAdapter):
             ValueError: Unexpected files, invalid metadata or broken references.
         """
         skill = self.skill_path + "/SKILL.md"
-        if members.keys() != {"plugin.json", "LICENSE", skill, self.capability_path}:
-            raise ValueError("unexpected portable B-read package members")
+        references = self._references()
+        if members.keys() != {"plugin.json", "LICENSE", skill} | references.keys():
+            raise ValueError(f"unexpected portable {self.product_label} package members")
         if members["plugin.json"] != self.manifest() or not members["LICENSE"].strip():
-            raise ValueError("invalid portable B-read provider manifest or license")
-        if members[self.capability_path] != self.capabilities:
-            raise ValueError("invalid B-read capability reference")
-        _validate_markdown(_skill_body(members[skill], "jai-b-read"), self.skill_path, members)
+            raise ValueError(f"invalid portable {self.product_label} provider manifest or license")
+        if any(members[path] != expected for path, expected in references.items()):
+            raise ValueError(f"invalid {self.product_label} capability reference")
+        _validate_markdown(_skill_body(members[skill], self.skill_path.rsplit("/", 1)[-1]), self.skill_path, members)
+
+    def _references(self):
+        return {self.capability_path: self.capabilities}
+
+
+@dataclass(frozen=True)
+class ChatGPTWorkflowAdapter(ChatGPTMCPAdapter):
+    """Emit the unbound workflow plugin with its exact tools and operator binding template."""
+
+    spec: ClassVar[AdapterSpec] = AdapterSpec(
+        host="chatgpt",
+        format="agent-plugins/1.0.0",
+        manifest_path="plugin.json",
+        roots=("skills", "LICENSE"),
+        targets=(("work", "B0"),),
+        deferred_surfaces=("chat",),
+    )
+    skill_path: ClassVar[str] = "skills/jai-persistent-workflow-management"
+    capability_path: ClassVar[str] = skill_path + "/references/capabilities.json"
+    binding_path: ClassVar[str] = skill_path + "/references/connection-binding.json"
+    binding_template: bytes = field(kw_only=True)
+    product_label: ClassVar[str] = "persistent workflow management"
+    display_name: ClassVar[str] = "JAI Persistent Workflow Management"
+    interface_capabilities: ClassVar[tuple[str, ...]] = ("Read", "Write")
+
+    def _references(self):
+        return super()._references() | {self.binding_path: self.binding_template}

@@ -13,6 +13,7 @@ from jsonschema import Draft202012Validator
 from assurance.contracts import _PLAN_UNKNOWN, _REGISTRY, _qualification, release_gate, validate
 from assurance.profiles import PROFILE_REQUIREMENTS
 from ir import _decode, encode
+from scoped_qualification import validate_completion, validate_scope
 
 
 _LEGACY = "jai-web-release-readiness/3"
@@ -22,6 +23,9 @@ _DIGEST = re.compile(r"[a-f0-9]{64}")
 _REVISION = re.compile(r"[a-f0-9]{40}|[a-f0-9]{64}")
 _RELEASE_POLICY_FIELDS = {"schema_version", "artifact_signing_default", "chatgpt_work_a_lite_signing"}
 _DEPLOYMENT_BOUND = {"mcp-host-support", "mcp-production"}
+_OFFLINE_RELEASE = "jai-web-release-input/4"
+_OFFLINE_COMPLETION = "jai-web-distribution-release-completion/1"
+_OFFLINE_GATES = frozenset("ABCDEFGH")
 _COMPOSITIONAL = {"mcp-binding-production", "release-gate-c"}
 _CRITERIA = sorted(_COMPOSITIONAL | {f"release-gate-{letter}" for letter in "abdfgh"})
 _RECORD = Draft202012Validator({
@@ -248,8 +252,86 @@ def validate_dag(document: dict) -> dict:
     return nodes
 
 
+def _offline_completion(record):
+    if not isinstance(record, dict) or record.get("schema_version") != _OFFLINE_COMPLETION:
+        return validate_completion(record)
+    if (record.keys() != {"schema_version", "task_id", "scope", "status", "installer_sha256",
+                          "qualification_evidence_sha256"}
+            or record["task_id"] != "release-qualification" or record["status"] != "PASS"):
+        raise ValueError("invalid unbound release completion")
+    validate_scope(record["scope"])
+    if (record["scope"]["kind"] != "DISTRIBUTION"
+            or any(not isinstance(record[key], str) or not _DIGEST.fullmatch(record[key])
+                   for key in ("installer_sha256", "qualification_evidence_sha256"))):
+        raise ValueError("invalid unbound release completion pins")
+    return sha256(encode(record)).hexdigest()
+
+
+def _offline_readiness(nodes, task, completions, target, verified):
+    target_digest = validate_scope(target)
+    if target["kind"] == "PRODUCT":
+        if task not in {"mcp-host-support", "mcp-production"}:
+            raise ValueError("select an exact distribution target")
+        product_scope = target_digest
+    elif task not in {"mcp-production", "installer-verification", "release-qualification", "publication-readiness"}:
+        raise ValueError("unsupported distribution prerequisite")
+    else:
+        product_scope = target["product_scope_sha256"]
+
+    accepted_records = {}
+    if not isinstance(verified, Mapping):
+        raise ValueError("scoped qualification requires a trusted evidence map")
+    for digest, record in verified.items():
+        if _offline_completion(record) != digest:
+            raise ValueError("scoped completion digest mismatch")
+        key = (record["task_id"], validate_scope(record["scope"]))
+        if key in accepted_records:
+            raise ValueError("ambiguous scoped completion")
+        accepted_records[key] = (digest, record if key[0] == "release-qualification" else record["witnesses"])
+
+    shared = {}
+    seen = set()
+    for record in completions:
+        issuer = record["task_id"]
+        if issuer not in nodes or "depends_on_by_profile" in nodes[issuer] or record.get("profile") is not None:
+            continue
+        if issuer in seen:
+            raise ValueError("ambiguous prerequisite completion")
+        seen.add(issuer)
+        if (record.get("status") == "PASS" and isinstance(record.get("completion_sha256"), str)
+                and _DIGEST.fullmatch(record["completion_sha256"])
+                and (issuer != "authority-relay" or (record.get("native_purpose") == "delivery-change"
+                                                     and record.get("evidence_class") == "LOCAL_VERIFIED"))):
+            shared[issuer] = record["completion_sha256"]
+
+    def linked(node, scope, **expected):
+        digest, witnesses = accepted_records.get((node, scope), (None, {}))
+        return digest if all(value and witnesses.get(key) == value for key, value in expected.items()) else None
+
+    product = linked("mcp-host-support", product_scope, native_authority=shared.get("authority-relay"))
+    distribution = linked("mcp-production", target_digest, product=product,
+                          archive_packaging=shared.get("archive-packaging"),
+                          mcp_transport=shared.get("mcp-transport"), native_authority=shared.get("authority-relay"))
+    installer = linked("installer-verification", target_digest, distribution=distribution)
+    release = linked("release-qualification", target_digest, installer_sha256=installer)
+    accepted = shared | {"mcp-host-support": product, "mcp-production": distribution,
+                         "installer-verification": installer, "release-qualification": release}
+
+    def has_acceptance(node):
+        return bool(accepted.get(node) and (
+            "depends_on_by_profile" not in nodes[node]
+            or all(has_acceptance(edge) for edge in _dependencies(nodes[node], "B0"))))
+
+    missing = [edge for edge in _dependencies(nodes[task], "B0") if not has_acceptance(edge)]
+    if task == "mcp-host-support" and "authority-relay" not in shared:
+        missing.append("authority-relay")
+    return {"status": "blocked" if missing else ("accepted" if has_acceptance(task) else "ready"),
+            "profile": "B0", "acceptance_domain": target["kind"], "scope_sha256": target_digest, "missing": missing}
+
+
 def readiness(document: dict, task: str, completions, *, profile: str | None = None,
-              scope_sha256: str | None = None, deployment_authentication: dict | None = None) -> dict:
+              scope_sha256: str | None = None, deployment_authentication: dict | None = None,
+              scoped_target: dict | None = None, verified_scoped_completions=None) -> dict:
     """Evaluate release readiness from verified prerequisite completions.
 
     Args:
@@ -266,6 +348,12 @@ def readiness(document: dict, task: str, completions, *, profile: str | None = N
             release or publication decision. The same pin binds those acceptances.
         deployment_authentication: Exact versioned authentication binding for a B
             deployment. None selects records predating the deployment binding.
+        scoped_target: Exact revision 4.4 B0 PRODUCT or DISTRIBUTION scope.
+            Mutually exclusive with legacy target and deployment bindings.
+        verified_scoped_completions: Trusted canonical digest-to-receipt map.
+            The caller verifies the cited evidence before admitting records.
+            An accepted W20 must link to the exact installer receipt.
+            Publication still requires evaluate_publication.
     Returns:
         Applicability, status, selected profile, and missing predecessors.
         Readiness never grants release or publication authorization.
@@ -284,6 +372,12 @@ def readiness(document: dict, task: str, completions, *, profile: str | None = N
             or (document["schema_version"] == _CURRENT and nodes[task]["scope"].endswith("-deferred"))):
         return {"status": "not-applicable", "profile": profile, "missing": []}
 
+    if scoped_target is not None or verified_scoped_completions is not None:
+        if (profile != "B0" or document["schema_version"] != _CURRENT or scoped_target is None
+                or scope_sha256 is not None or deployment_authentication is not None):
+            raise ValueError("select a distinct revision 4.4 offline qualification scope")
+        return _offline_readiness(nodes, task, completions, scoped_target, verified_scoped_completions)
+
     if nodes[task].get("target_bound") and (
             not isinstance(scope_sha256, str) or not _DIGEST.fullmatch(scope_sha256)):
         raise ValueError("select an exact release target scope")
@@ -295,6 +389,10 @@ def readiness(document: dict, task: str, completions, *, profile: str | None = N
                                if deployment_authentication is not None else None)
     records = {}
     for record in completions:
+        version = record.get("schema_version")
+        if isinstance(version, str) and version.startswith(("jai-web-scoped-completion/",
+                                                            "jai-web-distribution-release-completion/")):
+            continue
         issuer = record["task_id"]
         accepted_profile = record.get("profile")
         authentication = authentication_key(record["deployment_authentication"]) if "deployment_authentication" in record else None
@@ -318,23 +416,90 @@ def readiness(document: dict, task: str, completions, *, profile: str | None = N
     return {"status": status, "profile": profile, "missing": missing}
 
 
+def _qualify_offline(document, candidate, completions, *, active_surfaces, now, evidence, scoped):
+    try:
+        if (candidate.keys() != {"schema_version", "gate", "targets", "qualification_evidence_sha256"}
+                or type(candidate["targets"]) is not list or len(candidate["targets"]) != 1
+                or type(now) is not int or now < 0):
+            raise ValueError("invalid unbound release input")
+        target, = candidate["targets"]
+        if (type(target) is not dict or target.keys() != {"profile", "scope"}
+                or target["profile"] != "B0"):
+            raise ValueError("invalid unbound release target")
+        scope, reference = target["scope"], candidate["qualification_evidence_sha256"]
+        digest = validate_scope(scope)
+        if scope["kind"] != "DISTRIBUTION" or not isinstance(reference, str) or not _DIGEST.fullmatch(reference):
+            raise ValueError("invalid unbound release scope")
+    except ValueError:
+        return {"status": "deny", "reason": "INVALID_RELEASE_INPUT", "missing": {}}
+
+    result = {"status": "blocked", "reason": "MISSING_RELEASE_EVIDENCE", "scope_sha256": digest,
+              "acceptance_domain": "DISTRIBUTION", "acceptance_route": "COMPOSITIONAL",
+              "qualification_evidence_sha256": reference, "deployment_status": "NOT_VERIFIED"}
+
+    def blocked(*requirements):
+        return result | {"missing": {digest: list(requirements)}}
+
+    surface = scope["host"], scope["surface"]
+    if not isinstance(active_surfaces, (set, frozenset)) or surface not in active_surfaces:
+        return blocked("surface-deferred-or-unsupported")
+    admission = evidence.get(reference) if isinstance(evidence, Mapping) else None
+    fields = {"schema_version", "scope", "verified_at", "expires_at", "predecessors", "criteria"}
+    if (type(admission) is not dict or admission.keys() != fields
+            or admission["schema_version"] != "jai-web-distribution-release-evidence/1"
+            or admission["scope"] != scope or sha256(encode(admission)).hexdigest() != reference):
+        return blocked("verified-qualification-evidence")
+    start, end = admission["verified_at"], admission["expires_at"]
+    if type(start) is not int or type(end) is not int or not 0 <= start <= now < end:
+        return blocked("stale-qualification-evidence")
+
+    state = readiness(document, "release-qualification", completions, profile="B0", scoped_target=scope,
+                      verified_scoped_completions={} if scoped is None else scoped)
+    if state["missing"]:
+        return blocked(*state["missing"])
+    predecessors = admission["predecessors"]
+    expected = {"mcp-host-support": scope["product_scope_sha256"], "mcp-production": digest,
+                "installer-verification": digest}
+    if type(predecessors) is not dict or predecessors.keys() != expected.keys():
+        return blocked("exact-predecessor-evidence")
+    for task, scope_pin in expected.items():
+        pin = predecessors[task]
+        receipt = scoped.get(pin) if isinstance(pin, str) else None
+        if not receipt or receipt["task_id"] != task or validate_scope(receipt["scope"]) != scope_pin:
+            return blocked("exact-predecessor-evidence")
+    product = scoped[predecessors["mcp-host-support"]]
+    required = {"C": predecessors["mcp-production"], "E": product["witnesses"]["native_authority"]}
+    criteria = admission["criteria"]
+    if (type(criteria) is not dict or not criteria.keys() <= _OFFLINE_GATES
+            or any(not isinstance(pin, str) or not _DIGEST.fullmatch(pin) for pin in criteria.values())):
+        return blocked("invalid-release-criteria")
+    result.update(predecessors=predecessors, criterion_evidence=criteria,
+                  residual_limitations=product["limitations"])
+    missing = [f"release-gate-{letter.lower()}" for letter in sorted(_OFFLINE_GATES)
+               if letter not in criteria or (letter in required and criteria[letter] != required[letter])]
+    return blocked(*missing) if missing else result | {"status": "pass", "reason": "GATES_MET", "missing": {}}
+
+
 def qualify_profile(document: dict, candidate: dict, completions, *, active_surfaces, now: int,
-                    verified_work_observations=None, verified_qualification_evidence=None) -> dict:
+                    verified_work_observations=None, verified_qualification_evidence=None,
+                    verified_scoped_completions=None) -> dict:
     """Evaluate revision 4 release qualification evidence with exact installer prerequisites.
 
     Args:
         document: Authoritative revision 4 DAG.
-        candidate: Version 2 release input for one profile or version 3 B-read
-            input with a trusted compositional evidence reference.
+        candidate: Version 2 direct, version 3 B-read compositional or version
+            4 unbound B0 release input for one exact target.
         completions: Previously verified common and scoped completion records.
         active_surfaces: Trusted owner-approved host/surface pairs.
         now: Explicit UTC epoch seconds for evidence validity.
         verified_work_observations: Optional trusted mapping from Work observation
             record digests to their exact scopes, as defined by assurance.
         verified_qualification_evidence: Trusted canonical digest-to-record map
-            for version 3 admissions. The corresponding W00-M, W16 and W19
+            for version 3 or 4 admissions. In version 3 the W00-M, W16 and W19
             completion inputs carry their independently verified file digests
-            in the completion_sha256 field.
+            in the completion_sha256 field. For version 4, the caller verifies
+            each criterion, scope, decision, evidence currency and provenance.
+        verified_scoped_completions: Trusted typed receipts for version 4.
     Returns:
         Existing assurance release decision plus missing prerequisite acceptances
         keyed by exact target digest. Does not authorize publication.
@@ -343,9 +508,13 @@ def qualify_profile(document: dict, candidate: dict, completions, *, active_surf
             outside this entry point's contract.
     """
     version = candidate.get("schema_version")
-    if (document.get("schema_version") != _CURRENT or version not in {"jai-web-release-input/2", "jai-web-release-input/3"}
+    if (document.get("schema_version") != _CURRENT
+            or version not in {"jai-web-release-input/2", "jai-web-release-input/3", _OFFLINE_RELEASE}
             or candidate.get("gate") not in {"release-qualification", "W20"}):
         raise ValueError("revision 4 release qualification input required")
+    if version == _OFFLINE_RELEASE:
+        return _qualify_offline(document, candidate, completions, active_surfaces=active_surfaces, now=now,
+                                evidence=verified_qualification_evidence, scoped=verified_scoped_completions)
     if version == "jai-web-release-input/3":
         result = _compositional_release_gate(candidate, now=now, active_surfaces=active_surfaces,
                                              verified_qualification_evidence=verified_qualification_evidence)
@@ -424,7 +593,7 @@ def evaluate_publication(document: dict, candidate: dict, completions, *, releas
                  release_manifest: bytes | None, verification: dict | None,
                  owner_authorisation: dict | None, destination: str | None,
                  active_surfaces, now: int, verified_work_observations=None,
-                 verified_qualification_evidence=None) -> dict:
+                 verified_qualification_evidence=None, verified_scoped_completions=None) -> dict:
     """Evaluate the exact publication release against current qualification and owner approval.
 
     Args:
@@ -444,8 +613,10 @@ def evaluate_publication(document: dict, candidate: dict, completions, *, releas
         active_surfaces: Trusted owner-approved host/surface pairs.
         now: Explicit UTC epoch seconds for current qualification and approval.
         verified_work_observations: Trusted exact Work observation scope mapping.
-        verified_qualification_evidence: Trusted version 3 digest-to-record map,
+        verified_qualification_evidence: Trusted version 3 or 4 digest-to-record map,
             with exact predecessor completions as documented by qualify_profile.
+        verified_scoped_completions: Trusted version 4 typed receipts, including
+            W20 bound to the exact installer and current release evidence.
     Returns:
         A decision with unmet requirements, current release qualification results and artifact signing applicability.
         The evaluator does not create owner approval or perform publication.
@@ -455,7 +626,8 @@ def evaluate_publication(document: dict, candidate: dict, completions, *, releas
     records = tuple(completions)
     qualification = qualify_profile(document, candidate, records, active_surfaces=active_surfaces,
                                     now=now, verified_work_observations=verified_work_observations,
-                                    verified_qualification_evidence=verified_qualification_evidence)
+                                    verified_qualification_evidence=verified_qualification_evidence,
+                                    verified_scoped_completions=verified_scoped_completions)
     if qualification["status"] == "deny" or len(candidate["targets"]) != 1:
         return {"status": "blocked", "missing": ["qualification"], "artifact_signing": "required",
                 "signature_verification": "unverified", "qualification": qualification}
@@ -463,6 +635,8 @@ def evaluate_publication(document: dict, candidate: dict, completions, *, releas
     target, = candidate["targets"]
     profile, scope = target["profile"], target["scope"]
     scope_sha256 = sha256(encode(scope)).hexdigest()
+    offline = candidate["schema_version"] == _OFFLINE_RELEASE
+    artifact = scope["artifact_sha256"] if offline else scope["artifact"]
     valid_policy = (
         isinstance(release_policy, dict) and release_policy.keys() == _RELEASE_POLICY_FIELDS
         and release_policy.get("schema_version") == "jai-web-release-policy/1"
@@ -473,8 +647,20 @@ def evaluate_publication(document: dict, candidate: dict, completions, *, releas
         valid_policy and (profile, scope["host"], scope["surface"]) == ("A", "chatgpt", "work")
         and release_policy.get("chatgpt_work_a_lite_signing") == "not-required"
     )
-    readiness_result = readiness(document, "publication-readiness", records, profile=profile, scope_sha256=scope_sha256,
-                                 deployment_authentication=scope.get("deployment_authentication"))
+    if offline:
+        scoped = {} if verified_scoped_completions is None else verified_scoped_completions
+        readiness_result = readiness(document, "publication-readiness", records, profile=profile,
+                                     scoped_target=scope, verified_scoped_completions=scoped)
+        current_completion = any(
+            record["task_id"] == "release-qualification" and record["scope"] == scope
+            and record["qualification_evidence_sha256"] == candidate["qualification_evidence_sha256"]
+            for record in scoped.values())
+        if qualification["status"] != "pass" or not current_completion:
+            readiness_result = readiness_result | {"status": "blocked", "missing": ["release-qualification"]}
+    else:
+        readiness_result = readiness(document, "publication-readiness", records, profile=profile,
+                                     scope_sha256=scope_sha256,
+                                     deployment_authentication=scope.get("deployment_authentication"))
     missing = []
     if qualification["status"] != "pass" or readiness_result["status"] not in {"ready", "accepted"}:
         missing.append("qualification")
@@ -490,7 +676,7 @@ def evaluate_publication(document: dict, candidate: dict, completions, *, releas
         except ValueError:
             pass
     manifest_sha256 = sha256(release_manifest).hexdigest() if manifest else None
-    binding = {"scope_sha256": scope_sha256, "artifact_sha256": scope["artifact"],
+    binding = {"scope_sha256": scope_sha256, "artifact_sha256": artifact,
                "release_manifest_sha256": manifest_sha256}
     qualified_scope = manifest.get("target_scope", manifest.get("qualified_scope", {}))
     artifacts = manifest.get("artifacts", [])
@@ -500,12 +686,20 @@ def evaluate_publication(document: dict, candidate: dict, completions, *, releas
             or str(qualified_scope.get("surface")).casefold() != scope["surface"]
             or (profile == "A" and str(qualified_scope.get("mode")).casefold() != target["lite_mode"])
             or not isinstance(artifacts, list)
-            or not any(isinstance(row, dict) and row.get("sha256") == scope["artifact"] for row in artifacts)):
+            or not any(isinstance(row, dict) and row.get("sha256") == artifact for row in artifacts)):
         missing.append("release-manifest")
     elif candidate["schema_version"] == "jai-web-release-input/3":
         compatibility = manifest.get("qualification")
         if (not isinstance(compatibility, dict) or compatibility.get("route") != "COMPOSITIONAL"
                 or compatibility.get("residual_limitations") != qualification.get("residual_limitations")):
+            missing.append("release-manifest")
+    elif offline:
+        compatibility = manifest.get("qualification")
+        if (qualified_scope != scope or not isinstance(compatibility, dict)
+                or compatibility.get("status") != "PASS" or compatibility.get("route") != "COMPOSITIONAL"
+                or compatibility.get("deployment_status") != "NOT_VERIFIED"
+                or compatibility.get("residual_limitations") != qualification.get("residual_limitations")
+                or compatibility.get("gates") != dict.fromkeys(_OFFLINE_GATES, "PASS") | {"C": "COMPOSITIONAL"}):
             missing.append("release-manifest")
 
     if not isinstance(verification, dict) or any(verification.get(key) != value for key, value in binding.items()):
@@ -513,8 +707,11 @@ def evaluate_publication(document: dict, candidate: dict, completions, *, releas
     if verification.get("integrity") != "PASS":
         missing.append("integrity")
     provenance = manifest.get("provenance", {})
+    source = scope.get("source")
+    if offline and qualification["status"] == "pass":
+        source = scoped[qualification["predecessors"]["mcp-host-support"]]["scope"]["source_sha256"]
     if (verification.get("provenance") != "PASS" or not isinstance(provenance, dict)
-            or provenance.get("canonical_source_sha256") != scope["source"]
+            or source is None or provenance.get("canonical_source_sha256") != source
             or not _REVISION.fullmatch(str(provenance.get("baseline_revision")))
             or not _DIGEST.fullmatch(str(provenance.get("ir_sha256")))):
         missing.append("provenance")

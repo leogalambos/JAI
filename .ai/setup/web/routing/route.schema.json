@@ -11,6 +11,13 @@
     "digest": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
     "id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,127}$"},
     "kind": {"enum": ["role", "skill", "workflow"]},
+    "span": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": {"type": "integer", "minimum": 0}
+    },
+    "moduleRole": {"enum": ["primary", "workflow-dependency"]},
     "profile": {"enum": ["A", "B-read", "B0", "B1", "C"]},
     "member": {
       "type": "object",
@@ -66,6 +73,8 @@
         "guards": {"type": "array", "items": {"type": "string"}},
         "reference": {"type": "string"},
         "navigation": {"type": "string"},
+        "module_role": {"$ref": "#/$defs/moduleRole"},
+        "section": {"$ref": "#/$defs/span"},
         "canonical": {"$ref": "#/$defs/canonical"},
         "steps": {
           "type": "array",
@@ -76,6 +85,15 @@
               "step": {"type": "integer", "minimum": 1},
               "reference": {"type": "string"},
               "variants": {"type": "object", "additionalProperties": {"type": "string"}},
+              "sections": {
+                "type": "object",
+                "required": ["base", "variants"],
+                "additionalProperties": false,
+                "properties": {
+                  "base": {"$ref": "#/$defs/span"},
+                  "variants": {"type": "object", "additionalProperties": {"$ref": "#/$defs/span"}}
+                }
+              },
               "status": {"type": "string"},
               "target": {"$ref": "#/$defs/target"}
             }
@@ -104,6 +122,7 @@
           }
         },
         "commands": {"type": "object"},
+        "module": {"$ref": "#/$defs/id"},
         "guards": {"type": "object"}
       }
     },
@@ -113,6 +132,7 @@
       "properties": {
         "id": {"$ref": "#/$defs/id"},
         "kind": {"$ref": "#/$defs/kind"},
+        "module_role": {"$ref": "#/$defs/moduleRole"},
         "step": {"type": ["integer", "null"], "minimum": 1},
         "variant": {"type": ["string", "null"]},
         "target": {"anyOf": [{"$ref": "#/$defs/target"}, {"type": "null"}]},
@@ -132,6 +152,7 @@
             "properties": {
               "path": {"type": "string"},
               "sha256": {"$ref": "#/$defs/digest"},
+              "member_sha256": {"$ref": "#/$defs/digest"},
               "content": {"type": "string"}
             }
           }
@@ -173,7 +194,7 @@
       "additionalProperties": false,
       "properties": {
         "schema_version": {"const": "jai-web-route-result/1"},
-        "status": {"enum": ["INVALID_MANIFEST", "INVALID_ID", "INVALID_QUERY", "CONTENT_UNAVAILABLE", "STALE_DIGEST", "UNSUPPORTED_CAPABILITY", "CONTEXT_OVERFLOW"]},
+        "status": {"enum": ["INVALID_MANIFEST", "INVALID_ID", "INVALID_QUERY", "CONTENT_UNAVAILABLE", "OUT_OF_SCOPE", "STALE_DIGEST", "UNSUPPORTED_CAPABILITY", "CONTEXT_OVERFLOW"]},
         "message": {"type": "string"}
       }
     }

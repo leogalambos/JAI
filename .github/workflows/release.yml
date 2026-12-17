@@ -25,6 +25,7 @@ jobs:
       attestations: write
     outputs:
       version: ${{ steps.version.outputs.version }}
+      source_revision: ${{ steps.version.outputs.source_revision }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -44,6 +45,7 @@ jobs:
         run: |
           set -eu
           python3 scripts/validate_release_tag.py --tag "$RELEASE_TAG" --root .
+          printf 'source_revision=%s\n' "$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -67,8 +69,6 @@ jobs:
           python3 .ai/runtime/tools/offline_guard.py run --stream --root . -- python3 tools/generate_content_workflows.py --check
           python3 .ai/runtime/tools/offline_guard.py run --stream --root . -- python3 .ai/runtime/tools/expert_references.py validate --root . --all
           python3 .ai/runtime/tools/offline_guard.py run --stream --root . -- python3 .ai/runtime/tools/provider_parity.py
-      - name: Build public documentation
-        run: python3 -m mkdocs build --strict
       - name: Build and verify Lite from the tagged source
         env:
           RELEASE_VERSION: ${{ steps.version.outputs.version }}
@@ -84,6 +84,15 @@ jobs:
           python3 -B scripts/prepare_lite_release.py --verify "$stem.release-manifest.json" \
             --source-revision "$(git rev-parse HEAD)"
           (cd "$lite" && sha256sum --strict -c "jai-chatgpt-lite-$RELEASE_VERSION.sha256")
+      - name: Build and verify Lite Modular from the tagged source
+        run: |
+          set -eu
+          for target in chatgpt-work standalone-skill; do
+            modular="$RUNNER_TEMP/jai-lite-modular-$target"
+            PYTHONHASHSEED=1 bash ./install.sh --export-jai-lite-modular "$modular" --modular-target "$target"
+            PYTHONHASHSEED=2 python3 -B .ai/setup/web/lite_modular.py --root . verify \
+              --directory "$modular" --target "$target"
+          done
       - name: Build and verify read-only access from the tagged source
         run: |
           set -eu
@@ -93,6 +102,7 @@ jobs:
       - name: Assemble release downloads
         env:
           RELEASE_VERSION: ${{ steps.version.outputs.version }}
+          RELEASE_SOURCE_REVISION: ${{ steps.version.outputs.source_revision }}
         run: |
           set -eu
           python3 .ai/runtime/tools/release_bundle.py build --root . --dist dist
@@ -103,16 +113,25 @@ jobs:
           lite="$RUNNER_TEMP/jai-release-lite/jai-chatgpt-lite-$RELEASE_VERSION"
           cp -- "$lite.zip" "$dist/"
           cp -- "$lite".{sha256,manifest.json,envelope.json,release-manifest.json,release-notes.md,spdx.json} "$records/lite/"
+          python3 -B scripts/prepare_lite_modular_release.py assemble --directory "$dist" \
+            --work-dir "$RUNNER_TEMP/jai-lite-modular-chatgpt-work" \
+            --standalone-dir "$RUNNER_TEMP/jai-lite-modular-standalone-skill" \
+            --release "$RELEASE_VERSION" --source-revision "$RELEASE_SOURCE_REVISION"
           read_only="$RUNNER_TEMP/jai-release-read-only"
           read_only_archive="jai-chatgpt-read-only-$RELEASE_VERSION.zip"
-          (cd "$read_only" && zip -q "$dist/$read_only_archive" \
-            "jai-chatgpt-mcp-$RELEASE_VERSION.zip" SHA256SUMS manifest.json envelope.json sbom.cdx.json)
+          python3 -B scripts/assemble_read_only_download.py --export-dir "$read_only" \
+            --output "$dist/$read_only_archive"
           universal="ai-it-house-universal-$RELEASE_VERSION"
           (cd "$dist" && sha256sum --strict -c "$universal.sha256")
           mv -- "$dist/$universal.sha256" "$records/universal/"
           cd "$dist"
           sha256sum "$universal.zip" "jai-chatgpt-lite-$RELEASE_VERSION.zip" \
-            "$read_only_archive" > "jai-release-$RELEASE_VERSION.sha256"
+            "$read_only_archive" jai-lite-modular-* \
+            > "jai-release-$RELEASE_VERSION.sha256"
+      - name: Build public documentation
+        env:
+          JAI_LITE_MODULAR_RELEASE_DIR: ${{ github.workspace }}/dist
+        run: python3 -m mkdocs build --strict
       - name: Attest the source archive when supported
         if: ${{ !github.event.repository.private || vars.JAI_ATTEST_PRIVATE == 'true' }}
         uses: actions/attest@v4
@@ -126,7 +145,48 @@ jobs:
           path: |
             dist/*.zip
             dist/*.sha256
+            dist/jai-lite-modular-*
             dist/verification/**
+
+  persistent-workflow-candidate:
+    needs: validate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install packaging dependencies
+        run: python3 -m pip install --disable-pip-version-check -r requirements.txt
+      - name: Build and verify the persistent workflow candidate
+        env:
+          RELEASE_VERSION: ${{ needs.validate.outputs.version }}
+        run: |
+          set -eu
+          test "$(git rev-parse --verify "$GITHUB_SHA^{commit}")" = "$(git rev-parse HEAD)"
+          test -z "$(git status --porcelain --untracked-files=all)"
+          python3 -B scripts/versioning.py check --root . --tag "release@$RELEASE_VERSION"
+          candidate="$RUNNER_TEMP/jai-persistent-workflow-management"
+          rebuild="$RUNNER_TEMP/jai-persistent-workflow-management-rebuild"
+          PYTHONHASHSEED=1 bash ./install.sh --export-chatgpt-persistent-workflow-management "$candidate"
+          export PYTHONPATH="$PWD/.ai/runtime/tools"
+          PYTHONHASHSEED=2 python3 -B .ai/setup/web/mcp_package.py --root . \
+            --product persistent-workflow-management build --distribution "$rebuild"
+          python3 -B .ai/setup/web/mcp_package.py --root . \
+            --product persistent-workflow-management verify --distribution "$candidate"
+          diff -r "$candidate" "$rebuild"
+          (cd "$candidate" && sha256sum --strict -c SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jai-persistent-workflow-management-${{ needs.validate.outputs.version }}-candidate
+          path: ${{ runner.temp }}/jai-persistent-workflow-management/
+          if-no-files-found: error
+          retention-days: 14
 
   publish:
     needs: validate
@@ -134,20 +194,29 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.validate.outputs.source_revision }}
+          persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
           name: jai-release-candidate
           path: candidate
-      - name: Verify candidate and publish the tagged release
+      - name: Verify candidate and create the tagged release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           RELEASE_TAG: ${{ github.ref_name }}
           RELEASE_VERSION: ${{ needs.validate.outputs.version }}
+          RELEASE_SOURCE_REVISION: ${{ needs.validate.outputs.source_revision }}
         run: |
           set -eu
           cd candidate
           sha256sum --strict -c "jai-release-$RELEASE_VERSION.sha256"
+          python3 -B ../scripts/prepare_lite_modular_release.py verify --directory . --release-checksums \
+            --release "$RELEASE_VERSION" --source-revision "$RELEASE_SOURCE_REVISION" \
+            > "$RUNNER_TEMP/jai-modular-release-assets"
+          mapfile -t modular_assets < "$RUNNER_TEMP/jai-modular-release-assets"
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
             echo '::error::Release already exists; refusing replacement'
             exit 1
@@ -160,20 +229,35 @@ jobs:
           Download the universal ZIP for Claude Code and Codex.
 
           JAI Lite provides professional role advice and workflow drafts in
-          eligible ChatGPT Work workspaces. Download the Lite ZIP from
-          **Assets**. To build the plugin
+          eligible ChatGPT Work workspaces. Download the JAI Lite Complete ZIP
+          from **Assets**. To build the plugin
           locally, extract the universal archive
           and run \`./install.sh --export-chatgpt-lite\`. Supply a fresh directory
           to override the default \`~/.ai/it-role-house/exports/chatgpt-lite/\`.
           Verify the ZIP and upload it as a private plugin, then select
           \`jai-lite\` for your task. [JAI Lite guide](https://github.com/leogalambos/JAI/blob/${RELEASE_TAG}/docs/getting-started/chatgpt-lite.md)
 
+          JAI Lite Modular offers smaller packages for specific professional
+          areas. The [online module catalogue](https://leogalambos.github.io/JAI/getting-started/jai-lite-modular-catalogue/)
+          and [catalogue for this release](https://github.com/${GH_REPO}/releases/download/${RELEASE_TAG}/jai-lite-modular-${RELEASE_VERSION}.modules.md)
+          link directly to each ChatGPT plugin ZIP and standalone skill ZIP.
+          The modular layouts are verified offline. Live import qualification
+          is separate. [Modular installation guide](https://github.com/${GH_REPO}/blob/${RELEASE_TAG}/docs/getting-started/jai-lite-modular.md)
+
           JAI with read-only access connects ChatGPT Work to a private JAI
           installation operated by one person. Extract the read-only download
           to get the plugin ZIP and the files used by the local service.
           [Read-only setup guide](https://github.com/leogalambos/JAI/blob/${RELEASE_TAG}/docs/getting-started/chatgpt-mcp-read-only.md)
 
-          Use \`jai-release-${RELEASE_VERSION}.sha256\` to verify any download.
+          JAI Persistent Workflow Management supports saved drafts and relaying
+          authorized lifecycle updates. The verified and signed standalone
+          distribution will appear in **Assets** when included in this release.
+          The universal source archive also supports offline Linux export.
+          [Persistent workflow guide](https://github.com/leogalambos/JAI/blob/${RELEASE_TAG}/docs/operations/persistent-workflow-management.md)
+
+          Use \`jai-release-${RELEASE_VERSION}.sha256\` to verify the universal,
+          Complete, Modular and read-only downloads. Verify the Persistent
+          Workflow Management ZIP against its separately signed release manifest.
 
           [Choose your JAI setup](https://github.com/leogalambos/JAI/blob/${RELEASE_TAG}/docs/getting-started/deployment-options.md)
 
@@ -183,10 +267,21 @@ jobs:
           provider environment.
           GitHub build attestations are available where supported by the repository.
           EOF
+          tag_source="$(gh api "repos/$GH_REPO/commits/refs%2Ftags%2F$RELEASE_TAG" --jq .sha)"
+          if [ "$tag_source" != "$RELEASE_SOURCE_REVISION" ]; then
+            echo '::error::Release tag no longer identifies the verified source revision'
+            exit 1
+          fi
+          # Keep this release unpublished until the owner adds the separately authorized W23 assets.
+          visibility=(--latest)
+          if [ "$RELEASE_VERSION" = "26.12.3" ]; then
+            visibility=(--draft)
+          fi
           gh release create "$RELEASE_TAG" \
             "ai-it-house-universal-${RELEASE_VERSION}.zip" \
             "jai-chatgpt-lite-$RELEASE_VERSION.zip" \
             "jai-chatgpt-read-only-$RELEASE_VERSION.zip" \
+            "${modular_assets[@]}" \
             "jai-release-$RELEASE_VERSION.sha256" \
-            --verify-tag --latest --title "$RELEASE_VERSION" \
+            --verify-tag "${visibility[@]}" --title "$RELEASE_VERSION" \
             --notes-file "$RUNNER_TEMP/jai-release-notes.md"

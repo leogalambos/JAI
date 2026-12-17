@@ -10,8 +10,12 @@ does not build, download or install the viewer. See the
 
 ## Install and start your first session
 
-Use an extracted JAI release package and Python 3.10 or newer. Run the following
-installation commands from the extracted package root in a **system terminal**.
+Use the universal archive for JAI **{{ JAI_VERSION }}**, or the matching
+archive for your chosen release. Verify the download before extracting it.
+[JAI Releases](https://github.com/leogalambos/JAI/releases) · [Verify a download](../reference/versioning.md#verify-a-download)
+
+Use Python 3.10 or newer. Run the following installation commands from the
+extracted package root in a **system terminal**.
 The installer uses Python's standard library; it does not install dependencies
 or change your host Python environment. Runtime contract validation additionally
 needs `jsonschema>=4.18,<5`; see [runtime dependencies](#runtime-workflows-additional-dependencies).
@@ -53,8 +57,10 @@ Both provider surfaces are installed by default. Use `--claude-only` or
 `--codex-only` if you need only one. See [installer options](#installer-options)
 for managed-file controls and model configuration.
 
-To obtain a plugin for ChatGPT Work, use the separate
-[Lite export option](#export-chatgpt-work-lite).
+For ChatGPT Work, choose [JAI Lite Complete](#export-chatgpt-work-lite),
+[JAI Lite Modular](#export-jai-lite-modular),
+[read-only access](#export-read-only-access-for-chatgpt-work) or
+[persistent workflow management](#export-persistent-workflow-management).
 
 ### Step 3 — start a fresh provider session
 
@@ -503,20 +509,47 @@ Codex surfaces; individual Python tools do not need to be configured by hand.
 
 ## Export ChatGPT Work Lite
 
-The standard installer can build a private plugin ZIP independently of the
-native installation. Run `./install.sh --export-chatgpt-lite` for the default
+The standard installer can build the JAI Lite Complete plugin ZIP
+independently of the native installation. Run `./install.sh --export-chatgpt-lite` for the default
 location or add a new destination directory. The Lite guide covers direct
 download, supported export environments, integrity checks and workspace
 import. [JAI Lite for ChatGPT Work](chatgpt-lite.md)
+
+## Export JAI Lite Modular
+
+Run `./install.sh --export-jai-lite-modular --dry-run` to preview all
+ChatGPT Work modules. Omit `--dry-run` to write the ZIPs, catalogue and
+verification files. Use `--module ID` to select a module, and repeat the
+option for several modules. Use `--modular-target standalone-skill` for
+the standalone skill ZIP layout.
+[Module selection, export and import](jai-lite-modular.md)
 
 ## Export read-only access for ChatGPT Work
 
 Run `./install.sh --export-chatgpt-mcp-read-only "$HOME/jai-read-only-export" --dry-run` to preview a local
 read-only export. Omit `--dry-run` to write the unbound ZIP, manifest, envelope,
-SBOM and checksums. The export runs offline with the source-build dependencies
-already installed. Linux and WSL use the same shell entry point. The deployment
+software bill of materials (SBOM) and checksums. The export runs offline with
+the source-build dependencies already installed. Linux and Windows Subsystem
+for Linux (WSL) use the same shell entry point. The deployment
 guide covers account eligibility, separate runtime setup and the limits of
 qualification. [Read-only ChatGPT deployment](chatgpt-mcp-read-only.md)
+
+## Export Persistent Workflow Management
+
+The JAI **{{ JAI_VERSION }}** installer can export the unbound persistent
+workflow distribution offline on Linux x86-64 with the source-build
+dependencies installed. Use a fresh destination with an existing parent.
+
+```sh
+./install.sh --export-chatgpt-persistent-workflow-management "$HOME/jai-workflow-export" --dry-run
+./install.sh --export-chatgpt-persistent-workflow-management "$HOME/jai-workflow-export"
+(cd "$HOME/jai-workflow-export" && sha256sum -c SHA256SUMS)
+```
+
+The export writes the ZIP with its licence, plus a manifest, provenance
+envelope, software bill of materials and checksums. Remote use requires
+separate configuration and authorization for the dedicated private connection.
+[Persistent workflow management](../operations/persistent-workflow-management.md)
 
 ## Installer options
 
@@ -526,8 +559,10 @@ qualification. [Read-only ChatGPT deployment](chatgpt-mcp-read-only.md)
 | `--force` | Back up and replace locally modified or colliding managed files. |
 | `--force-genkey` | Offer replacement of the default operator key, with confirmation and a private backup; does not change public trust. |
 | `--claude-only` | Install/update only the Claude-facing surface plus common runtime. |
-| `--export-chatgpt-lite [DIRECTORY]` | Export a Work Lite candidate for private import. Defaults to `exports/chatgpt-lite/` in the resolved installation house. An explicit directory requires an existing parent. Supports `--dry-run`. |
+| `--export-chatgpt-lite [DIRECTORY]` | Export JAI Lite Complete for private import. Defaults to `exports/chatgpt-lite/` in the resolved installation house. An explicit directory requires an existing parent. Supports `--dry-run`. |
+| `--export-jai-lite-modular [DIRECTORY]` | Export JAI Lite Modular to a fresh directory. Defaults to `exports/jai-lite-modular/` in the resolved installation house. Accepts `--module ID`, `--modular-target`, `--modular-policy PATH` and `--dry-run`. |
 | `--export-chatgpt-mcp-read-only [DIRECTORY]` | Export the unbound read-only ChatGPT Work distribution. Use a fresh directory with an existing parent for an explicit export location. Supports `--dry-run`. |
+| `--export-chatgpt-persistent-workflow-management [DIRECTORY]` | Export the unbound persistent workflow management distribution. Use a fresh directory with an existing parent for an explicit export location. Supports `--dry-run`. |
 | `--codex-only` | Install/update only the Codex-facing surface plus common runtime. |
 | `--no-claude-md` | Do not add/update the managed AI IT House block in `~/.claude/CLAUDE.md`. |
 | `--no-codex-agents` | Do not add/update the managed AI IT House block in `~/.codex/AGENTS.md`. |

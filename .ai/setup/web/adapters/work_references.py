@@ -81,7 +81,7 @@ def _parse(text):
     return links
 
 
-def _destination(source, target):
+def _destination(source, target, root_depth):
     if not target or any(char.isspace() or ord(char) < 32 or ord(char) == 127 for char in target):
         raise ValueError(f"invalid Markdown link in {source}")
     url = urlsplit(target)
@@ -96,7 +96,7 @@ def _destination(source, target):
     if segments[0] == ".":
         segments.pop(0)
     while segments and segments[0] == "..":
-        if len(parts) <= 2:
+        if len(parts) <= root_depth:
             raise ValueError(f"Markdown reference escapes its skill in {source}: {target}")
         parts.pop()
         segments.pop(0)
@@ -104,12 +104,13 @@ def _destination(source, target):
     return "/".join(parts + segments), url.fragment
 
 
-def validate_references(documents, members):
+def validate_references(documents, members, *, root_depth=2):
     """Validate all Markdown destinations against the same skill's member paths.
 
     Args:
         documents: Mapping from skill member paths to Markdown body strings.
         members: Mapping of canonical regular archive members.
+        root_depth: Number of path components in the skill root.
     Raises:
         ValueError: A label, path, target or fragment is unsafe or unresolved.
     """
@@ -121,7 +122,7 @@ def validate_references(documents, members):
             raise ValueError(f"{path}: {error}") from error
     for source, links in graph.items():
         for target in links.targets:
-            destination = _destination(source, target)
+            destination = _destination(source, target, root_depth)
             if destination is None:
                 continue
             path, anchor = destination

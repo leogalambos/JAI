@@ -234,6 +234,11 @@
       "tags": ["security"],
       "rationale": "Verify the pinned B-read fixture launch, OAuth discovery and server-enforced read boundary over TLS."
     },
+    "tests/test_workflow_listener.py": {
+      "category": "integration",
+      "tags": ["security"],
+      "rationale": "Verify persistent workflow startup, authenticated writes, deterministic continuation and scoped qualification over TLS."
+    },
     "tests/test_web_mcp_http.py": {
       "category": "integration",
       "tags": ["security"],
@@ -266,10 +271,24 @@
       "tags": ["security"],
       "rationale": "Build the Work Lite plugin from canonical sources and verify routing, layout, provenance and reproducibility."
     },
+    "tests/test_web_lite_modular.py": {
+      "category": "integration",
+      "tags": ["security"],
+      "rationale": "Check both Modular layouts, canonical coverage, closure, merged lineage, packaging policy and exact verification."
+    },
+    "tests/test_lite_modular_activation.py": {
+      "category": "integration",
+      "rationale": "Check offline description differentiation, primary workflow and role ownership, bounded import metadata and scoped dependencies."
+    },
     "tests/test_work_references.py": {
       "category": "contract",
       "tags": ["security"],
       "rationale": "Validate Markdown destinations and skill containment across supported reference forms."
+    },
+    "tests/test_standalone_skill.py": {
+      "category": "contract",
+      "tags": ["security"],
+      "rationale": "Check the standalone Agent Skills folder-root archive format independently of the plugin adapter."
     },
     "tests/test_compose_role_library.py": {
       "category": "integration",
@@ -656,6 +675,18 @@
       "category": "integration",
       "rationale": "Exercise explicit installer export, canonical sidecars, isolated destinations and write failure rollback for Work Lite."
     },
+    "tests/test_installer_lite_modular.py": {
+      "category": "integration",
+      "rationale": "Exercise Modular installer selection, both archive layouts, staged rollback and safe checksum-owned cleanup."
+    },
+    "tests/test_lite_modular_catalogue.py": {
+      "category": "integration",
+      "rationale": "Exercise the MkDocs catalogue with exact release inputs and offline source builds."
+    },
+    "tests/test_render_lite_modular_catalogue.py": {
+      "category": "integration",
+      "rationale": "Verify that the public catalogue pairs the two layouts and publishes exact scope and download names."
+    },
     "tests/test_installer_mcp_b_read.py": {
       "category": "integration",
       "tags": ["security"],
@@ -737,6 +768,10 @@
       "category": "contract",
       "rationale": "Checks maintained producer/consumer schemas, projection or published interface semantics against real repository resources."
     },
+    "tests/test_assemble_read_only_download.py": {
+      "category": "integration",
+      "rationale": "Wrap one exact read-only export in a deterministic download and reject mixed variants and collisions."
+    },
     "tests/test_prepare_lite_release.py": {
       "category": "integration",
       "rationale": "Test assembling a versioned A Lite distribution and binding its release qualification artifact and scope digests."
@@ -784,6 +819,10 @@
     "tests/test_release_workflow.py": {
       "category": "integration",
       "rationale": "Offline release orchestration checks; no tag or publication is executed. Conservative integration classification: filesystem, process, runtime or repository resources may participate."
+    },
+    "tests/test_prepare_lite_modular_release.py": {
+      "category": "integration",
+      "rationale": "Exercise exact modular release assets, cross-format provenance and failure before publication."
     },
     "tests/test_repository.py": {
       "category": "integration",
@@ -1262,17 +1301,33 @@
       "paths": [
         ".github/workflows/release.yml",
         ".github/workflows/release-lite.yml",
-        "scripts/prepare_lite_release.py"
+        "scripts/prepare_lite_release.py",
+        "scripts/prepare_lite_modular_release.py",
+        "scripts/assemble_read_only_download.py"
       ],
       "tests": [
+        "tests/test_assemble_read_only_download.py",
         "tests/test_prepare_lite_release.py",
+        "tests/test_prepare_lite_modular_release.py",
         "tests/test_release_workflow.py"
       ],
-      "reason": "Tag-driven releases build and verify Lite from the selected commit. The optional candidate workflow verifies separate review builds."
+      "reason": "Tag-driven releases wrap exact exports and keep unsigned persistent workflow candidates separate from published assets."
+    },
+    {
+      "paths": [
+        ".github/workflows/pages.yml"
+      ],
+      "tests": [
+        "tests/test_release_workflow.py",
+        "tests/test_documentation_navigation.py",
+        "tests/test_lite_modular_catalogue.py"
+      ],
+      "reason": "The Pages workflow paths and strict build feed the generated catalogue and public navigation."
     },
     {
       "paths": [
         ".ai/setup/web/release_readiness.py",
+        ".ai/setup/web/scoped_qualification.py",
         ".ai/setup/web/assurance/contracts.py",
         ".ai/setup/web/assurance/contract.schema.json",
         "tests/test_web_release_readiness.py"
@@ -1301,6 +1356,18 @@
     },
     {
       "paths": [
+        "docs/operations/persistent-workflow-management.md"
+      ],
+      "tests": [
+        "tests/test_docs_contract.py",
+        "tests/test_documentation_navigation.py"
+      ],
+      "reason": "The persistent workflow operator guide describes the supported service and participates in the documentation navigation."
+    },
+    {
+      "paths": [
+        ".ai/setup/web/workflow_listener.py",
+        ".ai/setup/web/scoped_qualification.py",
         ".ai/setup/web/mcp_b0/**",
         ".ai/setup/web/assurance/**",
         ".ai/setup/web/authentication/**",
@@ -1311,14 +1378,16 @@
         ".ai/runtime/tools/role_context_contract.py",
         "tests/test_read_probe.py",
         "tests/test_web_mcp_b0.py",
-        "tests/test_web_mcp_http.py"
+        "tests/test_web_mcp_http.py",
+        "tests/test_workflow_listener.py"
       ],
       "tests": [
         "tests/test_read_probe.py",
         "tests/test_web_mcp_b0.py",
-        "tests/test_web_mcp_http.py"
+        "tests/test_web_mcp_http.py",
+        "tests/test_workflow_listener.py"
       ],
-      "reason": "The MCP callback contracts depend on canonical selection, exact OAuth grants, assurance policy and durable daemon state."
+      "reason": "The MCP callback contracts depend on canonical selection, scoped deployment admission, assurance policy and durable daemon state."
     },
     {
       "paths": [
@@ -1565,6 +1634,8 @@
         ".ai/setup/web/PACKAGING.md",
         ".ai/setup/web/mcp_package.py",
         ".ai/setup/web/mcp_binding.py",
+        ".ai/setup/web/workflow_listener.py",
+        ".ai/setup/web/scoped_qualification.py",
         ".ai/setup/web/packaging_archive.py",
         ".ai/setup/web/package.schema.json",
         ".ai/setup/web/adapters/chatgpt.py",
@@ -1587,7 +1658,7 @@
         "tests/test_read_probe.py",
         "tests/test_web_release_readiness.py"
       ],
-      "reason": "The B-read distribution projects exact canonical and runtime inputs; binding joins a verified private host observation with the package and deployed dependencies."
+      "reason": "Both MCP distributions project exact canonical and runtime inputs. Binding joins a verified private host observation with the package and deployed dependencies."
     },
     {
       "paths": [
@@ -1615,9 +1686,24 @@
         "tests/test_installer_lite.py",
         "tests/test_web_inventory.py",
         "tests/test_web_lite_package.py",
+        "tests/test_web_lite_modular.py",
         "tests/test_work_references.py"
       ],
       "reason": "Work Lite transforms catalogue output and consumes the canonical inventory, assurance profile, archive and Work reference contracts."
+    },
+    {
+      "paths": [
+        ".ai/setup/web/lite_modular.py",
+        ".ai/setup/web/lite-modular-policy.json",
+        ".ai/setup/web/adapters/standalone_skill.py"
+      ],
+      "tests": [
+        "tests/test_web_lite_modular.py",
+        "tests/test_lite_modular_activation.py",
+        "tests/test_standalone_skill.py",
+        "tests/test_installer_lite_modular.py"
+      ],
+      "reason": "The module policy, compact projection and standalone format feed the offline installer and both modular release layouts."
     },
     {
       "paths": [
@@ -1671,6 +1757,35 @@
         "tests/test_release_workflow.py"
       ],
       "reason": "The installer and generated role payload feed provider discovery, installed routing, release archives, and public catalogue coverage."
+    },
+    {
+      "paths": [
+        ".ai/setup/installer.py",
+        ".ai/setup/uninstaller.py",
+        ".ai/setup/web/lite_modular.py",
+        ".ai/runtime/tools/release_bundle.py",
+        "install.sh",
+        "uninstall.sh",
+        "tests/test_installer_lite.py"
+      ],
+      "tests": [
+        "tests/test_installer_lite_modular.py"
+      ],
+      "reason": "The Modular installer reuses the portable export staging, checksum cleanup and POSIX test launcher."
+    },
+    {
+      "paths": [
+        ".ai/setup/web/lite_modular.py",
+        "docs/getting-started/jai-lite-modular-catalogue.md",
+        "hooks/lite_modular_catalogue.py",
+        "mkdocs.yml",
+        "scripts/render_lite_modular_catalogue.py"
+      ],
+      "tests": [
+        "tests/test_lite_modular_catalogue.py",
+        "tests/test_render_lite_modular_catalogue.py"
+      ],
+      "reason": "The public module catalogue consumes paired release exports and shares one renderer with the release asset."
     },
     {
       "paths": [

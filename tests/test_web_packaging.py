@@ -115,6 +115,28 @@ def _replace_file(plan, path, content):
     return replace(plan, files=tuple(_file(path, content) if file.path == path else file for file in plan.files))
 
 
+def test_batched_build_matches_single_build_at_wire_and_member_limits(plan, preview):
+    """Apply the exact physical bounds to every package in the shared build."""
+    jobs = [(plan, _adapter(), "work", "A")] * 2
+    member_count = len(_members(preview.archive))
+    wire_bytes = len(preview.archive)
+    limits = archive.Limits(max_members=member_count, max_wire_bytes=wire_bytes)
+    assert list(archive.build_many(jobs, limits=limits, inventory=None)) == [preview, preview]
+    with pytest.raises(archive.PackagingError, match="ZIP exceeds its wire bound"):
+        list(archive.build_many(jobs, limits=replace(limits, max_wire_bytes=wire_bytes - 1), inventory=None))
+    with pytest.raises(archive.PackagingError, match="member count"):
+        list(archive.build_many(jobs, limits=replace(limits, max_members=member_count - 1), inventory=None))
+
+
+@pytest.mark.parametrize("profile", ["B-read", "B0"])
+def test_connected_format_still_requires_a_provider_manifest(plan, profile):
+    """Keep connected target manifests mandatory after standalone support."""
+    adapter = _FixtureAdapter()
+    adapter.spec = replace(adapter.spec, targets=(("desk", profile),), manifest_path=None)
+    with pytest.raises(archive.PackagingError, match="requires its provider manifest"):
+        archive.build(plan, adapter, surface="desk", profile=profile)
+
+
 def _write_zip(raw, extra=None, edit=None):
     stream = BytesIO()
     with ZipFile(BytesIO(raw)) as original, ZipFile(stream, "w") as changed:

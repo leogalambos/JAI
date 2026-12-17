@@ -67,7 +67,7 @@ def _private_bytes(path, limit):
         return raw
 
 
-def _oauth(document, deployment, secret_path, approved_edge, clock):
+def _oauth(document, deployment, secret_path, approved_edge, clock, *, operations=_READS):
     identity, until, secret_until = document["enrollment"], document["probe_until"], document["secret_until"]
     if (secret_path is None or type(secret_until) is not int or secret_until < until
             or type(identity) is not dict or set(identity) != {"subject", "client_id", "tenant"}):
@@ -89,7 +89,7 @@ def _oauth(document, deployment, secret_path, approved_edge, clock):
             if not address.is_global:
                 raise ValueError("nonpublic resource address")
 
-    enrollment = Enrollment(**identity, operations=_READS)
+    enrollment = Enrollment(**identity, operations=operations)
     secret = Secret(_private_bytes(secret_path, 513).decode("ascii").removesuffix("\n"), secret_until)
     auth = Authenticator(
         deployment, InjectedSecrets(lambda purpose: secret if purpose is Purpose.OAUTH_INTROSPECTION else None),
@@ -101,7 +101,7 @@ def _oauth(document, deployment, secret_path, approved_edge, clock):
     return auth
 
 
-def _private_transport(document, deployment, tls, certificate, clock):
+def _private_transport(document, deployment, tls, certificate, clock, *, profile=_PROFILE, operations=_READS):
     from cryptography import x509
     from cryptography.x509.oid import ExtendedKeyUsageOID
     from uvicorn.protocols.http.h11_impl import H11Protocol
@@ -138,8 +138,9 @@ def _private_transport(document, deployment, tls, certificate, clock):
     tls.options |= ssl.OP_NO_TICKET
     tls.num_tickets = 0
 
+    scopes = frozenset(OPERATIONS[name].scope for name in operations)
     principal = Principal(**identity, issuer=PRIVATE_TUNNEL, client_id=tunnel["connection_id"],
-                          scopes=_SCOPES, operations=_READS)
+                          scopes=scopes, operations=operations)
     auth = TunnelAuthenticator(principal, deadline=document["probe_until"], clock=clock)
 
     class _PinnedTunnelProtocol(H11Protocol):
@@ -154,9 +155,9 @@ def _private_transport(document, deployment, tls, certificate, clock):
             self.app_state = self.app_state | {"jai_mcp_transport_proof": auth.transport_proof()}
 
     boundary = {
-        "auth_mode": PRIVATE_TUNNEL, "profile": _PROFILE, "deployment": vars(deployment),
-        "local_ingress": "loopback-pinned-mutual-tls", "principal": identity, "scopes": sorted(_SCOPES),
-        "operations": sorted(_READS), "connection_id": tunnel["connection_id"],
+        "auth_mode": PRIVATE_TUNNEL, "profile": profile, "deployment": vars(deployment),
+        "local_ingress": "loopback-pinned-mutual-tls", "principal": identity, "scopes": sorted(scopes),
+        "operations": sorted(operations), "connection_id": tunnel["connection_id"],
         "access_boundary_sha256": tunnel["access_boundary_sha256"], "client_certificate_sha256": fingerprint,
         "server_chain_sha256": sha256(certificate).hexdigest(),
     }
@@ -180,9 +181,62 @@ def _discard_forwarding_on_verified_hop(app, transport_proof):
     return route
 
 
-def _listener(config_path, secret_path, *, clock, approved_edge):
+def _transport(document, deployment, secret_path, *, clock, approved_edge, profile, operations):
+    private = deployment.auth_mode == PRIVATE_TUNNEL
+    tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    tls.minimum_version = ssl.TLSVersion.TLSv1_2
+    certificate, key = _path(document, "tls_certificate"), _path(document, "tls_key")
+    key_info = key.lstat()
+    if (not stat.S_ISREG(key_info.st_mode) or key_info.st_uid != os.getuid()
+            or key_info.st_mode & 0o077 or key_info.st_nlink != 1):
+        raise ValueError("private operator TLS key required")
+    if private or profile != _PROFILE:
+        with certificate.open("rb") as chain:
+            chain_bytes = chain.read(65_537)
+        if len(chain_bytes) > 65_536:
+            raise ValueError("server certificate chain too large")
+        # OpenSSL requires a file path. Load the same bytes whose digest identifies the serving listener.
+        with TemporaryFile() as chain:
+            chain.write(chain_bytes)
+            chain.flush()
+            tls.load_cert_chain(f"/proc/self/fd/{chain.fileno()}", key, password=lambda: "")
+    else:
+        tls.load_cert_chain(certificate, key, password=lambda: "")
+    if private:
+        auth, protocol, authentication_scope = _private_transport(
+            document, deployment, tls, chain_bytes, clock, profile=profile, operations=operations)
+    else:
+        auth = _oauth(document, deployment, secret_path, approved_edge, clock, operations=operations)
+        protocol, authentication_scope = "h11", None
+        if profile != _PROFILE:
+            boundary = {"auth_mode": deployment.auth_mode, "profile": profile, "deployment": vars(deployment),
+                        "enrollment": document["enrollment"], "operations": sorted(operations),
+                        "idp_ca_sha256": sorted(sha256(item).hexdigest()
+                                               for item in auth._tls.get_ca_certs(binary_form=True)),
+                        "server_chain_sha256": sha256(chain_bytes).hexdigest()}
+            authentication_scope = {"schema_version": "jai-web-deployment-authentication/1",
+                                    "mode": deployment.auth_mode,
+                                    "boundary_sha256": sha256(ir.encode(boundary)).hexdigest()}
+
+    return auth, protocol, authentication_scope, tls, certificate
+
+
+def _server(app, deployment, protocol, tls, certificate):
     import uvicorn
 
+    config = uvicorn.Config(
+        app, host=deployment.bind, port=deployment.port, interface="asgi3", http=protocol, ws="none",
+        lifespan="on", access_log=False, log_config=None, proxy_headers=False, server_header=False,
+        limit_concurrency=deployment.max_inflight + 1, h11_max_incomplete_event_size=16_384,
+        timeout_keep_alive=2, timeout_graceful_shutdown=deployment.request_timeout_seconds,
+        ssl_certfile=str(certificate), ssl_context_factory=lambda _config, _default_factory: tls,
+    )
+    config.load()
+    return uvicorn.Server(config)
+
+
+
+def _listener(config_path, secret_path, *, clock, approved_edge):
     document = json.loads(_private_bytes(config_path, 16_384), object_pairs_hook=_pairs,
                           parse_constant=_invalid_constant)
     if type(document) is not dict or not _FIELDS <= document.keys():
@@ -201,28 +255,9 @@ def _listener(config_path, secret_path, *, clock, approved_edge):
             or any(type(value) is not str or not _DIGEST.fullmatch(value) for value in pins.values())):
         raise ValueError("invalid pins")
 
-    tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
-    tls.minimum_version = ssl.TLSVersion.TLSv1_2
-    certificate, key = _path(document, "tls_certificate"), _path(document, "tls_key")
-    key_info = key.lstat()
-    if (not stat.S_ISREG(key_info.st_mode) or key_info.st_uid != os.getuid()
-            or key_info.st_mode & 0o077 or key_info.st_nlink != 1):
-        raise ValueError("private operator TLS key required")
-    if private:
-        with certificate.open("rb") as chain:
-            chain_bytes = chain.read(65_537)
-        if len(chain_bytes) > 65_536:
-            raise ValueError("server certificate chain too large")
-        # OpenSSL requires a file path. Load the same bytes whose digest identifies the serving listener.
-        with TemporaryFile() as chain:
-            chain.write(chain_bytes)
-            chain.flush()
-            tls.load_cert_chain(f"/proc/self/fd/{chain.fileno()}", key, password=lambda: "")
-        auth, protocol, authentication_scope = _private_transport(document, deployment, tls, chain_bytes, clock)
-    else:
-        tls.load_cert_chain(certificate, key, password=lambda: "")
-        auth = _oauth(document, deployment, secret_path, approved_edge, clock)
-        protocol, authentication_scope = "h11", None
+    auth, protocol, authentication_scope, tls, certificate = _transport(
+        document, deployment, secret_path, clock=clock, approved_edge=approved_edge,
+        profile=_PROFILE, operations=_READS)
 
     directory = _path(document, "ir_directory")
     raw = (directory / "canonical-ir.json").read_bytes()
@@ -262,15 +297,7 @@ def _listener(config_path, secret_path, *, clock, approved_edge):
     app = create_app(deployment, auth, service, resource_scopes=None if private else _SCOPES)
     if private and document["tunnel"].get("discard_x_forwarded"):
         app = _discard_forwarding_on_verified_hop(app, auth.transport_proof())
-    config = uvicorn.Config(
-        app, host=deployment.bind, port=deployment.port, interface="asgi3", http=protocol, ws="none",
-        lifespan="on", access_log=False, log_config=None, proxy_headers=False, server_header=False,
-        limit_concurrency=deployment.max_inflight + 1, h11_max_incomplete_event_size=16_384,
-        timeout_keep_alive=2, timeout_graceful_shutdown=deployment.request_timeout_seconds,
-        ssl_certfile=str(certificate), ssl_context_factory=lambda _config, _default_factory: tls,
-    )
-    config.load()
-    return uvicorn.Server(config), authentication_scope
+    return _server(app, deployment, protocol, tls, certificate), authentication_scope
 
 
 def main(argv: list[str] | None = None, *, clock=lambda: int(time.time())) -> int:

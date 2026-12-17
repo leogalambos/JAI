@@ -35,3 +35,34 @@ python3 skills/jai-lite/scripts/lite_route.py --manifest-sha256 "$ROUTE_MANIFEST
 ```
 
 This reader has no host qualification for in-Work script execution.
+
+## Modular exports
+
+The [default packaging policy](lite-modular-policy.json) assigns canonical
+categories and workflows to stable module IDs. Existing category members
+follow their canonical category. An explicitly assigned role branch moves
+its named role and descendants to the assigned module. A new workflow with
+fixed role endpoints receives a separate stable ID when the policy has no
+explicit assignment. Workflows with dynamic endpoints only need a policy
+assignment. The export includes all fixed role endpoints named by steps
+and variants, plus their guards and scoped references.
+
+Each ZIP counts against the configured member and byte limits. If a module
+outgrows its budget, use the diagnostics to move an intact workflow, a
+category or a `role_branches` entry to its own policy module. Preserve
+existing module IDs for the professional scope they still own. The exporter
+rebuilds the role dependencies of each affected module automatically.
+
+Run the matching exact-byte check for a local export:
+
+```sh
+python3 -B .ai/setup/web/lite_modular.py --root . verify --directory "$export"
+python3 -B .ai/setup/web/lite_modular.py --root . verify --directory "$skills" --target standalone-skill
+```
+
+For a selected or policy-overridden export, repeat the corresponding
+`--module ID` selections or pass the same policy with `--policy PATH`.
+The portable reader verifies the whole consolidated member against the
+allowlist before returning the requested workflow variant or source skill
+section. Its result binds both the original archive member and the selected
+bytes.

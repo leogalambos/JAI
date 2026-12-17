@@ -32,9 +32,11 @@ _REGISTRY = Registry().with_resource(_SCHEMA["$id"], Resource.from_contents(_SCH
 _REQUEST = Draft202012Validator({"$ref": _SCHEMA["$id"] + "#/$defs/request"}, registry=_REGISTRY)
 _RESPONSE = Draft202012Validator({"$ref": _SCHEMA["$id"] + "#/$defs/response"}, registry=_REGISTRY)
 _MAX_REQUEST_BYTES = MAX_ARTIFACT_BASE64 + 15_472
+_DRAFT_PAGE_SIZE = 25
+_DRAFT_CHUNK_CHARS = 4096
 _MUTATIONS = frozenset({"jai_create_engagement", "jai_submit_result", "jai_resume", "jai_import_evidence"})
 _READS = frozenset({"jai_capabilities", "jai_get_contract", "jai_list_workflows", "jai_get_status",
-                    "jai_verify", "jai_get_artifact"})
+                    "jai_get_draft", "jai_verify", "jai_get_artifact"})
 _CATALOG = frozenset({"jai_capabilities", "jai_get_contract", "jai_list_workflows"})
 _ERRORS = {
     "UNAUTHENTICATED": "Authentication is required.",
@@ -153,7 +155,8 @@ class Service:
                  source_sha256: str, authenticate: Callable[[object], Principal | None],
                  assurance_context: Callable[[Principal, AuthorizationTarget], dict],
                  native: NativeBridge | None = None, clock: Callable[[], int] = lambda: int(time.time()),
-                 fault: Callable[[str], None] | None = None, read_probe_until: int | None = None):
+                 fault: Callable[[str], None] | None = None, read_probe_until: int | None = None,
+                 workflow_probe_until: int | None = None, workflow_admission=None):
         """Bind the runtime to owned state and an exact compiled input projection.
 
         Args:
@@ -167,6 +170,8 @@ class Service:
             clock: Trusted UTC wall clock returning integral seconds.
             fault: Optional trusted test seam at the local transaction boundaries.
             read_probe_until: Exclusive deadline for trusted synthetic W00-M B-read fixture reads.
+            workflow_probe_until: Exclusive deadline for an operator-enrolled disposable workflow fixture.
+            workflow_admission: Optional verified in-process deployment admission from the managed listener.
         Raises:
             ValueError: Incompatible, malformed or stale inventory.
         """
@@ -184,6 +189,8 @@ class Service:
         self._clock = clock
         self._fault = fault
         self._read_probe_until = read_probe_until
+        self._workflow_probe_until = workflow_probe_until
+        self._workflow_admission = workflow_admission
 
     def execute(self, session: object, request: dict) -> Response:
         """Authorize and execute one closed request or return a redacted error.
@@ -246,8 +253,9 @@ class Service:
                 raise ValueError("request schema")
             if "expected_revision" in normalized and type(normalized["expected_revision"]) is not int:
                 raise ValueError("revision type")
-            if "limit" in normalized["payload"] and type(normalized["payload"]["limit"]) is not int:
-                raise ValueError("limit type")
+            for field in ("limit", "offset"):
+                if field in normalized["payload"] and type(normalized["payload"][field]) is not int:
+                    raise ValueError("pagination type")
         except (ValueError, TypeError, RecursionError):
             raise _Rejected("INVALID_INPUT", "REQUEST_SCHEMA") from None
         return normalized, _sha(raw)
@@ -288,7 +296,8 @@ class Service:
             return self._read(db, request, row, context, now, correlation), False
         if row is not None and row["source_digest"] != self._source:
             raise _Rejected("INTEGRITY_FAILURE", "DRAFT_SOURCE_STALE")
-        if operation == "jai_resume" and payload.get("action", "recover") != "recover" and principal.kind != "service":
+        if (operation == "jai_resume" and payload.get("action", "recover") not in {"recover", "validate"}
+                and principal.kind != "service"):
             raise _Rejected("FORBIDDEN", "WORKER_REQUIRED")
         replay_digest = _sha(_canonical([fingerprint, principal.kind, context["scope"]]))
         stored = self._replay(db, principal, request["idempotency_key"], replay_digest)
@@ -347,7 +356,9 @@ class Service:
             "profile": profile, "operation": target.operation, "purpose": operation.purpose,
             "command": None, "carrier": carrier_kind, "origin": "ordinary", "opt_in": False,
             "payload_sha256": fingerprint, **fields,
-        }, context, now=now, read_probe_until=self._read_probe_until)
+        }, context, now=now, read_probe_until=self._read_probe_until,
+           workflow_probe_until=self._workflow_probe_until,
+                            workflow_admission=self._workflow_admission)
         if decision["outcome"] != "allow":
             reason = decision["reason"]
             if reason in {"OPERATION_NOT_AUTHORIZED", "NATIVE_POLICY_DENIED", "PRINCIPAL_NOT_AUTHORIZED",
@@ -383,7 +394,7 @@ class Service:
         evidence = []
         if operation == "jai_capabilities":
             profile = request["assurance_profile"]
-            available = (OPERATIONS.keys() & (_READS if profile == "B-read" else _READS | _MUTATIONS))
+            available = (_READS - {"jai_get_draft"} if profile == "B-read" else _READS | _MUTATIONS)
             data = {"api_version": "jai-web-daemon/1", "mode": "local", "native_writes": False,
                     "implemented_handlers": sorted(available), "readiness": capability_report(context, now=now)}
         elif operation == "jai_list_workflows":
@@ -407,6 +418,8 @@ class Service:
                 raise _Rejected("INTEGRITY_FAILURE", "ARTIFACT_DIGEST_MISMATCH")
             evidence = [self._artifact_ref(artifact)]
             data = {"content": base64.b64encode(artifact["body"]).decode("ascii")}
+        elif operation == "jai_get_draft":
+            data = self._read_draft(db, row, payload)
         else:
             data = {"engagement_id": row["id"], "mode": "draft", "source_sha256": row["source_digest"],
                     "workflow_id": row["workflow_id"], "phase": "draft"}
@@ -421,6 +434,23 @@ class Service:
                 data["job_count"] = db.execute("SELECT count(*) FROM job WHERE engagement = ?",
                                                (row["id"],)).fetchone()[0]
         return _response(request["assurance_profile"], correlation, data=data, revision=revision, evidence=evidence)
+
+    def _read_draft(self, db, engagement, payload):
+        data = {"engagement_id": engagement["id"], "mode": "draft"}
+        if "job_id" not in payload:
+            rows = db.execute("SELECT id FROM job WHERE engagement = ? AND id > ? ORDER BY id LIMIT ?",
+                              (engagement["id"], payload.get("after", ""), _DRAFT_PAGE_SIZE + 1)).fetchall()
+            identifiers = [row["id"] for row in rows[:_DRAFT_PAGE_SIZE]]
+            return data | {"jobs": identifiers, "next_after": identifiers[-1] if len(rows) > _DRAFT_PAGE_SIZE else None}
+        job = self._job(db, engagement, payload["job_id"])
+        self._draft_checks(engagement, job)
+        draft = job["draft"]
+        offset = payload.get("offset", 0)
+        if offset >= len(draft):
+            raise _Rejected("INVALID_INPUT", "DRAFT_OFFSET_OUT_OF_RANGE")
+        end = offset + _DRAFT_CHUNK_CHARS
+        return data | {"job": _draft_job(job), "content": draft[offset:end],
+                       "next_offset": end if end < len(draft) else None}
 
     def _contract(self, kind, identifier):
         try:
@@ -500,6 +530,9 @@ class Service:
             state = transition(state, "start", now=now, token=uuid4().hex)
         elif action == "recover":
             state = transition(state, "resume", now=now)
+        elif action == "validate":
+            state = transition(state, "validate-draft", now=now)
+            self._draft_checks(engagement, job)
         elif action == "finish":
             self._draft_checks(engagement, job)
             state = transition(state, "validate", now=now, token=token)

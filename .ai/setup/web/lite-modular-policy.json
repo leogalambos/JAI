@@ -1,0 +1,116 @@
+{
+  "schema_version": "jai-lite-modular-policy/1",
+  "max_members": 90,
+  "warn_members": 80,
+  "max_uncompressed_bytes": 8388608,
+  "max_archive_bytes": 8388608,
+  "partitioning": "stable-explicit",
+  "areas": {
+    "leadership-strategy-sourcing": "Leadership, Strategy & Sourcing",
+    "architecture-data-ai-innovation": "Architecture, Data, AI & Innovation",
+    "software-product-delivery": "Software & Product Delivery",
+    "infrastructure-service-design": "Infrastructure & Service Design",
+    "service-operations-resilience": "Service Operations & Resilience",
+    "cybersecurity-risk-compliance": "Cybersecurity, Risk & Compliance"
+  },
+  "modules": {
+    "leadership": {
+      "area": "leadership-strategy-sourcing",
+      "title": "Leadership, analysis and portfolio decisions",
+      "categories": ["executive-and-leadership", "analysis"],
+      "workflows": ["business-case-to-benefits", "demand-to-portfolio-to-funding", "organisational-change-and-adoption", "semantic-to-enterprise-publication"],
+      "skills": ["library-lifecycle"]
+    },
+    "sourcing": {
+      "area": "leadership-strategy-sourcing",
+      "title": "Commercial sourcing and supplier management",
+      "categories": ["commercial-sourcing-and-enablement"],
+      "workflows": ["supplier-onboarding", "source-to-contract-to-service", "siam-multi-supplier"],
+      "skills": ["commercial-delivery"]
+    },
+    "architecture": {
+      "area": "architecture-data-ai-innovation",
+      "title": "Architecture and repository governance",
+      "categories": ["architecture"],
+      "workflows": ["architecture-model-to-repository-governance"],
+      "skills": []
+    },
+    "data-ai-innovation": {
+      "area": "architecture-data-ai-innovation",
+      "title": "Data, AI, research and specialist engineering",
+      "categories": ["data-analytics-and-ai", "research-innovation-and-specialist-engineering"],
+      "workflows": ["data-product-delivery", "ai-system-approval"],
+      "skills": ["research-and-development"]
+    },
+    "product-design": {
+      "area": "software-product-delivery",
+      "title": "Product delivery, agile and user experience",
+      "categories": ["product-delivery-and-agile", "design-and-user-experience"],
+      "workflows": ["idea-to-production"],
+      "skills": []
+    },
+    "software-quality": {
+      "area": "software-product-delivery",
+      "title": "Software engineering, quality and testing",
+      "categories": ["software-development-and-engineering", "quality-and-testing"],
+      "workflows": ["codebase-takeover"],
+      "skills": ["defect-analysis"]
+    },
+    "release-cutover": {
+      "area": "software-product-delivery",
+      "title": "Enterprise release, migration and cutover",
+      "categories": [],
+      "workflows": ["enterprise-release-orchestration", "migration-and-cutover"],
+      "skills": []
+    },
+    "infrastructure": {
+      "area": "infrastructure-service-design",
+      "title": "Infrastructure, cloud, networking and production change",
+      "categories": ["infrastructure-cloud-and-operations", "network-and-telecommunications"],
+      "workflows": ["production-change"],
+      "skills": []
+    },
+    "service-design": {
+      "area": "infrastructure-service-design",
+      "title": "Service onboarding and operational readiness",
+      "categories": [],
+      "workflows": ["design-to-operational-readiness", "new-service-onboarding"],
+      "skills": []
+    },
+    "service-operations": {
+      "area": "service-operations-resilience",
+      "title": "Service management, incident, resilience and retirement",
+      "categories": ["service-management-and-support"],
+      "workflows": ["incident-to-problem", "resilience-validation", "service-retirement-and-decommission"],
+      "skills": []
+    },
+    "cyber-defense": {
+      "area": "cybersecurity-risk-compliance",
+      "title": "Defensive security, access and incident response",
+      "categories": ["security-operations-and-defensive-security"],
+      "workflows": ["access-request-to-review", "cyber-incident-breach-to-recovery"],
+      "skills": []
+    },
+    "cyber-assurance": {
+      "area": "cybersecurity-risk-compliance",
+      "title": "Security assurance and authorized engagement handoff",
+      "categories": ["offensive-security-and-adversarial-testing"],
+      "workflows": ["vulnerability-to-remediation", "dast-control-assurance"],
+      "skills": []
+    },
+    "risk-compliance": {
+      "area": "cybersecurity-risk-compliance",
+      "title": "Governance, risk, compliance, audit and privacy",
+      "categories": ["governance-risk-compliance-audit-and-privacy"],
+      "workflows": ["regulatory-change-to-assurance", "technical-security-evidence-assessment"],
+      "skills": []
+    },
+    "security-architecture": {
+      "area": "cybersecurity-risk-compliance",
+      "title": "Security architecture and SABSA advisory references",
+      "categories": ["sabsa-security-architecture"],
+      "workflows": [],
+      "skills": ["governed-sabsa", "sabsa-library"]
+    }
+  }
+}

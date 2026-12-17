@@ -14,6 +14,7 @@ _STATES = _TERMINAL | {
 _DIRECT_TRANSITIONS = {
     ("CREATED", "ready"): "READY",
     ("READY", "assign"): "ASSIGNED",
+    ("READY", "validate-draft"): "RESULT_VALIDATED",
     ("RESULT_VALIDATED", "review"): "REVIEW",
     ("RESULT_VALIDATED", "handoff"): "HANDOFF",
     ("REVIEW", "handoff"): "HANDOFF",

@@ -47,6 +47,10 @@ on:
       - '.ai/agents/**'
       - '.ai/skills/**'
       - '.ai/adapters/**'
+      - '.ai/setup/web/**'
+      - 'scripts/render_lite_modular_catalogue.py'
+      - 'LICENSE'
+      - 'LICENSING.md'
   workflow_dispatch:
   pull_request:
     paths:
@@ -89,6 +93,10 @@ on:
       - '.ai/agents/**'
       - '.ai/skills/**'
       - '.ai/adapters/**'
+      - '.ai/setup/web/**'
+      - 'scripts/render_lite_modular_catalogue.py'
+      - 'LICENSE'
+      - 'LICENSING.md'
       - 'VERSION'
       - 'RELEASE-SCOPE.json'
 permissions:

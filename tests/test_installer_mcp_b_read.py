@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: BSD-4-Clause
 # Copyright (c) 2026 Leo Galambos and the Egothor team
-"""Verify offline installer integration for the ChatGPT Work B-read distribution."""
+"""Verify offline installer integration for ChatGPT Work MCP distributions."""
 
 import hashlib
 import json
@@ -21,6 +21,9 @@ pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="B-read export r
 EXPORT = "--export-chatgpt-mcp-read-only"
 REMOVE = "--remove-chatgpt-mcp-read-only-export"
 DEFAULT = Path("house/exports/chatgpt-mcp-b-read")
+WORKFLOW_EXPORT = "--export-chatgpt-persistent-workflow-management"
+WORKFLOW_REMOVE = "--remove-chatgpt-persistent-workflow-management-export"
+WORKFLOW_DEFAULT = Path("house/exports/chatgpt-persistent-workflow-management")
 
 
 @pytest.fixture
@@ -236,3 +239,59 @@ def test_cleanup_handles_only_owned_files_after_preview(tmp_path, offline_cli):
     extra.unlink()
     assert offline_cli("uninstall.sh", REMOVE, destination).returncode == 0
     assert not destination.exists()
+
+
+def test_workflow_export_matches_canonical_distribution(tmp_path, offline_cli):
+    preview = offline_cli("install.sh", WORKFLOW_EXPORT, "--dry-run")
+    assert preview.returncode == 0, preview.stderr
+    destination = tmp_path / WORKFLOW_DEFAULT
+    assert str(destination / "SHA256SUMS") in preview.stdout
+    assert not (tmp_path / "house").exists()
+
+    read_only = tmp_path / DEFAULT
+    read_only.mkdir(parents=True)
+    existing = read_only / "SHA256SUMS"
+    existing.write_bytes(b"prior read-only export")
+    result = offline_cli("install.sh", WORKFLOW_EXPORT)
+    assert result.returncode == 0, result.stderr
+    assert "Checksum verification passed" in result.stdout
+    files = _contents(destination)
+    version = (ROOT / "VERSION").read_text().strip()
+    name = f"jai-persistent-workflow-management-{version}.zip"
+    assert files.keys() == {name, "manifest.json", "envelope.json", "sbom.cdx.json", "SHA256SUMS"}
+    assert files["SHA256SUMS"].decode("ascii").splitlines() == [
+        f"{hashlib.sha256(files[item]).hexdigest()}  {item}" for item in sorted(files.keys() - {"SHA256SUMS"})
+    ]
+    assert json.loads(files["manifest.json"])["profile"] == "B0"
+    verification = subprocess.run(
+        [sys.executable, "-B", "-P", "-m", "mcp_package", "--root", str(ROOT),
+         "--product", "persistent-workflow-management", "verify", "--distribution", str(destination)],
+        env={
+            **os.environ,
+            "PYTHONPATH": os.pathsep.join(map(str, (ROOT / ".ai/setup/web", ROOT / ".ai/runtime/tools"))),
+        },
+        capture_output=True, text=True, timeout=120,
+    )
+    assert verification.returncode == 0, verification.stderr
+
+    assert offline_cli("install.sh", WORKFLOW_EXPORT).returncode == 2
+    assert offline_cli("uninstall.sh", REMOVE, destination).returncode == 1
+    assert offline_cli("uninstall.sh", WORKFLOW_REMOVE, destination, "--dry-run").returncode == 0
+    assert _contents(destination) == files
+    assert offline_cli("uninstall.sh", WORKFLOW_REMOVE, destination).returncode == 0
+    assert not destination.exists()
+    assert existing.read_bytes() == b"prior read-only export"
+
+
+def test_workflow_export_rolls_back_on_checksum_mismatch(tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("AI_IT_HOUSE", str(tmp_path / "house"))
+    monkeypatch.setattr(sys, "argv", ["install.sh", WORKFLOW_EXPORT])
+    write = installer.atomic_write
+
+    def write_sidecar(path, data):
+        write(path, b"wrong bytes" if path.name == "manifest.json" else data)
+
+    monkeypatch.setattr(installer, "atomic_write", write_sidecar)
+    assert installer.main() == 1
+    assert "Checksum verification failed for manifest.json" in capsys.readouterr().err
+    assert not list(tmp_path.iterdir())

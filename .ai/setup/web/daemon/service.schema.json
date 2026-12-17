@@ -88,6 +88,25 @@
       "required": [],
       "additionalProperties": false
     },
+    "jai_get_draft": {
+      "type": "object",
+      "oneOf": [
+        {
+          "properties": {
+            "after": {"$ref": "#/$defs/opaque_id"}
+          },
+          "additionalProperties": false
+        },
+        {
+          "properties": {
+            "job_id": {"$ref": "#/$defs/opaque_id"},
+            "offset": {"type": "integer", "minimum": 0, "maximum": 16384}
+          },
+          "required": ["job_id"],
+          "additionalProperties": false
+        }
+      ]
+    },
     "jai_verify": {
       "type": "object",
       "properties": {
@@ -142,6 +161,7 @@
         "action": {
           "enum": [
             "recover",
+            "validate",
             "start",
             "heartbeat",
             "finish",
@@ -337,15 +357,12 @@
           "if": {
             "properties": {
               "operation": {
-                "const": "jai_verify"
+                "enum": ["jai_verify", "jai_get_draft"]
               }
             }
           },
           "then": {
             "properties": {
-              "payload": {
-                "$ref": "#/$defs/jai_verify"
-              },
               "expected_revision": false,
               "idempotency_key": false
             },
@@ -353,6 +370,14 @@
               "engagement_id"
             ]
           }
+        },
+        {
+          "if": {"properties": {"operation": {"const": "jai_verify"}}},
+          "then": {"properties": {"payload": {"$ref": "#/$defs/jai_verify"}}}
+        },
+        {
+          "if": {"properties": {"operation": {"const": "jai_get_draft"}}},
+          "then": {"properties": {"payload": {"$ref": "#/$defs/jai_get_draft"}}}
         },
         {
           "if": {
@@ -469,6 +494,7 @@
                     "jai_list_workflows",
                     "jai_get_contract",
                     "jai_get_status",
+                    "jai_get_draft",
                     "jai_verify",
                     "jai_create_engagement",
                     "jai_submit_result",

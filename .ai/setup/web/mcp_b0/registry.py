@@ -6,11 +6,12 @@ from copy import deepcopy
 import json
 from pathlib import Path
 
-from assurance.profiles import CAPABILITIES, OPERATIONS
+from assurance.profiles import CAPABILITIES, CEILINGS, OPERATIONS
 from routing.route import MAX_CANDIDATES, MAX_QUERY
 
 API_VERSION = "jai-web-mcp/1"
 MAX_RESPONSE_BYTES = 49_152
+MAX_WORKFLOW_DISCOVERY_BYTES = 65_536
 _WEB = Path(__file__).resolve().parents[1]
 _DAEMON = json.loads((_WEB / "daemon/service.schema.json").read_bytes())["$defs"]
 _IR = json.loads((_WEB / "ir.schema.json").read_bytes())["$defs"]
@@ -27,11 +28,14 @@ _IMPLEMENTED = {
     "jai_get_contract": ("Read one exact canonical contract", "local daemon typed canonical inventory lookup and catalogue selected context"),
     "jai_list_workflows": ("Read one page of workflow metadata", "local daemon ordered IR index"),
     "jai_get_status": ("Read an owned draft or enrolled native state", "local daemon scoped status and Fabric readiness"),
+    "jai_get_draft": ("List owned draft jobs or read a verified page of an owned draft",
+                      "local daemon scoped draft retrieval"),
     "jai_verify": ("Verify an owned draft or enrolled native target", "local daemon digest checks or enrolled Fabric evaluate"),
     "jai_get_artifact": ("Read quarantine metadata for an exact artifact", "local daemon scoped digest verification"),
     "jai_create_engagement": ("Create a local draft engagement", "local daemon atomic draft creation"),
     "jai_submit_result": ("Stage an untrusted draft for deterministic checks", "local daemon draft job creation"),
-    "jai_resume": ("Recover a deterministic draft job checkpoint", "local daemon recover-only action"),
+    "jai_resume": ("Continue an owned draft by recovering or validating its checkpoint",
+                   "local daemon recovery or deterministic draft validation"),
     "jai_submit_receipt": ("Relay a public receipt for an exact native JAI request",
                            "Native operator receipt verification, binding and Fabric apply"),
 }
@@ -110,7 +114,8 @@ def _input(name):
         payload["dependentSchemas"] = {"step": {"properties": {"kind": {"const": "workflow"}}}}
         payload["dependentRequired"] = {"variant": ["step"]}
     if name == "jai_resume":
-        payload = _closed({"job_id": _DAEMON["opaque_id"]})
+        payload = _closed({"job_id": _DAEMON["opaque_id"], "action": {"enum": ["recover", "validate"]}},
+                          {"job_id"})
     fields = {"api_version": {"const": API_VERSION}, "payload": payload}
     if name in _OWNED:
         fields["engagement_id"] = _DAEMON["opaque_id"]
@@ -124,7 +129,9 @@ def _output(name):
     schema = _inline(_DAEMON["response"], _DAEMON)
     props = schema["allOf"][0]["then"]["properties"]
     props["data"] = _DATA[name]
-    props["assurance_profile"] = {"enum": ["B0", "B1"] if name == "jai_submit_receipt" else ["B-read", "B0"]}
+    profiles = ["B0", "B1"] if name == "jai_submit_receipt" else [
+        profile for profile in ("B-read", "B0") if name in CEILINGS[profile]]
+    props["assurance_profile"] = {"enum": profiles}
     return {"$schema": _DRAFT, **_portable_patterns(schema)}
 
 
@@ -184,6 +191,12 @@ _DATA = {
         _closed(_BINDING | {"native_engagement": _TEXT, "native_scope": _TEXT,
                             "assignment_counts": _closed(dict.fromkeys(("selection", "work", "waiting"), _UINT))}),
     ]},
+    "jai_get_draft": {"oneOf": [
+        _closed(_DRAFT_ENGAGEMENT | {"jobs": {"type": "array", "items": _ID, "maxItems": 25},
+                                    "next_after": {"anyOf": [_ID, {"type": "null"}]}}),
+        _closed(_DRAFT_ENGAGEMENT | {"job": _JOB_STATUS, "content": {"type": "string", "maxLength": 4096},
+                                    "next_offset": {"type": ["integer", "null"], "minimum": 1}}),
+    ]},
     "jai_verify": {"oneOf": [
         _closed(_PHASE | {"job": _JOB_STATUS, "checks": _CHECKS}),
         _closed(_BINDING | {"subject": _closed(dict.fromkeys(
@@ -219,7 +232,7 @@ def tool_matrix() -> dict:
                + (["local daemon CAS and idempotency"] if name in _MUTATIONS else [])
                + (["catalogue independently pinned projection"] if name == "jai_route" else [])
                + list(op.capabilities),
-               "profiles": {"B-read": "offline-handler" if implemented and op.effect == "read" else "unavailable",
+               "profiles": {"B-read": "offline-handler" if implemented and name in CEILINGS["B-read"] else "unavailable",
                             "B0": "offline-handler" if implemented else "unavailable",
                             "B1": "offline-handler" if relay else "reserved"},
                "protocol_qualification": "unqualified",

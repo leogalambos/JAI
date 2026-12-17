@@ -49,6 +49,7 @@ plugins:
 hooks:
   - hooks/jai_repository_links.py
   - hooks/jai_base_role_profiles.py
+  - hooks/lite_modular_catalogue.py
 
 markdown_extensions:
   - abbr
@@ -111,9 +112,13 @@ nav:
           - Sandbox and environment requirements: getting-started/sandbox-prerequisites.md
           - Roll out JAI to a team: getting-started/deployment-notes.md
       - JAI Lite in chat: getting-started/chatgpt-lite.md
+      - JAI Lite Modular:
+          - Set up JAI Lite Modular: getting-started/jai-lite-modular.md
+          - Module catalogue: getting-started/jai-lite-modular-catalogue.md
       - Read-only access in ChatGPT Work:
           - Set up read-only access: getting-started/chatgpt-mcp-read-only.md
           - Run the private service: operations/read-only-chatgpt-setup.md
+      - Persistent workflow management: operations/persistent-workflow-management.md
       - Update or remove JAI: getting-started/update-uninstall.md
   - Work with JAI:
       - Roles, workflows and commands:

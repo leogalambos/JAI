@@ -57,6 +57,7 @@ OPERATIONS = {
     "jai_get_contract": _read("catalog:read"),
     "jai_list_workflows": _read("catalog:read"),
     "jai_get_status": _read("engagement:read"),
+    "jai_get_draft": _read("engagement:read"),
     "jai_list_escalations": _read("engagement:read"),
     "jai_get_dossier": _read("engagement:read"),
     "jai_authority_status": _read("engagement:read"),
@@ -88,7 +89,7 @@ _READS = frozenset({
     "jai_list_escalations", "jai_get_dossier", "jai_authority_status", "jai_verify", "jai_get_artifact",
 })
 _B0 = _READS | frozenset({
-    "draft", "jai_create_engagement", "jai_get_assignment", "jai_submit_result", "jai_prepare_authority",
+    "draft", "jai_create_engagement", "jai_get_draft", "jai_get_assignment", "jai_submit_result", "jai_prepare_authority",
     "jai_resume", "jai_import_evidence", "jai_submit_receipt", "apply_authority",
 })
 _B1 = _B0 | frozenset({

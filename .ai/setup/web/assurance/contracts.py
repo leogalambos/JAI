@@ -183,13 +183,14 @@ def _decision(outcome, reason, *, request=None, context=None, required=(), effec
     return {
         "outcome": outcome, "reason": reason,
         "authorization": ("preview-only" if reason == "PREVIEW_ONLY" else
-                          "feasibility-only" if reason == "FEASIBILITY_READ" else
+                          "feasibility-only" if reason in {"FEASIBILITY_READ", "FEASIBILITY_WORKFLOW"} else
                           "authorized" if outcome == "allow" else outcome),
         "requested_profile": request["profile"] if request else None,
         "design_supported_profiles": sorted(context["design_profiles"]) if context else [],
-        "effective_capabilities": sorted(effective) if reason == "AUTHORIZED" else [],
+        "effective_capabilities": sorted(effective) if reason in {"AUTHORIZED", "DEPLOYMENT_ADMITTED"} else [],
         "verified_capabilities": sorted(effective),
-        "qualification": {"AUTHORIZED": "scope-verified", "PREVIEW_ONLY": "preview"}.get(reason, "unqualified"),
+        "qualification": {"AUTHORIZED": "scope-verified", "DEPLOYMENT_ADMITTED": "deployment-admitted",
+                          "PREVIEW_ONLY": "preview"}.get(reason, "unqualified"),
         "required": sorted(required), "alternatives": list(alternatives), "trust": trust,
         "provenance": {
             "request_sha256": request_digest(request) if request else None,
@@ -201,7 +202,7 @@ def _decision(outcome, reason, *, request=None, context=None, required=(), effec
             } if context else {},
             "authority_receipt_sha256": (
                 context["authority"]["receipt_sha256"]
-                if outcome == "allow" and reason == "AUTHORIZED" and request
+                if outcome == "allow" and reason in {"AUTHORIZED", "DEPLOYMENT_ADMITTED"} and request
                 and OPERATIONS[request["operation"]].authority else None
             ),
         },
@@ -341,11 +342,13 @@ def _capabilities(request, context, operation):
     return required
 
 
-def _live_checks(request, context, operation, now, receipt_relay, read_probe):
+def _live_checks(request, context, operation, now, receipt_relay, probe_reason):
     profile, action, scope = request["profile"], request["operation"], context["scope"]
     if profile not in context["configured_profiles"]:
         return "blocked", "PROFILE_NOT_CONFIGURED", (), (), ()
-    if not read_probe and any(scope[key] in _PLAN_UNKNOWN for key in ("plan", "workspace", "host_version")):
+    host_scope_fields = ("plan", "workspace") if probe_reason == "DEPLOYMENT_ADMITTED" else (
+        "plan", "workspace", "host_version")
+    if probe_reason != "FEASIBILITY_READ" and any(scope[key] in _PLAN_UNKNOWN for key in host_scope_fields):
         return "blocked", "UNOBSERVED_HOST_SCOPE", (), (), ()
     if profile.startswith("B") and scope["runtime"] is None:
         return "blocked", "RUNTIME_IDENTITY_REQUIRED", (), (), ()
@@ -376,7 +379,9 @@ def _live_checks(request, context, operation, now, receipt_relay, read_probe):
             unmet.add(capability)
             failures.add("CAPABILITY_NOT_AVAILABLE")
             continue
-        if read_probe:
+        if probe_reason:
+            if probe_reason == "DEPLOYMENT_ADMITTED":
+                effective.add(capability)
             continue
         proof, failure = _qualification(context["evidence"], scope, capability, "production", now,
                                         trace=capability in TRACE_REQUIRED)
@@ -396,10 +401,17 @@ def _live_checks(request, context, operation, now, receipt_relay, read_probe):
         return "blocked", reason, ("receipt-verification",), effective, proof_ids
     if missing := _endorsements(request, context, now):
         return "blocked", "MISSING_INDEPENDENT_GATES", missing, effective, proof_ids
-    return "allow", "FEASIBILITY_READ" if read_probe else "AUTHORIZED", (), effective, proof_ids
+    return "allow", probe_reason or "AUTHORIZED", (), effective, proof_ids
 
 
-def evaluate(request, context, *, now, commands=None, receipt_relay=False, read_probe_until=None):
+_WORKFLOW_PROBE_OPERATIONS = frozenset({
+    "jai_capabilities", "jai_route", "jai_get_contract", "jai_list_workflows", "jai_get_status", "jai_verify",
+    "jai_create_engagement", "jai_get_draft", "jai_submit_result", "jai_resume", "jai_submit_receipt", "apply_authority",
+})
+
+
+def evaluate(request, context, *, now, commands=None, receipt_relay=False, read_probe_until=None,
+             workflow_probe_until=None, workflow_admission=None):
     """Evaluate an exact operation over trusted server context. Never executes it.
 
     Args:
@@ -414,6 +426,11 @@ def evaluate(request, context, *, now, commands=None, receipt_relay=False, read_
         read_probe_until: Exclusive UTC deadline for a trusted synthetic W00-M
             fixture. Current caller and capability checks apply. No production
             qualification or capability evidence is granted.
+        workflow_probe_until: Exclusive UTC deadline for an operator-enrolled
+            disposable workflow fixture. All access and native proof gates still apply.
+        workflow_admission: Trusted in-process managed listener admission. The
+            exact deployment, scope, window and local revocation remain checked.
+            No LIVE_VERIFIED evidence is created.
     Returns:
         Structured allow, deny, blocked or deferred decision, including scope,
         unmet evidence, optional explicit alternatives and request provenance.
@@ -445,6 +462,24 @@ def evaluate(request, context, *, now, commands=None, receipt_relay=False, read_
                        or context["scope"]["fixture"] is None
                        or (context["scope"]["host"], context["scope"]["surface"]) != ("chatgpt", "work")):
         return decide("deny", "FEASIBILITY_BOUNDARY")
+    workflow_probe = workflow_probe_until is not None
+    if workflow_probe and (read_probe or type(workflow_probe_until) is not int
+                           or not now < workflow_probe_until <= now + 86_400
+                           or profile != "B0" or action not in _WORKFLOW_PROBE_OPERATIONS
+                           or request["mode"] != "live" or request["origin"] != "ordinary"
+                           or command is not None or (action == "apply_authority") != receipt_relay
+                           or context["scope"]["fixture"] is None
+                           or (context["scope"]["host"], context["scope"]["surface"]) != ("chatgpt", "work")):
+        return decide("deny", "FEASIBILITY_BOUNDARY")
+    if workflow_admission is not None:
+        from authentication.workflow_admission import WorkflowAdmission
+
+        if (type(workflow_admission) is not WorkflowAdmission or read_probe or workflow_probe
+                or profile != "B0" or action not in _WORKFLOW_PROBE_OPERATIONS
+                or request["mode"] != "live" or request["origin"] != "ordinary"
+                or command is not None or (action == "apply_authority") != receipt_relay
+                or not workflow_admission.covers(context["scope"], now)):
+            return decide("deny", "DEPLOYMENT_ADMISSION_REQUIRED")
     if receipt_relay and (not operation.authority or request["mode"] != "live" or command is not None):
         return decide("deny", "UNSUPPORTED_OPERATION")
     if operation.purpose != request["purpose"]:
@@ -467,8 +502,10 @@ def evaluate(request, context, *, now, commands=None, receipt_relay=False, read_
         return decide("deny", "DRAFT_CANNOT_CONFER_AUTHORITY")
     if request["mode"] == "design":
         return decide("allow", "PREVIEW_ONLY")
+    probe_reason = ("FEASIBILITY_READ" if read_probe else "FEASIBILITY_WORKFLOW" if workflow_probe else
+                    "DEPLOYMENT_ADMITTED" if workflow_admission is not None else None)
     outcome, reason, required, effective, evidence = _live_checks(
-        request, context, operation, now, receipt_relay, read_probe)
+        request, context, operation, now, receipt_relay, probe_reason)
     trust = None
     if outcome == "allow":
         if profile == "C":

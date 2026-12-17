@@ -260,6 +260,8 @@ class ReceiptRelay:
         if submitted["status"] in {"committed", "already_committed"}:
             status = "applied" if submitted["status"] == "committed" else "already_applied"
             return {"status": status, "native_head": submitted["receipt"]["after_head"]}
+        if submitted["error"]["code"] == "P_INTEGRITY" and store._pending_path.exists():
+            _fail("JOB_PENDING", "NATIVE_RECEIPT_STATE_UNAVAILABLE")
         if submitted["error"]["code"] == "P_HEAD":
             _fail("STALE_REVISION", "NATIVE_RECEIPT_REVISION_CHANGED")
         _fail("BLOCKED_AUTHORITY", "NATIVE_RECEIPT_APPLICATION_REJECTED")
