@@ -2,8 +2,15 @@
 # Copyright (c) 2026 Leo Galambos and the Egothor team
 """Verify Claude preflight, confinement routing and exact terminal admission with fake providers."""
 import json
+from contextlib import contextmanager
+from dataclasses import replace
+import hashlib
+import os
+import socket
 import subprocess
 import sys
+import threading
+import time
 from pathlib import Path
 
 import pytest
@@ -16,6 +23,272 @@ import governed_layered as layered
 
 SCHEMA = {'type': 'object', 'properties': {'criterion_id': {'enum': ['C1', 'C2']}},
           'required': ['criterion_id'], 'additionalProperties': False}
+
+
+def _subscription_status(**updates):
+    return {'loggedIn': True, 'authMethod': 'claude.ai', 'apiProvider': 'firstParty',
+            'email': 'fixture@example.invalid', 'orgId': 'fixture-org',
+            'configDirectory': '/claude-config', **updates}
+
+
+@pytest.fixture
+def subscription_context(tmp_path):
+    paths = [tmp_path / name for name in ('claude', 'bwrap', 'config', 'workspace')]
+    binary, backend, config, workspace = paths
+    for path in (binary, backend):
+        path.write_bytes(b'fixture executable')
+        path.chmod(0o700)
+    for path in (config, workspace):
+        path.mkdir(mode=0o700)
+    pin = hashlib.sha256(b'fixture executable').hexdigest()
+    return claude.ClaudeLaunchContext(binary, pin, '2.1.285', config, workspace,
+                                      claude.subscription_account_pin(_subscription_status()), backend, pin)
+
+
+def test_subscription_account_pin_and_terminal_parser_reject_unbound_protocol():
+    status = _subscription_status()
+    expected = hashlib.sha256(claude.lc.canonical({'email': status['email'], 'orgId': status['orgId']})).hexdigest()
+    assert claude.subscription_account_pin(status) == expected
+    assert claude.subscription_account_pin(_subscription_status(orgId='other')) != expected
+    for bad in (_subscription_status(loggedIn=False), _subscription_status(authMethod='api_key'),
+                _subscription_status(orgId=''), _subscription_status(apiProvider='bedrock')):
+        with pytest.raises(ValueError):
+            claude.subscription_account_pin(bad)
+    raw = b'{"type":"result","structured_output":{}}'
+    assert claude.parse_subscription_result(raw)['structured_output'] == {}
+    for invalid in (b'{}', b'{"type":"result","type":"result"}', b'{"type":"result","x":NaN}',
+                    b'{"type":"result","x":1e309}'):
+        with pytest.raises(ValueError):
+            claude.parse_subscription_result(invalid)
+
+
+def test_subscription_local_pins_and_account_preflight_are_isolated(subscription_context, monkeypatch):
+    context = subscription_context
+    context.validate_local()
+    seen = []
+
+    def run(command, **kwargs):
+        seen.append(command)
+        assert kwargs['env'] == {}
+        assert '--clearenv' in command
+        assert str(Path.home()) not in command
+        if '-I' in command:
+            assert '-S' in command and '-B' in command
+            assert '--bind' not in command and str(context.home) not in command
+            assert '/broker-bridge.py' in command
+            return subprocess.CompletedProcess(command, 0, b'', b'')
+        assert '--bind' in command and str(context.home) in command
+        raw = b'2.1.285 (Claude Code)' if command[-1] == '--version' else json.dumps(_subscription_status()).encode()
+        return subprocess.CompletedProcess(command, 0, raw, b'')
+
+    monkeypatch.setattr(claude.subprocess, 'run', run)
+    identity = context.verify(time.monotonic() + 10)
+    assert identity['auth_method'] == 'claude.ai'
+    assert len(seen) == 3
+    assert seen[-1][-2:] == ['auth', 'status']
+    with pytest.raises(ValueError, match='expired'):
+        context.verify(time.monotonic() - 1)
+    with pytest.raises(ValueError, match='boundary'):
+        replace(context, account_sha256='0' * 64).verify(time.monotonic() + 10)
+    monkeypatch.setattr(claude.subprocess, 'run', lambda command, **_kwargs:
+                        subprocess.CompletedProcess(command, 1, b'', b'fixture'))
+    with pytest.raises(ValueError, match='broker runtime unavailable'):
+        context.verify(time.monotonic() + 10)
+    with pytest.raises(ValueError, match='incompatible'):
+        replace(context, interface_version='2.1.284').validate_local()
+    context.binary.write_bytes(b'changed')
+    with pytest.raises(ValueError, match='executable identity'):
+        context.validate_local()
+
+
+def _prepared_subscription():
+    return {'invocation_id': 'exact', 'members': [{'member_key': 'member'}],
+            'invocation': {'arguments': {'model': 'claude-fixture', 'prompt': 'scoped prompt', 'effort': 'high'}},
+            'output_schema': SCHEMA, 'model_view': {'members': [{'phase': 'work'}]}}
+
+
+def test_subscription_schema_preserves_exact_worker_shape_and_rejects_bad_schema():
+    prepared = _prepared_subscription()
+    assert claude.subscription_schema(prepared)['properties']['criterion_id']['enum'] == ['C1', 'C2']
+    assert claude.subscription_schema(prepared | {'worker_content_schema': {'type': 'string'}}) == {'type': 'string'}
+    with pytest.raises((ValueError, claude.jsonschema.SchemaError)):
+        claude.subscription_schema(prepared | {'worker_content_schema': {'type': 'unknown'}})
+
+
+@pytest.mark.parametrize('outcome', ['terminal', 'cancel', 'malformed', 'foreign-session', 'spawn-error', 'oversized'])
+def test_subscription_execute_confines_cli_and_binds_terminal_before_admission(subscription_context, monkeypatch, outcome):
+    context = subscription_context
+    started, commands = [], []
+    broker = type('Broker', (), {'directory': context.workspace, 'enabled': threading.Event(),
+                                 'selection_preparation': None, 'calls': 0})()
+
+    @contextmanager
+    def scoped(*_args):
+        yield broker
+
+    def allowed():
+        return outcome != 'cancel' or not started
+
+    class Process:
+        pid = 123
+        returncode = 0
+
+        def __init__(self, command, **kwargs):
+            commands.append(command)
+            self.stdout = kwargs['stdout']
+            self.session = command[command.index('--session-id') + 1]
+            assert kwargs['env'] == {}
+            settings_path = Path(command[command.index('/etc/claude-code/managed-settings.json') - 1])
+            settings = json.loads(settings_path.read_bytes())
+            server = json.loads(command[command.index('--mcp-config') + 1])['mcpServers']['jai']
+            assert settings['allowedMcpServers'] == [{'serverCommand': [server['command'], *server['args']]}]
+            if outcome == 'spawn-error':
+                raise OSError('fixture')
+
+        def communicate(self, payload, **_kwargs):
+            assert started and broker.enabled.is_set()
+            assert payload == b'scoped prompt'
+            result = {'type': 'result', 'session_id': self.session, 'subtype': 'success',
+                      'is_error': False, 'structured_output': {'criterion_id': 'C1'}}
+            if outcome == 'foreign-session':
+                result['session_id'] = 'another'
+            data = b'bad' if outcome == 'malformed' else json.dumps(result).encode()
+            self.stdout.write(data)
+            self.stdout.flush()
+
+        def poll(self):
+            return self.returncode
+
+    monkeypatch.setattr(claude, '_subscription_broker', scoped)
+    monkeypatch.setattr(claude.subprocess, 'Popen', Process)
+    if outcome == 'oversized':
+        monkeypatch.setattr(claude, '_PROCESS_OUTPUT_LIMIT', 64)
+    result = context.execute(_prepared_subscription(), None, deadline=time.monotonic() + 5,
+                             permitted=allowed, on_started=started.append, identity={'version': '2.1.285'})
+    assert result.state == ('terminal' if outcome == 'terminal' else
+                            'not-dispatched' if outcome == 'spawn-error' else 'ambiguous')
+    command, = commands
+    assert command[command.index('--tools') + 1] == ''
+    assert command[command.index('--max-turns') + 1] == '32'
+    assert command[command.index('--model') + 1] == 'claude-fixture'
+    assert '--restricted' in command and '--no-session-persistence' in command
+    assert '--strict-mcp-config' in command and '--bare' not in command
+    servers = json.loads(command[command.index('--mcp-config') + 1])['mcpServers']
+    assert list(servers) == ['jai']
+    assert servers['jai']['command'].startswith('/broker-runtime/')
+    assert servers['jai']['args'] == ['-I', '-S', '-B', '/broker-bridge.py', '/broker/socket']
+    assert str(Path(sys.executable).resolve()) in command
+    assert str(Path(sys.prefix).resolve()) not in command
+    assert 'scoped prompt' not in command and not broker.enabled.is_set()
+    if outcome == 'terminal':
+        assert claude.parse_subscription_result(result.raw)['session_id'] == started[0]['requested_session_id']
+        assert started[0]['binary_sha256'] == context.binary_sha256
+        assert started[0]['backend_sha256'] == context.backend_sha256
+        assert started[0]['version'] == context.interface_version
+        assert started[0]['requested_model'] == 'claude-fixture'
+    if outcome == 'spawn-error':
+        assert not started
+    if outcome == 'oversized':
+        assert result.stdout_truncated and len(result.raw) == 64
+    else:
+        assert not result.stdout_truncated and not result.stderr_truncated
+
+
+def test_subscription_setup_failure_confirms_no_dispatch_before_process(subscription_context, monkeypatch):
+    @contextmanager
+    def unavailable(*_args):
+        raise OSError('fixture local socket unavailable')
+        yield  # pragma: no cover - context never entered
+
+    monkeypatch.setattr(claude, '_subscription_broker', unavailable)
+    monkeypatch.setattr(claude.subprocess, 'Popen', lambda *_args, **_kwargs: pytest.fail('must not launch'))
+    result = subscription_context.execute(_prepared_subscription(), None, deadline=time.monotonic() + 5,
+        permitted=lambda: True, on_started=lambda _: pytest.fail('must not bind'), identity={'version': '2.1.285'})
+    assert result.state == 'not-dispatched' and result.returncode is None and not result.raw
+
+
+def test_subscription_broker_denies_unauthorized_and_mutating_requests():
+    session = type('FixtureSession', (), {'request': lambda *_: pytest.fail('must not reach Store')})()
+    broker = claude._SubscriptionBroker(Path('/tmp'), session, _prepared_subscription(), lambda: True)
+    request = {'request': {'id': 'r', 'operation': 'read', 'handle': 'exact'}}
+    assert broker._call('jai_member_broker', request)[1] is True
+    broker.enabled.set()
+    assert broker._call('unknown', request)[1] is True
+    assert broker._call('jai_member_broker', {'request': {'id': 'r', 'operation': 'propose'}})[1] is True
+    while broker.calls < claude._BROKER_MAX_CALLS:
+        assert broker._call('unknown', request)[1] is True
+    reply, denied = broker._call('jai_member_broker', request)
+    assert denied and 'P_BUDGET' in reply[0]['text']
+
+
+def test_subscription_broker_stdio_preserves_exact_native_read_and_selection_binding(tmp_path):
+    pytest.importorskip('mcp')
+    import anyio
+    from governed_native_provider import selection_role_choices
+
+    session, _ = layered.LayeredSession.create(tmp_path, 'claude-scoped-broker',
+        b'Explain verified recovery.', 'claude', 'restore', single_member=True)
+    offered = session.next()
+    invocation, prepared = offered['invocation_id'], offered['prepared']
+    session.start(invocation, 'claude', 'offline-process', {'tool': 'fixture'})
+    member, = prepared['members']
+    run = session._run(member['context'])
+    role = sorted(selection_role_choices(run.execution))[0]
+    handle = prepared['model_view']['members'][0]['resources']['selection_context']['handle']
+
+    # Actual pinned MCP SDK over the same duplex byte stream as the private
+    # listening socket, using socketpair because managed test hosts may deny bind.
+    server, client = socket.socketpair()
+    with server, client:
+        broker = claude._SubscriptionBroker(tmp_path, session, prepared, lambda: True)
+        broker.enabled.set()
+        errors = []
+        def serve():
+            try:
+                anyio.run(broker._serve, server)
+            except BaseException as error:
+                errors.append(error)
+        thread = threading.Thread(target=serve)
+        thread.start()
+        try:
+            client.settimeout(5)
+            with client.makefile('rb') as stream:
+                def send(message):
+                    client.sendall(json.dumps({'jsonrpc': '2.0', **message}).encode() + b'\n')
+
+                def exchange(identifier, method, params=None):
+                    send({'id': identifier, 'method': method, **({'params': params} if params else {})})
+                    response = json.loads(stream.readline())
+                    assert response['id'] == identifier
+                    return response['result']
+
+                result = exchange(1, 'initialize', {'protocolVersion': '2025-11-25', 'capabilities': {},
+                    'clientInfo': {'name': 'offline-fixture', 'version': '1'}})
+                assert result['serverInfo']['name'] == 'JAI scoped worker'
+                send({'method': 'notifications/initialized'})
+                tools = exchange(2, 'tools/list')
+                assert [tool['name'] for tool in tools['tools']] == ['jai_member_broker']
+
+                def call(identifier, request):
+                    return exchange(identifier, 'tools/call', {'name': 'jai_member_broker',
+                                                               'arguments': {'request': request}})
+
+                read = call(3, {'id': 'read-context', 'operation': 'read', 'handle': handle})
+                assert read.get('isError', False) is False
+                assert 'Explain verified recovery.' in ''.join(item['text'] for item in read['content'])
+                denied = call(4, {'id': 'foreign', 'operation': 'read', 'handle': 'unrelated-secret'})
+                assert denied['isError'] is True
+                role_result = call(5, {'id': 'select', 'operation': 'prepare_selection', 'roles': [role]})
+                assert role_result.get('isError', False) is False
+                assert json.loads(role_result['content'][0]['text'])['selection_receipt'] == broker.selection_preparation['receipt'][:broker.selection_length]
+                assert broker.selection_preparation['roles'] == [role]
+                broker.enabled.clear()
+                cancelled = call(6, {'id': 'cancelled-read', 'operation': 'read', 'handle': handle})
+                assert cancelled['isError'] is True
+        finally:
+            client.shutdown(socket.SHUT_RDWR)
+            thread.join(timeout=5)
+        assert not thread.is_alive() and not errors
 
 
 class Session:

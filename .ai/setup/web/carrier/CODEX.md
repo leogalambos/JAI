@@ -94,5 +94,7 @@ more tokens. Crossing the observed ceiling interrupts the turn and fences its
 result. Carrier usage retains the available counters and leaves finality
 unasserted when the protocol cannot establish it. Provider usage can consume
 the account's allowances or incur charges. These controls provide operational
-limits and carry no guarantee about financial cost. Claude Code can use the
-same common contract with its own native transport and separate qualification.
+limits and carry no guarantee about financial cost. The Claude Code adapter
+uses the same common contract, native job boundary and canonical result
+validation with its own native transport and separate qualification.
+See [governed dispatch](../../../../docs/operations/governed-dispatch.md).

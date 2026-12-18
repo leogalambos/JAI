@@ -174,23 +174,41 @@ keeps drafts and their history on your host so you can resume them.
 Governed execution issues assignments, checks the recorded results and
 routes work through independent review and formal human decisions.
 
-The initial deployment targets a private ChatGPT Work connection for one
-authorized operator. The operator's host runs the JAI backend and Codex
-worker processes and keeps the durable workflow record. The author and
-reviewer receive their own assignments and isolated working contexts. The
-reviewer receives the candidate and authorized evidence with read-only
-access. OpenAI runs the model and receives the necessary assignment inputs.
-A human with the proper authority decides whether to accept the result
-and, separately, whether to authorize publication.
+The AI chat client requests the work. The execution carrier is the software
+on the operator's Linux host that runs each specialist assignment. The
+administrator selects the carrier independently of the chat connection.
+Codex is the original carrier. The development implementation also supports
+Claude Code as a separately configured carrier.
 
-The initial route uses an existing Codex sign-in with an eligible ChatGPT
-subscription and access to the configured model in the authorized workspace.
+| Chat connection | Execution carrier choices |
+| --- | --- |
+| ChatGPT Work through its private single-operator connection | Codex (default), or Claude Code |
+| Claude through a separately authorized remote MCP connection | Codex, or Claude Code |
+
+Each combination requires its own applicable connection and deployment
+approval. The Claude Code carrier still requires live worker qualification.
+The operator needs an eligible native account for the selected execution
+carrier and access to its configured model, regardless of the chat account.
+Ordinary native authentication uses an eligible ChatGPT Codex sign-in or a
+Claude subscription sign-in with Claude Code enabled by the account or
+organization.
+
+The host runs the JAI backend and specialist worker processes and keeps the
+durable workflow record. The author and reviewer receive their own assignments
+and isolated working contexts. The reviewer receives the candidate and
+authorized evidence with read-only access. The execution provider receives
+the necessary assignment inputs. The chat provider receives the data exchanged
+through the authorized MCP connection. A human with the proper authority
+decides whether to accept the result and, separately, whether to authorize
+publication.
+
 JAI uses configurable limits to bound work. If the provider interrupts a
-workflow, JAI can retain accepted results, reconcile the in-flight work and
-resume from the recorded state when the provider is available again.
+workflow, JAI retains accepted results and the in-flight job binding for
+reconciliation. Work whose dispatch remains uncertain requires resolution
+before a new attempt.
 
-The local components include the ChatGPT Work service interface, durable job
-state and controls for running an individual Codex worker. The managed Linux
+The local components include the governed MCP service interface, durable job
+state and controls for individual native workers. The managed Linux
 listener verifies the approved deployment and matches authorized tool requests
 to durable server-issued job references. On Linux, you can
 download the unbound distribution from GitHub Releases or export it locally
@@ -206,8 +224,11 @@ separate live evidence. The integrated managed service has been locally
 tested with an isolated connection fixture. Shared component evidence can
 support qualification of an unbound governed product and distribution.
 A specific deployment requires independent authorization for its exact
-connection, access boundary and runtime. The native setup remains usable
-independently.
+connection, access boundary and runtime. The Claude Code carrier is a
+development implementation with offline verification. Its actual worker
+execution and account compatibility have yet to be observed. Live connection
+and invocation through each chat product also require separate evidence.
+The native setup remains usable independently.
 [Setup and activation](install.md#jai-governed-workflow-execution)
 · [Operator requirements and qualification status](../operations/governed-dispatch.md#jai-governed-workflow-execution).
 
@@ -239,7 +260,7 @@ checks. Planned entries describe intent.
 | Read structured project information | Supply the relevant information yourself. | Read project files and recorded engagement state where authorised. | Check permitted status, evidence and artifact lookup with test data. | Read draft text and status. | Native workers read exactly entitled inputs; the connection reads authorized job state. |
 | Save or change structured project information | Save drafts yourself or through the chat product. | Record and update workflow state locally. | Reads only. | Store drafts across restarts. | Governed native result admission and durable job projection. |
 | Repeatable software checks and evidence tracking | Chat can suggest checks. | Runtime rules check inputs, results and evidence. | Check integrity of test records. The service writes no new evidence. | Validate draft bytes against their recorded catalogue basis. | Native result and evidence validation with locally verified managed integration. |
-| Independent review | Chat can help with a self-check. | Supported workflows separate the author and reviewer and record their work. | Inspect available review records in an approved test snapshot. | Independent execution and review are outside draft scope. | Actual isolated native author and independent reviewer handoff accepted. |
+| Independent review | Chat can help with a self-check. | Supported workflows separate the author and reviewer and record their work. | Inspect available review records in an approved test snapshot. | Independent execution and review are outside draft scope. | Actual isolated Codex author and reviewer handoff accepted. Claude Code development carrier has offline verification pending live qualification. |
 | Formal human approval and signature verification | Human decisions happen outside Lite. | Configured tools verify signatures on authorised human decisions. | Inspect available approval records in an approved test snapshot. | Verify and relay a native signed lifecycle update for an enrolled engagement. | Separate human lifecycle, acceptance and release receipt purposes. |
 | Fully governed SABSA delivery | Advice and drafts. | Supported workflow with a configured execution, review and approval setup. | Look up existing evidence only. | Draft work only. | Native dependency enforcement and locally verified governed job integration. Actual remote operation requires deployment admission. |
 

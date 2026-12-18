@@ -117,20 +117,44 @@ def validate_remote_product(record, expected_scope):
     """
     scope_fields = _PRODUCT_PINS | {"kind", "profile", "host", "surface", "auth_mode"}
     if (type(expected_scope) is not dict or expected_scope.keys() != scope_fields
-            or expected_scope["kind"] != "PRODUCT" or expected_scope["profile"] not in ("B-read", "B0")
+            or expected_scope["kind"] != "PRODUCT" or expected_scope["profile"] not in ("B-read", "B0", "B1")
             or expected_scope["auth_mode"] != "oauth" or not _digests(expected_scope, _PRODUCT_PINS)):
         raise ValueError("invalid remote MCP product scope")
     fixed = {"schema_version": "jai-web-remote-mcp-product/1", "status": "PASS",
              "acceptance_route": "COMPOSITIONAL", "provider_compatibility": "DOCUMENTED",
              "provider_observation": "NOT_OBSERVED"}
     witnesses = {"provider_documentation", "local_delta", "reused_common", "owner_decision"}
-    if expected_scope["profile"] == "B0":
+    if expected_scope["profile"] in ("B0", "B1"):
         witnesses.add("native_authority")
+    if expected_scope["profile"] == "B1":
+        witnesses.update({"governed_product", "native_carrier"})
     if (type(record) is not dict or record.keys() != fixed.keys() | {"scope", "witnesses"}
             or any(record[key] != value for key, value in fixed.items())
             or record["scope"] != expected_scope or type(record["witnesses"]) is not dict
             or record["witnesses"].keys() != witnesses or not _digests(record["witnesses"], witnesses)):
         raise ValueError("qualification does not cover this remote MCP product")
+    return sha256(encode(record)).hexdigest()
+
+
+def validate_carrier_route(record, *, provider, configuration_sha256, carrier_sha256, native_carrier_sha256):
+    """Bind accepted native capture evidence to one configured execution route.
+
+    The administrator verifies the underlying actual capture witnesses before
+    approving the exact deployment. Client compatibility is scoped separately.
+
+    Args:
+        record: Independently accepted route evidence record.
+        provider: Canonical configured native execution provider.
+        configuration_sha256: Digest of exact deployment carrier settings.
+        carrier_sha256: Digest of the authorized carrier capability declaration.
+        native_carrier_sha256: Digest of the accepted actual capture receipt.
+    """
+    expected = {"schema_version": "jai-web-native-carrier-route/1", "provider": provider,
+                "configuration_sha256": configuration_sha256, "carrier_sha256": carrier_sha256,
+                "native_carrier_sha256": native_carrier_sha256, "provider_observation": "LIVE_VERIFIED"}
+    pins = {"configuration_sha256", "carrier_sha256", "native_carrier_sha256"}
+    if record != expected or provider not in ("codex", "claude") or not _digests(expected, pins):
+        raise ValueError("exact observed native carrier route required")
     return sha256(encode(record)).hexdigest()
 
 

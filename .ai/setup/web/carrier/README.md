@@ -1,9 +1,12 @@
 # Carrier contracts and cost controls
 
 The carrier boundary prepares and observes one issued invocation at a time.
-The local adapter runs entirely offline and emits synthetic evidence. The
-common package uses the web assurance contract and canonical build inventory
-and requires no provider SDK or account.
+The synthetic adapter runs entirely offline and emits synthetic evidence.
+Managed native execution selects Codex or Claude Code using explicit trusted
+deployment configuration, with Codex as the default. Authentication of the
+MCP client is independent of the selected execution carrier. The common
+package uses the web assurance contract and canonical build inventory and
+requires no provider SDK or account for offline verification.
 
 ## Trust and provenance
 
@@ -130,13 +133,25 @@ read can race with a provider send. The durable intent remains available
 for reconciliation. A cancellation or failure with partial usage records
 the known quantities and retains the hold until final usage arrives.
 
-A future native adapter, including a Claude CLI adapter, can use the same
-invocation and observation interfaces and retain its existing host-specific
-transport, model mapping and capture admission rules. Use the already
+The native Codex and Claude Code adapters use the same invocation and
+observation interfaces and retain their host-specific transport, model
+mapping and capture admission rules. Use the already
 issued assignment and work context from native invocation preparation.
 Pass the captured model registry and `model_router.resolve_snapshot`
 to `contracts.native_model_snapshot` to pin the exact primary mapping.
 Enforce the existing native local allowance at the native adapter.
+The native adapters share the durable job enrollment, lease and capacity
+management, scoped admission, structured return compilation and Fabric
+validation. Each author and reviewer is independently issued and bound to
+its own context. A locally confirmed process start is a different observation
+from an accepted structured result. The Claude Code CLI has a durable claim
+and captured terminal envelope. After possible dispatch with a missing
+terminal envelope, retain uncertainty and the original reservation. Local
+process termination alone cannot prove that the provider never ran the turn.
+The Claude Code development carrier has offline fixtures. Actual native
+subscription and capture qualification remains NOT_OBSERVED. See
+[governed dispatch](../../../../docs/operations/governed-dispatch.md).
+
 A metered adapter
 must establish the actual project and model, usage units, price source,
 worst-case overhead, cancellation proof and account recovery policy before

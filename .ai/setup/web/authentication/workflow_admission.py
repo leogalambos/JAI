@@ -17,6 +17,7 @@ _APPROVAL = Path("/etc/jai/workflow-admission.json")
 _GOVERNED_APPROVAL = Path("/etc/jai/governed-workflow-admission.json")
 _REMOTE_READ_APPROVAL = Path("/etc/jai/remote-mcp-read-admission.json")
 _REMOTE_WORKFLOW_APPROVAL = Path("/etc/jai/remote-mcp-workflow-admission.json")
+_REMOTE_GOVERNED_APPROVAL = Path("/etc/jai/remote-mcp-governed-admission.json")
 _LOCAL_READ_APPROVAL = Path("/etc/jai/local-mcp-read-admission.json")
 _LOCAL_WORKFLOW_APPROVAL = Path("/etc/jai/local-mcp-workflow-admission.json")
 _ADMIN_UID = 0
@@ -118,6 +119,8 @@ def _approval_bytes(profile, remote, local=False):
     if local:
         return _admin_bytes(_LOCAL_READ_APPROVAL if profile == "B-read" else _LOCAL_WORKFLOW_APPROVAL)
     if remote:
+        if profile == "B1":
+            return _admin_bytes(_REMOTE_GOVERNED_APPROVAL)
         return _admin_bytes(_REMOTE_READ_APPROVAL if profile == "B-read" else _REMOTE_WORKFLOW_APPROVAL)
     return _admin_bytes(_GOVERNED_APPROVAL) if profile == "B1" else _admin_bytes()
 
@@ -140,18 +143,22 @@ def admit(scope, target_sha256, product_sha256, access_sha256, *, files, now, li
         listener_until: Exclusive end of the listener's approved operation.
         profile: Exact persistent or governed admission profile.
         qualification_sha256: Verified governed release qualification chain pin.
-        remote: Use the independent OAuth connection admission anchor for B-read or B0.
+        remote: Use the independent OAuth connection admission anchor for the requested profile.
         local: Use the independent stdio process admission anchor for B-read or B0.
     """
-    if remote and local or profile not in (("B-read", "B0") if remote or local else ("B0", "B1")):
+    profiles = ("B-read", "B0") if local else ("B-read", "B0", "B1") if remote else ("B0", "B1")
+    if remote and local or profile not in profiles:
         raise ValueError("unknown deployment approval profile")
     if qualification_sha256 is not None and (profile != "B1" or not isinstance(qualification_sha256, str)
             or len(qualification_sha256) != 64 or any(c not in "0123456789abcdef" for c in qualification_sha256)):
         raise ValueError("invalid governed qualification pin")
     governed = profile == "B1"
+    if remote and governed and qualification_sha256 is None:
+        raise ValueError("remote governed deployment requires exact native qualification")
     raw = _approval_bytes(profile, remote, local)
     record = ir._decode(raw)
-    version = ("jai-web-local-mcp-admission/1" if local else "jai-web-remote-mcp-admission/1" if remote else
+    version = ("jai-web-local-mcp-admission/1" if local else "jai-web-remote-governed-admission/1" if remote and governed
+               else "jai-web-remote-mcp-admission/1" if remote else
                "jai-web-governed-admission/2" if qualification_sha256 is not None
                else "jai-web-governed-admission/1" if governed else "jai-web-workflow-admission/1")
     expected = {"schema_version": version, "deployment_sha256": target_sha256,

@@ -107,7 +107,7 @@ def test_prepare_runtime_projects_registered_tools_and_private_operator_template
 
 
 @pytest.mark.parametrize(("provider", "surface", "profile"), [
-    ("anthropic", "claude-web", "B1"),
+    ("anthropic", "claude-web", "C"),
     ("unknown", "claude-web", "B-read"),
     ("anthropic", "work", "B-read"),
 ])
@@ -116,6 +116,25 @@ def test_prepare_runtime_rejects_undeclared_targets_before_creating_output(tmp_p
     with pytest.raises(ValueError, match="unsupported"):
         mcp_package.prepare_runtime(ROOT, output, provider=provider, surface=surface, profile=profile)
     assert not output.exists()
+
+
+def test_prepare_runtime_governed_connector_requires_separate_execution_configuration(tmp_path):
+    """The governed remote plan has only enrolled jobs, with no configured carrier or approval."""
+    output = tmp_path / "governed-runtime"
+    result = mcp_package.prepare_runtime(ROOT, output, provider="anthropic", surface="claude-web", profile="B1")
+    raw = (output / "connection.json").read_bytes()
+    descriptor = ir._decode(raw)
+    config = ir._decode((output / "listener.template.json").read_bytes())
+    from mcp_b0.registry import governed_tool_contracts
+    assert result == ir._sha(raw)
+    assert descriptor["tools"] == governed_tool_contracts()
+    assert descriptor["qualification"] == "UNQUALIFIED"
+    assert descriptor["execution_carrier"] is None
+    assert config["schema_version"] == "jai-web-governed-remote/1"
+    assert config["deployment"]["resource"].endswith("/jai/governed/mcp")
+    assert config["carrier"] is config["qualification"] is config["product_receipt"] is None
+    assert set(descriptor["native_lifecycle_enrollment_required_for"]) == set(descriptor["tools"])
+    assert not list((output / "state").iterdir())
 
 
 @pytest.mark.parametrize("source_path", [
@@ -416,6 +435,16 @@ def test_governed_preview_cannot_bind(tmp_path, action):
     assert list(tmp_path.iterdir()) == []
 
 
+def test_governed_preview_cannot_prepare_remote_runtime(tmp_path):
+    """The historical inspection preview cannot create an active connection plan."""
+    with pytest.raises(SystemExit) as result:
+        mcp_package.main(["--root", str(ROOT), "--product", "governed-workflow-execution-preview",
+                          "prepare-runtime", "--provider", "anthropic", "--surface", "claude-web",
+                          "--output", str(tmp_path / "not-created")])
+    assert result.value.code == 2
+    assert not list(tmp_path.iterdir())
+
+
 def test_governed_candidate_is_unbound_and_pins_exact_local_tool_and_binding_contracts():
     from mcp_b0.registry import governed_tool_contracts
 
@@ -433,6 +462,9 @@ def test_governed_candidate_is_unbound_and_pins_exact_local_tool_and_binding_con
         assert capabilities["release"] == capabilities["source_release"] == manifest["release"]
         assert capabilities["external_runtime"]["source_files"][".ai/setup/web/mcp_b0/sdk.py"] == ir._sha(
             (WEB / "mcp_b0/sdk.py").read_bytes())
+        for path in (".ai/setup/web/carrier/claude.py", ".ai/runtime/tools/governed_claude_transport.py",
+                     ".ai/runtime/tools/governed_claude_mcp_bridge.py"):
+            assert capabilities["external_runtime"]["source_files"][path] == ir._sha((ROOT / path).read_bytes())
         assert capabilities["tools"] == governed_tool_contracts()
         assert template["tool_schema_sha256"] == ir._sha(ir.encode(capabilities["tools"]))
         assert capabilities["connection"] == "unbound"

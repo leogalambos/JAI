@@ -339,7 +339,7 @@ class NativeSession:
         """Opt this trusted singleton host into content-only author and reviewer preparation.
 
         Already prepared invocations retain their immutable projections. Only
-        the scoped Codex carrier may dispatch newly prepared content contracts.
+        a scoped native carrier may dispatch newly prepared content contracts.
 
         Raises:
             ValueError: The session is not enrolled for singleton work.
@@ -566,7 +566,7 @@ class NativeSession:
         value, unattributable = None, None
         schemas, view = {}, {}
         structured_capture = capture.get('structured_output') == provider.STRUCTURED_OUTPUT
-        if structured_capture or (physical['provider'] == 'codex' and physical['phase'] == 'work'
+        if structured_capture or physical['provider'] == 'claude' or (physical['provider'] == 'codex' and physical['phase'] == 'work'
                                   and physical['responsibility'] in {'author', 'reviewer'}):
             manifest = lc.loads(self.store._blob(physical['manifest_blob_id']))
             view = lc.loads(self.store._blob(manifest['prompt_blob_id']))
@@ -587,8 +587,8 @@ class NativeSession:
         except (ValueError, TypeError, UnicodeError) as error:
             unattributable = str(error)
         codec = governed_semantic.capture_codec(value if not unattributable else None)
-        codex_projection = (bool(schemas) and physical['provider'] == 'codex'
-                            and capture.get('structured_projection') == 'codex-strict/1')
+        strict_projection = (bool(schemas) and capture.get('structured_projection') ==
+                            {'codex': 'codex-strict/1', 'claude': 'claude-strict/1'}.get(physical['provider']))
         encoded = []
         for member in physical['members']:
             entry = {'member_key': member['member_key'], 'return_blob_id': None, 'error': None}
@@ -599,7 +599,7 @@ class NativeSession:
                 if schemas:
                     semantic_value = provider.validate_member_output(
                         None if unattributable else value, member['member_key'],
-                        schemas[member['member_key']], codex_projection=codex_projection)
+                        schemas[member['member_key']], codex_projection=strict_projection)
                 if unattributable:
                     raise ValueError(unattributable)
                 run = self._run(member['context'])

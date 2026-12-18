@@ -223,14 +223,34 @@ def test_carrier_only_change_selects_exact_consumers_without_installer_helper_ca
     installer = 'tests/test_installer.py'
     session = 'tests/test_governed_session.py'
     expected = {
+        # Claude CLI uses the existing Codex broker and strict capture helpers.
+        # Their shared consumers now participate in a carrier-source change.
+        'tests/test_commercial_proposal.py',
+        'tests/test_content_adjudication.py',
         'tests/test_deployment_rehearsal.py',
+        'tests/test_execution_profile_runtime.py',
         'tests/test_gen2_command_integrations.py',
+        'tests/test_governed_claude_transport.py',
         'tests/test_governed_codex_carrier.py',
+        'tests/test_governed_cross_scope_pause.py',
+        'tests/test_governed_domain.py',
+        'tests/test_governed_local_budget.py',
+        'tests/test_governed_local_budget_frontend.py',
+        'tests/test_governed_native_batches.py',
+        'tests/test_governed_native_provider.py',
+        'tests/test_governed_routing.py',
         'tests/test_governed_sabsa_entry.py',
+        'tests/test_governed_telemetry.py',
+        'tests/test_governed_telemetry_report.py',
+        'tests/test_governed_workflow.py',
         installer + '::InstallerProjectionTests::test_codex_sabsa_launcher_and_runtime_are_installed_together',
-        session + '::test_structured_native_repair_is_targeted_and_bounded_across_resume',
-        session + '::test_rejected_lower_layer_returns_are_routed_to_adjacent_owner',
+        session,
         'tests/test_test_selection.py::test_carrier_only_change_selects_exact_consumers_without_installer_helper_cascade',
+        'tests/test_session_routing_context.py',
+        'tests/test_web_authority.py',
+        'tests/test_web_authority_preparation.py',
+        'tests/test_web_authority_relay.py',
+        'tests/test_web_claude_carrier.py',
         'tests/test_web_codex_carrier.py',
         # These modules import fixture modules that depend on the carrier at
         # collection time; isolated test bodies cannot narrow that dependency.
@@ -241,8 +261,10 @@ def test_carrier_only_change_selects_exact_consumers_without_installer_helper_ca
         'tests/test_workflow_listener.py',
         'tests/test_local_mcp.py',
         'tests/test_native_execution.py',
-        'tests/test_mcp_package.py::test_governed_preview_carries_exact_source_without_production_operations',
+        'tests/test_mcp_package.py',
+        'tests/test_mcp_binding.py',
         'tests/test_web_native_jobs.py',
+        'tests/test_workload_routing_runtime.py',
     }
     selected, _ = runner.python_selection(ROOT, catalog, 'development', [carrier])
     assert set(selected) == expected

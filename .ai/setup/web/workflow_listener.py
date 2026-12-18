@@ -55,6 +55,7 @@ _WORKFLOW_RESOURCE_PATH = "/jai/workflows/mcp"
 _READ_RESOURCE_PATH = "/jai/read/mcp"
 _REMOTE_SCHEMA = "jai-web-mcp-remote/1"
 _GOVERNED_RESOURCE_PATH = "/jai/governed/mcp"
+_GOVERNED_REMOTE_SCHEMA = "jai-web-governed-remote/1"
 _GOVERNED_PURPOSES = ("delivery-change", "delivery-accept", "delivery-release")
 _GOVERNED_OPERATIONS = frozenset(governed_tool_contracts())
 # Required Linux dependency closure of the admitted SDK, validation, and build tools.
@@ -391,68 +392,132 @@ def _governed_qualification(records, runtime, scope, *, now, listener_until):
             or evidence["criteria"]["D"] != pins["native-carrier"]
             or evidence["criteria"]["E"] != trusted["authority_parity"]):
         raise ValueError("exact current governed release gate evidence required")
-    return pins["mcp-host-support"], distribution_scope
+    return pins["mcp-host-support"], distribution_scope, pins["native-carrier"]
 
 
-def _build_governed(config_path, config_raw, document, *, clock, admission_scope, job_action=None):
-    """Configure the existing protected listener for one separately admitted native profile."""
+def _carrier_settings(settings):
+    """Resolve one explicit native execution route from protected deployment settings."""
     from carrier.codex import CodexLaunchContext
-    from carrier.native_execution import NativeExecution
-    from carrier.native_jobs import NativeJobs
+    from carrier.claude import ClaudeLaunchContext
     from carrier.native_limits import NativeExecutionLimits
-    from daemon.jobs import MAX_LEASE_SECONDS, JobError
-    from governed_layered import LayeredSession
+    from daemon.jobs import MAX_LEASE_SECONDS
 
-    fields = _FIELDS | {"tunnel", "tunnel_id", "binding_path", "qualification", "carrier"}
-    if (set(document) != fields or document["fixture_manifest"] is not None or document["evidence"]
-            or document["native"] is None or not _identifier(document["tunnel_id"])):
-        raise ValueError("exact governed production configuration required")
-    deployment = Deployment.from_json(ir.encode(document["deployment"]))
-    now, until = clock(), document["listener_until"]
-    if (deployment.auth_mode != PRIVATE_TUNNEL or urlsplit(deployment.resource).path != _GOVERNED_RESOURCE_PATH
-            or type(until) is not int or not now < until <= now + 86_400
-            or not _CONNECTION.fullmatch(document["tunnel"]["connection_id"])
-            or any(document["scope"].get(key) in _PLAN_UNKNOWN for key in ("plan", "workspace"))
-            or not _DIGEST.fullmatch(document["scope"]["carrier"])):
-        raise ValueError("dedicated private governed deployment required")
-    settings = document["carrier"]
-    paths = ("binary", "home", "codex_home", "workspace")
-    pins = ("binary_sha256", "interface_version", "account_sha256")
+    if type(settings) is not dict:
+        raise ValueError("native carrier configuration required")
+    provider = settings.get("provider", "codex")
+    routes = {"codex": (CodexLaunchContext, ("codex_home",), ()),
+              "claude": (ClaudeLaunchContext, ("backend",), ("backend_sha256",))}
+    if type(provider) is not str or provider not in routes:
+        raise ValueError("unsupported native execution provider")
+    constructor, provider_paths, provider_pins = routes[provider]
+    paths = ("binary", "home", "workspace", *provider_paths)
+    pins = ("binary_sha256", "interface_version", "account_sha256", *provider_pins)
     ceilings = ("max_tokens", "max_reworks", "max_concurrent", "max_turn_seconds")
-    if (type(settings) is not dict or set(settings) != set(paths + pins + ceilings) | {"limits"}
+    required = set(paths + pins + ceilings) | {"limits"}
+    if (set(settings) - {"provider"} != required
             or any(type(settings[key]) is not int or settings[key] < (0 if key == "max_reworks" else 1)
                    for key in ceilings)
             or settings["max_turn_seconds"] > MAX_LEASE_SECONDS or settings["max_concurrent"] > 64):
         raise ValueError("finite operator-selected native execution controls required")
     limits = NativeExecutionLimits(**settings["limits"])
-    launch_context = CodexLaunchContext(**{key: _path(settings, key) for key in paths},
-                                        **{key: settings[key] for key in pins})
+    launch_context = constructor(**{key: _path(settings, key) for key in paths},
+                                 **{key: settings[key] for key in pins})
+    return provider, launch_context, limits
+
+
+def _build_governed(config_path, config_raw, document, *, clock, admission_scope, job_action=None,
+                    secret_path=None, approved_edge=False):
+    """Configure a protected listener for one separately admitted native execution route."""
+    from carrier.native_execution import NativeExecution
+    from carrier.native_jobs import NativeJobs
+    from daemon.jobs import JobError
+    from governed_layered import LayeredSession
+    from scoped_qualification import validate_carrier_route, validate_remote_product
+
+    remote = document["schema_version"] == _GOVERNED_REMOTE_SCHEMA
+    fields = _FIELDS | {"qualification", "carrier"}
+    fields |= {"connection", "product_receipt", "secret_until", "idp_ca"} if remote else {
+        "tunnel", "tunnel_id", "binding_path"}
+    if (set(document) != fields or document["fixture_manifest"] is not None or document["evidence"]
+            or document["native"] is None):
+        raise ValueError("exact governed production configuration required")
+    deployment = Deployment.from_json(ir.encode(document["deployment"]))
+    now, until = clock(), document["listener_until"]
+    resource = urlsplit(deployment.resource)
+    if (resource.path != _GOVERNED_RESOURCE_PATH
+            or type(until) is not int or not now < until <= now + 86_400
+            or any(document["scope"].get(key) in _PLAN_UNKNOWN for key in ("plan", "workspace"))
+            or not _DIGEST.fullmatch(document["scope"]["carrier"])):
+        raise ValueError("dedicated governed deployment required")
+    if remote:
+        client = _remote_client(document["scope"])
+        connection = document["connection"]
+        if (deployment.auth_mode != OAUTH or secret_path is None or os.getuid() == 0 or os.geteuid() == 0
+                or type(connection) is not dict or set(connection) != {"id", "access_boundary_sha256"}
+                or not _identifier(connection["id"]) or not _DIGEST.fullmatch(connection["access_boundary_sha256"])
+                or deployment.exposure not in ("loopback", "https-proxy")
+                or client["requires_remote_https"] and (deployment.exposure != "https-proxy" or resource.port is not None)):
+            raise ValueError("invalid remote governed MCP connection")
+    elif (deployment.auth_mode != PRIVATE_TUNNEL or secret_path is not None or approved_edge
+          or not _identifier(document["tunnel_id"]) or not _CONNECTION.fullmatch(document["tunnel"]["connection_id"])
+          or (document["scope"].get("host"), document["scope"].get("surface")) != ("chatgpt", "work")):
+        raise ValueError("dedicated private governed deployment required")
+    settings = document["carrier"]
+    provider, launch_context, limits = _carrier_settings(settings)
 
     files = []
     if _pinned_bytes(config_path, 262_144, files) != config_raw:
         raise ValueError("governed configuration changed during startup")
     monitored = [_path(document, key) for key in ("tls_certificate", "tls_key")]
-    monitored.append(_path(document["tunnel"], "client_certificate"))
+    if remote:
+        monitored.append(secret_path.absolute())
+        if document["idp_ca"] is not None:
+            monitored.append(_path(document, "idp_ca"))
+    else:
+        monitored.append(_path(document["tunnel"], "client_certificate"))
     files.extend((path, file_stamp(path)) for path in monitored)
     auth, protocol, boundary, tls, certificate = _transport(
-        document | {"probe_until": until}, deployment, None, clock=clock,
-        approved_edge=False, profile="B1", operations=_GOVERNED_OPERATIONS)
+        document | {"probe_until": until}, deployment, secret_path, clock=clock,
+        approved_edge=approved_edge, profile="B1", operations=_GOVERNED_OPERATIONS, bound_oauth=remote)
+    if remote:
+        binding_pin = ir._sha(ir.encode({"schema_version": "jai-web-remote-mcp-binding/1", "client": client,
+            "connection": connection, "resource": deployment.resource, "profile": "B1",
+            "enrollment": document["enrollment"], "operations": sorted(_GOVERNED_OPERATIONS), "authentication": boundary}))
+        boundary = boundary | {"boundary_sha256": binding_pin}
     runtime = product_runtime_manifest(profile="B1")
     runtime_pin = ir._sha(ir.encode(runtime))
     instance_pin = ir._sha(ir.encode({"product_runtime_sha256": runtime_pin,
                                      "native_enrollment": document["native"], "carrier": settings}))
     scope = document["scope"]
-    if ((scope.get("host"), scope.get("surface")) != ("chatgpt", "work")
-            or scope.get("runtime") not in (None, instance_pin)
+    if (scope.get("runtime") not in (None, instance_pin)
             or scope.get("deployment_authentication") not in (None, boundary)):
         raise ValueError("governed instance scope differs from the serving boundary")
     scope = scope | {"runtime": instance_pin, "deployment_authentication": boundary}
     qualification_raw = _pinned_bytes(_path(document, "qualification"), 131_072, files)
     records = ir._decode(qualification_raw)
-    product, distribution_scope = _governed_qualification(records, runtime, scope,
-                                                          now=now, listener_until=until)
+    if type(records) is not dict:
+        raise ValueError("complete governed qualification chain required")
+    route = records.pop("carrier-route", None)
+    product, distribution_scope, native_carrier_pin = _governed_qualification(
+        records, runtime, scope, now=now, listener_until=until)
+    if remote or provider != "codex" or route is not None:
+        validate_carrier_route(route, provider=provider, configuration_sha256=ir._sha(ir.encode(settings)),
+                               carrier_sha256=scope["carrier"], native_carrier_sha256=native_carrier_pin)
     qualification_pin = ir._sha(qualification_raw)
-    if scope["fixture"] != records["mcp-host-support"]["witnesses"]["local_delta"]:
+    if remote:
+        product_scope = _remote_product_scope(document | {"profile": "B1"}, runtime_pin, _GOVERNED_OPERATIONS)
+        product_record = ir._decode(_pinned_bytes(_path(document, "product_receipt"), 16_384, files))
+        remote_product = validate_remote_product(product_record, product_scope)
+        witnesses = product_record["witnesses"]
+        if (witnesses["governed_product"] != product or witnesses["native_carrier"] != native_carrier_pin
+                or witnesses["native_authority"] != records["mcp-host-support"]["witnesses"]["native_authority"]):
+            raise ValueError("remote governed product lacks exact native qualification lineage")
+        qualification_pin = ir._sha(ir.encode([qualification_pin, remote_product]))
+        product = remote_product
+        fixture_pin = witnesses["local_delta"]
+    else:
+        fixture_pin = records["mcp-host-support"]["witnesses"]["local_delta"]
+    if scope["fixture"] != fixture_pin:
         raise ValueError("governed assurance scope must identify the accepted local product evidence")
     native_root = _path(document["native"], "root")
     for row in document["native"]["bindings"]:
@@ -467,18 +532,22 @@ def _build_governed(config_path, config_raw, document, *, clock, admission_scope
                 or _sha_file(locator) != row["session_sha256"] or file_stamp(locator) != stamp):
             raise ValueError("enrolled native session locator differs")
         files.append((locator, stamp))
-    if admission_scope and document["binding_path"] is None:
+    if not remote and admission_scope and document["binding_path"] is None:
         return None, {"product_sha256": product, "runtime_sha256": runtime_pin,
                       "deployment_authentication": boundary, "qualification_sha256": qualification_pin}
-    binding_pin = _binding(_path(document, "binding_path"), document, scope, product, runtime, now, files,
-                           distribution_scope=distribution_scope)
+    if not remote:
+        binding_pin = _binding(_path(document, "binding_path"), document, scope, product, runtime, now, files,
+                               distribution_scope=distribution_scope)
     target = deployment_digest(scope, config_sha256=ir._sha(ir.encode([ir._sha(config_raw), qualification_pin])),
                                product_sha256=product, binding_sha256=binding_pin)
-    access = document["tunnel"]["access_boundary_sha256"]
+    access = (connection if remote else document["tunnel"])["access_boundary_sha256"]
     if admission_scope:
-        return None, {"deployment_sha256": target, "product_sha256": product, "access_boundary_sha256": access,
-                      "service_uid": os.geteuid(), "deployment_authentication": boundary,
-                      "runtime_sha256": runtime_pin, "qualification_sha256": qualification_pin}
+        result = {"deployment_sha256": target, "product_sha256": product, "access_boundary_sha256": access,
+                  "service_uid": os.geteuid(), "deployment_authentication": boundary,
+                  "runtime_sha256": runtime_pin, "qualification_sha256": qualification_pin}
+        if remote:
+            result["profile"] = "B1"
+        return None, result
 
     directory = _path(document, "ir_directory")
     catalogue_path = _path(document, "catalogue_directory")
@@ -498,9 +567,27 @@ def _build_governed(config_path, config_raw, document, *, clock, admission_scope
     if _sha_file(verifier) != runtime["native_verifier_sha256"]:
         raise ValueError("installed native verifier changed")
     files.extend((path, file_stamp(path)) for path in (verifier, launch_context.binary))
-    # Validate executable provenance and isolated local paths without opening
-    # an App Server process or touching the authenticated provider account.
-    launch_context.peer()
+    # Validate executable provenance and isolated local paths before any provider process or account access.
+    if provider == "codex":
+        launch_context.peer()
+    else:
+        files.append((launch_context.backend, file_stamp(launch_context.backend)))
+        launch_context.validate_local()
+        # The scoped broker starts a fresh process for every worker. Bind those
+        # executable bytes and bridge source to the same current deployment.
+        from governed_claude_transport import __file__ as transport_file
+
+        bridge_name = ".ai/runtime/tools/governed_claude_mcp_bridge.py"
+        bridge = Path(transport_file).resolve().with_name("governed_claude_mcp_bridge.py")
+        if bridge != ROOT / bridge_name:
+            raise ValueError("native Claude broker differs from installed runtime")
+        python = Path(sys.executable).resolve(strict=True)
+        for path, digest in ((bridge, runtime["source_files"][bridge_name]),
+                             (python, runtime["python_executable_sha256"])):
+            stamp = file_stamp(path)
+            if _sha_file(path) != digest or file_stamp(path) != stamp:
+                raise ValueError("native Claude broker runtime changed")
+            files.append((path, stamp))
     native, relay = _native(document, None, profile="B1")
     purpose_pins = {}
     for (_, purpose), pin in relay._grants.items():
@@ -513,10 +600,16 @@ def _build_governed(config_path, config_raw, document, *, clock, admission_scope
         if file_stamp(trust_path) != stamp:
             raise ValueError("enrolled authority trust changed during startup")
         files.append((trust_path, stamp))
-    admission = admit(scope, target, product, access, files=tuple(files),
-                      now=now, listener_until=until, profile="B1", qualification_sha256=qualification_pin)
-    auth = _AdmittedTransport(auth, admission, clock)
     state_directory = _path(document, "state_directory")
+    if provider == "claude":
+        # The writable native login mount must never expose serving state,
+        # authority, ingress credentials or installed product files.
+        protected = (ROOT, native_root, state_directory, *(path for path, _ in files))
+        if any(path.is_relative_to(launch_context.home) for path in protected):
+            raise ValueError("native Claude login directory contains protected deployment resources")
+    admission = admit(scope, target, product, access, files=tuple(files),
+                      now=now, listener_until=until, profile="B1", qualification_sha256=qualification_pin, remote=remote)
+    auth = _AdmittedOAuth(auth, admission, clock) if remote else _AdmittedTransport(auth, admission, clock)
     if (state_directory / _FIXTURE_MARKER).exists():
         raise ValueError("fixture state cannot serve production jobs")
     state = LocalState(state_directory, governed_jobs=True)
@@ -584,7 +677,7 @@ def _build_governed(config_path, config_raw, document, *, clock, admission_scope
     execution = NativeExecution(jobs, inventory=inventory, launch_context=launch_context, session_for=session_for,
                                 max_tokens=settings["max_tokens"], max_reworks=settings["max_reworks"],
                                 authorize_job=permitted, request_for=request_for, assurance_for=assurance_for,
-                                clock=clock, limits=limits, workflow_admission=admission)
+                                clock=clock, limits=limits, workflow_admission=admission, execution_provider=provider)
 
     def context(principal, target):
         if target.engagement == "catalog":
@@ -621,8 +714,10 @@ def _build_governed(config_path, config_raw, document, *, clock, admission_scope
                           authenticator=auth, profile_for=lambda _principal: "B1", assurance_context=context,
                           native=native, receipt_relay=relay, clock=clock,
                           governed_execution=execution, governed_admission=admission)
-    app = create_app(deployment, auth, service)
-    if document["tunnel"].get("discard_x_forwarded"):
+    scopes = frozenset(OPERATIONS[name].scope for name in _GOVERNED_OPERATIONS)
+    app = (create_app(deployment, auth, service, resource_scopes=scopes, allow_governed=True)
+           if remote else create_app(deployment, auth, service))
+    if not remote and document["tunnel"].get("discard_x_forwarded"):
         app = _discard_forwarding_on_verified_hop(app, auth.transport_proof())
     listener = _server(app, deployment, protocol, tls, certificate)
     listener.config.loop = "asyncio"
@@ -648,9 +743,11 @@ def _remote_operations(document):
 
 def _remote_product_scope(document, runtime_sha256, operations):
     scope = document["scope"]
+    tools = (ir._sha(ir.encode(governed_tool_contracts())) if document["profile"] == "B1"
+             else _remote_tool_schema_digest(operations))
     return {"kind": "PRODUCT", "profile": document["profile"], "host": scope["host"],
             "surface": scope["surface"], "auth_mode": OAUTH, "source_sha256": scope["source"],
-            "runtime_sha256": runtime_sha256, "tool_schema_sha256": _remote_tool_schema_digest(operations),
+            "runtime_sha256": runtime_sha256, "tool_schema_sha256": tools,
             "policy_sha256": scope["policy"]}
 
 
@@ -807,11 +904,12 @@ def _build(config_path, secret_path, *, clock, approved_edge, qualification_fixt
                              approved_edge=approved_edge, admission_scope=admission_scope)
     if not _FIELDS <= document.keys():
         raise ValueError("invalid workflow configuration")
-    if document["schema_version"] == "jai-web-governed-workflow/1":
-        if secret_path is not None or approved_edge or qualification_fixture:
-            raise ValueError("governed activation requires the separately admitted private transport")
+    if document["schema_version"] in ("jai-web-governed-workflow/1", _GOVERNED_REMOTE_SCHEMA):
+        if qualification_fixture:
+            raise ValueError("governed activation requires separate deployment admission")
         return _build_governed(config_path, config_raw, document, clock=clock,
-                               admission_scope=admission_scope, job_action=job_action)
+                               admission_scope=admission_scope, job_action=job_action,
+                               secret_path=secret_path, approved_edge=approved_edge)
     if job_action is not None:
         raise ValueError("native job commands require the governed profile")
     deployment = Deployment.from_json(ir.encode(document["deployment"]))
@@ -1002,6 +1100,12 @@ def main(argv: list[str] | None = None, *, clock=lambda: int(time.time())) -> in
                 operations = _remote_operations(document)
                 runtime = product_runtime_manifest(profile=document["profile"], remote=True)
                 result = (_remote_product_scope(document, sha256(ir.encode(runtime)).hexdigest(), operations)
+                          if args.command == "product-scope" else runtime)
+            elif document["schema_version"] == _GOVERNED_REMOTE_SCHEMA:
+                _remote_client(document["scope"])
+                runtime = product_runtime_manifest(profile="B1")
+                result = (_remote_product_scope(document | {"profile": "B1"}, ir._sha(ir.encode(runtime)),
+                                                _GOVERNED_OPERATIONS)
                           if args.command == "product-scope" else runtime)
             else:
                 if args.command != "runtime-manifest":

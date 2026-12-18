@@ -493,7 +493,8 @@ def evaluate(request, context, *, now, commands=None, receipt_relay=False, read_
                 or request["mode"] != "live" or request["origin"] != "ordinary"
                 or command is not None or bool(operation.authority) != receipt_relay
                 or governed and (context["carrier"]["kind"] != "native"
-                                 or (context["scope"]["host"], context["scope"]["surface"]) != ("chatgpt", "work")
+                                 or (not workflow_admission.remote and
+                                     (context["scope"]["host"], context["scope"]["surface"]) != ("chatgpt", "work"))
                                  or not workflow_admission.current(now))
                 or not workflow_admission.covers(context["scope"], now)):
             return decide("deny", "DEPLOYMENT_ADMISSION_REQUIRED")

@@ -276,7 +276,7 @@ def _finish(state, message, origin, invocation, at, live):
     manifest = lc.loads(state._validation_bytes(invocation['manifest_blob_id'], live))
     capture = lc.loads(capture_raw)
     bound_selection_receipt = False
-    if invocation['provider'] == 'codex' and invocation['phase'] == 'selection':
+    if invocation['provider'] in {'codex', 'claude'} and invocation['phase'] == 'selection':
         first_context = state.resolve(invocation['members'][0]['context'], 'context')
         binding = state.run_details[first_context['run_id']]['native']
         start = lc.loads(state._validation_bytes(binding['capture_blob_id'], live))
@@ -286,15 +286,15 @@ def _finish(state, message, origin, invocation, at, live):
     schemas, view = {}, {}
     structured_capture = (isinstance(capture, dict)
                           and capture.get('structured_output') == provider.STRUCTURED_OUTPUT)
-    if (structured_capture or bound_selection_receipt
+    if (structured_capture or bound_selection_receipt or invocation['provider'] == 'claude'
             or (invocation['provider'] == 'codex' and invocation['phase'] == 'work'
                 and invocation['responsibility'] in {'author', 'reviewer'})):
         view = lc.loads(state._validation_bytes(manifest['prompt_blob_id'], live))
     if structured_capture or bound_selection_receipt:
         schemas = provider.member_output_schemas(view, lambda digest: state._validation_bytes(digest, live))
     worker_projection = view.get('return', {}).get('worker_projection')
-    codex_projection = (structured_capture and invocation['provider'] == 'codex'
-                        and capture.get('structured_projection') == 'codex-strict/1')
+    strict_projection = (structured_capture and capture.get('structured_projection') ==
+                        {'codex': 'codex-strict/1', 'claude': 'claude-strict/1'}.get(invocation['provider']))
     encoded = {item['member_key']: item for item in payload['encoded_returns']}
     members = {item['member_key']: item for item in manifest['members']}
     if len(encoded) != len(payload['encoded_returns']) or set(encoded) != set(members):
@@ -334,23 +334,28 @@ def _finish(state, message, origin, invocation, at, live):
                 if worker_projection:
                     binding = details['native']
                     start = lc.loads(state._validation_bytes(binding['capture_blob_id'], live))['provider_observation']
+                    fields = ('structured_projection', 'output_schema_sha256') + (
+                        ('pid', 'requested_session_id', 'requested_model', 'account_sha256')
+                        if invocation['provider'] == 'claude' else ('thread_id', 'turn_id'))
                     if (not isinstance(start, dict)
-                            or any(start.get(field) != capture.get(field) for field in
-                                   ('structured_projection', 'output_schema_sha256', 'thread_id', 'turn_id'))):
+                            or any(start.get(field) != capture.get(field) for field in fields)
+                            or (invocation['provider'] == 'claude'
+                                and any(start.get(field) is None for field in fields))):
                         raise ValueError('Worker content capture differs from the original carrier start')
                 if schemas:
                     selection_contract = provider.selection_receipt_required(schemas[key])
-                    if bound_selection_receipt and (not codex_projection or not selection_contract):
+                    selection_projection = strict_projection or (invocation['provider'] == 'claude' and worker_projection)
+                    if bound_selection_receipt and (not selection_projection or not selection_contract):
                         raise ValueError(provider.STRUCTURED_ERROR + lc.canonical({
                             'path': '/', 'rule': 'selection-transport-mismatch', 'allowed': [],
-                            'diagnostic': 'Preserve the pinned selection receipt contract through Codex completion.',
+                            'diagnostic': 'Preserve the pinned selection receipt contract through native completion.',
                         }).decode())
-                    if codex_projection and selection_contract:
+                    if selection_projection and selection_contract:
                         provider.validate_selection_receipt(
                             state, context, details, key, value, capture.get('selection_preparation'), live,
                             length=provider.selection_receipt_length(schemas[key]))
                     semantic_value = provider.validate_member_output(
-                        value, key, schemas[key], codex_projection=codex_projection)
+                        value, key, schemas[key], codex_projection=strict_projection)
                 if len(raw) > details['prepared_packet']['transport_limits']['packet_bytes']:
                     raise ValueError('Semantic physical frame exceeds the original enrolled member packet bound')
                 packet = lc.loads(state._validation_bytes(member['packet_blob_id'], live))

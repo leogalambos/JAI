@@ -667,6 +667,59 @@ class LayeredSession(native.NativeSession):
         """
         return super().prepare(invocation)
 
+    def claim_claude_dispatch(self, invocation, route, *, scope_binding=None):
+        """Fence actual exposure before returning native args or launching Claude.
+
+        Args:
+            invocation: Exact prepared physical call authorized by the foreground or service.
+            route: Qualified native or print transport.
+            scope_binding: Exact trusted service handle, when a durable scoped intent owns the call.
+        Raises:
+            ProtocolError: The exact call is already exposed or no longer eligible.
+        """
+        import governed_codex_carrier as carrier
+        if route not in {'native', 'print'}:
+            raise ValueError('Unknown Claude dispatch route')
+        directory = carrier._canonical_carrier_directory(self, create=True)
+        path = carrier._receipt_path(directory, invocation)
+        capture = {'state': 'uncertain', 'transport': 'claude-' + route,
+                   'phase': 'authorized-dispatch-exposure'}
+
+        def claim():
+            blob = self.store.put_blob(lc.canonical(capture))
+            state = self.store.read()
+            physical = state.invocations[invocation]
+            now = int(time.time() * 1000)
+            if physical['state'] != 'prepared' or physical['provider'] != 'claude':
+                raise lc.ERROR('P_CONTEXT', 'Claude dispatch already exposed or no longer prepared')
+            if physical['deadline_ms'] <= now:
+                raise lc.ERROR('P_EXPIRED', 'Claude dispatch expired before exposure')
+            message = self.workflow._invocation_event_message(state, invocation, 'invocation_cancelled', {
+                'observed_at_ms': now, 'capture_blob_id': blob,
+                'reason': 'Qualified Claude route exposed. Reconcile if the start observation is missing.'})
+            result = self.workflow.dispatcher._submit(message)
+            if result['status'] != 'committed':
+                raise lc.ERROR('P_CONTEXT', 'Claude dispatch exposure was not committed by this caller')
+
+        if scope_binding is None:
+            # The native foreground participates in the same effect fence as a
+            # managed service; it cannot race or replace a managed launch.
+            with carrier._driver_lock(directory):
+                carrier._reject_scoped_intent(self, path)
+                claim()
+        else:
+            # The scoped carrier already holds the driver lock and has recorded
+            # its original intent and pre-process receipt. Only that handle may
+            # claim the invocation for managed Claude execution.
+            intent = carrier._decode(operator.regular(path.with_suffix('.w11-intent.json')))
+            receipt = carrier._decode(operator.regular(path))
+            if (route != 'print' or intent.get('handle') != scope_binding
+                    or receipt.get('scope_binding') != scope_binding or receipt.get('invocation') != invocation
+                    or receipt.get('scope_digest') != carrier._scope_digest(receipt) or receipt.get('stage') != 'sending'):
+                raise lc.ERROR('P_CONTEXT', 'Scoped Claude launch is not bound to the exact durable intent')
+            capture['scope_binding'] = scope_binding
+            claim()
+
     def checkpoint(self, scope='default'):
         """Describe actual resume state without granting or persisting permissions.
 
@@ -958,43 +1011,14 @@ class ClaudeLayeredSession(LayeredSession):
         """
         return self.claude_transport.run_print(self, invocation)
 
-    def claim_claude_dispatch(self, invocation, route):
-        """Fence actual exposure before returning native args or launching Claude.
-
-        Args:
-            invocation: Exact prepared physical call authorized by the foreground.
-            route: Qualified native or print transport.
-        Raises:
-            ProtocolError: The exact call is already exposed or no longer eligible.
-        """
-        if route not in {'native', 'print'}:
-            raise ValueError('Unknown Claude dispatch route')
-        capture = {'state': 'uncertain', 'transport': 'claude-' + route,
-                   'phase': 'authorized-dispatch-exposure'}
-        blob = self.store.put_blob(lc.canonical(capture))
-
-        def build(state):
-            physical = state.invocations[invocation]
-            now = int(time.time() * 1000)
-            if physical['state'] != 'prepared' or physical['provider'] != 'claude':
-                raise lc.ERROR('P_CONTEXT', 'Claude dispatch already exposed or no longer prepared')
-            if physical['deadline_ms'] <= now:
-                raise lc.ERROR('P_EXPIRED', 'Claude dispatch expired before exposure')
-            return self.workflow._invocation_event_message(state, invocation, 'invocation_cancelled', {
-                'observed_at_ms': now, 'capture_blob_id': blob,
-                'reason': 'Qualified Claude route exposed. Reconcile if the start observation is missing.'})
-
-        result = self.workflow.dispatcher._submit(build(self.store.read()))
-        if result['status'] != 'committed':
-            raise lc.ERROR('P_CONTEXT', 'Claude dispatch exposure was not committed by this caller')
-
     def _restoring_claude_start(self, invocation):
         _, physical = self._invocation(invocation)
         if physical['state'] != 'uncertain' or 'started_at_ms' in physical:
             return False
         capture = lc.loads(self.store._blob(physical['capture_blob_id']))
         return (capture.get('phase') == 'authorized-dispatch-exposure'
-                and capture.get('transport') in {'claude-native', 'claude-print'})
+                and capture.get('transport') in {'claude-native', 'claude-print'}
+                and capture.get('scope_binding') is None)
 
     def start(self, invocation, provider, handle, capture):
         """Bind a Claude start only after capability qualification.

@@ -26,7 +26,7 @@ _HTTP_STATUS = {
 
 
 def create_app(deployment: Deployment, authenticator: Authenticator | TunnelAuthenticator, service: ToolService, *,
-               resource_scopes: frozenset[str] | None = None):
+               resource_scopes: frozenset[str] | None = None, allow_governed: bool = False):
     """Build a stateless ASGI application using MCP SDK 2.3.0.
 
     Args:
@@ -34,6 +34,7 @@ def create_app(deployment: Deployment, authenticator: Authenticator | TunnelAuth
         authenticator: Current bearer or verified local hop resolver, shared by the tool service.
         service: Provider-neutral callbacks backed by the local daemon and live policy.
         resource_scopes: Exact advertised OAuth scopes for an explicit discovery binding.
+        allow_governed: Trusted bootstrap opt-in for the separately admitted governed OAuth listener.
     Returns:
         ASGI application requiring lifespan state. Use a TLS listener with trusted
         direct peer metadata, proxy rewriting disabled and request logging disabled.
@@ -53,12 +54,14 @@ def create_app(deployment: Deployment, authenticator: Authenticator | TunnelAuth
     metadata_url = deployment.protected_resource_metadata_url if oauth else None
     metadata_path = urlsplit(metadata_url).path if metadata_url is not None else None
     metadata = None if resource_scopes is None else deployment.protected_resource_metadata(scopes=resource_scopes)
+    if allow_governed and (not oauth or metadata is None or not service.governed_configured):
+        raise ValueError("exact governed OAuth deployment required")
     if metadata is not None and endpoint.path.startswith("/.well-known/"):
         raise ValueError("MCP resource path uses the OAuth discovery namespace")
     ingress = ToolIngress(deployment, authenticator, oauth_discovery=metadata is not None)
     credential_slot = ContextVar("jai_mcp_credential", default=None)
     sdk = create_server(service, credential_slot.get, name="JAI" if metadata is not None or not oauth else "JAI B0",
-                        allow_governed=deployment.auth_mode == PRIVATE_TUNNEL)
+                        allow_governed=deployment.auth_mode == PRIVATE_TUNNEL or allow_governed)
     manager = StreamableHTTPSessionManager(
         sdk, stateless=True, json_response=True, max_request_body_size=deployment.max_request_bytes,
         security_settings=TransportSecuritySettings(

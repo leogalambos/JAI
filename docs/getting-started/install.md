@@ -579,6 +579,9 @@ An isolated native Codex author and an independent reviewer have completed a
 handoff with both results accepted by the native validator. Local tests
 cover managed startup, persistent jobs, operator authorization, bounded
 Codex worker execution and purpose-separated receipt authorization.
+The development implementation adds a Claude Code carrier using the same
+durable jobs, native result validation and human authority mechanisms.
+Actual Claude Code worker execution still requires separate qualification.
 The [native setup](#install-and-start-your-first-session) remains available
 independently.
 
@@ -627,13 +630,16 @@ To remove the unchanged files listed in the preview checksum manifest, run
 
 ### Production activation requirements
 
-The deployment uses an eligible ChatGPT Work workspace, a private
-connection for the authorized operator, and a JAI backend on the operator's
-host. The host stores workflow state and runs Codex using the enrolled
-account and workspace and the configured model. Configure operational
-limits and enroll the protected human signer for the decisions the
-workflow requires. Offline installation or export and live activation are
-separate operations. [Operator requirements](../operations/governed-dispatch.md#jai-governed-workflow-execution)
+The original deployment uses an eligible ChatGPT Work workspace and private
+connection for the authorized operator. The development implementation also
+supports separately admitted Claude remote connections. The JAI backend on
+the operator's Linux host stores workflow state and runs the administrator's
+selected execution carrier, Codex or Claude Code, using the enrolled native
+account and configured model. The MCP client choice and worker account are
+configured independently. Configure operational limits and enroll the
+protected human signer for the decisions the workflow requires. Offline
+installation or export and live activation are separate operations.
+[Operator requirements](../operations/governed-dispatch.md#jai-governed-workflow-execution)
 · [Human authority](../operations/human-authority.md).
 
 The product and unbound distribution can be qualified using applicable
@@ -642,7 +648,9 @@ captures. Activation additionally requires an independently approved
 deployment for the exact package, host, runtime, workspace, connection and
 operator. Local startup and the integrated dispatch boundary have been
 verified with an isolated fixture. Actual customer connections and remote
-governed invocation remain deployment-specific.
+governed invocation remain deployment-specific. The existing actual Codex
+capture evidence applies to its observed environment. Claude Code needs its
+own native capture and isolation evidence before production operation.
 Any new live model qualification run requires its own owner authorization
 for the worker and test scope.
 

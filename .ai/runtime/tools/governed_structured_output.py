@@ -15,6 +15,8 @@ _DIALECT = {'type', '$ref', '$defs', 'description', 'properties', 'required',
 _CANONICAL_ONLY = {'$schema', 'title', 'uniqueItems', 'allOf'}
 _JSON_WIRE = 'json_text'
 WORKER_CONTENT = 'codex-worker-content/1'
+CLAUDE_WORKER_CONTENT = 'claude-worker-content/1'
+CLAUDE_STRICT = 'claude-strict/1'
 _CONTENT_LISTS = {
     'author': ('evidence', 'limitations'),
     'reviewer': ('findings', 'conditions'),
@@ -125,7 +127,7 @@ def project_codex_schema(schema):
 
 
 def worker_content_schema(canonical, role):
-    """Project one issued author's or reviewer's content into a closed Codex schema.
+    """Project one issued author's or reviewer's content into a strict structured schema.
 
     Args:
         canonical: Exact prepared singleton member schema used for native validation.
@@ -162,6 +164,36 @@ def worker_content_schema(canonical, role):
     envelope = {'type': 'object', 'additionalProperties': False, 'required': ['work'], '$defs': definitions,
                 'properties': {'work': {'anyOf': [content, professional_block]}}}
     return project_codex_schema(envelope)
+
+
+def claude_content_schema(canonical, kind):
+    """Remove host-owned identities from any scoped Claude singleton return.
+
+    Args:
+        canonical: The exact prepared member schema used for native admission.
+        kind: Issued selection or work responsibility.
+    Returns:
+        Closed strict work content schema, preserving professional action choices.
+    """
+    if kind in _CONTENT_LISTS:
+        return worker_content_schema(canonical, kind)
+    content = deepcopy(canonical['properties']['results']['items'])
+    definitions = deepcopy(canonical.get('$defs', {}))
+
+    def without_identity(shape, names):
+        for name in names:
+            shape['properties'].pop(name, None)
+        shape['required'] = [name for name in shape['required'] if name not in names]
+
+    # The selected kind is fixed by the issued scope. Work can still choose
+    # a legitimate ordinary-owner action or an explicit domain blocker.
+    for arm in ([content] if content.get('type') == 'object' else content['anyOf']):
+        without_identity(arm, {'member', 'logical_id', *({'kind'} if kind == 'selection' else ())})
+    for name, definition in definitions.items():
+        if name.endswith(('__finding', '__owned_criteria')):
+            without_identity(definition, {'logical_id'})
+    return project_codex_schema({'type': 'object', 'additionalProperties': False, 'required': ['work'],
+                                 '$defs': definitions, 'properties': {'work': content}})
 
 
 def normalize_codex_return(value, schema):

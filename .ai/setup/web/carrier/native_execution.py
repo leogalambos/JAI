@@ -10,16 +10,20 @@ from daemon.jobs import JobError
 from daemon.service import Principal
 
 from .codex import CodexCarrier, _invocation_digest
+from .claude import ClaudeCarrier
 from .contracts import CarrierError, document_digest, job_handle
 from .native_jobs import NativeJob, NativeJobBinding, NativeJobs
 from .service import IssuedLaunch
 
+NATIVE_CARRIERS = {"codex": CodexCarrier, "claude": ClaudeCarrier}
 
-def _eligible(session, state, physical):
+
+def _eligible(session, state, physical, *, claimed=False):
     member, = physical["members"]
     context = state.resolve(member["context"], "context")
     run = session._run(member["context"], state)
-    if physical["state"] not in {"issued", "prepared", "running"}:
+    if physical["state"] not in {"issued", "prepared", "running"} and not (
+            physical["state"] == "uncertain" and claimed):
         raise JobError("STALE_REVISION", "NATIVE_INVOCATION_NOT_ISSUED")
     try:
         run._current_on(state, member["context"], issued=state.run_states[context["run_id"]] == "issued")
@@ -37,13 +41,13 @@ class NativeExecution:
 
     def __init__(self, jobs: NativeJobs, *, inventory, launch_context, session_for,
                  max_tokens, max_reworks, authorize_job, request_for, assurance_for,
-                 clock, limits=None, workflow_admission=None):
+                 clock, limits=None, workflow_admission=None, execution_provider="codex"):
         """Bind one operator-selected native route and trusted policy callbacks.
 
         Args:
             jobs: Opted-in daemon reservations shared by service workers.
             inventory: Canonical inventory consumed by the carrier authorizer.
-            launch_context: Pinned Codex client, account, protocol and workspace.
+            launch_context: Pinned native client, account, interface and workspace.
             session_for: Resolve an exact enrolled Fabric session from its job binding.
             max_tokens: Observed token ceiling for a worker turn.
             max_reworks: Host-selected rework ceiling.
@@ -53,7 +57,14 @@ class NativeExecution:
             clock: Trusted integral UTC clock shared with job policy.
             limits: Optional host-selected physical execution ceilings.
             workflow_admission: Exact independently approved governed deployment for managed serving.
+            execution_provider: Native provider selected by trusted deployment configuration.
         """
+        if type(execution_provider) is not str or execution_provider not in NATIVE_CARRIERS:
+            raise CarrierError("INVALID_NATIVE_EXECUTION_PROVIDER")
+        self._provider = execution_provider
+        self._adapter = NATIVE_CARRIERS[execution_provider]
+        if type(launch_context) is not self._adapter.context_type:
+            raise CarrierError("INVALID_NATIVE_LAUNCH_CONTEXT")
         self._jobs = jobs
         self._session_for = session_for
         self._authorize_job = authorize_job
@@ -86,7 +97,9 @@ class NativeExecution:
             JobError: Invalid native invocation, scope, authorization or capacity.
         """
         state, physical = session._invocation(invocation)
-        if physical["provider"] != "codex" or len(physical["members"]) != 1:
+        if physical["provider"] != self._provider:
+            raise JobError("INVALID_INPUT", "NATIVE_EXECUTION_PROVIDER_MISMATCH")
+        if len(physical["members"]) != 1:
             raise JobError("INVALID_INPUT", "NATIVE_SINGLETON_REQUIRED")
         pin = _invocation_digest(physical)
         identity = sha256((engagement + ":" + pin).encode()).hexdigest()[:32]
@@ -120,32 +133,38 @@ class NativeExecution:
             with self._jobs.hold(binding) as guarded:
                 yield guarded.carrier_lease()
 
-        def issued_pin():
+        def issued_launch():
             launch = self._jobs.get(binding).launch
             if launch is None:
                 raise JobError("STALE_REVISION", "NATIVE_LAUNCH_NOT_PINNED")
-            return document_digest("launch", launch)
+            return launch
 
         def request(operation):
-            return self._request_for(binding, operation, issued_pin())
+            return self._request_for(binding, operation, document_digest("launch", issued_launch()))
 
         eligibility_head = None
 
         def resolve(assurance_request):
             nonlocal eligibility_head
+            launch = issued_launch()
             if self._workflow_admission is not None and assurance_request["operation"] == "jai_dispatch":
                 state, physical = session._invocation(binding.invocation)
                 if eligibility_head != state.head:
-                    _eligible(session, state, physical)
+                    # The exact pre-process claim belongs to the active scoped
+                    # carrier. Generic uncertain work never gains dispatch rights.
+                    claimed = (physical["state"] == "uncertain" and
+                               carrier.admission_claim(physical, job_handle(launch)))
+                    _eligible(session, state, physical, claimed=claimed)
                     eligibility_head = state.head
-            pin = issued_pin()
+            pin = document_digest("launch", launch)
             facts = self._assurance_for(binding, assurance_request)
             return IssuedLaunch(pin, facts, self._workflow_admission)
 
-        carrier = CodexCarrier(session=session, invocation=binding.invocation, read_job=read_job, hold_job=hold_job,
+        carrier = self._adapter(session=session, invocation=binding.invocation, read_job=read_job, hold_job=hold_job,
                                lease_token=job.lease_token, expires_at=job.lease_expires,
                                resolve=resolve, request=request, **self._carrier_options)
-        if carrier.invocation_sha256() != binding.invocation_sha256:
+        if (carrier.invocation_sha256() != binding.invocation_sha256
+                or job.launch is not None and job.launch["carrier"] != carrier.carrier_id):
             raise JobError("INTEGRITY_FAILURE", "NATIVE_INVOCATION_BINDING_MISMATCH")
         return session, carrier
 
@@ -155,7 +174,11 @@ class NativeExecution:
         except JobError as error:
             if error.code != "JOB_PENDING":
                 raise
-            return self._jobs.get(binding)
+            job = self._jobs.get(binding)
+            if job.launch is not None and carrier.requires_reconciliation(job_handle(job.launch)):
+                # Durable uncertainty fences future admission while preserving the original capacity slot.
+                return self._jobs.fence(binding)
+            return job
 
     def dispatch(self, binding: NativeJobBinding, *, deadline: int) -> NativeJob:
         """Reserve capacity, pin the issued launch and drive its exact attempt.
@@ -182,7 +205,7 @@ class NativeExecution:
             self._jobs.bind_launch(binding, launch)
         else:
             launch = job.launch
-            prompt = session.prepare(binding.invocation)["invocation"]["arguments"]["message"].encode()
+            prompt = carrier.prepared_prompt()
         try:
             carrier.launch(job_handle(launch), launch, prompt, permit_until=deadline)
         except CarrierError as error:

@@ -340,6 +340,10 @@ def test_prepare_launch_binds_server_issued_context_and_current_job(bound):
                                                   deadline=bound.launch["deadline"])
     assert launch == bound.launch
     assert prompt == bound.prompt
+    assert bound.adapter.prepared_prompt() == bound.prompt
+    assert not bound.adapter.requires_reconciliation(bound.handle)
+    _, physical = bound.session._invocation(bound.invocation)
+    assert not bound.adapter.admission_claim(physical, bound.handle)
     assert bound.peer.account_reads == []
     with pytest.raises(CarrierError, match="NATIVE_ALLOWANCE_EXHAUSTED"):
         bound.adapter.prepare_launch(object_id=launch["object"], deadline=bound.now)

@@ -57,6 +57,8 @@ interruption to the operator. Resume through the original job.
 Independent review, human approval and release follow the enrolled native
 workflow. Job completion grants no approval or release authority.
 """
+# The historical source-inspection preview has its original member scope.
+# The common governed runtime input set below pins the complete serving code.
 _GOVERNED_PREVIEW_SOURCES = tuple(_WEB + name for name in (
     "carrier/codex.py", "carrier/contracts.py", "carrier/contract.schema.json",
     "carrier/native_execution.py", "carrier/native_jobs.py", "carrier/native_limits.py",
@@ -99,10 +101,13 @@ _WORKFLOW_RUNTIME_INPUTS = tuple(sorted({
 }))
 _GOVERNED_RUNTIME_INPUTS = tuple(sorted(set(_WORKFLOW_RUNTIME_INPUTS) | set(_GOVERNED_PREVIEW_SOURCES) | {
     _WEB + "release_readiness.py",
+    _WEB + "adapters/remote.py", _WEB + "adapters/anthropic.py",
+    _WEB + "carrier/claude.py",
     *(_WEB + "carrier/" + name for name in ("__init__.py", "budget.py", "ledger.py", "service.py", "synthetic.py")),
     *(".ai/runtime/tools/" + path for path in (
         "governed_invocations.py", "governed_layered.py", "governed_native.py", "governed_native_provider.py",
-        "governed_semantic.py", "governed_structured_output.py",
+        "governed_semantic.py", "governed_structured_output.py", "governed_claude_transport.py",
+        "governed_claude_mcp_bridge.py",
     )),
 }))
 _SKILL = """---
@@ -173,8 +178,8 @@ def _profile_operations(matrix, profile):
 
 def _listener_template(declaration, output):
     profile = declaration["profile"]
-    path = "/jai/read/mcp" if profile == "B-read" else "/jai/workflows/mcp"
-    return {
+    path = {"B-read": "/jai/read/mcp", "B0": "/jai/workflows/mcp", "B1": "/jai/governed/mcp"}[profile]
+    template = {
         "schema_version": "jai-web-mcp-remote/1", "profile": profile,
         "deployment": {
             "schema_version": "jai-web-deployment/1", "auth_mode": "oauth", "exposure": "https-proxy",
@@ -189,6 +194,11 @@ def _listener_template(declaration, output):
         **{field: str(output / name) for field, name in declaration["local_runtime"].items()
            if field.endswith("_directory")},
     }
+    if profile == "B1":
+        template.pop("profile")
+        template.update(schema_version="jai-web-governed-remote/1", qualification=None, carrier=None,
+                        fixture_manifest=None, evidence=[])
+    return template
 
 
 def _local_listener_template(declaration, output):
@@ -211,7 +221,7 @@ def prepare_runtime(root, output, *, provider, surface, profile="B-read"):
         root: Trusted complete source distribution or checkout.
         output: New directory under an existing operator-controlled parent.
         provider, surface: Explicit remote client adapter and product surface.
-        profile: Exact read-only or persistent workflow capability ceiling.
+        profile: Exact read-only, persistent or governed workflow capability ceiling.
     Returns:
         SHA-256 of the deterministic connection declaration.
     Raises:
@@ -246,9 +256,9 @@ def prepare_local(root, output, *, profile="B-read", python=None):
 def _prepare_connection(root, output, client, profile, *, python=None):
     from routing import compiler
 
-    if profile not in {"B-read", "B0"}:
-        raise ValueError("unsupported MCP capability profile")
     local = client["transport"] == "stdio"
+    if profile not in ({"B-read", "B0"} if local else {"B-read", "B0", "B1"}):
+        raise ValueError("unsupported MCP capability profile")
     provider, surface = client["provider"], client["surface"]
     output = Path(output).absolute()
     output = output.parent.resolve(strict=True) / output.name
@@ -289,7 +299,12 @@ def _prepare_connection(root, output, client, profile, *, python=None):
                     for name, path in _CATALOGUE_TOOLS.items()}
     files = compiler.build_plan(snapshot, ir_sha256=ir._sha(raw), matrices=matrices, tool_sources=tool_sources)
     matrix = registry.tool_matrix()
-    operations = _profile_operations(matrix, profile)
+    if profile == "B1":
+        tools = registry.governed_tool_contracts()
+        operations = {name: profiles.OPERATIONS[name].scope for name in tools}
+    else:
+        operations = _profile_operations(matrix, profile)
+        tools = {name: matrix["operations"][name]["tool"] for name in operations}
     declaration = {
         "schema_version": "jai-web-mcp-connection-plan/1",
         "client": client, "profile": profile, "release": snapshot["package"]["release"],
@@ -304,8 +319,9 @@ def _prepare_connection(root, output, client, profile, *, python=None):
                   "policy": snapshot["sources"][".ai/runtime/policy.json"]["sha256"],
                   "artifact": ir._sha(files["manifest.json"]), "runtime": None, "carrier": None},
         "operations": operations,
-        "tools": {name: matrix["operations"][name]["tool"] for name in operations},
-        "native_lifecycle_enrollment_required_for": ["jai_submit_receipt"] if profile == "B0" else [],
+        "tools": tools,
+        "native_lifecycle_enrollment_required_for": (sorted(operations) if profile == "B1"
+                                                     else ["jai_submit_receipt"] if profile == "B0" else []),
     }
     descriptor = ir.encode(declaration)
     with TemporaryDirectory(prefix=".jai-mcp-runtime-", dir=output.parent) as temp:
@@ -578,7 +594,7 @@ def main(argv=None):
     args = parser.parse_args(argv)
     profile = products[args.product]
     governed_candidate = args.product == "governed-workflow-execution"
-    if profile == "B1" and not governed_candidate and args.action in {"bind", "verify-binding"}:
+    if profile == "B1" and not governed_candidate and args.action in {"bind", "verify-binding", "prepare-runtime"}:
         parser.error("The offline governed workflow execution preview cannot be bound or activated.")
     try:
         if args.action == "prepare-runtime":

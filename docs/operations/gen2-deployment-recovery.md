@@ -16,6 +16,9 @@ requires `jsonschema>=4.18,<5` in the selected runtime interpreter. An existing
 compatible environment need not be replaced. See [installation](../getting-started/install.md).
 Bubblewrap/libseccomp are requirements of the retained process backend, not
 universal prerequisites for native Claude/Codex delegation.
+The managed Claude Code execution carrier requires Bubblewrap for its
+dedicated Linux worker boundary. Its native subscription configuration,
+executable and exact version must be separately authorized for that boundary.
 
 Before replacing managed files, stop engagement writers and preserve outstanding
 invocation identities. Back up software, managed provider configuration and public
@@ -227,7 +230,12 @@ start it. Transport success establishes neither workflow completion nor
 human authority.
 
 Claude Code uses the foreground runtime and the active client's native
-delegation. Its native path does not require the Codex host dispatcher.
+delegation for local parent-driven workflows. Chat-connected governed
+execution additionally supports a separately configured Claude Code CLI
+carrier using structured output and a scoped resource broker. The JAI
+backend and its configured execution carrier run on the operator's host.
+MCP client identity and native account authorization are independently
+checked. See [managed governed dispatch](governed-dispatch.md).
 Keep the actual provider route and its availability distinct when
 reporting a blocked run.
 
@@ -243,6 +251,18 @@ When service is available again, resume the original session under current
 authority and operational limits. Reconciliation checks any interrupted
 invocation against its saved binding and retains work already admitted to
 the engagement.
+
+For the chat-connected service, preserve its private state database with the
+native journal and carrier receipts. Use the existing managed listener's
+`reconcile` command for the original enrolled job and exact invocation.
+Claude Code CLI records a local durable dispatch claim before starting the
+worker. The host can recover a recorded terminal observation or confirmed
+non-dispatch without launching another worker. A local process that timed
+out, was killed or lost its response can have initiated provider work. Such
+uncertainty retains its reservation and requires reconciliation of the
+original invocation. Claude Code provider-level resumption has not been
+established for this carrier. Accepted results, independent review state
+and outstanding human authority requests stay in the native journal.
 
 === "Claude Code"
 

@@ -18,7 +18,7 @@ from daemon.store import LocalState
 from test_web_codex_carrier import bound, inventory, native
 
 
-def _fixture(bound, tmp_path, *, admit):
+def _fixture(bound, tmp_path, *, admit, execution_provider="codex", launch_context=None):
     binding = NativeJobBinding(**{name: bound.launch[name] for name in (
         "tenant", "caller", "project", "engagement", "job", "revision", "invocation_sha256", "object",
     )}, invocation=bound.invocation)
@@ -26,15 +26,37 @@ def _fixture(bound, tmp_path, *, admit):
 
     def reopen():
         jobs = NativeJobs(state, max_concurrent=1, clock=lambda: bound.now)
-        controller = NativeExecution(jobs, inventory=bound.inventory, launch_context=bound.context,
+        controller = NativeExecution(jobs, inventory=bound.inventory, launch_context=launch_context or bound.context,
                                      session_for=lambda _: bound.session, max_tokens=5000, max_reworks=0,
                                      authorize_job=admit, request_for=lambda _, operation, pin: (
                                          bound.request(operation) | {"payload_sha256": pin}),
                                      assurance_for=lambda _, request: bound.resolve(request).context,
-                                     clock=lambda: bound.now)
+                                     clock=lambda: bound.now, execution_provider=execution_provider)
         return jobs, controller
 
     return binding, reopen
+
+
+def test_native_execution_refuses_invocation_from_unconfigured_provider(bound, tmp_path):
+    """The trusted provider route must match Fabric before service capacity is reserved."""
+    from carrier.claude import ClaudeLaunchContext
+    _, wrong = _fixture(bound, tmp_path, admit=lambda *_: True, execution_provider="claude")
+    with pytest.raises(CarrierError, match="INVALID_NATIVE_LAUNCH_CONTEXT"):
+        wrong()
+    context = ClaudeLaunchContext(binary=bound.context.binary, binary_sha256=bound.context.binary_sha256,
+                                  interface_version="2.1.268", home=bound.context.home,
+                                  workspace=bound.context.workspace, account_sha256=bound.context.account_sha256,
+                                  backend=bound.context.binary, backend_sha256=bound.context.binary_sha256)
+    binding, reopen = _fixture(bound, tmp_path, admit=lambda *_: True, execution_provider="claude",
+                               launch_context=context)
+    jobs, execution = reopen()
+    with pytest.raises(JobError, match="INVALID_INPUT") as rejected:
+        execution.enroll(bound.session, bound.invocation, tenant=binding.tenant, caller=binding.caller,
+                         engagement="a" * 32, project=binding.project, deadline=bound.launch["deadline"])
+    assert rejected.value.reason == "NATIVE_EXECUTION_PROVIDER_MISMATCH"
+    with pytest.raises(JobError, match="NOT_FOUND"):
+        jobs.get(binding)
+    assert not bound.peer.methods
 
 
 def test_native_execution_projects_exact_result_and_reopens_without_redispatch(bound, tmp_path):

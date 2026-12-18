@@ -3,15 +3,24 @@
 """Qualify an isolated, schema-constrained Claude transport before model dispatch."""
 from __future__ import annotations
 
+from contextlib import ExitStack, contextmanager
+from dataclasses import dataclass
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import re
 import shutil
+import socket
+import stat
 import subprocess
+import sys
+import sysconfig
 import tempfile
+import threading
 import time
+import uuid
 
 import jsonschema
 import lifecycle as lc
@@ -158,10 +167,500 @@ def _result(raw):
     def nonfinite(_):
         raise ValueError('Nonfinite number in Claude JSON')
 
-    value = json.loads(raw, object_pairs_hook=unique, parse_constant=nonfinite)
+    def finite(number):
+        value = float(number)
+        if not math.isfinite(value):
+            nonfinite(number)
+        return value
+
+    value = json.loads(raw, object_pairs_hook=unique, parse_constant=nonfinite, parse_float=finite)
     if not isinstance(value, dict) or value.get('type') != 'result':
         raise ValueError('Claude did not return a terminal result envelope')
     return value
+
+
+def parse_subscription_result(raw):
+    """Decode raw bytes of the documented Claude JSON terminal envelope without repairing it."""
+    return _result(raw)
+
+
+def subscription_account_pin(status):
+    """Hash the observable email and organization from a native login status.
+
+    Require the provider's actual account fields and first-party subscription
+    route. Account identifiers are neither inferred from a filesystem path nor
+    extracted from credential storage.
+    """
+    if (type(status) is not dict or status.get('loggedIn') is not True
+            or status.get('authMethod') != 'claude.ai'
+            or status.get('apiProvider') not in {None, 'firstParty'}
+            or any(not isinstance(status.get(key), str) or not status[key].strip()
+                   for key in ('email', 'orgId'))):
+        raise ValueError('Native Claude account identity is unavailable')
+    return hashlib.sha256(lc.canonical({key: status[key] for key in ('email', 'orgId')})).hexdigest()
+
+
+def subscription_schema(prepared):
+    """Return the exact constrained transport schema for the prepared native assignment."""
+    from governed_structured_output import project_codex_schema
+    schema = prepared.get('worker_content_schema') or project_codex_schema(prepared['output_schema'])
+    jsonschema.Draft202012Validator.check_schema(schema)
+    return schema
+
+
+_MIN_SUBSCRIPTION_VERSION = (2, 1, 285)
+_SUBSCRIPTION_CONFIG = '/claude-config'
+_SUBSCRIPTION_INTERFACE = 'claude -p --json-schema'
+_PROVIDER_MAX_TURNS = 32
+_BROKER_MAX_CALLS = 128
+_PROCESS_OUTPUT_LIMIT = 16 * 1024 * 1024
+_BRIDGE_PREFIX = Path('/broker-runtime')
+
+
+def _private_path(path, *, directory):
+    if (not isinstance(path, Path) or not path.is_absolute()
+            or path.resolve(strict=True) != path):
+        raise ValueError('Native Claude path must be absolute and exact')
+    info = path.stat()
+    if directory:
+        if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077:
+            raise ValueError('Native Claude directory must be private to the service account')
+    elif not stat.S_ISREG(info.st_mode) or info.st_mode & 0o022 or not os.access(path, os.X_OK):
+        raise ValueError('Native Claude executable must be a protected regular executable')
+
+
+def _executable_pin(path):
+    with path.open('rb') as stream:
+        return hashlib.file_digest(stream, 'sha256').hexdigest()
+
+
+def _bridge_runtime():
+    # CPython finds its standard library relative to the real executable. Keep
+    # the trusted base layout inside a new synthetic prefix, even when the host
+    # service runs from a virtual environment using a standalone Python build.
+    base = Path(sys.base_prefix).resolve(strict=True)
+    executable = Path(sys.executable).resolve(strict=True)
+    stdlib_path = sysconfig.get_path('stdlib')
+    library_path = sysconfig.get_config_var('LIBDIR')
+    if sys.implementation.name != 'cpython' or not stdlib_path or not library_path:
+        raise ValueError('Native Claude needs an independently mountable CPython base runtime')
+    stdlib = Path(stdlib_path).resolve(strict=True)
+    libdir = Path(library_path).resolve(strict=True)
+    if (not all(path.is_relative_to(base) and path != base for path in (executable, stdlib, libdir))
+            or not executable.is_file() or not (stdlib / 'encodings').is_dir()
+            or not (stdlib / 'os.py').is_file()):
+        raise ValueError('Native Claude needs an independently mountable CPython base runtime')
+    target = _BRIDGE_PREFIX / executable.relative_to(base)
+    stdlib_target = _BRIDGE_PREFIX / stdlib.relative_to(base)
+    command = ['--ro-bind', str(executable), str(target),
+               '--ro-bind', str(stdlib), str(stdlib_target)]
+    # The relay needs only standard-library modules. Hide the base installation's
+    # package directory, and never mount the virtual environment or host HOME.
+    if (stdlib / 'site-packages').is_dir():
+        command += ['--tmpfs', str(stdlib_target / 'site-packages')]
+    libraries = {sysconfig.get_config_var(key) for key in ('LDLIBRARY', 'INSTSONAME')}
+    for name in sorted(name for name in libraries if isinstance(name, str) and '.so' in name):
+        if Path(name).name != name:
+            raise ValueError('Native Claude Python shared library name must be local to its base runtime')
+        library = libdir / name
+        if library.exists():
+            source = library.resolve(strict=True)
+            if not source.is_relative_to(base) or not source.is_file():
+                raise ValueError('Native Claude Python shared library is outside the trusted base runtime')
+            command += ['--ro-bind', str(source), str(_BRIDGE_PREFIX / libdir.relative_to(base) / name)]
+    bridge = Path(__file__).with_name('governed_claude_mcp_bridge.py').resolve(strict=True)
+    command += ['--ro-bind', str(bridge), '/broker-bridge.py']
+    return command, str(target)
+
+
+def _subscription_policy(model=None, organization=None, broker_command=None):
+    settings = {'managedSourcesBehavior': 'merge', 'forceLoginMethod': 'claudeai',
+                'allowedProviders': ['anthropic'],
+                'disableAllHooks': True, 'autoMemoryEnabled': False,
+                'disableCommandPluginSources': True, 'switchModelsOnFlag': False,
+                'fallbackModel': [], 'allowManagedMcpServersOnly': True,
+                'allowedMcpServers': [{'serverCommand': broker_command}] if broker_command is not None else [],
+                'permissions': {'defaultMode': 'dontAsk',
+                    'allow': ['mcp__jai__jai_member_broker'],
+                    'deny': ['Bash', 'Edit', 'Write', 'Read', 'Glob', 'Grep', 'WebFetch',
+                             'WebSearch', 'Agent', 'Task', 'Skill']}}
+    if model is not None:
+        settings.update(availableModels=[model], availableModelsMatch='exact',
+                        enforceAvailableModels=True)
+    if organization is not None:
+        settings['forceLoginOrgUUID'] = [organization]
+    return settings
+
+
+@dataclass(frozen=True)
+class ClaudeProcessResult:
+    """Actual local process observation, independent of Fabric admission.
+
+    A terminal envelope may report failure. An ambiguous observation preserves
+    partial output but confers no proof that the remote invocation terminated.
+    """
+
+    state: str
+    raw: bytes
+    returncode: int | None
+    selection_preparation: dict | None = None
+    stderr: bytes = b''
+    tool_calls: int = 0
+    stdout_truncated: bool = False
+    stderr_truncated: bool = False
+
+
+@dataclass(frozen=True)
+class ClaudeLaunchContext:
+    """Trusted Linux launch settings for an existing dedicated native sign-in.
+
+    ``home`` identifies only the operator-created CLAUDE_CONFIG_DIR. It is not
+    the operator's ordinary home directory. The worker's fresh HOME and empty
+    working directory never expose the governed repository or the Fabric store.
+    """
+
+    binary: Path
+    binary_sha256: str
+    interface_version: str
+    home: Path
+    workspace: Path
+    account_sha256: str
+    backend: Path
+    backend_sha256: str
+
+    def validate_local(self):
+        """Verify local file identities and isolation topology without starting Claude."""
+        for path, digest in ((self.binary, self.binary_sha256), (self.backend, self.backend_sha256)):
+            _private_path(path, directory=False)
+            if not isinstance(digest, str) or _executable_pin(path) != digest:
+                raise ValueError('Native Claude executable identity mismatch')
+        for path in (self.home, self.workspace):
+            _private_path(path, directory=True)
+        version = self.interface_version
+        if (not isinstance(version, str) or not re.fullmatch(r'\d+\.\d+\.\d+', version)
+                or tuple(map(int, version.split('.'))) < _MIN_SUBSCRIPTION_VERSION
+                or not isinstance(self.account_sha256, str)
+                or not re.fullmatch(r'[a-f0-9]{64}', self.account_sha256)
+                or self.home == Path.home() or self.home.is_relative_to(self.workspace)
+                or self.workspace.is_relative_to(self.home) or any(self.workspace.iterdir())):
+            raise ValueError('Native Claude launch settings are incompatible')
+
+    def _command(self, policy, *, broker=None, bridge_runtime=None):
+        command = _sandbox(str(self.backend), str(self.binary))
+        # The provider accesses its own existing native sign-in. No credential
+        # material is inspected, copied, forwarded in env or embedded in argv.
+        command[command.index('/tmp/claude')] = _SUBSCRIPTION_CONFIG
+        command += ['--bind', str(self.home), _SUBSCRIPTION_CONFIG,
+                    '--ro-bind', str(self.workspace), '/work',
+                    '--ro-bind', str(policy), '/etc/claude-code/managed-settings.json',
+                    '--setenv', 'DISABLE_AUTOUPDATER', '1',
+                    '--setenv', 'CLAUDE_CODE_DISABLE_AUTO_MEMORY', '1',
+                    '--setenv', 'CLAUDE_CODE_SKIP_PROMPT_HISTORY', '1']
+        if broker is not None:
+            mounts, _ = bridge_runtime
+            command += mounts + ['--ro-bind', str(broker), '/broker']
+        return command + ['--', '/claude']
+
+    def verify(self, deadline):
+        """Observe version and native account in the exact isolated execution route.
+
+        No model turn is started. Any unavailable or incompatible account
+        observation prevents dispatch. ``deadline`` is absolute monotonic time.
+        """
+        self.validate_local()
+        mounts, python = _bridge_runtime()
+        remaining = min(10, deadline - time.monotonic())
+        if remaining <= 0:
+            raise ValueError('Native Claude verification expired')
+        probe = _sandbox(str(self.backend), str(self.binary)) + mounts
+        probe += ['--', python, '-I', '-S', '-B', '-c',
+                  "import runpy; runpy.run_path('/broker-bridge.py')"]
+        try:
+            result = subprocess.run(probe, env={}, capture_output=True, timeout=remaining, check=False)
+        except (OSError, subprocess.TimeoutExpired):
+            raise ValueError('Native Claude confined broker runtime unavailable') from None
+        if result.returncode != 0:
+            raise ValueError('Native Claude confined broker runtime unavailable')
+        with tempfile.TemporaryDirectory(prefix='jai-claude-policy-') as folder:
+            policy = Path(folder) / 'managed-settings.json'
+            policy.write_bytes(lc.canonical(_subscription_policy()))
+            command = self._command(policy)
+            def read(args):
+                remaining = min(10, deadline - time.monotonic())
+                if remaining <= 0:
+                    raise ValueError('Native Claude verification expired')
+                try:
+                    output = subprocess.run(command + args, env={}, capture_output=True,
+                                            timeout=remaining, check=False)
+                except (OSError, subprocess.TimeoutExpired):
+                    raise ValueError('Native Claude verification unavailable') from None
+                if output.returncode != 0:
+                    raise ValueError('Native Claude verification unavailable')
+                return output.stdout
+            version = re.search(rb'\b[0-9]+\.[0-9]+\.[0-9]+\b', read(['--version']))
+            if not version or version[0].decode('ascii') != self.interface_version:
+                raise ValueError('Native Claude interface identity mismatch')
+            from governed_codex_carrier import _decode
+            status = _decode(read(['auth', 'status']))
+            if (subscription_account_pin(status) != self.account_sha256
+                    or status.get('configDirectory') != _SUBSCRIPTION_CONFIG):
+                raise ValueError('Native Claude account boundary mismatch')
+        return {'interface': _SUBSCRIPTION_INTERFACE, 'version': self.interface_version,
+                'auth_method': 'claude.ai', 'account_sha256': self.account_sha256,
+                'organization_id': status['orgId']}
+
+    def execute(self, prepared, session, *, deadline, permitted, on_started, identity):
+        """Run one bounded print invocation through the existing scoped broker.
+
+        The caller has persisted the launch intent before dispatch. The process
+        receives its prompt only after the trusted start callback binds the
+        invocation. Cancellation never asserts that remote work did not occur.
+        The original terminal or partial provider response is returned verbatim.
+
+        Args:
+            prepared: Exact session-bound worker presentation and output schema.
+            session: Owning native session providing the restricted member broker.
+            deadline: Monotonic absolute cutoff for the local process.
+            permitted: Trusted callback checking the exact active job and lease.
+            on_started: Trusted callback that durably binds the observed process.
+            identity: Observed account and interface returned from verify.
+        Returns:
+            The observed process result, never an admission or approval.
+        """
+        arguments = prepared['invocation']['arguments']
+        model = arguments['model']
+        if not isinstance(model, str) or not model.startswith('claude-'):
+            raise ValueError('An exact Claude model identifier is required')
+        schema = subscription_schema(prepared)
+        rendered = lc.canonical(schema).decode('utf-8')
+        if len(rendered.encode()) > _JSON_ARG_LIMIT:
+            raise ValueError('Native Claude schema exceeds the CLI argument bound')
+        session_id = str(uuid.uuid4())
+        capture = {**identity, 'transport': 'claude-print', 'requested_model': model,
+                   'requested_session_id': session_id, 'binary_sha256': self.binary_sha256,
+                   'backend_sha256': self.backend_sha256, 'schema_sha256': hashlib.sha256(rendered.encode()).hexdigest()}
+        with ExitStack() as stack:
+            try:
+                folder = stack.enter_context(tempfile.TemporaryDirectory(prefix='jai-claude-policy-'))
+                policy = Path(folder) / 'managed-settings.json'
+                runtime = _bridge_runtime()
+                bridge_arguments = ['-I', '-S', '-B', '/broker-bridge.py', '/broker/socket']
+                policy.write_bytes(lc.canonical(_subscription_policy(model, identity.get('organization_id'),
+                                                                     [runtime[1], *bridge_arguments])))
+                broker = stack.enter_context(_subscription_broker(session, prepared, permitted))
+                command = self._command(policy, broker=broker.directory, bridge_runtime=runtime)
+                config = {'mcpServers': {'jai': {'type': 'stdio', 'command': runtime[1],
+                    'args': bridge_arguments}}}
+                command += ['-p', '--output-format', 'json', '--json-schema', rendered,
+                            '--model', model, '--tools', '', '--permission-mode', 'dontAsk',
+                            '--strict-mcp-config', '--mcp-config', json.dumps(config, separators=(',', ':')),
+                            '--allowedTools', 'mcp__jai__jai_member_broker', '--restricted',
+                            '--setting-sources', '', '--disable-slash-commands', '--no-session-persistence',
+                            '--max-turns', str(_PROVIDER_MAX_TURNS), '--session-id', session_id,
+                            '--append-system-prompt', _subscription_instructions(prepared)]
+                if arguments.get('effort'):
+                    command.extend(['--effort', arguments['effort']])
+            except (OSError, ValueError, ImportError):
+                # The subprocess call is outside this handler. Only setup errors
+                # before invocation creation establish confirmed non-dispatch.
+                return ClaudeProcessResult('not-dispatched', b'', None)
+            if not permitted() or time.monotonic() >= deadline:
+                return ClaudeProcessResult('not-dispatched', b'', None)
+            return _run_subscription(command, arguments['prompt'].encode('utf-8'), capture,
+                                     deadline, permitted, on_started, broker)
+
+
+def _subscription_instructions(prepared):
+    message = ('Follow the exact JAI task. Only the scoped jai_member_broker tool may retrieve resources. '
+               'Use request={id: a unique nonempty string, operation: read, handle: the exact resource handle}. '
+               'The host supplies the member identity. Request only necessary resources by handle. ')
+    if prepared['model_view']['members'][0]['phase'] == 'selection':
+        message += ('Read the selection_context first. Search for eligible role slugs with '
+                    'operation=search_roles, query=the specialty. Before returning, request '
+                    'operation=prepare_selection and roles=the complete selected slug list. '
+                    'Read the returned exact instruction contents and copy selection_receipt into the result. ')
+    elif prepared.get('worker_content_schema'):
+        message += ('Use work_essentials when present, then request exact selected professional instructions '
+                    'and necessary additional evidence. Return the substantive work content only. '
+                    'The host supplies the result envelope and identities. ')
+    return message + ('The schema is binding. When it offers json_text, encode the exact arbitrary material '
+                      'as JSON text. A finding names one assigned criterion. Never invent work or evidence.')
+
+
+class _BrokerInput:
+    def __init__(self, stream):
+        self.stream = stream
+
+    async def __aiter__(self):
+        from anyio import to_thread
+        from governed_codex_carrier import _decode
+        while True:
+            line = await to_thread.run_sync(self.stream.readline, _PROCESS_OUTPUT_LIMIT + 1)
+            if not line:
+                return
+            if (len(line) > _PROCESS_OUTPUT_LIMIT or not line.endswith(b'\n')
+                    or not isinstance(_decode(line), dict)):
+                raise ValueError('Invalid native broker frame')
+            yield line.decode('utf-8')
+
+
+class _SubscriptionBroker:
+    """One host-scoped broker bound to a private socket and exact member."""
+
+    def __init__(self, directory, session, prepared, permitted):
+        from governed_codex_carrier import _tool
+        from governed_native_provider import selection_receipt_length
+        self.directory = Path(directory)
+        self.session = session
+        self.invocation = prepared['invocation_id']
+        self.member = prepared['members'][0]['member_key']
+        self.selection = prepared['model_view']['members'][0]['phase'] == 'selection'
+        self.selection_length = selection_receipt_length(prepared['output_schema']) or 64
+        self.tool = _tool(scoped=True, selection=self.selection)
+        self.validator = jsonschema.Draft202012Validator(self.tool['inputSchema'])
+        self.permitted = permitted
+        self.enabled = threading.Event()
+        self.stopping = threading.Event()
+        self.lock = threading.Lock()
+        self.calls = 0
+        self.selection_preparation = None
+        self.connection = None
+
+    def _call(self, name, arguments):
+        with self.lock:
+            if self.calls >= _BROKER_MAX_CALLS:
+                return [{'type': 'text', 'text': 'P_BUDGET: Native broker call allowance exhausted.'}], True
+            self.calls += 1
+            return self._call_scoped(name, arguments)
+
+    def _call_scoped(self, name, arguments):
+        from governed_codex_carrier import TOOL, SCOPED_READS, SCOPED_SELECTION_READS, _response, _relay_items
+        try:
+            if (not self.enabled.is_set() or not self.permitted() or name != TOOL
+                    or not self.validator.is_valid(arguments)):
+                raise ValueError('Unlisted or inactive broker operation')
+            request = arguments['request']
+            allowed = SCOPED_SELECTION_READS if self.selection else SCOPED_READS
+            if request['operation'] not in allowed:
+                raise ValueError('Native Claude broker is read-only')
+            response = _response(self.session, self.invocation, self.member,
+                                 {'tool': TOOL, 'arguments': arguments})
+            if 'selection_preparation' in response:
+                self.selection_preparation = response['selection_preparation']
+            items = _relay_items(response, request, selection_length=self.selection_length)
+            return [{'type': 'text', 'text': item['text']} for item in items], False
+        except (ValueError, KeyError, TypeError, lc.ERROR):
+            return [{'type': 'text', 'text': 'P_SCOPE: Request denied by the exact read-only member grant.'}], True
+
+    async def _serve(self, connection):
+        from anyio import to_thread, wrap_file
+        from mcp.server.lowlevel import Server
+        from mcp.server.stdio import stdio_server
+        from mcp_types import CallToolResult, ListToolsResult, Tool
+
+        async def list_tools(_context, _params):
+            descriptor = {key: self.tool[key] for key in ('name', 'description', 'inputSchema')}
+            return ListToolsResult(tools=[Tool.model_validate(descriptor)])
+
+        async def call_tool(_context, params):
+            content, denied = await to_thread.run_sync(self._call, params.name, params.arguments)
+            return CallToolResult(content=content, isError=denied)
+
+        server = Server('JAI scoped worker', version='1', on_list_tools=list_tools, on_call_tool=call_tool,
+                        get_tool_input_schema=lambda name: self.tool['inputSchema'] if name == self.tool['name'] else None)
+        with connection.makefile('rb') as stdin, connection.makefile('w', encoding='utf-8') as stdout:
+            async with stdio_server(stdin=_BrokerInput(stdin), stdout=wrap_file(stdout)) as (read, write):
+                await server.run(read, write, server.create_initialization_options())
+
+    def _accept(self, listener):
+        import anyio
+        try:
+            while not self.stopping.is_set():
+                try:
+                    self.connection, _ = listener.accept()
+                    break
+                except TimeoutError:
+                    continue
+            if self.connection is None:
+                return
+            with self.connection:
+                anyio.run(self._serve, self.connection)
+        except Exception:
+            # Failure to serve cannot authorize any additional tool or result.
+            return
+
+
+@contextmanager
+def _subscription_broker(session, prepared, permitted):
+    from importlib.metadata import version
+    if version('mcp') != '2.3.0':
+        raise ValueError('The pinned JAI MCP SDK is required for the native broker')
+    # The socket is reachable only from the isolated CLI mount, or the service
+    # account already entrusted with the exact native Store. No TCP listener or
+    # ambient MCP server is exposed to the worker.
+    with tempfile.TemporaryDirectory(prefix='jai-claude-broker-') as folder, socket.socket(socket.AF_UNIX) as listener:
+        listener.bind(str(Path(folder) / 'socket'))
+        listener.listen(1)
+        listener.settimeout(0.1)
+        broker = _SubscriptionBroker(folder, session, prepared, permitted)
+        thread = threading.Thread(target=broker._accept, args=(listener,), daemon=True)
+        thread.start()
+        try:
+            yield broker
+        finally:
+            broker.enabled.clear()
+            broker.stopping.set()
+            if broker.connection is not None:
+                try:
+                    broker.connection.shutdown(socket.SHUT_RDWR)
+                except OSError:
+                    pass
+            listener.close()
+            thread.join(timeout=10)
+            if thread.is_alive():
+                raise ValueError('Native Claude broker did not terminate')
+
+
+def _run_subscription(command, prompt, capture, deadline, permitted, on_started, broker):
+    with tempfile.TemporaryFile() as stdout, tempfile.TemporaryFile() as stderr:
+        try:
+            process = subprocess.Popen(command, env={}, stdin=subprocess.PIPE, stdout=stdout, stderr=stderr)
+        except OSError:
+            return ClaudeProcessResult('not-dispatched', b'', None)
+        interrupted = False
+        try:
+            on_started({**capture, 'pid': process.pid})
+            broker.enabled.set()
+            payload = prompt
+            while True:
+                if (not permitted() or time.monotonic() >= deadline
+                        or any(os.fstat(stream.fileno()).st_size > _PROCESS_OUTPUT_LIMIT for stream in (stdout, stderr))):
+                    interrupted = True
+                    break
+                try:
+                    process.communicate(payload, timeout=min(0.25, deadline - time.monotonic()))
+                    break
+                except subprocess.TimeoutExpired:
+                    payload = None  # communicate retains the original input buffer.
+        finally:
+            broker.enabled.clear()
+            if process.poll() is None:
+                process.kill()
+                process.wait()
+        stdout.seek(0)
+        stderr.seek(0)
+        raw, diagnostic = stdout.read(_PROCESS_OUTPUT_LIMIT + 1), stderr.read(_PROCESS_OUTPUT_LIMIT + 1)
+        state = 'ambiguous'
+        if not interrupted and len(raw) <= _PROCESS_OUTPUT_LIMIT and len(diagnostic) <= _PROCESS_OUTPUT_LIMIT:
+            try:
+                result = _result(raw)
+                if result.get('session_id') == capture['requested_session_id']:
+                    state = 'terminal'
+            except ValueError:
+                pass
+        return ClaudeProcessResult(state, raw[:_PROCESS_OUTPUT_LIMIT], process.returncode,
+                                   broker.selection_preparation, diagnostic[:_PROCESS_OUTPUT_LIMIT], broker.calls,
+                                   len(raw) > _PROCESS_OUTPUT_LIMIT, len(diagnostic) > _PROCESS_OUTPUT_LIMIT)
 
 
 def _sandbox_probe(backend, binary):

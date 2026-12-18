@@ -35,7 +35,8 @@ _PROJECT_LICENSE = "BSD-4-Clause"
 LITE_BRAND_SOURCE = "docs/assets/images/logo-mark.svg"
 _RUNTIME_FILES = {
     "fabric/fabric.py", "tools/artifacts.py", "tools/content_spec.py", "tools/content_workflow.py",
-    "tools/governed_claude_transport.py", "tools/governed_codex_carrier.py", "tools/governed_delivery.py",
+    "tools/governed_claude_transport.py", "tools/governed_claude_mcp_bridge.py",
+    "tools/governed_codex_carrier.py", "tools/governed_delivery.py",
     "tools/governed_dispatch.py", "tools/governed_local_budget.py", "tools/governed_native.py",
     "tools/governed_native_provider.py", "tools/governed_routing.py", "tools/governed_sabsa.py",
     "tools/governed_sabsa_entry.py", "tools/governed_workflow.py", "tools/lifecycle.py",

@@ -32,7 +32,7 @@ def create_server(service, credential, *, name="JAI", allow_governed=False, limi
                if "tool" in row}
     if service.governed_configured:
         if not allow_governed:
-            raise ValueError("governed execution requires the admitted private connection")
+            raise ValueError("governed execution requires a separately admitted connection")
         schemas.update({name: tool["inputSchema"] for name, tool in governed_tool_contracts().items()})
 
     async def list_tools(_context, params):

@@ -596,6 +596,44 @@ def _output_schema(session, view):
 STRUCTURED_OUTPUT = 'jai.semantic-return/1'
 
 
+def _bind_content_materials(result, view):
+    """Attach only host-owned technical provenance to actual scoped domain material."""
+    member, = view['members']
+    binding = member.get('material_binding')
+    if not binding:
+        return
+    manifest = binding['context_manifest']
+
+    def bind(body, fields):
+        if not isinstance(body, dict) or any(key in body and body[key] != value for key, value in fields.items()):
+            raise ValueError('The supplied material provenance differs from the exact host binding')
+        body.update(fields)
+
+    contract_ids = binding.get('contracts', [])
+    for material in result.get('materials', []):
+        value = material.get('json')
+        if not isinstance(value, dict):
+            continue
+        contract = value.get('contract_id')
+        if not isinstance(contract, str) or contract not in contract_ids:
+            continue
+        token = {'context': manifest['context'], 'logical_id': result['logical_id'], 'contract_id': contract}
+        bind(value.setdefault('producer', {}), {'context_manifest': manifest, 'attestation': token})
+
+    reviewed = binding.get('reviewed_semantic_hashes', [])
+    for finding in result.get('findings', ()):
+        for material in finding.get('materials', []):
+            value = material.get('json')
+            if not isinstance(value, dict):
+                continue
+            body = value.get('data', value)
+            if (not isinstance(body, dict) or not {'unit_reviews', 'compiled_spec_hash', 'context_hash', 'findings'} <= body.keys()
+                    or body.get('semantic_hash') not in reviewed):
+                continue
+            bind(body, {'context_manifest': manifest,
+                        'attestation': {'context': manifest['context'], 'logical_id': finding['logical_id']}})
+
+
 def bind_worker_content(value, invocation, capture, view, schemas):
     """Bind new scoped worker content to its exact issued semantic envelope.
 
@@ -611,27 +649,31 @@ def bind_worker_content(value, invocation, capture, view, schemas):
     Raises:
         ValueError: A projection, structure or professional block prevents admission.
     """
-    from governed_structured_output import WORKER_CONTENT, worker_content_schema, normalize_codex_return
+    from governed_structured_output import (CLAUDE_WORKER_CONTENT, WORKER_CONTENT, claude_content_schema,
+                                           worker_content_schema, normalize_codex_return)
 
     projection = view.get('return', {}).get('worker_projection')
     observed = capture.get('structured_projection') if isinstance(capture, dict) else None
-    if projection is None and observed != WORKER_CONTENT:
+    if projection is None and observed not in {WORKER_CONTENT, CLAUDE_WORKER_CONTENT}:
         return value
 
     def reject(rule, diagnostic):
         raise ValueError(STRUCTURED_ERROR + lc.canonical({
             'path': '/work', 'rule': rule, 'allowed': [], 'diagnostic': diagnostic}).decode())
 
-    role = invocation['responsibility']
-    if (projection != WORKER_CONTENT or observed != WORKER_CONTENT
+    role = 'selection' if invocation['phase'] == 'selection' else invocation['responsibility']
+    expected = {'codex': WORKER_CONTENT, 'claude': CLAUDE_WORKER_CONTENT}.get(invocation['provider'])
+    if (expected is None or projection != expected or observed != expected
             or capture.get('structured_output') != STRUCTURED_OUTPUT
-            or invocation['provider'] != 'codex' or invocation['phase'] != 'work'
-            or role not in {'author', 'reviewer'} or len(invocation['members']) != 1):
+            or (invocation['provider'] == 'codex' and (invocation['phase'] != 'work'
+                                                     or role not in {'author', 'reviewer'}))
+            or len(invocation['members']) != 1):
         reject('projection-mismatch', 'The capture must use its exact prepared scoped worker projection.')
     member, = invocation['members']
     key = member['member_key']
     canonical = schemas[key]
-    schema = worker_content_schema(canonical, role)
+    schema = (claude_content_schema(canonical, role) if invocation['provider'] == 'claude'
+              else worker_content_schema(canonical, role))
     if capture.get('output_schema_sha256') != hashlib.sha256(lc.canonical(schema)).hexdigest():
         reject('projection-mismatch', 'The captured provider schema differs from the issued worker contract.')
     if not Draft202012Validator(schema).is_valid(value):
@@ -642,6 +684,22 @@ def bind_worker_content(value, invocation, capture, view, schemas):
 
     result_id = 'worker-result:' + hashlib.sha256(lc.canonical([
         invocation['invocation_id'], member['assignment'], member['context'], key])).hexdigest()
+    if invocation['provider'] == 'claude' and role not in {'author', 'reviewer'}:
+        result = {**work, 'member': key}
+        if role == 'selection':
+            result['kind'] = 'selection'
+        definition = canonical['properties']['results']['items']
+        shapes = [definition] if definition.get('type') == 'object' else definition['anyOf']
+        shape, = [arm for arm in shapes if arm['properties']['kind'].get('const') == result['kind']]
+        if 'logical_id' in shape['properties']:
+            result['logical_id'] = result_id
+        if 'criteria_source' in result:
+            result['criteria_source']['logical_id'] = result_id + ':criteria'
+        for index, finding in enumerate(result.get('findings', ())):
+            if 'criterion_id' in finding:
+                finding['logical_id'] = result_id + ':finding:' + str(index)
+        _bind_content_materials(result, view)
+        return {'format': STRUCTURED_OUTPUT, 'results': [result]}
     result = {**work, 'member': key, 'kind': role, 'logical_id': result_id}
     if role == 'author':
         for field in ('evidence', 'limitations'):
@@ -658,12 +716,23 @@ def bind_worker_content(value, invocation, capture, view, schemas):
             if 'criterion_id' in finding else finding
             for index, finding in enumerate(result['findings'])
         ]
+    if invocation['provider'] == 'claude':
+        _bind_content_materials(result, view)
     return {'format': STRUCTURED_OUTPUT, 'results': [result]}
 
 
-def _worker_content_view(session, view, role):
-    from governed_structured_output import WORKER_CONTENT, worker_content_schema
+def _worker_content_view(session, view, role, provider):
+    from governed_structured_output import CLAUDE_WORKER_CONTENT, WORKER_CONTENT, worker_content_schema
     member, = view['members']
+    if provider == 'claude' and role not in {'author', 'reviewer'}:
+        member['mandatory'] = [rule.replace(' and the actual role semantic contract', '') for rule in member['mandatory']
+                               if 'Return the actual semantic envelope' not in rule]
+        view['return'] = {'worker_projection': CLAUDE_WORKER_CONTENT,
+            'rule': 'Return one work object matching the exact issued output schema. '
+                    'For work, choose an allowed kind for the actual professional outcome. '
+                    'The host supplies the member, logical identifiers and canonical envelope. '
+                    'Do not invent missing work, evidence or authority.'}
+        return
     example = ({'materials': [{'text': 'Your professional answer.'}], 'display_summary': 'Your conclusion.',
                 'evidence': None, 'limitations': None} if role == 'author' else
                {'verdict': 'supported', 'rationale': 'Your assessment of the assigned subject.',
@@ -681,7 +750,7 @@ def _worker_content_view(session, view, role):
         and not ('work_essentials' in member['resources'] and 'role semantic contract before work' in rule)
     ]
     view['return'] = {
-        'worker_projection': WORKER_CONTENT, 'example': wire_example, 'blocker_example': blocker_example,
+        'worker_projection': (CLAUDE_WORKER_CONTENT if provider == 'claude' else WORKER_CONTENT), 'example': wire_example, 'blocker_example': blocker_example,
         'rule': 'Return one work object containing your actual professional content. '
                 'The example illustrates shape only. Never copy its answer or verdict. '
                 'Use null for an empty collection. The host supplies the member, role, logical identifiers '
@@ -921,7 +990,7 @@ def validate_member_output(value, member, schema, *, codex_projection=False):
 
 
 def _delivery_resources(session, run, assignment, profile, response_contract, operators,
-                        tools, operations, *, state=None, worker_content=False):
+                        tools, operations, *, state=None, worker_content=False, content_return=False):
     """Snapshot exact navigable delivery resources without enlarging domain rights."""
     store, packet = session.store, run.packet
     snapshot = run.execution['snapshot']
@@ -1139,10 +1208,26 @@ def _delivery_resources(session, run, assignment, profile, response_contract, op
         )
         definition['properties']['related'] = relationships
     if kind == 'selection':
+        availability = packet['execution']['availability']
+        if getattr(session, '_worker_content_enabled', False):
+            active = run.execution['model']['execution']['provider']
+            choices = []
+            for entry in availability:
+                if entry['provider'] != active or not entry['supported']:
+                    continue
+                selector, mapping = model_router.resolve_snapshot(snapshot['models'], active, entry['workload_class'])
+                if (entry['model_selector'] == selector and entry['reasoning_effort'] == mapping.get('reasoning_effort')
+                        and selector != 'inherit' and (active != 'claude' or selector.startswith('claude-'))):
+                    choices.append(entry)
+            availability = choices
+            if not availability:
+                raise lc.ERROR('P_SCOPE', 'The scoped native carrier requires an explicitly configured eligible primary model')
         properties = definition['properties']
         properties.pop('previous', None)
         choices = properties['specialties']
-        codex = run.execution['model']['execution']['provider'] == 'codex'
+        codex = (run.execution['model']['execution']['provider'] == 'codex'
+                 or (run.execution['model']['execution']['provider'] == 'claude'
+                     and getattr(session, '_worker_content_enabled', False)))
         if scoped is not None:
             choices['items'] = {'enum': sorted(instructions)} if instructions else False
             choices['maxItems'] = 1
@@ -1158,7 +1243,6 @@ def _delivery_resources(session, run, assignment, profile, response_contract, op
                 'description': 'Copy the confirmation returned by prepare_selection for these exact roles.'}
             definition['required'].append('selection_receipt')
         model_fields = ('provider', 'workload_class', 'model_selector')
-        availability = packet['execution']['availability']
         definition['anyOf'] = [
             {'properties': {key: {'const': entry[key]} for key in model_fields}}
             for entry in availability if entry['supported']
@@ -1221,7 +1305,7 @@ def _delivery_resources(session, run, assignment, profile, response_contract, op
         'required_result_fields': definition['required'],
         'operators': [add('Canonical operator: ' + item['agent'], item['projection'].encode(), procedure=True)
                       for item in operators]}
-    if worker_content:
+    if worker_content or content_return:
         procedure_body['mechanics'] = ('Use only the issued worker content schema for your return. '
                                        'The host constructs and validates the canonical result.')
         del procedure_body['semantic_contract']
@@ -1267,8 +1351,9 @@ def _delivery_resources(session, run, assignment, profile, response_contract, op
                         'Return the independent DCS review in a JSON material on a finding under an assigned criterion. '
                         'Use the exact reviewed semantic hash and the compiled specification and context hashes. '
                         'Include unit_reviews with unit_id, verdict, rationale and evidence, and findings for remaining gaps. '
-                        'Set context_manifest to this reviewer work manifest and attestation to its context and the finding logical_id. '
-                        'Only support the bundle if the actual submitted artifact satisfies the requirements.')
+                        + ('The host binds the reviewer context manifest and finding attestation. ' if content_return else
+                           'Set context_manifest to this reviewer work manifest and attestation to its context and the finding logical_id. ')
+                        + 'Only support the bundle if the actual submitted artifact satisfies the requirements.')
                 current = store.read() if state is None else state
                 provenance = current.provenance[subject['version_id']]
                 producer_context = provenance.get('context')
@@ -1338,7 +1423,7 @@ def _delivery_resources(session, run, assignment, profile, response_contract, op
     procedure = add('Actual local responsibility and semantic return', procedure_body, procedure=True)
     workforce_body = {'phase': packet['execution']['phase']}
     if kind == 'selection':
-        workforce_body.update(availability=packet['execution'].get('availability', []),
+        workforce_body.update(availability=availability,
             execution_preference=packet['execution'].get('execution_preference'),
             rule='Choose your actual profession using exact catalogue row.slug values, not name/display labels. '
                 'Choose the model from the actual matching active-provider/workload availability entry. '
@@ -1361,9 +1446,10 @@ def _delivery_resources(session, run, assignment, profile, response_contract, op
                 'contract_set': required,
                 'context_manifest': {'context': packet['context'], 'manifest_hash': packet['manifest_hash']},
                 'rule': 'Return every pinned contract as a separate JSON material in the same author result. '
-                        'For each material copy this context manifest into producer.context_manifest. '
-                        'Set producer.attestation to an object with this context, the author result logical_id, '
-                        'and the exact contract_id of the material. Preserve authoritative contract order.',
+                        + ('The host supplies the exact producer context manifest and attestation. ' if content_return else
+                           'For each material copy this context manifest into producer.context_manifest. '
+                           'Set producer.attestation to an object with this context, the author result logical_id, '
+                           'and the exact contract_id of the material. ') + 'Preserve authoritative contract order.',
             }
         if packet['execution'].get('deferred_references'):
             workforce_body['deferred_reference_rule'] = (
@@ -1421,6 +1507,14 @@ def _delivery_resources(session, run, assignment, profile, response_contract, op
                                   sorted(set(actual_sources + [item['handle'] for item in packet['attachments']
                                                                if item['blob_id'] in business_material])))
 
+    material_binding = None
+    if content_return and kind in {'author', 'reviewer', 'integration_reviewer'}:
+        required_outputs = workforce_body.get('required_workflow_outputs', {})
+        context_manifest = required_outputs.get('context_manifest') or procedure_body.get('context_manifest')
+        if context_manifest is not None:
+            material_binding = {'context_manifest': context_manifest,
+                                'contracts': [item['id'] for item in required_outputs.get('contract_set', {}).get('contracts', [])],
+                                'reviewed_semantic_hashes': list(procedure_body.get('reviewed_semantic_hashes', {}).values())}
     manifest = {'context': packet['context'], 'manifest_hash': packet['manifest_hash'],
                 'resources': list(resources.values())}
     manifest_blob = store.put_blob(lc.canonical(manifest))
@@ -1509,6 +1603,7 @@ def _delivery_resources(session, run, assignment, profile, response_contract, op
         **({'procedure_context': {key: procedure_body[key] for key in
              ('context_manifest', 'reviewed_semantic_hashes', 'subject_producer', 'operators')
              if key in procedure_body}} if work_essentials else {}),
+        **({'material_binding': material_binding} if material_binding is not None else {}),
         'delivery_manifest': 'resource:' + manifest_blob}
     prompt_raw = lc.canonical(base)
     prompt_blob = store.put_blob(prompt_raw)
@@ -1574,6 +1669,8 @@ def prepare(session, invocation):
             raise lc.ERROR('P_CONTEXT', 'Unpinned physical dispatch requires reconciliation')
         members, deliveries, views, operators = [], [], [], set()
         worker_content = False
+        content_return = (getattr(session, '_worker_content_enabled', False) and physical['provider'] == 'claude'
+                          and len(physical['members']) == 1)
         for member in physical['members']:
             run = session._run(member['context'])
             assignment = state.resolve(member['assignment'], 'assignment')
@@ -1582,13 +1679,14 @@ def prepare(session, invocation):
             contract = _response_contract(run.packet, assignment, profile)
             models = execution['snapshot']['models']
             rejected = state._structured_failures(member['assignment'], execution['phase'])
-            if (getattr(session, '_worker_content_enabled', False) and physical['provider'] == 'codex'
+            if (getattr(session, '_worker_content_enabled', False) and physical['provider'] in {'codex', 'claude'}
                     and len(physical['members']) == 1 and execution['phase'] == 'work'
-                    and assignment['responsibility'] in {'author', 'reviewer'}
-                    and assignment['owner']['work_kind'] == 'question' and not rejected):
+                    and assignment['responsibility'] in {'author', 'reviewer'}):
                 workflow = run.packet['execution'].get('workflow_selection', {}).get('binding', {})
-                worker_content = (not run.packet.get('repair_basis')
-                                  and 'contracts' not in workflow.get('contract', {}))
+                worker_content = (physical['provider'] == 'claude' or (
+                    assignment['owner']['work_kind'] == 'question' and not rejected
+                    and not run.packet.get('repair_basis')
+                    and 'contracts' not in workflow.get('contract', {})))
             workload = (execution['snapshot']['descriptor']['bootstrap']['workload_class']
                 if execution['phase'] == 'selection' else
                 state.resolve(execution['selection'])['message']['payload']['workload_class'])
@@ -1596,7 +1694,7 @@ def prepare(session, invocation):
                 assignment['responsibility'], physical['provider'], models, workload)
             operators.update(item['agent'] for item in projections)
             member_view, _, member_delivery = _delivery_resources(session, run, assignment,
-                profile, contract, projections, tools, operations, state=state, worker_content=worker_content)
+                profile, contract, projections, tools, operations, state=state, worker_content=worker_content, content_return=content_return)
             recovery = state.structured_return_episodes.get((member['assignment']['version_id'], execution['phase']))
             if recovery is not None and state.escalations[recovery['version_id']] == 'resolved':
                 resolution = state._episode(recovery).get('operational_resolution')
@@ -1627,13 +1725,18 @@ def prepare(session, invocation):
                     raw = session.store._blob(prior['raw_return_blob_id'])
                     try:
                         prior_envelope = json.loads(raw)
-                        prior_result, = [item for item in prior_envelope['results']
-                                         if item['member'] == old_member['member_key']]
+                        if ((worker_content or content_return) and len(old_call['members']) == 1
+                                and old_call['provider'] == 'claude' and set(prior_envelope) == {'work'}):
+                            prior_result = prior_envelope['work']
+                        else:
+                            prior_result, = [item for item in prior_envelope['results']
+                                             if item['member'] == old_member['member_key']]
                         if len(lc.canonical(prior_result)) <= 16384:
                             member_view['repair_input'] = prior_result
                             member_view['mandatory'].append(
                                 'The repair_input is rejected data from this same mandate. Preserve its actual '
-                                'findings where supported and use the current member key for the corrected result.')
+                                'findings where supported. ' + ('The host binds the corrected work identity.'
+                                    if worker_content or content_return else 'Use the current member key for the corrected result.'))
                     except (ValueError, KeyError, TypeError, UnicodeError):
                         # Unattributable bytes must not disclose another batch member.
                         pass
@@ -1648,7 +1751,8 @@ def prepare(session, invocation):
                 'governed_operations', 'mandatory', 'resources')},
                 **({'procedure_context': member_view['procedure_context']}
                    if 'procedure_context' in member_view else {}),
-                **({'repair_input': member_view['repair_input']} if 'repair_input' in member_view else {})})
+                **({'repair_input': member_view['repair_input']} if 'repair_input' in member_view else {}),
+                **({'material_binding': member_view['material_binding']} if 'material_binding' in member_view else {})})
         kind = 'selection' if physical['phase'] == 'selection' else physical['responsibility']
         semantic = lc.loads((wire.PACKAGE / 'semantic-return.schema.json').read_bytes())
         fields = [name for name in semantic['$defs'][kind]['required'] if name not in {'member', 'kind'}]
@@ -1677,8 +1781,8 @@ def prepare(session, invocation):
             'requests': {
                 'member_key': 'The exact requesting member key',
                 'request': 'Existing closed broker request; read(handle), propose, tools and effect ACKs remain governed.'}}
-        if worker_content:
-            _worker_content_view(session, view, kind)
+        if worker_content or content_return:
+            _worker_content_view(session, view, kind, physical['provider'])
         _compact_batch(view)
         prompt_raw = lc.canonical(view)
         prompt_blob = session.store.put_blob(prompt_raw)
@@ -1717,8 +1821,10 @@ def prepare(session, invocation):
     canonical_schema = _output_schema(session, view)
     worker_schema = {}
     if 'worker_projection' in view['return']:
-        from governed_structured_output import worker_content_schema
-        worker_schema = {'worker_content_schema': worker_content_schema(canonical_schema, physical['responsibility'])}
+        from governed_structured_output import claude_content_schema, worker_content_schema
+        kind = 'selection' if physical['phase'] == 'selection' else physical['responsibility']
+        project = claude_content_schema if physical['provider'] == 'claude' else worker_content_schema
+        worker_schema = {'worker_content_schema': project(canonical_schema, kind)}
     return {'invocation_id': invocation, 'provider': provider, 'members': members,
         'output_schema': canonical_schema, **worker_schema,
         'routing_observations': observations,
