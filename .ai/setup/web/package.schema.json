@@ -3,8 +3,18 @@
   "title": "JAI offline web package manifest",
   "type": "object",
   "additionalProperties": false,
-  "if": {"properties": {"profile": {"const": "A"}}},
-  "then": {"properties": {"status": {"const": "PREVIEW"}, "required_tools": {"const": []}}},
+  "if": {"properties": {"profile": {"enum": ["A", "C"]}}},
+  "then": {
+    "properties": {"status": {"const": "PREVIEW"}, "required_tools": {"const": []}},
+    "if": {"properties": {"profile": {"const": "C"}}},
+    "then": {
+      "properties": {"command_map": {"const": {}}, "ir_sha256": {"$ref": "#/$defs/sha256"}},
+      "oneOf": [
+        {"properties": {"host": {"const": "chatgpt"}, "surface": {"const": "work"}, "provider_manifest": {"type": "object"}}},
+        {"properties": {"host": {"const": "agent-skills"}, "surface": {"const": "standalone"}, "provider_manifest": {"type": "null"}}}
+      ]
+    }
+  },
   "else": {
     "properties": {
       "host": {"const": "chatgpt"},
@@ -39,7 +49,7 @@
     "ir_schema": {"$ref": "#/$defs/textOrNull"},
     "host": {"$ref": "#/$defs/text"},
     "surface": {"$ref": "#/$defs/text"},
-    "profile": {"enum": ["A", "B-read", "B0", "B1"]},
+    "profile": {"enum": ["A", "B-read", "B0", "B1", "C"]},
     "format": {"$ref": "#/$defs/text"},
     "assurance_ceiling": {"$ref": "#/$defs/textSet"},
     "capability_test_ref": {"type": "null"},

@@ -1,0 +1,425 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://leogalambos.github.io/JAI/schemas/sabsa-draft-checkpoint/1",
+  "title": "JAI SABSA Draft checkpoint",
+  "description": "DRAFT / INCOMPLETE — NOT GOVERNED. Structural shape only. Canonical coverage, dependency consistency and SHA-256 integrity require deterministic validation against the generated matrix.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "jai_version",
+    "canonical_sha256",
+    "assurance",
+    "engagement",
+    "methodology",
+    "standards",
+    "evidence",
+    "cells",
+    "revision",
+    "provenance",
+    "checksum",
+    "row_handoffs"
+  ],
+  "properties": {
+    "schema": {
+      "const": "jai-sabsa-draft-checkpoint/1"
+    },
+    "jai_version": {
+      "$ref": "#/$defs/text"
+    },
+    "canonical_sha256": {
+      "$ref": "#/$defs/digest"
+    },
+    "assurance": {
+      "const": "DRAFT / INCOMPLETE — NOT GOVERNED"
+    },
+    "engagement": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "scope",
+        "context"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/identifier"
+        },
+        "scope": {
+          "$ref": "#/$defs/text"
+        },
+        "context": {
+          "$ref": "#/$defs/text"
+        }
+      }
+    },
+    "methodology": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "version",
+        "source_editions"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/text"
+        },
+        "version": {
+          "$ref": "#/$defs/text"
+        },
+        "source_editions": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/identifier"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/text"
+          }
+        }
+      }
+    },
+    "standards": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/identifier"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/standard"
+      }
+    },
+    "evidence": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/identifier"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/evidence"
+      }
+    },
+    "cells": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/identifier"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/cell"
+      },
+      "minProperties": 36,
+      "maxProperties": 36
+    },
+    "revision": {
+      "$ref": "#/$defs/revision"
+    },
+    "provenance": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/text"
+      }
+    },
+    "checksum": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/digest"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "row_handoffs": {
+      "type": "object",
+      "propertyNames": {
+        "enum": [
+          "L1",
+          "L2",
+          "L3",
+          "L4",
+          "L5",
+          "L6"
+        ]
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/row_handoff"
+      }
+    }
+  },
+  "$defs": {
+    "text": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S"
+    },
+    "identifier": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:/-]*$"
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "digest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "availability": {
+      "enum": [
+        "project-reference",
+        "user-provided",
+        "missing",
+        "ai-interpretation"
+      ]
+    },
+    "review": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "assurance",
+        "findings"
+      ],
+      "properties": {
+        "assurance": {
+          "const": "simulated-advisory"
+        },
+        "findings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/text"
+          }
+        }
+      }
+    },
+    "decision": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "assurance",
+        "choice",
+        "rationale"
+      ],
+      "properties": {
+        "assurance": {
+          "const": "advisory-unsigned"
+        },
+        "choice": {
+          "$ref": "#/$defs/text"
+        },
+        "rationale": {
+          "$ref": "#/$defs/text"
+        }
+      }
+    },
+    "conflict": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "description"
+      ],
+      "properties": {
+        "description": {
+          "$ref": "#/$defs/text"
+        }
+      }
+    },
+    "evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "reference",
+        "version",
+        "sha256",
+        "availability"
+      ],
+      "properties": {
+        "reference": {
+          "$ref": "#/$defs/text"
+        },
+        "version": {
+          "$ref": "#/$defs/text"
+        },
+        "sha256": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/digest"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "availability": {
+          "$ref": "#/$defs/availability"
+        }
+      }
+    },
+    "standard": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "title",
+        "version",
+        "reference",
+        "availability",
+        "evidence_ids"
+      ],
+      "properties": {
+        "title": {
+          "$ref": "#/$defs/text"
+        },
+        "version": {
+          "$ref": "#/$defs/text"
+        },
+        "reference": {
+          "$ref": "#/$defs/text"
+        },
+        "availability": {
+          "$ref": "#/$defs/availability"
+        },
+        "evidence_ids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/identifier"
+          },
+          "uniqueItems": true
+        }
+      }
+    },
+    "cell": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "revision",
+        "criteria",
+        "candidate",
+        "review",
+        "handoff",
+        "conflicts",
+        "decisions",
+        "evidence_ids",
+        "standard_ids",
+        "dependency_revisions"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "pending",
+            "criteria",
+            "candidate",
+            "blocked",
+            "reviewed",
+            "stale"
+          ]
+        },
+        "revision": {
+          "$ref": "#/$defs/revision"
+        },
+        "criteria": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/text"
+          }
+        },
+        "candidate": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/text"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "review": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/review"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "handoff": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/text"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "conflicts": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/identifier"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/conflict"
+          }
+        },
+        "decisions": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/identifier"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/decision"
+          }
+        },
+        "evidence_ids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/identifier"
+          },
+          "uniqueItems": true
+        },
+        "standard_ids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/identifier"
+          },
+          "uniqueItems": true
+        },
+        "dependency_revisions": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/identifier"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/revision"
+          }
+        }
+      }
+    },
+    "row_handoff": {
+      "type": "object",
+      "required": [
+        "assurance",
+        "revisions",
+        "summary"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "assurance": {
+          "const": "simulated-advisory"
+        },
+        "revisions": {
+          "type": "object",
+          "minProperties": 6,
+          "maxProperties": 6,
+          "propertyNames": {
+            "$ref": "#/$defs/identifier"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/revision"
+          }
+        },
+        "summary": {
+          "$ref": "#/$defs/text"
+        }
+      }
+    }
+  }
+}

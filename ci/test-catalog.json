@@ -1,6 +1,18 @@
 {
   "version": 1,
   "modules": {
+    "tests/test_sabsa_draft_state.py": {
+      "category": "contract",
+      "rationale": "Portable checkpoint structure, draft transitions, evidence and assurance boundaries."
+    },
+    "tests/test_sabsa_draft_package.py": {
+      "category": "integration",
+      "rationale": "Canonical 36-cell projection and deterministic development archives across portable layouts."
+    },
+    "tests/test_deployment_comparison.py": {
+      "category": "contract",
+      "rationale": "Public product capability tables reflect canonical profile operation ceilings."
+    },
     "apps/fabric-explorer/benchmarks/test/test_corpus.py": {
       "category": "integration",
       "rationale": "Canonical generator pilot boundaries; no performance thresholds are measured here. Conservative integration classification: filesystem, process, runtime or repository resources may participate."
@@ -974,6 +986,7 @@
     "tests/test_test_selection.py::test_carrier_only_change_selects_exact_consumers_without_installer_helper_cascade": "The carrier source path is a selector input for this regression only."
   },
   "control": {
+    "tests/test_sabsa_draft_state.py::test_multi_cell_conflict_and_restart": "Draft dependency progression, explicit conflict decision and portable restart without governed authority.",
     "tests/test_governed_native_provider.py::test_assessment_schema_uses_only_assigned_criterion_ids": "Exact assigned criterion enum and compound-reference rejection.",
     "tests/test_governed_session.py::test_structured_native_repair_is_targeted_and_bounded_across_resume": "Exact repair, durable escalation, cold resume and bounded recovery under actual signed owner impact.",
     "tests/test_governed_session.py::test_rejected_lower_layer_returns_are_routed_to_adjacent_owner": "Ineligible role rejections advance to an entitled adjacent resolution mandate.",
@@ -1009,6 +1022,12 @@
     "tests/test_test_selection.py::test_native_pytest_marker_selection_and_explicit_decorator_override": "Real pytest marker filtering applies catalog control tags and explicit level overrides."
   },
   "node_tags": {
+    "tests/test_sabsa_draft_state.py::test_multi_cell_conflict_and_restart": {
+      "category": "contract",
+      "tags": [
+        "control"
+      ]
+    },
     "tests/test_governed_native_provider.py::test_assessment_schema_uses_only_assigned_criterion_ids": {
       "category": "contract",
       "tags": ["control"]
@@ -2063,6 +2082,62 @@
         "tests/test_fabric_explorer_helper.py"
       ],
       "reason": "Native package changes have Python source/packaging boundary consumers; native runner selects package suites separately."
+    },
+    {
+      "paths": [
+        ".ai/setup/web/sabsa_draft_state.py",
+        ".ai/setup/web/sabsa-draft-checkpoint.schema.json"
+      ],
+      "tests": [
+        "tests/test_sabsa_draft_state.py",
+        "tests/test_sabsa_draft_package.py"
+      ],
+      "reason": "Checkpoint schema and workflow state are included in both development package layouts."
+    },
+    {
+      "paths": [
+        ".ai/setup/web/sabsa_draft_package.py",
+        ".ai/runtime/sabsa/governed-catalogue.json",
+        ".ai/runtime/tools/sabsa_authoring.py",
+        ".ai/runtime/tools/lifecycle.py",
+        ".ai/setup/web/assurance/profiles.py",
+        ".ai/setup/web/packaging_archive.py",
+        ".ai/setup/web/package.schema.json",
+        ".ai/setup/web/adapters/chatgpt.py",
+        ".ai/setup/web/adapters/standalone_skill.py",
+        ".ai/setup/web/adapters/work_references.py",
+        ".ai/setup/web/assurance/contracts.py",
+        ".ai/setup/web/lite-modular-policy.json",
+        ".ai/setup/web/ir.py",
+        ".ai/setup/web/inventory.py",
+        ".ai/setup/web/routing/compiler.py",
+        ".ai/setup/web/routing/route.py",
+        ".ai/runtime/tools/role_context_contract.py",
+        ".ai/runtime/roles.json",
+        ".ai/role-library/**",
+        ".ai/skills/it-roles-sabsa-security-architecture/**",
+        ".ai/commands/sabsa.md",
+        ".ai/skills/sabsa-library/SKILL.md"
+      ],
+      "tests": [
+        "tests/test_sabsa_draft_package.py"
+      ],
+      "reason": "Draft package consumes canonical SABSA methodology, assurance and portable archive contracts."
+    },
+    {
+      "paths": [
+        "hooks/deployment_comparison.py",
+        "docs/getting-started/deployment-options.md",
+        "docs/getting-started/jai-sabsa-draft.md",
+        "mkdocs.yml",
+        ".ai/setup/web/assurance/profiles.py"
+      ],
+      "tests": [
+        "tests/test_deployment_comparison.py",
+        "tests/test_documentation_navigation.py",
+        "tests/test_docs_contract.py"
+      ],
+      "reason": "Deployment comparison and guide depend on canonical assurance ceilings and documentation navigation."
     }
   ]
 }

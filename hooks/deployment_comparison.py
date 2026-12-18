@@ -1,0 +1,131 @@
+# SPDX-License-Identifier: BSD-4-Clause
+# Copyright (c) 2026 Leo Galambos and the Egothor team
+"""Render deployment control comparisons from canonical operation ceilings."""
+
+from pathlib import Path
+import sys
+
+_ROOT = Path(__file__).resolve().parents[1]
+_PAGE = "getting-started/deployment-options.md"
+_MARKER = "{{ JAI_DEPLOYMENT_CONTROLS }}"
+# Public product names map to the canonical assurance profiles. Native setup
+# has its own runtime contracts and is described explicitly below.
+_PRODUCTS = (
+    ("JAI Lite Complete", "A"),
+    ("JAI Lite Modular", "A"),
+    ("JAI with read-only access (MCP)", "B-read"),
+    ("JAI Persistent Workflow Management", "B0"),
+    ("JAI SABSA Draft", "C"),
+    ("JAI Governed Workflow Execution", "B1"),
+)
+
+
+def _controls(profile, operations):
+    durable = "persistence-recovery" in profile["required_capabilities"]
+    checkpoint = {"draft_checkpoint_import", "draft_checkpoint_export"} <= operations
+    native = "jai_dispatch" in operations and "context-isolation" in profile["required_capabilities"]
+    independent = "admit_independent_review" in operations and "reviewer-enforcement" in profile["required_capabilities"]
+    read = "jai_get_status" in operations
+    verify = "jai_verify" in operations
+    authority = {"jai_submit_receipt", "apply_authority"} <= operations
+    formal = {"accept", "release"} <= operations
+    persistence = (
+        "Durable native jobs and records on host. Portable source evidence." if native else
+        "Durable drafts on host across restarts. Stored state stays with the approved service." if durable else
+        "Portable JSON draft checkpoint across sessions or providers." if checkpoint else
+        "Inspect approved existing state. No checkpoint writing." if read else
+        "Save chat drafts manually. Provider controls chat history."
+    )
+    sabsa = (
+        "Native governed assignments and handoffs, subject to deployment admission." if native else
+        "36 canonical cells, draft criteria, review and dependencies." if checkpoint else
+        "Connected draft management." if durable else
+        "Read available architecture records." if read else
+        "Professional architecture advice and ordinary drafts."
+    )
+    isolation = "Assignment-specific isolated native contexts." if native else "Shared chat context."
+    review = (
+        "Independent native author/reviewer assignments." if independent else
+        "Inspect existing review records where permitted." if read and not durable else
+        "Advisory review only."
+    )
+    human = (
+        "Verify signed lifecycle, acceptance and release decisions under separate purposes." if formal and authority else
+        "Verify and relay signed native lifecycle decisions for enrolled engagements." if authority else
+        "Inspect permitted authority records." if read else
+        "Unsigned advisory decisions."
+    )
+    audit = (
+        "Durable governed job evidence and native Fabric lifecycle history." if native and verify else
+        "Recorded draft state and repeatable integrity checks; applicable signed lifecycle updates." if durable and verify else
+        "Read authorised records and integrity results." if verify else
+        "Draft provenance and checkpoint integrity aid; no Fabric lifecycle record." if checkpoint else
+        "User-saved drafts; no Fabric lifecycle record."
+    )
+    return persistence, sabsa, isolation, review, human, audit
+
+
+def _table(title, headers, rows):
+    return "\n".join([f"### {title}", "", "| Product | " + " | ".join(headers) + " |",
+                      "| --- | " + " | ".join("---" for _ in headers) + " |",
+                      *("| " + " | ".join(row) + " |" for row in rows)])
+
+
+def render_controls(matrix):
+    """Return mobile-width Markdown comparisons from a canonical profile matrix.
+
+    Args:
+        matrix: JSON-ready result of assurance.profiles.profile_matrix().
+    Returns:
+        Three tables describing persistence, security architecture, review and
+        authority boundaries using public product names.
+    Raises:
+        KeyError: A required canonical profile is unavailable.
+    """
+    rows = []
+    for name, identifier in _PRODUCTS:
+        profile = matrix["profiles"][identifier]
+        rows.append((name, *_controls(profile, set(profile["operations"]))))
+    rows.append((
+        "Native JAI for Codex and Claude Code",
+        "Durable local engagement records. Resume from supported native checkpoints.",
+        "Dedicated governed 36-cell SABSA workflow with configured controls.",
+        "Selected inputs in distinct native contexts for supported workflows.",
+        "Independent assignments and recorded review with supported setup.",
+        "Configured verification of signed human lifecycle, acceptance and release decisions.",
+        "Native Fabric lifecycle and audit evidence with governed setup.",
+    ))
+    return "\n\n".join((
+        _table("Persistence and security architecture", ("Persistence and portability", "SABSA workflow"),
+               [(row[0], row[1], row[2]) for row in rows]),
+        _table("Context isolation and independent review", ("Context isolation", "Independent review"),
+               [(row[0], row[3], row[4]) for row in rows]),
+        _table("Human authority and auditability", ("Human authority and cryptography", "Audit and Fabric integration"),
+               [(row[0], row[5], row[6]) for row in rows]),
+    ))
+
+
+def on_page_markdown(markdown, *, page, config, files):
+    """Expand the comparison marker on the deployment overview only.
+
+    Args:
+        markdown: Source Markdown for the page.
+        page: MkDocs page with a source URI.
+        config: Active site configuration.
+        files: MkDocs file collection.
+    Returns:
+        Markdown with current controls populated for the comparison page.
+    Raises:
+        ValueError: The deployment page's marker is missing or duplicated.
+    """
+    if page.file.src_uri != _PAGE:
+        return markdown
+    if markdown.count(_MARKER) != 1:
+        raise ValueError("deployment comparison must contain its generated controls marker once")
+    original = sys.path[:]
+    sys.path.insert(0, str(_ROOT / ".ai/setup/web"))
+    try:
+        from assurance.profiles import profile_matrix
+        return markdown.replace(_MARKER, render_controls(profile_matrix()))
+    finally:
+        sys.path[:] = original

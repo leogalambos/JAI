@@ -11,7 +11,8 @@ whether your task needs a specialist, a workflow or a governed process.
 
 For JAI **{{ JAI_VERSION }}**, use the matching universal archive for a
 local installation, or choose a download for JAI Lite, read-only access,
-Persistent Workflow Management or Governed Workflow Execution. The two
+Persistent Workflow Management or Governed Workflow Execution. JAI SABSA Draft
+is an optional unreleased development candidate. The two
 workflow distributions can also be exported offline from the matching
 source on Linux x86-64. Connecting them to a live workspace requires
 approval of the actual deployment. [JAI Releases](https://github.com/leogalambos/JAI/releases)
@@ -21,9 +22,10 @@ approval of the actual deployment. [JAI Releases](https://github.com/leogalambos
 | Ask yourself | Setup guide |
 | --- | --- |
 | Do I want to type a request into an ordinary AI chat? | Use **JAI Lite Complete** for the full library or **JAI Lite Modular** to install only the professional areas you need. [Set up Complete](chatgpt-lite.md) · [Set up Modular](jai-lite-modular.md). |
+| Do I want to draft a structured Sherwood Applied Business Security Architecture (SABSA) engagement in chat and transfer it as a file? | Evaluate **JAI SABSA Draft** (development candidate). [Use SABSA Draft](jai-sabsa-draft.md). |
 | Am I comfortable installing additional software? | Choose **JAI for Codex or Claude Code** if you already use either tool or can install it with help. [Install JAI on your computer](install.md). |
 | Do I need the AI to look up information in my own JAI instance? | Choose **JAI with read-only access**. If your client supports launching an approved local Model Context Protocol (MCP) server on Linux, this is the simplest connection. For cloud chat, use the appropriate authenticated remote route. [Choose a connection](claude-mcp.md) · [ChatGPT Work setup](chatgpt-mcp-read-only.md). |
-| Do I need work that can continue after I close the conversation? | Use **JAI for Codex or Claude Code** for native workflows, or evaluate **JAI Persistent Workflow Management** for connected drafts. [Set up persistent workflow management](../operations/persistent-workflow-management.md). |
+| Do I need work that can continue after I close the conversation? | Save a **JAI SABSA Draft** checkpoint in JavaScript Object Notation (JSON) and re-upload it later for advisory architecture work. Use **JAI for Codex or Claude Code** for native workflows or **JAI Persistent Workflow Management** for connected drafts. [Set up persistent workflow management](../operations/persistent-workflow-management.md). |
 | Do I need someone else to review the work, a human to approve it, or a record I can audit? | Use **JAI for Codex or Claude Code** with the appropriate review and approval process. [Install JAI](install.md) and [set up human approval](../operations/human-authority.md). |
 | Can I request governed specialist work from chat? | **JAI Governed Workflow Execution** provides an unbound Linux distribution. An actual connection requires independent deployment admission. [Check setup and activation requirements](install.md#jai-governed-workflow-execution). |
 
@@ -66,6 +68,17 @@ unverified across all three providers.
 Both distributions give draft advice using the material you supply. Private
 JAI records, independent reviews, an auditable workflow history and formal
 approval verification require a different setup.
+
+## JAI SABSA Draft
+
+**Choose it for structured architecture drafting in chat.** Explicitly select
+the skill to work through the canonical 36 SABSA cells with draft criteria,
+consistent dependencies, advisory review, conflict decisions and portable
+JSON checkpoints. The product needs only a compatible chat with access to the
+packaged references. The draft and checkpoint always carry the assurance
+label **DRAFT / INCOMPLETE — NOT GOVERNED**. Offline development packages
+are available from source. Live host feasibility and production qualification
+remain pending. [Use JAI SABSA Draft](jai-sabsa-draft.md).
 
 ## JAI for Codex and Claude Code
 
@@ -245,24 +258,47 @@ configured approval process.
 
 ## Compare what each option can do
 
-The native column covers both Codex and Claude Code. Its review and approval
-controls require the supported setup above. Live governed execution has
-been validated with Codex. The Claude Code integration has local contract
-checks. Planned entries describe intent.
+The tables describe the intended capabilities of each product and current
+qualification separately. Earliest versions indicate the first maintained
+product implementation. Provider-specific options can arrive later.
 
-| What matters to you | JAI Lite | JAI for Codex and Claude Code | JAI with read-only access | JAI Persistent Workflow Management | JAI Governed Workflow Execution |
-| --- | --- | --- | --- | --- | --- |
-| Setup and everyday use | Upload the Complete ZIP or the modules you need, then ask in chat. | Install tools locally, then use your provider session. | Prepare local stdio for a compatible Linux client or configure the relevant private or remote service. Administrator approves the actual connection. | Export the unbound ZIP for ChatGPT Work or prepare local or remote runtime inputs from the universal archive. Administrator approves a separate connection and private state directory. | Offline export and managed Linux startup verified locally. Chat activation requires independent admission of the actual deployment. |
-| Professional knowledge and roles | Consult packaged guidance and ask for specialist advice. | Use the installed role and knowledge library. | Look up role routing, workflows and deliverable requirements. | Look up catalogue and workflow guidance. | Native selected professional instructions for issued assignments. |
-| Predefined workflows | Follow steps with chat guidance. | Run supported workflows and record handoffs. | Read definitions and check status lookups with test data. | Start and resume drafts. | Native workflow issuance, durable job dispatch and verified handoff. |
-| Context selection and separation | Chat can pick relevant guidance. The conversation remains shared. | A supported workflow can give each worker selected inputs in its own session. | The service limits which records it returns. Chat retains its own context. | Recover the operator's own drafts. | Assignment-specific context and separate native worker sessions. |
-| Independent specialist execution | Chat drafts the work. | Dispatch distinct assignments through a supported native setup. | Reads only. | Draft management only. | Dispatch an already enrolled native assignment through its authorized job. |
-| Read structured project information | Supply the relevant information yourself. | Read project files and recorded engagement state where authorised. | Check permitted status, evidence and artifact lookup with test data. | Read draft text and status. | Native workers read exactly entitled inputs; the connection reads authorized job state. |
-| Save or change structured project information | Save drafts yourself or through the chat product. | Record and update workflow state locally. | Reads only. | Store drafts across restarts. | Governed native result admission and durable job projection. |
-| Repeatable software checks and evidence tracking | Chat can suggest checks. | Runtime rules check inputs, results and evidence. | Check integrity of test records. The service writes no new evidence. | Validate draft bytes against their recorded catalogue basis. | Native result and evidence validation with locally verified managed integration. |
-| Independent review | Chat can help with a self-check. | Supported workflows separate the author and reviewer and record their work. | Inspect available review records in an approved test snapshot. | Independent execution and review are outside draft scope. | Actual isolated Codex author and reviewer handoff accepted. Claude Code development carrier has offline verification pending live qualification. |
-| Formal human approval and signature verification | Human decisions happen outside Lite. | Configured tools verify signatures on authorised human decisions. | Inspect available approval records in an approved test snapshot. | Verify and relay a native signed lifecycle update for an enrolled engagement. | Separate human lifecycle, acceptance and release receipt purposes. |
-| Fully governed SABSA delivery | Advice and drafts. | Supported workflow with a configured execution, review and approval setup. | Look up existing evidence only. | Draft work only. | Native dependency enforcement and locally verified governed job integration. Actual remote operation requires deployment admission. |
+### Audience, setup and local requirements
+
+| Product | Typical user and work | Setup and runtime |
+| --- | --- | --- |
+| JAI Lite Complete | General chat users seeking professional guidance across domains. | Low. Upload one plugin. No local runtime. |
+| JAI Lite Modular | Chat users selecting particular professional areas. | Low. Upload selected modules. No local runtime. |
+| JAI with read-only access (MCP) | Operators and analysts consulting existing catalogue or engagement evidence. | Moderate locally, high remotely. Approved Linux service, client configuration and remote authentication where applicable. |
+| JAI Persistent Workflow Management | Teams saving and resuming connected drafts. | High. Approved Linux service, private storage and connection. Native human signer for applicable lifecycle decisions. |
+| JAI SABSA Draft | Architects and business users developing structured architecture drafts in chat. | Low. Explicitly select the optional skill. No local runtime required. |
+| JAI Governed Workflow Execution | Teams requesting controlled specialist execution from chat. | High. Approved managed Linux service, native carrier and model account, isolated worker setup and configured human signer. |
+| Native JAI for Codex and Claude Code | Technical users working on local project files and running controlled workflows. | Moderate to high. Terminal, Python, selected native AI tool and project storage. Governed controls need their supported environment and authority setup. |
+
+### Providers and earliest version
+
+| Product | AI provider or client | Earliest JAI version |
+| --- | --- | --- |
+| JAI Lite Complete | ChatGPT Work. Owner also observed Anthropic products with unspecified product versions. | 26.12.1 |
+| JAI Lite Modular | ChatGPT Work plugin, Claude standalone skill. Microsoft 365 Copilot Chat personal skill trial subject to provider requirements. | 26.12.3 |
+| JAI with read-only access (MCP) | ChatGPT Work, compatible local MCP clients and eligible Claude connectors. | 26.12.2 (ChatGPT Work), 26.12.5 (local/Claude routes) |
+| JAI Persistent Workflow Management | ChatGPT Work, eligible Claude connectors and compatible local MCP clients. | 26.12.3 (ChatGPT Work), 26.12.5 (local/Claude routes) |
+| JAI SABSA Draft | Target ChatGPT Work and compatible standalone skills hosts. | 26.12.5 development candidate |
+| JAI Governed Workflow Execution | ChatGPT Work or approved Claude connection. Native Codex carrier, Claude Code development carrier. | 26.12.4 (Codex route), 26.12.5 (Claude routes in development) |
+| Native JAI for Codex and Claude Code | OpenAI Codex or Anthropic Claude Code. Governed worker qualification differs by carrier. | 26.10.4 (native), 26.11.0 (layered), 26.12.0 (dedicated governed SABSA) |
+
+{{ JAI_DEPLOYMENT_CONTROLS }}
+
+### Qualification and current limitations
+
+| Product | Observed qualification and limitations |
+| --- | --- |
+| JAI Lite Complete | ChatGPT Work supported target with actual import evidence. Exact Anthropic product/version unrecorded. Chat advice only. |
+| JAI Lite Modular | Both ZIP layouts verified offline. Live import, activation and multi-module selection remain unverified across providers. |
+| JAI with read-only access (MCP) | Live ChatGPT Work private single-operator read-only connection. Local and Claude-compatible protocol and permission checks offline. Client-specific activation and Claude remote use unobserved. |
+| JAI Persistent Workflow Management | Local recovery and native signed lifecycle update verified. ChatGPT product qualification reuses live private read-only connection evidence. Actual write calls, exact archive attachment and Claude operation remain unobserved. |
+| JAI SABSA Draft | Development packages and deterministic offline checks. Actual host reference access, draft chain, conflict pause, transfer and formal-release rejection remain to be observed. |
+| JAI Governed Workflow Execution | Accepted isolated Codex author/reviewer handoff and local managed integration evidence. Unbound product qualification separate from deployment admission. Actual chat invocation and Claude Code worker execution remain unobserved. |
+| Native JAI for Codex and Claude Code | Native Codex governed execution has live validation. Claude Code integration and development carrier have local checks with live governed execution pending. Setup, authority enrolment and workflow scope determine applicable controls. |
 
 ## Check access and costs before choosing
 

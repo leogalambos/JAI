@@ -311,10 +311,12 @@ def _check_target(spec, surface, profile, matrix):
     _condition(surface not in spec.deferred_surfaces, "DEFERRED_SURFACE", "the requested surface is deferred")
     _condition((surface, profile) in spec.targets and profile in matrix["profiles"], "UNSUPPORTED_PROFILE",
                "the adapter has no preview for the exact surface/profile pair")
-    _condition(profile in {"A", "B-read", "B0", "B1"}, "UNSUPPORTED_PROFILE", "unsupported archive profile")
+    _condition(profile in {"A", "B-read", "B0", "B1", "C"}, "UNSUPPORTED_PROFILE", "unsupported archive profile")
     _condition(profile != "B1" or (spec.host, surface) == ("chatgpt", "work"), "UNSUPPORTED_PROFILE",
                "the governed archive is an offline ChatGPT Work preview")
-    _condition(profile == "A" or spec.manifest_path is not None, "INVALID_LAYOUT",
+    _condition(profile != "C" or (spec.host, surface) in {("chatgpt", "work"), ("agent-skills", "standalone")},
+               "UNSUPPORTED_PROFILE", "draft preview requires a portable skill target")
+    _condition(profile in {"A", "C"} or spec.manifest_path is not None, "INVALID_LAYOUT",
                "a connected package requires its provider manifest")
 
 
@@ -335,10 +337,10 @@ def _preview_assurance(spec, surface, profile, source, artifact, matrix, fixture
     }
     request = {
         "schema_version": "jai-web-request/1", "id": "offline-preview", "mode": "design",
-        "profile": profile, "operation": "read_reference" if profile == "A" else "jai_capabilities",
+        "profile": profile, "operation": "read_reference" if profile in {"A", "C"} else "jai_capabilities",
         "purpose": "read", "command": None,
         "tenant": "offline", "engagement": "offline", "object": "offline-preview", "revision": source,
-        "payload_sha256": fixture, "origin": "ordinary", "carrier": "none", "opt_in": False,
+        "payload_sha256": fixture, "origin": "ordinary", "carrier": "none", "opt_in": profile == "C",
     }
     # No time-dependent evidence is admitted at the offline boundary.
     decision = evaluate(request, context, now=0)
@@ -516,6 +518,9 @@ def _build(plan, adapter, surface, profile, limits, snapshot, matrix, digest):
                    and getattr(adapter, "required_tools", None) == (), "INVALID_PLAN",
                    "the governed preview requires canonical inventory and no runtime tools")
         ceiling = []
+    elif profile == "C":
+        _condition(snapshot is not None and tools == () and not command_map, "INVALID_PLAN",
+                   "draft preview requires canonical inventory and no remote tools or native command map")
     else:
         _condition(tools == (), "INVALID_PLAN", "profile A cannot require MCP tools")
     members, files = _collect(plan, adapter, limits, snapshot)
@@ -527,7 +532,7 @@ def _build(plan, adapter, surface, profile, limits, snapshot, matrix, digest):
     source = package.get("source_sha256", fixture)
     metadata = {
         "schema_version": "web-distribution/1",
-        "status": "PREVIEW" if profile == "A" or (profile == "B1" and not governed_candidate)
+        "status": "PREVIEW" if profile in {"A", "C"} or (profile == "B1" and not governed_candidate)
                   else "PRODUCTION_CANDIDATE", "qualification": "UNQUALIFIED",
         "generator_version": _VERSION, "release": adapter.version if governed_candidate else package.get("release"),
         "source_revision": package.get("revision"), "source_state": package.get("state"),
