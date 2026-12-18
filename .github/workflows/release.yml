@@ -291,11 +291,21 @@ jobs:
           [Choose your JAI setup](https://github.com/leogalambos/JAI/blob/${RELEASE_TAG}/docs/getting-started/deployment-options.md)
 
           GitHub checks source contracts, public documentation and archive integrity.
-          Comprehensive regressions are an operator-run local prepublication step.
+          Release qualification uses applicable retained evidence, verified
+          component equivalence and targeted checks for material changes.
           These checks do not grant business acceptance or qualify every live
           provider environment.
           GitHub build attestations are available where supported by the repository.
           EOF
+          # Include the exact version's maintained change history and resolve
+          # repository-relative documentation links against the released source.
+          awk -v heading="## $RELEASE_VERSION" '
+            $0 == heading { found=1; next }
+            found && /^## / { exit }
+            found { print }
+            END { if (!found) exit 1 }
+          ' "$GITHUB_WORKSPACE/CHANGELOG.md" | sed "s|](docs/|](https://github.com/$GH_REPO/blob/$RELEASE_TAG/docs/|g" \
+            >> "$RUNNER_TEMP/jai-release-notes.md"
           python3 -B "$GITHUB_WORKSPACE/scripts/prepare_release.py" authorize --root "$GITHUB_WORKSPACE" \
             --release "$RELEASE_VERSION" --source-revision "$RELEASE_SOURCE_REVISION"
           gh release create "$RELEASE_TAG" \

@@ -1,12 +1,12 @@
 # JAI — AI IT House
 
 Human-governed AI assistance for enterprise IS/IT, architecture, security and
-delivery through Claude Code and Codex. The published 26.12.4 baseline also
-includes JAI Lite Complete and Modular advisory packages, read-only MCP
-access, Persistent Workflow Management and Governed Workflow Execution.
-The 26.12.5 development source adds portable SABSA Draft, local stdio and
-Claude remote MCP connections, and Claude Code and direct OpenAI and
-Anthropic API governed execution carriers.
+delivery through Claude Code and Codex. JAI 26.12.5 includes JAI Lite Complete
+and Modular advisory packages, read-only MCP access, Persistent Workflow
+Management and Governed Workflow Execution. It adds local stdio and Claude
+remote MCP connections, Claude Code and direct OpenAI and Anthropic API
+governed execution carriers, and an offline SABSA Draft preview. Actual
+additional carrier and host interoperability remains unobserved.
 
 [Choose your JAI setup](docs/getting-started/deployment-options.md) ·
 [Check AI provider account requirements](docs/getting-started/provider-access.md).
@@ -174,7 +174,9 @@ See [LICENSE](LICENSE) and [licensing and attribution](docs/about/license-attrib
 
 This block is generated from canonical package sources by
 `.ai/runtime/tools/generate_docs.py`. Manual count edits are not
-authoritative.
+authoritative. Counts describe the effective role catalogue and its base and
+specialist composition, along with unique source skill and workflow identities.
+Base and specialized role counts partition the unique professional role total.
 
 Supported scope: **GA_COMPATIBLE/2**.
 
@@ -182,14 +184,19 @@ Enabled features: `role-workflows`, `workspace-authoring`,
 `local-publication`, `human-git`, `operator-handoff`,
 `operator-attested-local-l0`.
 
-- Roles: **286**
+- Unique professional roles: **314**
+- Base roles: **286**
+- Specialized roles: **28**
+- Role categories: **17**
 - Agents: **27**
-- Skills: **24**
-- Workflows: **26**
+- Source skills: **24**
+- Enterprise workflows: **28**
+- Operating paths: **95**
+- Registered handoffs: **256**
 - Artifact Types: **28**
-- Schemas: **33**
+- Registered schemas: **36**
 - Renderers: **4**
-- Provider Adapters: **2**
+- Native provider adapters: **2**
 
 ### Compatibility matrix
 

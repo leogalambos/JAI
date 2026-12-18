@@ -10,7 +10,7 @@ Protocol (MCP) chat
 client, execution carrier, account and model routing are independently bound.
 The service selects Codex by default and supports an explicitly configured
 Claude Code carrier and direct OpenAI or Anthropic application programming
-interface (API) carriers in the development implementation. Direct API execution calls the
+interface (API) carriers in JAI 26.12.5. Direct API execution calls the
 provider's inference service from the JAI backend without a native AI client.
 
 ## Shared professional contract

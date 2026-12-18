@@ -33,6 +33,23 @@ _RELEASE = "RELEASE-SCOPE.json"
 _RELEASE_SCHEMA = _RUNTIME + "schema/release-scope.schema.json"
 _PROJECT_LICENSE = "BSD-4-Clause"
 LITE_BRAND_SOURCE = "docs/assets/images/logo-mark.svg"
+# Advisory assessment requires local evidence guidance when external fetches are unavailable.
+ASSESSMENT_REFERENCE_ROOT = ".ai/skills/it-role-workflows/references/"
+_COMMON_ASSESSMENT_REFERENCES = (
+    "technical-security-evidence-assessment.md", "technical-security-evidence-methods.v1.json",
+)
+ASSESSMENT_REFERENCES = {
+    "technical-security-evidence-assessment": _COMMON_ASSESSMENT_REFERENCES,
+    "network-security-segmentation-assessment": (*_COMMON_ASSESSMENT_REFERENCES,
+        "network-segmentation-methods.md", "banking-ict-assessment-applicability.md"),
+    "fraud-monitoring-platform-security-assessment": (*_COMMON_ASSESSMENT_REFERENCES,
+        "fraud-monitoring-assessment-method.md", "banking-ict-assessment-applicability.md",
+        "feedzai-assessment-profile.md", "feedzai-assessment-profile.v1.json"),
+}
+_PORTABLE_ASSESSMENT_DATA = frozenset(
+    ASSESSMENT_REFERENCE_ROOT + name for names in ASSESSMENT_REFERENCES.values()
+    for name in names if name.endswith(".json")
+)
 _RUNTIME_FILES = {
     "fabric/fabric.py", "tools/artifacts.py", "tools/content_spec.py", "tools/content_workflow.py",
     "tools/governed_claude_transport.py", "tools/governed_claude_mcp_bridge.py",
@@ -225,7 +242,7 @@ def _registries(sources, frontmatter):
     assets = defaultdict(list)
     for path in sources.dir(".ai/skills", {".md", ".py", ".json"}):
         skill = PurePosixPath(path).parts[2]
-        native = Path(path).suffix != ".md"
+        native = Path(path).suffix != ".md" and path not in _PORTABLE_ASSESSMENT_DATA
         sources.asset(path, export="native-only" if native else "candidate", include=not native)
         assets[skill].append(path)
     for skill, files in assets.items():

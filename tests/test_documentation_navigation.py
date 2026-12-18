@@ -361,6 +361,20 @@ class CanonicalRoleCoverageTests(unittest.TestCase):
         self.assertNotIn('{{ JAI_', rendered)
         self.assertIn('| Commercial, Sourcing and Enablement | 20 |', rendered)
 
+    def test_schema_count_prefers_unique_source_registry_over_stale_manifest(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            target = root / '.ai/runtime/schema/schema-registry.json'
+            target.parent.mkdir(parents=True)
+            manifest = root / '.ai/runtime/_meta/release-manifest.json'
+            manifest.parent.mkdir()
+            manifest.write_text(json.dumps({'counts': {'schemas': 99}}))
+            target.write_text(json.dumps({'schemas': [{'name': 'first'}, {'name': 'second'}]}))
+            self.assertEqual(links.render_schema_count(root), '2')
+            target.write_text(json.dumps({'schemas': [{'name': 'first'}, {'name': 'first'}]}))
+            with self.assertRaises(ValueError):
+                links.render_schema_count(root)
+
     def test_render_role_coverage_tracks_changed_rows_and_domain_membership(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

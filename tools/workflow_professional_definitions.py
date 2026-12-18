@@ -11,7 +11,15 @@ source gates and do not establish external-standard conformance or approval.
 SPECIALIST_WORKFLOW_KEYS = frozenset({
     'dast-control-assurance',
     'technical-security-evidence-assessment',
+    'network-security-segmentation-assessment',
+    'fraud-monitoring-platform-security-assessment',
 })
+
+
+ASSESSMENT_METHOD_REFERENCES = {
+    'network-security-segmentation-assessment': 'network-segmentation-methods.md',
+    'fraud-monitoring-platform-security-assessment': 'fraud-monitoring-assessment-method.md',
+}
 
 
 def workflow_discovery_groups(workflows):
@@ -328,10 +336,75 @@ HANDOFF_REQUIREMENTS = {
         ('regulatory_closure', 'obligation_scope verification_refs remaining_exceptions actual_authority_decision review_triggers')],
 }
 
+# Both specializations compose the existing technical scope, plan, report and
+# response records. Distinct domain records supply their additional evidence.
+_scope, _plan, _report, _response = HANDOFF_REQUIREMENTS['technical-security-evidence-assessment']
+_scoped_authority = (_scope[0], _scope[1] + ' evidence_authority_ref criterion_source_refs')
+_reviewed_response = (_response[0], _response[1] + ' review_ref')
+_independent_assessment = ('technical_assessment_independent_review',
+    'review_ref report_ref reviewer independence assessment_participants criteria_refs evidence_refs findings verdict')
+_assessment_report = (_report[0], _report[1] +
+    ' technical_report_ref executive_report_ref exception_register_ref prioritized_remediation_refs assessment_participants')
+HANDOFF_REQUIREMENTS.update({
+    'network-security-segmentation-assessment': [
+        _scoped_authority,
+        ('network_assessment_baseline',
+         'scope_ref baseline_ref approved_zones approved_stages network_inventory approved_assignments '
+         'unresolved_assignments enforcement_inventory path_inventory communication_requirements '
+         'plan_ref criteria_refs method_refs evidence_requirements independence_requirements'),
+        ('normalized_network_configuration',
+         'plan_ref model_ref evidence_refs source_bindings adapter_revisions policy_ordering '
+         'normalization_coverage unresolved_features limitations'),
+        ('network_communication_comparison',
+         'model_ref matrix_ref approved_configured_observed_comparison reachability_evidence '
+         'stage_separation unresolved_assignments enforcement_coverage technical_findings limitations'),
+        ('network_control_quality_findings',
+         'model_ref comparison_ref rule_findings management_plane_findings logging_findings '
+         'anti_spoofing_findings lateral_movement_findings rule_review_evidence exception_register coverage limitations'),
+        _assessment_report,
+        _independent_assessment,
+        _reviewed_response,
+    ],
+    'fraud-monitoring-platform-security-assessment': [
+        _scoped_authority,
+        ('fraud_platform_deployment_baseline',
+         'scope_ref baseline_ref product_version installed_modules deployment_model component_inventory '
+         'interface_inventory transaction_flows data_classification trust_boundaries accountable_duties evidence_gaps'),
+        _plan,
+        ('fraud_platform_security_findings',
+         'plan_ref baseline_ref evidence_refs criterion_outcomes transaction_integrity interface_security '
+         'identity_access data_protection monitoring vulnerability_management coverage limitations'),
+        ('fraud_decision_resilience_findings',
+         'plan_ref evidence_refs criterion_outcomes rule_threshold_governance decision_integrity model_applicability '
+         'case_access audit_integrity recovery availability fail_behavior supplier_responsibilities coverage limitations'),
+        _assessment_report,
+        _independent_assessment,
+        _reviewed_response,
+    ],
+})
+
 # Intake is selected once and carried as versioned evidence. Each workflow has
 # distinct entry questions, normal variants and failure/exit semantics.
 # Tuple: required inputs; variant -> mechanism/evidence; rework; stop; exit.
 WORKFLOW_PROFILES = {
+    'network-security-segmentation-assessment': (
+        ['Exact network and enforcement scope, intended use, named accountable duties and evidence authority',
+         'Approved zoning and stage guidelines, communication matrix and exception/assignment revisions',
+         'Supplied configuration exports, topology, routes/NAT, traffic observations and control evidence with custody limits and platform versions'],
+        [('supplied-evidence', 'Normalize authorized supplied network records locally, compare approved and evaluated communications and independently review findings',
+          'Scope, zoning and stage baseline, normalized model, communication comparison, control findings, reviewed report and exact response')],
+        'Return missing assignments, contradictory policy, unsupported semantics and evidence gaps to the accountable owners; reassess only the affected scope.',
+        'Hold use on mandatory indeterminate conclusions, unsupported effective-policy claims, failed independent review or missing exact authority. Decline live collection or administration.',
+        'Record usable, limited, deferred or cancelled disposition against the reviewed report and intended use; refer findings with permission and acknowledgment.'),
+    'fraud-monitoring-platform-security-assessment': (
+        ['Exact platform scope, intended cybersecurity use, accountable duties and evidence authority',
+         'Product/version, modules, deployment, interfaces and data-flow inventory; record unknowns',
+         'Applicable policy and criterion sources, identity/decision governance, audit and resilience evidence with custody limits'],
+        [('supplied-evidence', 'Evaluate authorized supplied platform and governance records offline with applicable product and shared-interface methods and independent review',
+          'Scope, deployment/interface baseline, assessment plan, transaction and decision control findings, resilience findings, reviewed report and exact response')],
+        'Return missing, contradictory or unsupported deployment, interface, decision or resilience evidence to accountable owners and reassess affected criteria.',
+        'Hold use on mandatory indeterminate criteria, failed independent review or missing exact authority. Decline live collection or commercial fraud detection effectiveness assessment.',
+        'Record usable, limited, deferred or cancelled disposition against the reviewed report and intended use; refer findings with permission and acknowledgment.'),
     'technical-security-evidence-assessment': (
         ['Identified subjects, intended use and accountable duties',
          'Versioned supplied evidence and its handling conditions',
@@ -660,6 +733,8 @@ VARIANT_HANDOFF_REQUIREMENTS = {
 # needed at a boundary. Unlisted combinations share actual outcome information;
 # a scope-limited variant terminates before work it does not authorise or require.
 VARIANT_SCOPE_ASSESSMENTS = {
+    'network-security-segmentation-assessment': 'Select supplied-evidence for an approved zoning or stage policy baseline and a normalized network assessment. Select adapters only for their documented formats and supported semantics. Missing topology, NAT or policy ordering limits effective-policy and reachability conclusions.',
+    'fraud-monitoring-platform-security-assessment': 'Select supplied-evidence for cybersecurity of a financial crime or fraud monitoring platform. Product profile and method applicability depend on attributable deployment facts; refer questions of commercial fraud detection effectiveness separately.',
     'technical-security-evidence-assessment': 'Select supplied-evidence for offline examination of an identified security claim. Select approved technology methods per asset and claim. Overlapping technology hints do not replace criteria or evidence. Route DAST control qualification and treatment of known findings to their existing workflows.',
     'dast-control-assurance': 'Choose integration to introduce DAST into an existing pipeline, qualification for an already implemented control, release-evidence for an exact candidate within accepted scope, and continuous-assurance for operating review. Reconcile scope and exact versions before carrying evidence across paths.',
     'idea-to-production': 'New and changed products share requirement/design/execution/outcome evidence; current baseline and changed scope differ in values, not schema.',

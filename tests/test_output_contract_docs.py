@@ -142,6 +142,8 @@ def test_source_owned_handoffs_have_real_content_contracts(projection):
         'ai-system-approval:6',
         *(f'dast-control-assurance:{n}' for n in (5, 7, 9, 19)),
         *(f'technical-security-evidence-assessment:{n}' for n in range(1, 5)),
+        *(f'network-security-segmentation-assessment:{n}' for n in range(1, 9)),
+        *(f'fraud-monitoring-platform-security-assessment:{n}' for n in range(1, 9)),
         *(f'semantic-to-enterprise-publication:{n}' for n in range(1,6)),
     }
     for handoff in source_owned:

@@ -2,7 +2,7 @@
 
 Use this reference to check what the universal JAI distribution includes.
 JAI {{ JAI_VERSION }} packages **{{ JAI_PACKAGED_ROLE_COVERAGE }}**,
-**{{ JAI_WORKFLOW_COVERAGE }}** and **28 typed artefact classes**.
+**{{ JAI_WORKFLOW_COVERAGE }}** and **{{ JAI_ARTIFACT_COUNT }} typed artefact classes**.
 For help choosing between JAI Lite, local installation and read-only access,
 see [Choose your JAI setup](../getting-started/deployment-options.md).
 

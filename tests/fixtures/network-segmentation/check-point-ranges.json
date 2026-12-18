@@ -1,0 +1,245 @@
+{
+  "schema": "jai.network-policy-export/v1",
+  "format": "check-point-management-ranges/v2.2.1",
+  "policy_id": "package-fixture",
+  "enforcement_point": "cp-fw",
+  "scope": "fixture-policy-scope",
+  "assessment_scope_ref": "assessment-scope",
+  "source_ref": "synthetic-cp-fw",
+  "source_revision": "1",
+  "semantic_review_ref": "synthetic-reviewed-semantics",
+  "default_action": "deny",
+  "nat_status": "not-applicable",
+  "payload": {
+    "package_uid": "package-fixture",
+    "layer_uid": "layer-fixture",
+    "single_ordered_layer": true,
+    "implied_rules_resolved": true,
+    "target_scope_verified": true,
+    "applicable_target_uids": [
+      "policy-targets"
+    ],
+    "pages": [
+      {
+        "uid": "layer-fixture",
+        "name": "synthetic layer",
+        "from": 2,
+        "to": 2,
+        "total": 2,
+        "rulebase": [
+          {
+            "uid": "section-fixture",
+            "name": "fixture section",
+            "type": "access-section",
+            "from": 2,
+            "to": 2,
+            "rulebase": [
+              {
+                "uid": "cp-deny",
+                "name": "cp-deny",
+                "type": "access-rule",
+                "enabled": true,
+                "install-on": [
+                  "policy-targets"
+                ],
+                "source-ranges": {
+                  "ipv4": [
+                    {
+                      "start": "192.0.2.0",
+                      "end": "192.0.2.15"
+                    }
+                  ],
+                  "ipv6": [],
+                  "others": [],
+                  "excluded-others": []
+                },
+                "destination-ranges": {
+                  "ipv4": [
+                    {
+                      "start": "198.51.100.0",
+                      "end": "198.51.100.15"
+                    }
+                  ],
+                  "ipv6": [],
+                  "others": [],
+                  "excluded-others": []
+                },
+                "service-ranges": {
+                  "tcp": [
+                    {
+                      "start": "443",
+                      "end": "443"
+                    }
+                  ],
+                  "udp": [],
+                  "others": [],
+                  "excluded-others": []
+                },
+                "vpn": [
+                  "any"
+                ],
+                "action": "drop",
+                "action-settings": {
+                  "enable-identity-captive-portal": false
+                },
+                "content": [
+                  "any"
+                ],
+                "content-negate": false,
+                "content-direction": "any",
+                "time": [
+                  "any"
+                ],
+                "rule-number": 2,
+                "track": {
+                  "type": "log",
+                  "per-session": false,
+                  "per-connection": true,
+                  "accounting": false,
+                  "alert": "none"
+                }
+              }
+            ]
+          }
+        ],
+        "objects-dictionary": [
+          {
+            "uid": "any",
+            "name": "Any",
+            "type": "CpmiAnyObject"
+          },
+          {
+            "uid": "accept",
+            "name": "Accept",
+            "type": "RulebaseAction"
+          },
+          {
+            "uid": "drop",
+            "name": "Drop",
+            "type": "RulebaseAction"
+          },
+          {
+            "uid": "log",
+            "name": "Log",
+            "type": "Track"
+          },
+          {
+            "uid": "policy-targets",
+            "name": "Policy Targets",
+            "type": "Global"
+          }
+        ]
+      },
+      {
+        "uid": "layer-fixture",
+        "name": "synthetic layer",
+        "from": 1,
+        "to": 1,
+        "total": 2,
+        "rulebase": [
+          {
+            "uid": "section-fixture",
+            "name": "fixture section",
+            "type": "access-section",
+            "from": 1,
+            "to": 1,
+            "rulebase": [
+              {
+                "uid": "cp-allow",
+                "name": "cp-allow",
+                "type": "access-rule",
+                "enabled": true,
+                "install-on": [
+                  "policy-targets"
+                ],
+                "source-ranges": {
+                  "ipv4": [
+                    {
+                      "start": "192.0.2.0",
+                      "end": "192.0.2.15"
+                    }
+                  ],
+                  "ipv6": [],
+                  "others": [],
+                  "excluded-others": []
+                },
+                "destination-ranges": {
+                  "ipv4": [
+                    {
+                      "start": "198.51.100.0",
+                      "end": "198.51.100.15"
+                    }
+                  ],
+                  "ipv6": [],
+                  "others": [],
+                  "excluded-others": []
+                },
+                "service-ranges": {
+                  "tcp": [
+                    {
+                      "start": "443",
+                      "end": "443"
+                    }
+                  ],
+                  "udp": [],
+                  "others": [],
+                  "excluded-others": []
+                },
+                "vpn": [
+                  "any"
+                ],
+                "action": "accept",
+                "action-settings": {
+                  "enable-identity-captive-portal": false
+                },
+                "content": [
+                  "any"
+                ],
+                "content-negate": false,
+                "content-direction": "any",
+                "time": [
+                  "any"
+                ],
+                "rule-number": 1,
+                "track": {
+                  "type": "log",
+                  "per-session": false,
+                  "per-connection": true,
+                  "accounting": false,
+                  "alert": "none"
+                }
+              }
+            ]
+          }
+        ],
+        "objects-dictionary": [
+          {
+            "uid": "any",
+            "name": "Any",
+            "type": "CpmiAnyObject"
+          },
+          {
+            "uid": "accept",
+            "name": "Accept",
+            "type": "RulebaseAction"
+          },
+          {
+            "uid": "drop",
+            "name": "Drop",
+            "type": "RulebaseAction"
+          },
+          {
+            "uid": "log",
+            "name": "Log",
+            "type": "Track"
+          },
+          {
+            "uid": "policy-targets",
+            "name": "Policy Targets",
+            "type": "Global"
+          }
+        ]
+      }
+    ]
+  }
+}

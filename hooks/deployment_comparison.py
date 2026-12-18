@@ -8,6 +8,8 @@ import sys
 _ROOT = Path(__file__).resolve().parents[1]
 _PAGE = "getting-started/deployment-options.md"
 _MARKER = "{{ JAI_DEPLOYMENT_CONTROLS }}"
+_VARIANT_COUNT = "{{ JAI_DEPLOYMENT_VARIANT_COUNT }}"
+_CARRIER_COUNT = "{{ JAI_EXECUTION_CARRIER_COUNT }}"
 # Public product names map to the canonical assurance profiles. Native setup
 # has its own runtime contracts and is described explicitly below.
 _PRODUCTS = (
@@ -127,7 +129,7 @@ def render_controls(matrix):
 
 
 def on_page_markdown(markdown, *, page, config, files):
-    """Expand the comparison marker on the deployment overview only.
+    """Expand canonical deployment counts and the overview comparison marker.
 
     Args:
         markdown: Source Markdown for the page.
@@ -135,10 +137,20 @@ def on_page_markdown(markdown, *, page, config, files):
         config: Active site configuration.
         files: MkDocs file collection.
     Returns:
-        Markdown with current controls populated for the comparison page.
+        Markdown with current counts and controls populated where requested.
     Raises:
         ValueError: The deployment page's marker is missing or duplicated.
     """
+    if _VARIANT_COUNT in markdown:
+        markdown = markdown.replace(_VARIANT_COUNT, str(len(_PRODUCTS) + 1))
+    if _CARRIER_COUNT in markdown:
+        original = sys.path[:]
+        sys.path[:0] = [str(_ROOT / '.ai/setup/web'), str(_ROOT / '.ai/runtime/tools')]
+        try:
+            from carrier.registry import CARRIERS
+            markdown = markdown.replace(_CARRIER_COUNT, str(len(CARRIERS)))
+        finally:
+            sys.path[:] = original
     if page.file.src_uri != _PAGE:
         return markdown
     if markdown.count(_MARKER) != 1:

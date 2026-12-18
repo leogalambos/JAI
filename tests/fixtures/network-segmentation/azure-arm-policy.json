@@ -1,0 +1,118 @@
+{
+  "schema": "jai.network-policy-export/v1",
+  "format": "azure-firewall-arm-policy/v1",
+  "policy_id": "/subscriptions/synthetic/resourceGroups/test/providers/Microsoft.Network/firewallPolicies/child",
+  "enforcement_point": "az-fw",
+  "scope": "fixture-policy-scope",
+  "assessment_scope_ref": "assessment-scope",
+  "source_ref": "synthetic-az-fw",
+  "source_revision": "1",
+  "semantic_review_ref": "synthetic-reviewed-semantics",
+  "default_action": "deny",
+  "nat_status": "not-applicable",
+  "payload": {
+    "hierarchy_complete": true,
+    "platform_filters_resolved": true,
+    "ip_only_scope_verified": true,
+    "ip_groups": [
+      {
+        "id": "/subscriptions/synthetic/resourceGroups/test/providers/Microsoft.Network/ipGroups/source",
+        "properties": {
+          "ipAddresses": [
+            "192.0.2.0/28"
+          ]
+        }
+      }
+    ],
+    "policy_chain": [
+      {
+        "policy": {
+          "id": "/subscriptions/synthetic/resourceGroups/test/providers/Microsoft.Network/firewallPolicies/parent",
+          "properties": {}
+        },
+        "rule_collection_groups": [
+          {
+            "id": "/subscriptions/synthetic/resourceGroups/test/providers/Microsoft.Network/firewallPolicies/parent/ruleCollectionGroups/fixture",
+            "properties": {
+              "priority": 500,
+              "ruleCollections": [
+                {
+                  "name": "fixture-collection",
+                  "priority": 500,
+                  "ruleCollectionType": "FirewallPolicyFilterRuleCollection",
+                  "action": {
+                    "type": "Allow"
+                  },
+                  "rules": [
+                    {
+                      "name": "fixture-flow",
+                      "ruleType": "NetworkRule",
+                      "sourceIpGroups": [
+                        "/subscriptions/synthetic/resourceGroups/test/providers/Microsoft.Network/ipGroups/source"
+                      ],
+                      "destinationAddresses": [
+                        "198.51.100.0/28"
+                      ],
+                      "destinationPorts": [
+                        "443"
+                      ],
+                      "ipProtocols": [
+                        "TCP"
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "policy": {
+          "id": "/subscriptions/synthetic/resourceGroups/test/providers/Microsoft.Network/firewallPolicies/child",
+          "properties": {
+            "basePolicy": {
+              "id": "/subscriptions/synthetic/resourceGroups/test/providers/Microsoft.Network/firewallPolicies/parent"
+            }
+          }
+        },
+        "rule_collection_groups": [
+          {
+            "id": "/subscriptions/synthetic/resourceGroups/test/providers/Microsoft.Network/firewallPolicies/child/ruleCollectionGroups/fixture",
+            "properties": {
+              "priority": 100,
+              "ruleCollections": [
+                {
+                  "name": "fixture-collection",
+                  "priority": 100,
+                  "ruleCollectionType": "FirewallPolicyFilterRuleCollection",
+                  "action": {
+                    "type": "Deny"
+                  },
+                  "rules": [
+                    {
+                      "name": "fixture-flow",
+                      "ruleType": "NetworkRule",
+                      "sourceIpGroups": [
+                        "/subscriptions/synthetic/resourceGroups/test/providers/Microsoft.Network/ipGroups/source"
+                      ],
+                      "destinationAddresses": [
+                        "198.51.100.0/28"
+                      ],
+                      "destinationPorts": [
+                        "443"
+                      ],
+                      "ipProtocols": [
+                        "TCP"
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

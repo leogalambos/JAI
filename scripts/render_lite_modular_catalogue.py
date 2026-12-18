@@ -134,8 +134,11 @@ def render_catalogue(work: dict, standalone: dict, *, release_base: str | None =
     base = (release_base or f"{_REPOSITORY}/releases/download/release@{version}").rstrip("/")
     areas = work["areas"]
     ordered = sorted(work_rows.values(), key=lambda row: (areas[row["area"]], row["title"]))
+    module_count, area_count = len(work_rows), len({row['area'] for row in ordered})
     lines = [
         f"# JAI Lite Modular {version}", "",
+        f"The catalogue contains **{module_count} thematic {'module' if module_count == 1 else 'modules'}** across "
+        f"**{area_count} professional {'area' if area_count == 1 else 'areas'}**. Each module has two import formats.", "",
         "Install the module that covers the professional guidance or workflow draft you need. "
         "Install one or several modules from the same JAI release. For each module, choose one ZIP format "
         "for your platform's import method. Each workflow includes the roles "

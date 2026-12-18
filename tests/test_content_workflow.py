@@ -143,8 +143,8 @@ def case():
 def test_all_canonical_handoffs_have_explicit_sources_receivers_and_contracts():
     catalog=load_bindings(ROOT)
     assert catalog==build(ROOT)
-    assert catalog['handoff_count']==240
-    assert catalog['workflow_count']==26
+    assert catalog['handoff_count']==256
+    assert catalog['workflow_count']==28
     workflows={w['key']:w for w in json.loads((ROOT/'.ai/runtime/workflows.json').read_text())['workflows']}
     for row in catalog['bindings']:
         source=workflows[row['workflow_id']]
@@ -167,7 +167,7 @@ def test_draft_receiving_cli_cannot_claim_acceptance(tmp_path,capsys):
     a.write_text(json.dumps(model));b.write_text(json.dumps(report))
     assert main(['--root',str(ROOT),'check','semantic-to-enterprise-publication:1',str(a),str(b)])==2
     assert main(['--root',str(ROOT),'list'])==0
-    assert '240' in capsys.readouterr().out
+    assert '256' in capsys.readouterr().out
 
 
 def test_wrong_contract_and_forged_rehashed_qa_are_not_accepted():
@@ -488,7 +488,7 @@ def _variant_case(handoff_id, path_id, contract_id=None):
 
 
 def _reviewed_variant_result(row, model, spec, engine, authority_factory=None, *,
-                             producer_proof=None, receiver_selection=None, receiver_role=None):
+                             producer_proof=None, receiver_selection=None, receiver_role=None, self_review=False):
     model, review, dispatcher, registry = _host_reviewed_workflow(model, spec)
     if producer_proof is not None:
         registry['producer-token']['workflow_producer'] = producer_proof
@@ -510,7 +510,8 @@ def _reviewed_variant_result(row, model, spec, engine, authority_factory=None, *
                          for unit in selected['handoff_content_contract']['units']],
         'context_manifest': {'history_policy': 'fresh'}}
     pid = 103
-    principal = 'uid:999:worker:103:execution:synthetic-receiver'
+    principal = (registry['producer-token']['principal'] if self_review else
+                 'uid:999:worker:103:execution:synthetic-receiver')
     registry['receiver-token'] = {'dispatch_id': 'synthetic-receiver', 'principal': principal,
         'worker_execution': {'pid': pid, 'uid': 999, 'execution_id': 'synthetic-receiver', 'readonly_inputs': True, 'fresh_namespace': True},
         'subject_digest': canonical_hash(subject), 'snapshot_digest': canonical_hash(model),
@@ -1504,3 +1505,36 @@ def test_worker_exchange_uses_selected_stage_and_scoped_artifacts(
     assert json.loads(capsys.readouterr().out)["error"] == "WORKFLOW_WORKER_SCOPE"
     tmp_path.joinpath("request.json").write_text(json.dumps({**request, "task": "tampered"}))
     validate(blocked, 1, "WORKFLOW_WORKER_REQUEST")
+
+
+@pytest.mark.parametrize('workflow', ['network-security-segmentation-assessment',
+                                     'fraud-monitoring-platform-security-assessment'])
+@pytest.mark.parametrize('defect,step,expected', [
+    ('complete-report', 6, None),
+    ('same-principal', 6, 'RECEIVER_IDENTITY_UNVERIFIED'),
+    ('missing-independent-review', 7, 'HANDOFF_CONTENT_MISSING_OR_INVALID'),
+    ('unsupported-disposition', 6, 'WORKFLOW_STOP_DISPOSITION'),
+    ('unsigned-response', 8, 'EXISTING_SIGNED_L0_ACCEPTANCE_REQUIRED'),
+    ('missing-review-ref', 8, 'HANDOFF_CONTENT_MISSING_OR_INVALID'),
+])
+def test_specialist_assessment_review_and_response_boundaries(workflow, defect, step, expected):
+    row = next(item for item in load_bindings(ROOT)['bindings']
+               if item['handoff_id'] == f'{workflow}:{step}')
+    model, spec = case()
+    model = _handoff_content_fixture(row, _current_workflow_fixture(model, spec), 'supplied-evidence')
+    if defect == 'missing-independent-review':
+        model['semantic_units']['handoff_technical_assessment_independent_review'].pop('independence')
+    if defect == 'unsupported-disposition':
+        model['semantic_units']['workflow_context']['route'] = 'stop'
+    if defect == 'missing-review-ref':
+        model['semantic_units']['handoff_technical_assessment_response'].pop('review_ref')
+    result, _ = _reviewed_variant_result(row, model, spec, ContentSpec(ROOT),
+                                         self_review=defect == 'same-principal')
+    if expected is None:
+        assert result['status'] == 'ACCEPTANCE_VERIFIED'
+        assert result['next_step'] == 7
+        assert result['receiving_role'] == 'internal-it-auditor'
+    else:
+        assert result['status'] == 'ACCEPTANCE_PENDING'
+        assert expected in result['findings']
+    assert not result['production_release_authorized']

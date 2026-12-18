@@ -6,9 +6,9 @@ The chat-connected capability is designed to give an authorized operator a
 way to request, monitor and resume governed specialist work through Model
 Context Protocol (MCP), the connection between chat and the JAI service.
 It is a separate deployment that requires explicit selection and authorization.
-JAI 26.12.4 provides the published Codex route. Claude Code, OpenAI API,
-Anthropic API and the provider-neutral remote OAuth route are implemented in
-the unreleased 26.12.5 development source.
+JAI 26.12.5 includes the qualified Codex route and locally verified Claude
+Code, OpenAI API, Anthropic API and provider-neutral remote OAuth routes.
+Actual additional carrier execution and client interoperability remain unobserved.
 The [deployment overview](../getting-started/deployment-options.md) compares it
 with chat advice, read-only access and persistent draft management.
 
@@ -35,7 +35,7 @@ invocation bytes. Managed carriers supply a schema to their supported
 structured-return interface. The scoped
 author and reviewer content contracts let the worker return substantive work
 while trusted host code supplies the technical identities and compiles the
-canonical result envelope. All four managed carriers use the content-return
+canonical result envelope. All {{ JAI_EXECUTION_CARRIER_COUNT }} registered managed carriers use the content-return
 approach for selection and other work phases. The host binds the actual
 selection preparation proof and other unambiguous technical identities,
 preserving the underlying issued semantic contracts and validation. Existing
@@ -63,7 +63,7 @@ Acceptance and publication each require their own decision. [Human authority and
 ### Subscription and usage
 
 The default execution carrier uses an existing Codex sign-in through an
-eligible ChatGPT subscription. The development implementation also supports
+eligible ChatGPT subscription. JAI 26.12.5 also supports
 Claude Code using an operator-authorized native Claude subscription sign-in.
 Configure the authorized native account, worker executable, isolated local
 directories and model routing for the selected carrier. Use the existing
@@ -73,13 +73,13 @@ bound to that assignment and the trusted deployment. Native worker execution
 uses the explicitly configured route without automatic provider or metered
 API fallback.
 
-Direct application programming interface (API) execution is a development
+Direct application programming interface (API) execution is an
 alternative for service-hosted execution. OpenAI API uses the Responses API
 with an authorized project and model. Anthropic API uses the Messages API
 with an authorized workspace and model. Neither route needs an installed
 native AI client or an interactive native sign-in. The same governed service
 handles issuing work, job management, professional validation, review and
-human decisions across all four carriers. Choose direct API
+human decisions across all registered carriers. Choose direct API
 execution when a centrally configured developer project and explicit model
 request and token limits suit the workload. API usage is billed separately
 from ordinary ChatGPT or Claude subscription usage, subject to the actual API
@@ -572,7 +572,7 @@ For remote access by a registered Claude client, select configuration schema
 including `connection`, `secret_until` and `idp_ca`, alongside the governed
 `carrier`, `native` and `qualification` settings above. The remote connection
 has a `product_receipt` instead of the private tunnel and plugin binding
-settings. From the matching development checkout, prepare a separate
+settings. From the matching source checkout, prepare a separate
 unbound runtime with the common packaging utility, choosing an unused output
 directory under an existing protected parent.
 
@@ -690,10 +690,10 @@ not yet been measured for the optimized presentation.
 | Actually observed and accepted | An isolated Codex author and an independent read-only reviewer completed a native handoff. The native validator accepted both results. Private read-only chat access has separate live transport evidence for its documented operator configuration. |
 | Compositionally accepted | The published 26.12.4 Linux distribution combines the accepted native captures, compatible transport and authority evidence, locally verified governed service and exact reproducible unbound package and binding mechanism. Software distribution publication is bound to the reviewed source commit and release tag. |
 | Deployment-specific | Remote governed discovery, invocation and attachment have not been observed on an authorized customer deployment. Product and distribution qualification may use applicable verified component evidence. Operation requires separate authorization for the exact deployment. |
-| Claude Code development carrier | Local tests use scripted CLI responses, distinct issued author and reviewer contexts, canonical result validation, scoped broker requests and durable job recovery. Actual Claude Code subscription execution, structured author and reviewer captures, and deployed native isolation remain unobserved. Existing accepted Codex evidence applies to its observed environment. |
-| Direct OpenAI API development carrier | Offline protocol fixtures exercise the structured content and host-controlled resource boundary. Actual provider requests, model and account compatibility, accepted author and independent reviewer captures and provider-reported usage remain unobserved. Production admission requires separate applicable qualification. |
-| Direct Anthropic API development carrier | Offline Messages protocol fixtures verify scoped structured content, tool handling, limits and durable job behavior. Actual provider requests, model and account compatibility, accepted author and independent reviewer captures and provider-reported usage remain unobserved. Production admission requires separate applicable qualification. |
-| Governed remote OAuth development connection | Local tests cover protected listener discovery, the separate client and carrier selection, admitted job dispatch and rejected unauthorized requests with a scripted worker. Each actual Claude or ChatGPT client connection remains subject to its own compatibility and qualification evidence. |
+| Claude Code locally verified carrier | Local tests use scripted CLI responses, distinct issued author and reviewer contexts, canonical result validation, scoped broker requests and durable job recovery. Actual Claude Code subscription execution, structured author and reviewer captures, and deployed native isolation remain unobserved. Existing accepted Codex evidence applies to its observed environment. |
+| Direct OpenAI API locally verified carrier | Offline protocol fixtures exercise the structured content and host-controlled resource boundary. Actual provider requests, model and account compatibility, accepted author and independent reviewer captures and provider-reported usage remain unobserved. Production admission requires separate applicable qualification. |
+| Direct Anthropic API locally verified carrier | Offline Messages protocol fixtures verify scoped structured content, tool handling, limits and durable job behavior. Actual provider requests, model and account compatibility, accepted author and independent reviewer captures and provider-reported usage remain unobserved. Production admission requires separate applicable qualification. |
+| Governed remote OAuth locally verified connection | Local tests cover protected listener discovery, the separate client and carrier selection, admitted job dispatch and rejected unauthorized requests with a scripted worker. Each actual Claude or ChatGPT client connection remains subject to its own compatibility and qualification evidence. |
 
 #### Future Claude Code carrier qualification
 

@@ -50,6 +50,20 @@ def test_missing_or_duplicate_markers_rejected_only_on_comparison_page():
         assert comparison.on_page_markdown(value, page=_page("other.md"), config=None, files=None) == value
 
 
+def test_catalogue_counts_follow_product_and_carrier_registries(monkeypatch):
+    monkeypatch.syspath_prepend(str(ROOT / '.ai/setup/web'))
+    monkeypatch.syspath_prepend(str(ROOT / '.ai/runtime/tools'))
+    from carrier import registry
+
+    source = f'{comparison._VARIANT_COUNT} variants, {comparison._CARRIER_COUNT} carriers'
+    page = _page('other.md')
+    assert comparison.on_page_markdown(source, page=page, config=None, files=None) == (
+        f'{len(comparison._PRODUCTS) + 1} variants, {len(registry.CARRIERS)} carriers')
+    monkeypatch.setattr(comparison, '_PRODUCTS', (('Example product', 'A'),))
+    monkeypatch.setattr(registry, 'CARRIERS', {'example': object()})
+    assert comparison.on_page_markdown(source, page=page, config=None, files=None) == '2 variants, 1 carriers'
+
+
 def test_render_controls_tracks_the_canonical_operation_ceiling(monkeypatch):
     monkeypatch.syspath_prepend(str(ROOT / ".ai/setup/web"))
     from assurance.profiles import profile_matrix

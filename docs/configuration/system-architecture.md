@@ -89,7 +89,7 @@ All published distributions use the canonical professional catalogue, workflow
 and policy sources. Native installations render the provider-specific commands
 and skills for Codex and Claude Code. Portable Lite packages provide selected
 references to eligible chat clients for professional advice and draft guidance.
-The 26.12.5 development SABSA Draft product adds a portable structured
+The 26.12.5 SABSA Draft preview adds a portable structured
 checkpoint and evidence transfer. Its review, conflict decisions and checkpoint
 checks are advisory. Native assignment, independent review, formal validation
 and human decisions remain necessary for governed promotion.
@@ -100,8 +100,8 @@ access and Persistent Workflow Management use the same common operation
 registry and assurance evaluator with separately admitted deployments,
 scoped principals and capability ceilings. Local state and native engagement
 records stay on the operator's host. The client's AI provider processes tool
-arguments and results. The published 26.12.4 ChatGPT Work connection uses a
-private single-operator tunnel. The development source adds local standard
+arguments and results. The ChatGPT Work connection uses a
+private single-operator tunnel. JAI 26.12.5 adds local standard
 input/output (stdio) and authenticated remote HTTP transport for compatible
 clients, with separate deployment configuration and admission.
 
@@ -124,7 +124,7 @@ flowchart TD
 The governed service admits durable jobs using the issued native invocation,
 exact assignment, approved carrier configuration and current authorization.
 The execution carrier is independent of the connected AI client. Codex is the
-published default. The 26.12.5 development implementation adds Claude Code,
+default. JAI 26.12.5 adds Claude Code,
 direct OpenAI application programming interface (API) execution and direct
 Anthropic API execution. Each adapter maps provider-specific model requests,
 tool interaction, structured responses and failure states into a common job

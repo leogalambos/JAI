@@ -1,6 +1,6 @@
 ---
 name: it-roles-commercial-sourcing-and-enablement
-description: "Commercial, Sourcing and Enablement role skills: 20 defined roles covering supplier bid/proposal management, estimation and cost engineering, commercial pricing and deal finance, supplier commercial lifecycle management, independent commercial assurance, procurement, contracts, pre-sales and enablement. Use for these specialist deliverables or role design, RACI and segregation of duties. Read the matching reference before operating; technical pre-sales, TBM and FinOps do not substitute for supplier commercial specialists."
+description: "Commercial, Sourcing and Enablement role skills: 20 base roles covering supplier bid/proposal management, estimation and cost engineering, commercial pricing and deal finance, supplier commercial lifecycle management, independent commercial assurance, procurement, contracts, pre-sales and enablement. Use for these specialist deliverables or role design, RACI and segregation of duties. Read the matching reference before operating; technical pre-sales, TBM and FinOps do not substitute for supplier commercial specialists."
 allowed-tools: Read, Grep, Glob
 ---
 
@@ -8,7 +8,7 @@ allowed-tools: Read, Grep, Glob
 
 > **Agents named here** are subagents: delegate them through the active provider's operator/delegation mechanism — `role-advisor`, `role-author`.
 
-`category-index: 15`  ·  `roles: 20`  ·  `tool-tier: route` (`Read, Grep, Glob`)  ·  `version: 1.1.0`  ·  `licence: BSD-4-Clause`
+`category-index: 15`  ·  `base roles: 20`  ·  `tool-tier: route` (`Read, Grep, Glob`)  ·  `version: 1.1.0`  ·  `licence: BSD-4-Clause`
 
 This skill routes and explains. It cannot write files or run commands. To produce a deliverable, hand the chosen reference file to the operator agent named in the table below. The agents live in `~/.ai/it-role-house/agents/`; the shared index, permission model and validators are in `~/.ai/it-role-house/`.
 
@@ -76,4 +76,4 @@ No role performs, approves and assures the same activity. Where headcount forces
 
 ## Tool restriction
 
-2 of the 20 roles here are `advise` tier (`Read, Grep, Glob, WebSearch`) because their work is assurance or oversight. Operate them with `role-advisor`: return analysis and findings, and hand file changes to an authorised writer. The independent reviewer does not repair or author the evidence it judges.
+2 of the 20 base roles here are `advise` tier (`Read, Grep, Glob, WebSearch`) because their work is assurance or oversight. Operate them with `role-advisor`: return analysis and findings, and hand file changes to an authorised writer. The independent reviewer does not repair or author the evidence it judges.

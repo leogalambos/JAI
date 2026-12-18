@@ -43,7 +43,7 @@ permits local Codex before relying on this setup.
 | Business | Private plugin upload depends on workspace permission. Owners and administrators can create or publish eligible custom MCP apps on the web. |
 | Enterprise, Edu | Managed uploads and custom MCP creation depend on workspace policy. Role-based access control can delegate creation and testing to selected members. Administrators or owners publish to the workspace. |
 | ChatGPT Desktop | OpenAI documents local MCP apps on supported Desktop clients. Local apps are specific to the computer and are unavailable on the web or mobile. JAI Desktop interoperability remains unobserved. |
-| OpenAI Codex | The CLI documents local standard input/output (stdio) and remote Streamable HTTP MCP. Bearer authentication and Open Authorization (OAuth) depend on the selected server. JAI's development local stdio path has offline protocol verification. Client-specific activation remains unobserved. |
+| OpenAI Codex | The CLI documents local standard input/output (stdio) and remote Streamable HTTP MCP. Bearer authentication and Open Authorization (OAuth) depend on the selected server. JAI's local stdio path has offline protocol verification. Client-specific activation remains unobserved. |
 
 Workspace controls for **Use plugins**, **Upload plugins** and **Create
 plugins with MCPs** are separate. Check the exact surface and administrator
@@ -69,7 +69,7 @@ Direct OpenAI model API usage requires an authorized Platform project, a
 protected API key and a model available to that project. ChatGPT and the API
 use distinct billing systems. API credits, including any promotional credits,
 are administered separately in the Platform organization. The direct governed
-carrier is an explicit 26.12.5 development option. Its protocol behavior is
+carrier is an explicit 26.12.5 option. Its protocol behavior is
 locally verified and live inference remains unobserved.
 
 [Secure MCP Tunnel](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels) · [ChatGPT and Platform billing](https://help.openai.com/en/articles/9039756-managing-billing-for-chatgpt-and-the-api-platform) · [OpenAI API pricing](https://openai.com/api/pricing/).
@@ -112,7 +112,7 @@ cloud-bridge interoperability is unobserved.
 Anthropic documents private MCP tunnels for eligible Claude Enterprise
 organizations after account-team enablement. HIPAA-ready organizations are
 excluded. OAuth, a protected access boundary and separate JAI qualification are
-required for the JAI deployment. JAI local and remote MCP development routes
+required for the JAI deployment. JAI local and remote MCP routes
 have offline evidence. Actual Claude client activation remains unobserved.
 
 [Local Desktop servers](https://support.claude.com/en/articles/10949351-getting-started-with-local-mcp-servers-on-claude-desktop) · [Cowork eligibility](https://support.claude.com/en/articles/13345190-get-started-with-claude-cowork) · [Cowork clients](https://support.claude.com/en/articles/15520349-use-claude-cowork-on-web-desktop-and-mobile) · [Claude Code setup](https://code.claude.com/docs/en/setup) · [Claude Code MCP](https://code.claude.com/docs/en/mcp) · [Enterprise private tunnels](https://platform.claude.com/docs/en/agents-and-tools/mcp-tunnels/claude-enterprise/overview).
@@ -129,7 +129,7 @@ linking an authorized Console organization. Free, Pro and Enterprise plans
 are excluded from that credit benefit. The API credit pool, expiration and
 API billing remain separate from interactive Claude or CLI allowances. Check
 your plan's current credit eligibility before budgeting for model inference.
-JAI's direct Anthropic carrier is an explicit 26.12.5 development route with offline
+JAI's direct Anthropic carrier is an explicit 26.12.5 route with offline
 Messages protocol verification and unobserved live inference. Native Claude
 Code execution requires its own compatible account and qualified setup.
 

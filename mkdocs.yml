@@ -427,6 +427,8 @@ nav:
               - Enterprise publication: examples/enterprise-publication.md
           - Security and reliability:
               - Security assessment: examples/how-to-use-JAI/security-assessment.md
+              - Network segmentation assessment: examples/how-to-use-JAI/network-segmentation-assessment.md
+              - Fraud monitoring platform assessment: examples/how-to-use-JAI/fraud-monitoring-platform-assessment.md
               - Assessment and recurring findings: examples/security-assessment-recurring-findings.md
               - Incident diagnosis: examples/incident-diagnosis.md
               - Vulnerability remediation: examples/vulnerability-remediation.md
@@ -478,8 +480,16 @@ nav:
           # JAI:SPECIALIST-WORKFLOWS:START
           - "Technical security evidence assessment": workflow-library/technical-security-evidence-assessment.md
           - "DAST integration and control assurance for containerised delivery": workflow-library/dast-control-assurance.md
+          - "Network security segmentation assessment": workflow-library/network-security-segmentation-assessment.md
+          - "Fraud monitoring platform security assessment": workflow-library/fraud-monitoring-platform-security-assessment.md
           # JAI:SPECIALIST-WORKFLOWS:END
-          - DAST integration methodology: reference/dast-methodology.md
+          # JAI:WORKFLOW-METHODS:START
+          - "DAST integration methodology for existing CI/CD pipelines": reference/dast-methodology.md
+          - "Network segmentation evidence methods": reference/network-segmentation-methods.md
+          - "Fraud monitoring platform security assessment method": reference/fraud-monitoring-assessment-method.md
+          - "European banking ICT assessment applicability": reference/banking-ict-assessment-applicability.md
+          - "Feedzai assessment product profile": reference/feedzai-assessment-profile.md
+          # JAI:WORKFLOW-METHODS:END
   - Operate JAI:
       - Configure the runtime:
           - Providers, models & reasoning effort: configuration/models.md
@@ -509,6 +519,7 @@ nav:
           - Hierarchical role discovery and context scalability: architecture/hierarchical-role-discovery.md
           - Native provider execution: architecture/gen2-native-execution-bridge.md
       - Catalogue design:
+          - Extending the catalogue: architecture/extending-catalogue.md
           - Designing specialist roles: architecture/specialist-roles.md
           - Designing specialist workflows: architecture/specialist-workflows.md
       - Layered delivery and assurance:
@@ -985,9 +996,11 @@ nav:
               - "Demand to portfolio to funding: source-owned handoff contracts": reference/output-contracts/workflow-demand-to-portfolio-to-funding.md
               - "Design to operational readiness: source-owned handoff contracts": reference/output-contracts/workflow-design-to-operational-readiness.md
               - "Enterprise release orchestration: source-owned handoff contracts": reference/output-contracts/workflow-enterprise-release-orchestration.md
+              - "Fraud monitoring platform security assessment: source-owned handoff contracts": reference/output-contracts/workflow-fraud-monitoring-platform-security-assessment.md
               - "Idea to production: source-owned handoff contracts": reference/output-contracts/workflow-idea-to-production.md
               - "Incident to permanent fix: source-owned handoff contracts": reference/output-contracts/workflow-incident-to-problem.md
               - "Migration and cutover: source-owned handoff contracts": reference/output-contracts/workflow-migration-and-cutover.md
+              - "Network security segmentation assessment: source-owned handoff contracts": reference/output-contracts/workflow-network-security-segmentation-assessment.md
               - "New service onboarding: source-owned handoff contracts": reference/output-contracts/workflow-new-service-onboarding.md
               - "Organisational change and adoption: source-owned handoff contracts": reference/output-contracts/workflow-organisational-change-and-adoption.md
               - "Production change: source-owned handoff contracts": reference/output-contracts/workflow-production-change.md

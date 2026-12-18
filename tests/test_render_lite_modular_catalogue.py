@@ -54,6 +54,7 @@ def catalogue_pair():
 
 def test_render_catalogue_exposes_links_counts_and_roles_without_internal_metadata(catalogue_pair):
     rendered = render_catalogue(*catalogue_pair)
+    assert "**1 thematic module** across **1 professional area**" in rendered
     base = "https://github.com/leogalambos/JAI/releases/download/release@26.12.3"
     assert f"[ZIP]({base}/jai-lite-modular-test-architecture-26.12.3.zip) · 83 files · 3 KiB" in rendered
     assert f"[ZIP]({base}/jai-lite-modular-test-architecture-26.12.3-skill.zip) · 81 files · 2 KiB" in rendered

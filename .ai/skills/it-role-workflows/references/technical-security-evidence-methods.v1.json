@@ -1,9 +1,11 @@
 {
   "schema": "jai.technical-security-evidence-methods/v1",
-  "revision": "1.6.0",
+  "revision": "1.7.0",
   "evidence_formats": [
     {"id": "configuration-observation", "revision": "1", "description": "Normalized, source-attributed observations about supplied configuration records."},
-    {"id": "joint-interface-observation", "revision": "1", "description": "Normalized observations bound to both endpoints of an identified interface and the supplied source revisions."}
+    {"id": "joint-interface-observation", "revision": "1", "description": "Normalized observations bound to both endpoints of an identified interface and the supplied source revisions."},
+    {"id": "fraud-reviewed-evidence", "revision": "1", "description": "Reviewed, source-bound scoped evidence roles for offline fraud monitoring platform security assessment."},
+    {"id": "network-segmentation-finding", "revision": "1", "description": "Source-attributed reviewed findings from the scoped offline network segmentation analysis."}
   ],
   "criteria": [
     {
@@ -87,11 +89,1362 @@
       "joint": true,
       "formats": ["joint-interface-observation"],
       "protocols": [{"protocol": "mq", "profile": "fixture-client-channel"}, {"protocol": "mq", "profile": "client-channel"}]
+    },
+    {
+      "id": "fraud-deployment-trust-boundaries",
+      "revision": "1",
+      "question": "Are deployed components, data paths and trust boundaries identified and consistent?",
+      "mandatory": true,
+      "formats": [
+        "fraud-reviewed-evidence"
+      ],
+      "scope_kind": "deployment",
+      "applicability": {
+        "condition": "always",
+        "description": "Apply to each scoped deployment."
+      },
+      "required_evidence_roles": [
+        "inventory",
+        "architecture"
+      ],
+      "permitted_methods": [
+        "examine",
+        "test-record"
+      ],
+      "evidence_request": "Versioned installed product/module inventory and architecture/data-flow records identify exact boundaries, components, ownership and exposure.",
+      "expected_observation": "Versioned installed product/module inventory and architecture/data-flow records identify exact boundaries, components, ownership and exposure.",
+      "evaluation_conditions": "Reconcile scope, module inventory and deployment diagrams against each other; incompatible sources require clarification.",
+      "limitations": "Architecture records do not establish that every runtime path has been observed.",
+      "unavailable_evidence": "Keep the affected criterion pending; identify missing or conflicting evidence roles and accountable receiving duty.",
+      "receiving_role": "solution-architect",
+      "criterion_sources": [
+        {
+          "kind": "client-policy",
+          "reference": "Exact approved client requirement/revision bound in intake.",
+          "applicability": "recorded-policy-scope"
+        },
+        {
+          "kind": "regulatory",
+          "reference": "Regulation (EU) 2022/2554, Article 8",
+          "applicability": "subject-to-competent-applicability-review",
+          "url": "https://eur-lex.europa.eu/eli/reg/2022/2554/oj"
+        },
+        {
+          "kind": "industry-practice",
+          "reference": "NIST SP 800-53A Rev. 5 assessment procedures and tailored assessment methods",
+          "applicability": "assessment-aid",
+          "url": "https://doi.org/10.6028/NIST.SP.800-53Ar5"
+        },
+        {
+          "kind": "regulatory",
+          "reference": "Commission Delegated Regulation (EU) 2024/1774, Article(s) 13",
+          "applicability": "subject-to-competent-applicability-review-of-full-ICT-risk-management-framework",
+          "url": "https://eur-lex.europa.eu/eli/reg_del/2024/1774/oj"
+        }
+      ]
+    },
+    {
+      "id": "fraud-transaction-integrity",
+      "revision": "1",
+      "question": "Does scoped transaction ingestion preserve completeness, identity and integrity across source and consumer?",
+      "mandatory": true,
+      "formats": [
+        "fraud-reviewed-evidence"
+      ],
+      "scope_kind": "interface",
+      "applicability": {
+        "condition": "transaction-ingestion",
+        "description": "Apply to an interface that transports transaction ingestion records; require attributable interface-purpose applicability."
+      },
+      "required_evidence_roles": [
+        "source-records",
+        "consumer-records",
+        "reconciliation"
+      ],
+      "permitted_methods": [
+        "examine",
+        "test-record"
+      ],
+      "evidence_request": "Establish whether the exact interface transports transaction ingestion records; if applicable, obtain paired source and consumer records for a common interval and agreed transaction identifiers, reconciliation of unmatched, duplicate, reordered, replayed and rejected transactions.",
+      "expected_observation": "Paired source and consumer records for a common interval and agreed transaction identifiers, reconciliation of unmatched, duplicate, reordered, replayed and rejected transactions.",
+      "evaluation_conditions": "Assess agreed completeness and integrity rules for the exact interval; unexplained differences constitute observed deviations. Document transformations, retries and late arrivals before comparing.",
+      "limitations": "No whole-population claim from sampled records; avoid transmitting customer data.",
+      "unavailable_evidence": "Keep the affected criterion pending; identify missing or conflicting evidence roles and accountable receiving duty.",
+      "receiving_role": "data-governance-lead",
+      "criterion_sources": [
+        {
+          "kind": "client-policy",
+          "reference": "Exact approved client requirement/revision bound in intake.",
+          "applicability": "recorded-policy-scope"
+        },
+        {
+          "kind": "regulatory",
+          "reference": "Regulation (EU) 2022/2554, Article 9",
+          "applicability": "subject-to-competent-applicability-review",
+          "url": "https://eur-lex.europa.eu/eli/reg/2022/2554/oj"
+        },
+        {
+          "kind": "industry-practice",
+          "reference": "NIST SP 800-53A Rev. 5 assessment procedures and tailored assessment methods",
+          "applicability": "assessment-aid",
+          "url": "https://doi.org/10.6028/NIST.SP.800-53Ar5"
+        },
+        {
+          "kind": "regulatory",
+          "reference": "Commission Delegated Regulation (EU) 2024/1774, Article(s) 14",
+          "applicability": "subject-to-competent-applicability-review-of-full-ICT-risk-management-framework",
+          "url": "https://eur-lex.europa.eu/eli/reg_del/2024/1774/oj"
+        }
+      ]
+    },
+    {
+      "id": "fraud-interface-security",
+      "revision": "1",
+      "question": "Are applicable API or messaging trust boundaries and security controls evidenced?",
+      "mandatory": false,
+      "formats": [
+        "fraud-reviewed-evidence"
+      ],
+      "scope_kind": "interface",
+      "applicability": {
+        "condition": "api-or-messaging",
+        "description": "Apply when the scoped interface is an API or messaging interface."
+      },
+      "required_evidence_roles": [
+        "interface-contract",
+        "security-configuration",
+        "verification"
+      ],
+      "permitted_methods": [
+        "examine",
+        "test-record"
+      ],
+      "evidence_request": "Versioned sender/receiver protocol contracts, transport and message security configuration, and reviewed authentication, authorization and input/replay/error-handling evidence.",
+      "expected_observation": "Versioned sender/receiver protocol contracts, transport and message security configuration, and reviewed authentication, authorization and input/replay/error-handling evidence.",
+      "evaluation_conditions": "Compare controls at both endpoints to approved interface policy and test evidence for the actual protocol and identities.",
+      "limitations": "Protocol presence does not establish authentication, authorization, transport protection or application behavior.",
+      "unavailable_evidence": "Keep the affected criterion pending; identify missing or conflicting evidence roles and accountable receiving duty.",
+      "receiving_role": "application-security-engineer",
+      "criterion_sources": [
+        {
+          "kind": "client-policy",
+          "reference": "Exact approved client requirement/revision bound in intake.",
+          "applicability": "recorded-policy-scope"
+        },
+        {
+          "kind": "regulatory",
+          "reference": "Regulation (EU) 2022/2554, Article 9",
+          "applicability": "subject-to-competent-applicability-review",
+          "url": "https://eur-lex.europa.eu/eli/reg/2022/2554/oj"
+        },
+        {
+          "kind": "industry-practice",
+          "reference": "NIST SP 800-53A Rev. 5 assessment procedures and tailored assessment methods",
+          "applicability": "assessment-aid",
+          "url": "https://doi.org/10.6028/NIST.SP.800-53Ar5"
+        },
+        {
+          "kind": "regulatory",
+          "reference": "Commission Delegated Regulation (EU) 2024/1774, Article(s) 13–14",
+          "applicability": "subject-to-competent-applicability-review-of-full-ICT-risk-management-framework",
+          "url": "https://eur-lex.europa.eu/eli/reg_del/2024/1774/oj"
+        }
+      ],
+      "attack_context": "T1565"
+    },
+    {
+      "id": "fraud-service-identity-authentication",
+      "revision": "1",
+      "question": "Is the transaction or operational interface bound to identified authenticated service identities?",
+      "mandatory": true,
+      "formats": [
+        "fraud-reviewed-evidence"
+      ],
+      "scope_kind": "interface",
+      "applicability": {
+        "condition": "always",
+        "description": "Apply to each scoped interface."
+      },
+      "required_evidence_roles": [
+        "identity-binding",
+        "authentication-evidence"
+      ],
+      "permitted_methods": [
+        "examine",
+        "test-record"
+      ],
+      "evidence_request": "Paired endpoint identity records and authenticated interface verification for scoped service identity and authorization boundary.",
+      "expected_observation": "Paired endpoint identity records and authenticated interface verification for scoped service identity and authorization boundary.",
+      "evaluation_conditions": "Evaluate consistency and authenticated identity against approved interface and service-account policy; verify both endpoints where applicable.",
+      "limitations": "A declared authentication mechanism alone does not demonstrate enforcement.",
+      "unavailable_evidence": "Keep the affected criterion pending; identify missing or conflicting evidence roles and accountable receiving duty.",
+      "receiving_role": "identity-and-access-management-engineer",
+      "criterion_sources": [
+        {
+          "kind": "client-policy",
+          "reference": "Exact approved client requirement/revision bound in intake.",
+          "applicability": "recorded-policy-scope"
+        },
+        {
+          "kind": "regulatory",
+          "reference": "Regulation (EU) 2022/2554, Article 9",
+          "applicability": "subject-to-competent-applicability-review",
+          "url": "https://eur-lex.europa.eu/eli/reg/2022/2554/oj"
+        },
+        {
+          "kind": "industry-practice",
+          "reference": "NIST SP 800-53A Rev. 5 assessment procedures and tailored assessment methods",
+          "applicability": "assessment-aid",
+          "url": "https://doi.org/10.6028/NIST.SP.800-53Ar5"
+        },
+        {
+          "kind": "regulatory",
+          "reference": "Commission Delegated Regulation (EU) 2024/1774, Article(s) 20–21",
+          "applicability": "subject-to-competent-applicability-review-of-full-ICT-risk-management-framework",
+          "url": "https://eur-lex.europa.eu/eli/reg_del/2024/1774/oj"
+        }
+      ],
+      "attack_context": "T1078"
+    },
+    {
+      "id": "fraud-administrative-analyst-access",
+      "revision": "1",
+      "question": "Are administrative and analyst access paths scoped and controlled?",
+      "mandatory": true,
+      "formats": [
+        "fraud-reviewed-evidence"
+      ],
+      "scope_kind": "deployment",
+      "applicability": {
+        "condition": "always",
+        "description": "Apply to each scoped deployment."
+      },
+      "required_evidence_roles": [
+        "access-inventory",
+        "identity-controls",
+        "access-verification"
+      ],
+      "permitted_methods": [
+        "examine",
+        "test-record"
+      ],
+      "evidence_request": "Access path inventory, identity provider and role mappings, authentication controls, privileged session and analyst access evidence.",
+      "expected_observation": "Access path inventory, identity provider and role mappings, authentication controls, privileged session and analyst access evidence.",
+      "evaluation_conditions": "Compare current access paths and authentication controls with approved administrative and analyst access policy.",
+      "limitations": "Named mechanisms do not establish effective role permissions without deployment evidence.",
+      "unavailable_evidence": "Keep the affected criterion pending; identify missing or conflicting evidence roles and accountable receiving duty.",
+      "receiving_role": "identity-governance-specialist",
+      "criterion_sources": [
+        {
+          "kind": "client-policy",
+          "reference": "Exact approved client requirement/revision bound in intake.",
+          "applicability": "recorded-policy-scope"
+        },
+        {
+          "kind": "regulatory",
+          "reference": "Regulation (EU) 2022/2554, Article 9",
+          "applicability": "subject-to-competent-applicability-review",
+          "url": "https://eur-lex.europa.eu/eli/reg/2022/2554/oj"
+        },
+        {
+          "kind": "industry-practice",
+          "reference": "NIST SP 800-53A Rev. 5 assessment procedures and tailored assessment methods",
+          "applicability": "assessment-aid",
+          "url": "https://doi.org/10.6028/NIST.SP.800-53Ar5"
+        },
+        {
+          "kind": "regulatory",
+          "reference": "Commission Delegated Regulation (EU) 2024/1774, Article(s) 20–21",
+          "applicability": "subject-to-competent-applicability-review-of-full-ICT-risk-management-framework",
+          "url": "https://eur-lex.europa.eu/eli/reg_del/2024/1774/oj"
+        }
+      ]
+    },
+    {
+      "id": "fraud-least-privilege-separation",
+      "revision": "1",
+      "question": "Does effective access enforce least privilege and separation of duties?",
+      "mandatory": true,
+      "formats": [
+        "fraud-reviewed-evidence"
+      ],
+      "scope_kind": "deployment",
+      "applicability": {
+        "condition": "always",
+        "description": "Apply to each scoped deployment."
+      },
+      "required_evidence_roles": [
+        "role-policy",
+        "effective-permissions",
+        "duty-review"
+      ],
+      "permitted_methods": [
+        "examine",
+        "test-record"
+      ],
+      "evidence_request": "Approved duties and role matrix, effective grants and exclusions, and review of conflicting responsibilities including privileged changes.",
+      "expected_observation": "Approved duties and role matrix, effective grants and exclusions, and review of conflicting responsibilities including privileged changes.",
+      "evaluation_conditions": "Compare actual grants and conflicts with approved role/duty matrix; review exact exceptions and validity.",
+      "limitations": "Static grants alone do not prove effective permission composition or operational independence.",
+      "unavailable_evidence": "Keep the affected criterion pending; identify missing or conflicting evidence roles and accountable receiving duty.",
+      "receiving_role": "identity-governance-specialist",
+      "criterion_sources": [
+        {
+          "kind": "client-policy",
+          "reference": "Exact approved client requirement/revision bound in intake.",
+          "applicability": "recorded-policy-scope"
+        },
+        {
+          "kind": "regulatory",
+          "reference": "Regulation (EU) 2022/2554, Article 9",
+          "applicability": "subject-to-competent-applicability-review",
+          "url": "https://eur-lex.europa.eu/eli/reg/2022/2554/oj"
+        },
+        {
+          "kind": "industry-practice",
+          "reference": "NIST SP 800-53A Rev. 5 assessment procedures and tailored assessment methods",
+          "applicability": "assessment-aid",
+          "url": "https://doi.org/10.6028/NIST.SP.800-53Ar5"
+        },
+        {
+          "kind": "regulatory",
+          "reference": "Commission Delegated Regulation (EU) 2024/1774, Article(s) 20–21",
+          "applicability": "subject-to-competent-applicability-review-of-full-ICT-risk-management-framework",
+          "url": "https://eur-lex.europa.eu/eli/reg_del/2024/1774/oj"
+        }
+      ]
+    },
+    {
+      "id": "fraud-encryption-key-management",
+      "revision": "1",
+      "question": "Are applicable encryption and key-management controls supported by evidence?",
+      "mandatory": true,
+      "formats": [
+        "fraud-reviewed-evidence"
+      ],
+      "scope_kind": "deployment",
+      "applicability": {
+        "condition": "always",
+        "description": "Apply to each scoped deployment."
+      },
+      "required_evidence_roles": [
+        "crypto-policy",
+        "crypto-configuration",
+        "key-lifecycle"
+      ],
+      "permitted_methods": [
+        "examine",
+        "test-record"
+      ],
+      "evidence_request": "Data-at-rest/in-transit policy, deployed configuration, key custody and generation, rotation, revocation and access records without key material.",
+      "expected_observation": "Data-at-rest/in-transit policy, deployed configuration, key custody and generation, rotation, revocation and access records without key material.",
+      "evaluation_conditions": "Compare actual protection and lifecycle controls to approved classification, crypto and key-management requirements.",
+      "limitations": "Configuration evidence alone cannot demonstrate all runtime encryption paths or key protection.",
+      "unavailable_evidence": "Keep the affected criterion pending; identify missing or conflicting evidence roles and accountable receiving duty.",
+      "receiving_role": "security-engineer",
+      "criterion_sources": [
+        {
+          "kind": "client-policy",
+          "reference": "Exact approved client requirement/revision bound in intake.",
+          "applicability": "recorded-policy-scope"
+        },
+        {
+          "kind": "regulatory",
+          "reference": "Regulation (EU) 2022/2554, Article 9",
+          "applicability": "subject-to-competent-applicability-review",
+          "url": "https://eur-lex.europa.eu/eli/reg/2022/2554/oj"
+        },
+        {
+          "kind": "industry-practice",
+          "reference": "NIST SP 800-53A Rev. 5 assessment procedures and tailored assessment methods",
+          "applicability": "assessment-aid",
+          "url": "https://doi.org/10.6028/NIST.SP.800-53Ar5"
+        },
+        {
+          "kind": "regulatory",
+          "reference": "Commission Delegated Regulation (EU) 2024/1774, Article(s) 6–7, 14",
+          "applicability": "subject-to-competent-applicability-review-of-full-ICT-risk-management-framework",
+          "url": "https://eur-lex.europa.eu/eli/reg_del/2024/1774/oj"
+        }
+      ]
+    },
+    {
+      "id": "fraud-customer-transaction-data",
+      "revision": "1",
+      "question": "Are bank customer and transaction data protected consistently with identified classification and permitted use?",
+      "mandatory": true,
+      "formats": [
+        "fraud-reviewed-evidence"
+      ],
+      "scope_kind": "deployment",
+      "applicability": {
+        "condition": "always",
+        "description": "Apply to each scoped deployment."
+      },
+      "required_evidence_roles": [
+        "classification",
+        "data-flow",
+        "protection-evidence"
+      ],
+      "permitted_methods": [
+        "examine",
+        "test-record"
+      ],
+      "evidence_request": "Classification and permitted-use record, actual data flow and storage inventory, access, minimization, disclosure and protection evidence.",
+      "expected_observation": "Classification and permitted-use record, actual data flow and storage inventory, access, minimization, disclosure and protection evidence.",
+      "evaluation_conditions": "Compare scoped protection and use to the recorded classification and applicable privacy, bank and payment data obligations.",
+      "limitations": "Assessment is a technical evidence review; legal basis and complete privacy compliance need competent determination.",
+      "unavailable_evidence": "Keep the affected criterion pending; identify missing or conflicting evidence roles and accountable receiving duty.",
+      "receiving_role": "data-privacy-engineer",
+      "criterion_sources": [
+        {
+          "kind": "client-policy",
+          "reference": "Exact approved client requirement/revision bound in intake.",
+          "applicability": "recorded-policy-scope"
+        },
+        {
+          "kind": "regulatory",
+          "reference": "Regulation (EU) 2022/2554, Article 9",
+          "applicability": "subject-to-competent-applicability-review",
+          "url": "https://eur-lex.europa.eu/eli/reg/2022/2554/oj"
+        },
+        {
+          "kind": "industry-practice",
+          "reference": "NIST SP 800-53A Rev. 5 assessment procedures and tailored assessment methods",
+          "applicability": "assessment-aid",
+          "url": "https://doi.org/10.6028/NIST.SP.800-53Ar5"
+        },
+        {
+          "kind": "regulatory",
+          "reference": "Regulation (EU) 2016/679, Articles 5 and 32",
+          "applicability": "where-personal-data-and-obligation-apply",
+          "url": "https://eur-lex.europa.eu/eli/reg/2016/679/oj"
+        },
+        {
+          "kind": "regulatory",
+          "reference": "Commission Delegated Regulation (EU) 2024/1774, Article(s) 14",
+          "applicability": "subject-to-competent-applicability-review-of-full-ICT-risk-management-framework",
+          "url": "https://eur-lex.europa.eu/eli/reg_del/2024/1774/oj"
+        }
+      ]
+    },
+    {
+      "id": "fraud-retention-deletion",
+      "revision": "1",
+      "question": "Are retention and deletion controls appropriate for the identified data and obligations?",
+      "mandatory": true,
+      "formats": [
+        "fraud-reviewed-evidence"
+      ],
+      "scope_kind": "deployment",
+      "applicability": {
+        "condition": "always",
+        "description": "Apply to each scoped deployment."
+      },
+      "required_evidence_roles": [
+        "retention-policy",
+        "data-lifecycle",
+        "deletion-verification"
+      ],
+      "permitted_methods": [
+        "examine",
+        "test-record"
+      ],
+      "evidence_request": "Approved schedule and holds, configuration and observed deletion/retention evidence including backups and exports where applicable.",
+      "expected_observation": "Approved schedule and holds, configuration and observed deletion/retention evidence including backups and exports where applicable.",
+      "evaluation_conditions": "Compare actual lifecycle behavior to approved schedule, legal holds and documented exceptions.",
+      "limitations": "Storage settings alone cannot establish deletion of all copies.",
+      "unavailable_evidence": "Keep the affected criterion pending; identify missing or conflicting evidence roles and accountable receiving duty.",
+      "receiving_role": "data-governance-lead",
+      "criterion_sources": [
+        {
+          "kind": "client-policy",
+          "reference": "Exact approved client requirement/revision bound in intake.",
+          "applicability": "recorded-policy-scope"
+        },
+        {
+          "kind": "regulatory",
+          "reference": "Regulation (EU) 2022/2554, Article 9",
+          "applicability": "subject-to-competent-applicability-review",
+          "url": "https://eur-lex.europa.eu/eli/reg/2022/2554/oj"
+        },
+        {
+          "kind": "industry-practice",
+          "reference": "NIST SP 800-53A Rev. 5 assessment procedures and tailored assessment methods",
+          "applicability": "assessment-aid",
+          "url": "https://doi.org/10.6028/NIST.SP.800-53Ar5"
+        },
+        {
+          "kind": "regulatory",
+          "reference": "Regulation (EU) 2016/679, Articles 5 and 32",
+          "applicability": "where-personal-data-and-obligation-apply",
+          "url": "https://eur-lex.europa.eu/eli/reg/2016/679/oj"
+        }
+      ]
+    },
+    {
+      "id": "fraud-rule-change-governance",
+      "revision": "1",
+      "question": "Are privileged fraud rule and threshold changes attributable, approved and independently controlled?",
+      "mandatory": false,
+      "formats": [
+        "fraud-reviewed-evidence"
+      ],
+      "scope_kind": "deployment",
+      "applicability": {
+        "condition": "rule-management",
+        "description": "Apply when attributable deployment evidence establishes rule management applicability."
+      },
+      "required_evidence_roles": [
+        "change-policy",
+        "change-record",
+        "approval-review",
+        "change-audit"
+      ],
+      "permitted_methods": [
+        "examine",
+        "test-record"
+      ],
+      "evidence_request": "Approved change and authorization policy, exact rule or threshold revision, implementer and separate approval references, validation and administrative audit trail.",
+      "expected_observation": "Approved change and authorization policy, exact rule or threshold revision, implementer and separate approval references, validation and administrative audit trail.",
+      "evaluation_conditions": "Review each sampled exact deployed change against policy; a verified absent approval or same-person action contrary to required dual control is a deviation. Missing audit/approval evidence keeps the affected conclusion pending.",
+      "limitations": "Workflow documents alone do not prove a specific change had independent approval or deployed as approved.",
+      "unavailable_evidence": "Keep the affected criterion pending; identify missing or conflicting evidence roles and accountable receiving duty.",
+      "receiving_role": "it-risk-manager",
+      "criterion_sources": [
+        {
+          "kind": "client-policy",
+          "reference": "Exact approved client requirement/revision bound in intake.",
+          "applicability": "recorded-policy-scope"
+        },
+        {
+          "kind": "regulatory",
+          "reference": "Regulation (EU) 2022/2554, Article 9",
+          "applicability": "subject-to-competent-applicability-review",
+          "url": "https://eur-lex.europa.eu/eli/reg/2022/2554/oj"
+        },
+        {
+          "kind": "industry-practice",
+          "reference": "NIST SP 800-53A Rev. 5 assessment procedures and tailored assessment methods",
+          "applicability": "assessment-aid",
+          "url": "https://doi.org/10.6028/NIST.SP.800-53Ar5"
+        },
+        {
+          "kind": "regulatory",
+          "reference": "Commission Delegated Regulation (EU) 2024/1774, Article(s) 15–17",
+          "applicability": "subject-to-competent-applicability-review-of-full-ICT-risk-management-framework",
+          "url": "https://eur-lex.europa.eu/eli/reg_del/2024/1774/oj"
+        }
+      ],
+      "attack_context": "T1078"
+    },
+    {
+      "id": "fraud-decision-scoring-integrity",
+      "revision": "1",
+      "question": "Can decision and scoring input, logic, output and deployment revisions be reconciled?",
+      "mandatory": true,
+      "formats": [
+        "fraud-reviewed-evidence"
+      ],
+      "scope_kind": "deployment",
+      "applicability": {
+        "condition": "always",
+        "description": "Apply to each scoped deployment."
+      },
+      "required_evidence_roles": [
+        "decision-lineage",
+        "logic-revision",
+        "decision-verification"
+      ],
+      "permitted_methods": [
+        "examine",
+        "test-record"
+      ],
+      "evidence_request": "Versioned decision mechanism and inputs, approved logic deployment record, output lineage, integrity controls and sample replay/reconciliation evidence.",
+      "expected_observation": "Versioned decision mechanism and inputs, approved logic deployment record, output lineage, integrity controls and sample replay/reconciliation evidence.",
+      "evaluation_conditions": "Assess whether the exact recorded decision path and output can be attributed to approved inputs and logic under stated conditions.",
+      "limitations": "Cybersecurity integrity assessment excludes fraud-detection accuracy, loss reduction, model efficacy and commercial performance.",
+      "unavailable_evidence": "Keep the affected criterion pending; identify missing or conflicting evidence roles and accountable receiving duty.",
+      "receiving_role": "application-security-engineer",
+      "criterion_sources": [
+        {
+          "kind": "client-policy",
+          "reference": "Exact approved client requirement/revision bound in intake.",
+          "applicability": "recorded-policy-scope"
+        },
+        {
+          "kind": "regulatory",
+          "reference": "Regulation (EU) 2022/2554, Article 9",
+          "applicability": "subject-to-competent-applicability-review",
+          "url": "https://eur-lex.europa.eu/eli/reg/2022/2554/oj"
+        },
+        {
+          "kind": "industry-practice",
+          "reference": "NIST SP 800-53A Rev. 5 assessment procedures and tailored assessment methods",
+          "applicability": "assessment-aid",
+          "url": "https://doi.org/10.6028/NIST.SP.800-53Ar5"
+        },
+        {
+          "kind": "regulatory",
+          "reference": "Commission Delegated Regulation (EU) 2024/1774, Article(s) 15–17",
+          "applicability": "subject-to-competent-applicability-review-of-full-ICT-risk-management-framework",
+          "url": "https://eur-lex.europa.eu/eli/reg_del/2024/1774/oj"
+        }
+      ],
+      "attack_context": "T1565"
+    },
+    {
+      "id": "fraud-model-governance",
+      "revision": "1",
+      "question": "Are applicable models under versioned governance and controlled deployment?",
+      "mandatory": false,
+      "formats": [
+        "fraud-reviewed-evidence"
+      ],
+      "scope_kind": "deployment",
+      "applicability": {
+        "condition": "model-use",
+        "description": "Apply when attributable deployment evidence establishes model use applicability."
+      },
+      "required_evidence_roles": [
+        "model-inventory",
+        "model-approval",
+        "model-change-audit"
+      ],
+      "permitted_methods": [
+        "examine",
+        "test-record"
+      ],
+      "evidence_request": "Model inventory with exact versions and purpose, authorized ownership, approval and deployment records, change verification and monitoring evidence.",
+      "expected_observation": "Model inventory with exact versions and purpose, authorized ownership, approval and deployment records, change verification and monitoring evidence.",
+      "evaluation_conditions": "Evaluate control of model revisions, deployment and access against the applicable model-governance standard; applicability requires evidence.",
+      "limitations": "Model inventory or vendor marketing does not prove deployment use or detection efficacy.",
+      "unavailable_evidence": "Keep the affected criterion pending; identify missing or conflicting evidence roles and accountable receiving duty.",
+      "receiving_role": "it-risk-manager",
+      "criterion_sources": [
+        {
+          "kind": "client-policy",
+          "reference": "Exact approved client requirement/revision bound in intake.",
+          "applicability": "recorded-policy-scope"
+        },
+        {
+          "kind": "regulatory",
+          "reference": "Regulation (EU) 2022/2554, Article 9",
+          "applicability": "subject-to-competent-applicability-review",
+          "url": "https://eur-lex.europa.eu/eli/reg/2022/2554/oj"
+        },
+        {
+          "kind": "industry-practice",
+          "reference": "NIST SP 800-53A Rev. 5 assessment procedures and tailored assessment methods",
+          "applicability": "assessment-aid",
+          "url": "https://doi.org/10.6028/NIST.SP.800-53Ar5"
+        },
+        {
+          "kind": "regulatory",
+          "reference": "Commission Delegated Regulation (EU) 2024/1774, Article(s) 15–17",
+          "applicability": "subject-to-competent-applicability-review-of-full-ICT-risk-management-framework",
+          "url": "https://eur-lex.europa.eu/eli/reg_del/2024/1774/oj"
+        }
+      ]
+    },
+    {
+      "id": "fraud-case-management-access",
+      "revision": "1",
+      "question": "Is access to cases and associated customer/transaction information appropriately bounded?",
+      "mandatory": false,
+      "formats": [
+        "fraud-reviewed-evidence"
+      ],
+      "scope_kind": "deployment",
+      "applicability": {
+        "condition": "case-management",
+        "description": "Apply when attributable deployment evidence establishes case management applicability."
+      },
+      "required_evidence_roles": [
+        "case-role-policy",
+        "case-permissions",
+        "access-verification"
+      ],
+      "permitted_methods": [
+        "examine",
+        "test-record"
+      ],
+      "evidence_request": "Case-management role/access matrix, effective scoped permissions, segregation and observed access/audit evidence.",
+      "expected_observation": "Case-management role/access matrix, effective scoped permissions, segregation and observed access/audit evidence.",
+      "evaluation_conditions": "Assess actual data visibility and permitted operations against role policy and classification.",
+      "limitations": "Generic analyst role labels do not establish effective case access boundaries.",
+      "unavailable_evidence": "Keep the affected criterion pending; identify missing or conflicting evidence roles and accountable receiving duty.",
+      "receiving_role": "identity-governance-specialist",
+      "criterion_sources": [
+        {
+          "kind": "client-policy",
+          "reference": "Exact approved client requirement/revision bound in intake.",
+          "applicability": "recorded-policy-scope"
+        },
+        {
+          "kind": "regulatory",
+          "reference": "Regulation (EU) 2022/2554, Article 9",
+          "applicability": "subject-to-competent-applicability-review",
+          "url": "https://eur-lex.europa.eu/eli/reg/2022/2554/oj"
+        },
+        {
+          "kind": "industry-practice",
+          "reference": "NIST SP 800-53A Rev. 5 assessment procedures and tailored assessment methods",
+          "applicability": "assessment-aid",
+          "url": "https://doi.org/10.6028/NIST.SP.800-53Ar5"
+        },
+        {
+          "kind": "regulatory",
+          "reference": "Commission Delegated Regulation (EU) 2024/1774, Article(s) 20–21",
+          "applicability": "subject-to-competent-applicability-review-of-full-ICT-risk-management-framework",
+          "url": "https://eur-lex.europa.eu/eli/reg_del/2024/1774/oj"
+        }
+      ]
+    },
+    {
+      "id": "fraud-audit-evidence-integrity",
+      "revision": "1",
+      "question": "Are decision and administrative audit records attributable, complete for scope and protected?",
+      "mandatory": true,
+      "formats": [
+        "fraud-reviewed-evidence"
+      ],
+      "scope_kind": "deployment",
+      "applicability": {
+        "condition": "always",
+        "description": "Apply to each scoped deployment."
+      },
+      "required_evidence_roles": [
+        "audit-policy",
+        "audit-configuration",
+        "audit-observation"
+      ],
+      "permitted_methods": [
+        "examine",
+        "test-record"
+      ],
+      "evidence_request": "Audit requirements, event sources and configuration, sample administrative and decision audit trails, time synchronization, integrity/access and retention evidence.",
+      "expected_observation": "Audit requirements, event sources and configuration, sample administrative and decision audit trails, time synchronization, integrity/access and retention evidence.",
+      "evaluation_conditions": "Compare sample coverage and protection with required events and policy for the stated period; reconcile gaps.",
+      "limitations": "Log enablement alone does not establish completeness, availability or evidence integrity.",
+      "unavailable_evidence": "Keep the affected criterion pending; identify missing or conflicting evidence roles and accountable receiving duty.",
+      "receiving_role": "security-analyst-tier-3",
+      "criterion_sources": [
+        {
+          "kind": "client-policy",
+          "reference": "Exact approved client requirement/revision bound in intake.",
+          "applicability": "recorded-policy-scope"
+        },
+        {
+          "kind": "regulatory",
+          "reference": "Regulation (EU) 2022/2554, Article 10",
+          "applicability": "subject-to-competent-applicability-review",
+          "url": "https://eur-lex.europa.eu/eli/reg/2022/2554/oj"
+        },
+        {
+          "kind": "industry-practice",
+          "reference": "NIST SP 800-53A Rev. 5 assessment procedures and tailored assessment methods",
+          "applicability": "assessment-aid",
+          "url": "https://doi.org/10.6028/NIST.SP.800-53Ar5"
+        },
+        {
+          "kind": "regulatory",
+          "reference": "Commission Delegated Regulation (EU) 2024/1774, Article(s) 12",
+          "applicability": "subject-to-competent-applicability-review-of-full-ICT-risk-management-framework",
+          "url": "https://eur-lex.europa.eu/eli/reg_del/2024/1774/oj"
+        }
+      ]
+    },
+    {
+      "id": "fraud-security-monitoring",
+      "revision": "1",
+      "question": "Are security events monitored and actionable for the scoped service?",
+      "mandatory": true,
+      "formats": [
+        "fraud-reviewed-evidence"
+      ],
+      "scope_kind": "deployment",
+      "applicability": {
+        "condition": "always",
+        "description": "Apply to each scoped deployment."
+      },
+      "required_evidence_roles": [
+        "monitoring-plan",
+        "monitoring-coverage",
+        "response-evidence"
+      ],
+      "permitted_methods": [
+        "examine",
+        "test-record"
+      ],
+      "evidence_request": "Security monitoring plan, source/alert coverage map, event routing and sample triage/escalation evidence.",
+      "expected_observation": "Security monitoring plan, source/alert coverage map, event routing and sample triage/escalation evidence.",
+      "evaluation_conditions": "Compare monitored sources, alerting and response samples with approved risks and responsibilities.",
+      "limitations": "Alert definitions alone do not establish detection or response effectiveness.",
+      "unavailable_evidence": "Keep the affected criterion pending; identify missing or conflicting evidence roles and accountable receiving duty.",
+      "receiving_role": "security-analyst-tier-3",
+      "criterion_sources": [
+        {
+          "kind": "client-policy",
+          "reference": "Exact approved client requirement/revision bound in intake.",
+          "applicability": "recorded-policy-scope"
+        },
+        {
+          "kind": "regulatory",
+          "reference": "Regulation (EU) 2022/2554, Article 10",
+          "applicability": "subject-to-competent-applicability-review",
+          "url": "https://eur-lex.europa.eu/eli/reg/2022/2554/oj"
+        },
+        {
+          "kind": "industry-practice",
+          "reference": "NIST SP 800-53A Rev. 5 assessment procedures and tailored assessment methods",
+          "applicability": "assessment-aid",
+          "url": "https://doi.org/10.6028/NIST.SP.800-53Ar5"
+        },
+        {
+          "kind": "regulatory",
+          "reference": "Commission Delegated Regulation (EU) 2024/1774, Article(s) 12, 22–26",
+          "applicability": "subject-to-competent-applicability-review-of-full-ICT-risk-management-framework",
+          "url": "https://eur-lex.europa.eu/eli/reg_del/2024/1774/oj"
+        }
+      ]
+    },
+    {
+      "id": "fraud-vulnerability-management",
+      "revision": "1",
+      "question": "Are deployed platform and dependencies in scope of vulnerability and update management?",
+      "mandatory": true,
+      "formats": [
+        "fraud-reviewed-evidence"
+      ],
+      "scope_kind": "deployment",
+      "applicability": {
+        "condition": "always",
+        "description": "Apply to each scoped deployment."
+      },
+      "required_evidence_roles": [
+        "component-inventory",
+        "vulnerability-evidence",
+        "remediation-review"
+      ],
+      "permitted_methods": [
+        "examine",
+        "test-record"
+      ],
+      "evidence_request": "Exact component and version inventory, current authorized scan/advisory evidence, triage and remediation or exception records.",
+      "expected_observation": "Exact component and version inventory, current authorized scan/advisory evidence, triage and remediation or exception records.",
+      "evaluation_conditions": "Reconcile coverage with actual deployed components and current policy; verify exact remediation evidence.",
+      "limitations": "No absence-of-vulnerabilities claim from an incomplete or outdated scan.",
+      "unavailable_evidence": "Keep the affected criterion pending; identify missing or conflicting evidence roles and accountable receiving duty.",
+      "receiving_role": "security-engineer",
+      "criterion_sources": [
+        {
+          "kind": "client-policy",
+          "reference": "Exact approved client requirement/revision bound in intake.",
+          "applicability": "recorded-policy-scope"
+        },
+        {
+          "kind": "regulatory",
+          "reference": "Regulation (EU) 2022/2554, Article 9",
+          "applicability": "subject-to-competent-applicability-review",
+          "url": "https://eur-lex.europa.eu/eli/reg/2022/2554/oj"
+        },
+        {
+          "kind": "industry-practice",
+          "reference": "NIST SP 800-53A Rev. 5 assessment procedures and tailored assessment methods",
+          "applicability": "assessment-aid",
+          "url": "https://doi.org/10.6028/NIST.SP.800-53Ar5"
+        },
+        {
+          "kind": "regulatory",
+          "reference": "Commission Delegated Regulation (EU) 2024/1774, Article(s) 10",
+          "applicability": "subject-to-competent-applicability-review-of-full-ICT-risk-management-framework",
+          "url": "https://eur-lex.europa.eu/eli/reg_del/2024/1774/oj"
+        }
+      ]
+    },
+    {
+      "id": "fraud-backup-recovery",
+      "revision": "1",
+      "question": "Does available evidence support the approved backup and recovery objectives?",
+      "mandatory": true,
+      "formats": [
+        "fraud-reviewed-evidence"
+      ],
+      "scope_kind": "deployment",
+      "applicability": {
+        "condition": "always",
+        "description": "Apply to each scoped deployment."
+      },
+      "required_evidence_roles": [
+        "recovery-objectives",
+        "backup-evidence",
+        "restore-test"
+      ],
+      "permitted_methods": [
+        "examine",
+        "test-record"
+      ],
+      "evidence_request": "Approved backup scope, recovery objectives, protected backup evidence and attributable restore-test observations for the same scope.",
+      "expected_observation": "Approved backup scope, recovery objectives, protected backup evidence and attributable restore-test observations for the same scope.",
+      "evaluation_conditions": "Compare actual restoration results, consistency and timing to approved objectives and tested conditions.",
+      "limitations": "Backup configuration or supplier claims do not demonstrate recovery.",
+      "unavailable_evidence": "Keep the affected criterion pending; identify missing or conflicting evidence roles and accountable receiving duty.",
+      "receiving_role": "chaos-and-resilience-engineer",
+      "criterion_sources": [
+        {
+          "kind": "client-policy",
+          "reference": "Exact approved client requirement/revision bound in intake.",
+          "applicability": "recorded-policy-scope"
+        },
+        {
+          "kind": "regulatory",
+          "reference": "Regulation (EU) 2022/2554, Article 12",
+          "applicability": "subject-to-competent-applicability-review",
+          "url": "https://eur-lex.europa.eu/eli/reg/2022/2554/oj"
+        },
+        {
+          "kind": "industry-practice",
+          "reference": "NIST SP 800-53A Rev. 5 assessment procedures and tailored assessment methods",
+          "applicability": "assessment-aid",
+          "url": "https://doi.org/10.6028/NIST.SP.800-53Ar5"
+        },
+        {
+          "kind": "regulatory",
+          "reference": "Commission Delegated Regulation (EU) 2024/1774, Article(s) 22–26",
+          "applicability": "subject-to-competent-applicability-review-of-full-ICT-risk-management-framework",
+          "url": "https://eur-lex.europa.eu/eli/reg_del/2024/1774/oj"
+        }
+      ]
+    },
+    {
+      "id": "fraud-operational-resilience",
+      "revision": "1",
+      "question": "Are availability and operational resilience claims supported by scoped observed behavior?",
+      "mandatory": true,
+      "formats": [
+        "fraud-reviewed-evidence"
+      ],
+      "scope_kind": "deployment",
+      "applicability": {
+        "condition": "always",
+        "description": "Apply to each scoped deployment."
+      },
+      "required_evidence_roles": [
+        "resilience-objectives",
+        "dependency-analysis",
+        "resilience-test"
+      ],
+      "permitted_methods": [
+        "examine",
+        "test-record"
+      ],
+      "evidence_request": "Approved impact tolerances, availability objectives and dependencies, failure scenarios and actual attributable test or incident recovery results.",
+      "expected_observation": "Approved impact tolerances, availability objectives and dependencies, failure scenarios and actual attributable test or incident recovery results.",
+      "evaluation_conditions": "Compare observed behavior to objectives within the tested scenario and record excluded dependencies and conditions.",
+      "limitations": "Limited test or design cannot support universal availability or resilience claims.",
+      "unavailable_evidence": "Keep the affected criterion pending; identify missing or conflicting evidence roles and accountable receiving duty.",
+      "receiving_role": "chaos-and-resilience-engineer",
+      "criterion_sources": [
+        {
+          "kind": "client-policy",
+          "reference": "Exact approved client requirement/revision bound in intake.",
+          "applicability": "recorded-policy-scope"
+        },
+        {
+          "kind": "regulatory",
+          "reference": "Regulation (EU) 2022/2554, Article 11",
+          "applicability": "subject-to-competent-applicability-review",
+          "url": "https://eur-lex.europa.eu/eli/reg/2022/2554/oj"
+        },
+        {
+          "kind": "industry-practice",
+          "reference": "NIST SP 800-53A Rev. 5 assessment procedures and tailored assessment methods",
+          "applicability": "assessment-aid",
+          "url": "https://doi.org/10.6028/NIST.SP.800-53Ar5"
+        },
+        {
+          "kind": "regulatory",
+          "reference": "Commission Delegated Regulation (EU) 2024/1774, Article(s) 22–26",
+          "applicability": "subject-to-competent-applicability-review-of-full-ICT-risk-management-framework",
+          "url": "https://eur-lex.europa.eu/eli/reg_del/2024/1774/oj"
+        }
+      ]
+    },
+    {
+      "id": "fraud-fail-mode",
+      "revision": "1",
+      "question": "Is failure behavior understood and evaluated against approved risk and continuity requirements?",
+      "mandatory": true,
+      "formats": [
+        "fraud-reviewed-evidence"
+      ],
+      "scope_kind": "interface",
+      "applicability": {
+        "condition": "decision-critical-interface",
+        "description": "Apply when failure of the interface can affect transaction decision handling; require attributable failure-impact applicability."
+      },
+      "required_evidence_roles": [
+        "failure-policy",
+        "failure-design",
+        "failure-observation"
+      ],
+      "permitted_methods": [
+        "examine",
+        "test-record"
+      ],
+      "evidence_request": "Establish whether failure of the exact interface can affect transaction decision handling; if applicable, obtain approved failure treatment, actual configured/implemented behavior and authorized test or incident observations for timeout, unavailability or degraded dependency.",
+      "expected_observation": "Approved failure treatment, actual configured/implemented behavior and authorized test or incident observations for timeout, unavailability or degraded dependency.",
+      "evaluation_conditions": "Assess actual fail-open, fail-closed, queue, retry or other scoped behavior against approved policy, integrity and continuity obligations.",
+      "limitations": "No default behavior can be inferred from vendor claims, product class or deployment type.",
+      "unavailable_evidence": "Keep the affected criterion pending; identify missing or conflicting evidence roles and accountable receiving duty.",
+      "receiving_role": "it-risk-manager",
+      "criterion_sources": [
+        {
+          "kind": "client-policy",
+          "reference": "Exact approved client requirement/revision bound in intake.",
+          "applicability": "recorded-policy-scope"
+        },
+        {
+          "kind": "regulatory",
+          "reference": "Regulation (EU) 2022/2554, Article 11",
+          "applicability": "subject-to-competent-applicability-review",
+          "url": "https://eur-lex.europa.eu/eli/reg/2022/2554/oj"
+        },
+        {
+          "kind": "industry-practice",
+          "reference": "NIST SP 800-53A Rev. 5 assessment procedures and tailored assessment methods",
+          "applicability": "assessment-aid",
+          "url": "https://doi.org/10.6028/NIST.SP.800-53Ar5"
+        },
+        {
+          "kind": "regulatory",
+          "reference": "Commission Delegated Regulation (EU) 2024/1774, Article(s) 22–26",
+          "applicability": "subject-to-competent-applicability-review-of-full-ICT-risk-management-framework",
+          "url": "https://eur-lex.europa.eu/eli/reg_del/2024/1774/oj"
+        }
+      ]
+    },
+    {
+      "id": "fraud-third-party-responsibilities",
+      "revision": "1",
+      "question": "Are third-party ICT responsibilities and assurance boundaries identified and evidenced?",
+      "mandatory": false,
+      "formats": [
+        "fraud-reviewed-evidence"
+      ],
+      "scope_kind": "deployment",
+      "applicability": {
+        "condition": "third-party-service",
+        "description": "Apply when attributable deployment evidence establishes third party service applicability."
+      },
+      "required_evidence_roles": [
+        "responsibility-matrix",
+        "supplier-obligations",
+        "assurance-evidence"
+      ],
+      "permitted_methods": [
+        "examine",
+        "test-record"
+      ],
+      "evidence_request": "Scoped contractual and shared-responsibility records, service dependencies, assurance and continuity/access/incident responsibilities.",
+      "expected_observation": "Scoped contractual and shared-responsibility records, service dependencies, assurance and continuity/access/incident responsibilities.",
+      "evaluation_conditions": "Compare actual duties and evidence with applicable contractual and supervisory obligations and identify unowned responsibilities.",
+      "limitations": "Supplier claims and certifications alone do not establish customer deployment controls or complete compliance.",
+      "unavailable_evidence": "Keep the affected criterion pending; identify missing or conflicting evidence roles and accountable receiving duty.",
+      "receiving_role": "third-party-risk-manager",
+      "criterion_sources": [
+        {
+          "kind": "client-policy",
+          "reference": "Exact approved client requirement/revision bound in intake.",
+          "applicability": "recorded-policy-scope"
+        },
+        {
+          "kind": "regulatory",
+          "reference": "Regulation (EU) 2022/2554, Article 28",
+          "applicability": "subject-to-competent-applicability-review",
+          "url": "https://eur-lex.europa.eu/eli/reg/2022/2554/oj"
+        },
+        {
+          "kind": "industry-practice",
+          "reference": "NIST SP 800-53A Rev. 5 assessment procedures and tailored assessment methods",
+          "applicability": "assessment-aid",
+          "url": "https://doi.org/10.6028/NIST.SP.800-53Ar5"
+        }
+      ]
+    },
+    {
+      "id": "network-segmentation-zone-assignment",
+      "revision": "1",
+      "question": "Do approved network assignments establish the relevant security zone without conflict?",
+      "mandatory": true,
+      "formats": [
+        "network-segmentation-finding"
+      ],
+      "evidence_request": "Obtain the approved zoning baseline and resolve missing or conflicting assignments.",
+      "check_ids": [
+        "zone-assignment"
+      ],
+      "criterion_sources": [
+        {
+          "kind": "client-policy",
+          "reference": "Exact approved zoning, stage, communication and control policy revisions recorded in the assessment plan.",
+          "applicability": "recorded-policy-scope"
+        },
+        {
+          "kind": "regulatory",
+          "reference": "Commission Delegated Regulation (EU) 2024/1774, Articles 13–14",
+          "applicability": "subject-to-competent-applicability-review-of-full-ICT-risk-management-framework",
+          "url": "https://eur-lex.europa.eu/eli/reg_del/2024/1774/oj"
+        },
+        {
+          "kind": "industry-practice",
+          "reference": "NIST SP 800-53A Rev. 5 tailored assessment procedures",
+          "applicability": "assessment-aid",
+          "url": "https://doi.org/10.6028/NIST.SP.800-53Ar5"
+        },
+        {
+          "kind": "vendor-guidance",
+          "reference": "Applicable official documentation for the exact deployed enforcement product and version, identified by the selected adapter evidence.",
+          "applicability": "recorded-product-and-feature-scope"
+        }
+      ]
+    },
+    {
+      "id": "network-segmentation-stage-separation",
+      "revision": "1",
+      "question": "Are configured communications consistent with approved security-stage boundaries and exceptions?",
+      "mandatory": true,
+      "formats": [
+        "network-segmentation-finding"
+      ],
+      "evidence_request": "Obtain the stage baseline, reviewed configured communication and exact exception records.",
+      "check_ids": [
+        "stage-separation"
+      ],
+      "criterion_sources": [
+        {
+          "kind": "client-policy",
+          "reference": "Exact approved zoning, stage, communication and control policy revisions recorded in the assessment plan.",
+          "applicability": "recorded-policy-scope"
+        },
+        {
+          "kind": "regulatory",
+          "reference": "Commission Delegated Regulation (EU) 2024/1774, Articles 13–14",
+          "applicability": "subject-to-competent-applicability-review-of-full-ICT-risk-management-framework",
+          "url": "https://eur-lex.europa.eu/eli/reg_del/2024/1774/oj"
+        },
+        {
+          "kind": "industry-practice",
+          "reference": "NIST SP 800-53A Rev. 5 tailored assessment procedures",
+          "applicability": "assessment-aid",
+          "url": "https://doi.org/10.6028/NIST.SP.800-53Ar5"
+        },
+        {
+          "kind": "vendor-guidance",
+          "reference": "Applicable official documentation for the exact deployed enforcement product and version, identified by the selected adapter evidence.",
+          "applicability": "recorded-product-and-feature-scope"
+        }
+      ]
+    },
+    {
+      "id": "network-segmentation-matrix-conformance",
+      "revision": "1",
+      "question": "Does scoped configured communication conform to the approved communication matrix?",
+      "mandatory": true,
+      "formats": [
+        "network-segmentation-finding"
+      ],
+      "evidence_request": "Obtain the approved matrix, supported normalized policy and matching findings.",
+      "check_ids": [
+        "matrix-conformance"
+      ],
+      "criterion_sources": [
+        {
+          "kind": "client-policy",
+          "reference": "Exact approved zoning, stage, communication and control policy revisions recorded in the assessment plan.",
+          "applicability": "recorded-policy-scope"
+        },
+        {
+          "kind": "regulatory",
+          "reference": "Commission Delegated Regulation (EU) 2024/1774, Articles 13–14",
+          "applicability": "subject-to-competent-applicability-review-of-full-ICT-risk-management-framework",
+          "url": "https://eur-lex.europa.eu/eli/reg_del/2024/1774/oj"
+        },
+        {
+          "kind": "industry-practice",
+          "reference": "NIST SP 800-53A Rev. 5 tailored assessment procedures",
+          "applicability": "assessment-aid",
+          "url": "https://doi.org/10.6028/NIST.SP.800-53Ar5"
+        },
+        {
+          "kind": "vendor-guidance",
+          "reference": "Applicable official documentation for the exact deployed enforcement product and version, identified by the selected adapter evidence.",
+          "applicability": "recorded-product-and-feature-scope"
+        }
+      ]
+    },
+    {
+      "id": "network-segmentation-enforcement-policy",
+      "revision": "1",
+      "question": "Does the reviewed enforcement policy demonstrate effective ordered rules and default-deny within supported semantics?",
+      "mandatory": true,
+      "formats": [
+        "network-segmentation-finding"
+      ],
+      "evidence_request": "Obtain applicable vendor policy, ordering, hierarchy and implicit/default behavior evidence.",
+      "check_ids": [
+        "default-deny",
+        "broad-allow",
+        "duplicate-rule",
+        "shadowing",
+        "conflicting-overlap",
+        "policy-coverage",
+        "reachability"
+      ],
+      "criterion_sources": [
+        {
+          "kind": "client-policy",
+          "reference": "Exact approved zoning, stage, communication and control policy revisions recorded in the assessment plan.",
+          "applicability": "recorded-policy-scope"
+        },
+        {
+          "kind": "regulatory",
+          "reference": "Commission Delegated Regulation (EU) 2024/1774, Articles 13–14",
+          "applicability": "subject-to-competent-applicability-review-of-full-ICT-risk-management-framework",
+          "url": "https://eur-lex.europa.eu/eli/reg_del/2024/1774/oj"
+        },
+        {
+          "kind": "industry-practice",
+          "reference": "NIST SP 800-53A Rev. 5 tailored assessment procedures",
+          "applicability": "assessment-aid",
+          "url": "https://doi.org/10.6028/NIST.SP.800-53Ar5"
+        },
+        {
+          "kind": "vendor-guidance",
+          "reference": "Applicable official documentation for the exact deployed enforcement product and version, identified by the selected adapter evidence.",
+          "applicability": "recorded-product-and-feature-scope"
+        }
+      ]
+    },
+    {
+      "id": "network-segmentation-rule-governance",
+      "revision": "1",
+      "question": "Do rule traceability, state, expiry and logging evidence support the approved governance controls?",
+      "mandatory": true,
+      "formats": [
+        "network-segmentation-finding"
+      ],
+      "evidence_request": "Obtain exact rules and associated policy, approval, exception, expiry and logging records.",
+      "check_ids": [
+        "disabled-rule",
+        "expired-rule",
+        "rule-approval",
+        "logging-coverage",
+        "hit-observation"
+      ],
+      "criterion_sources": [
+        {
+          "kind": "client-policy",
+          "reference": "Exact approved zoning, stage, communication and control policy revisions recorded in the assessment plan.",
+          "applicability": "recorded-policy-scope"
+        },
+        {
+          "kind": "regulatory",
+          "reference": "Commission Delegated Regulation (EU) 2024/1774, Articles 12–13",
+          "applicability": "subject-to-competent-applicability-review-of-full-ICT-risk-management-framework",
+          "url": "https://eur-lex.europa.eu/eli/reg_del/2024/1774/oj"
+        },
+        {
+          "kind": "industry-practice",
+          "reference": "NIST SP 800-53A Rev. 5 tailored assessment procedures",
+          "applicability": "assessment-aid",
+          "url": "https://doi.org/10.6028/NIST.SP.800-53Ar5"
+        },
+        {
+          "kind": "vendor-guidance",
+          "reference": "Applicable official documentation for the exact deployed enforcement product and version, identified by the selected adapter evidence.",
+          "applicability": "recorded-product-and-feature-scope"
+        }
+      ]
+    },
+    {
+      "id": "network-segmentation-control-evidence",
+      "revision": "1",
+      "question": "Do management-plane access, anti-spoofing and periodic review records support the scoped assessment criteria?",
+      "mandatory": true,
+      "formats": [
+        "network-segmentation-finding"
+      ],
+      "evidence_request": "Obtain attributable scoped management, anti-spoofing and review evidence.",
+      "check_ids": [
+        "management-access",
+        "anti-spoofing",
+        "periodic-review",
+        "lateral-movement"
+      ],
+      "criterion_sources": [
+        {
+          "kind": "client-policy",
+          "reference": "Exact approved zoning, stage, communication and control policy revisions recorded in the assessment plan.",
+          "applicability": "recorded-policy-scope"
+        },
+        {
+          "kind": "regulatory",
+          "reference": "Commission Delegated Regulation (EU) 2024/1774, Articles 12–13",
+          "applicability": "subject-to-competent-applicability-review-of-full-ICT-risk-management-framework",
+          "url": "https://eur-lex.europa.eu/eli/reg_del/2024/1774/oj"
+        },
+        {
+          "kind": "industry-practice",
+          "reference": "NIST SP 800-53A Rev. 5 tailored assessment procedures",
+          "applicability": "assessment-aid",
+          "url": "https://doi.org/10.6028/NIST.SP.800-53Ar5"
+        },
+        {
+          "kind": "vendor-guidance",
+          "reference": "Applicable official documentation for the exact deployed enforcement product and version, identified by the selected adapter evidence.",
+          "applicability": "recorded-product-and-feature-scope"
+        }
+      ]
     }
   ],
   "methods": [
     {"id": "application-server", "family": "application-server", "revision": "1", "qualification": "normalized-evidence-conformance", "criteria": ["application-server-management-account-scope", "jboss-management-audit-explicitly-enabled", "jboss-management-direct-role-inclusion", "jboss-management-effective-role-policy", "shared-interface-identity"]},
-    {"id": "messaging", "family": "messaging", "revision": "1", "qualification": "normalized-evidence-conformance", "criteria": ["messaging-channel-authorization", "ibm-mq-channel-client-certificate-required", "shared-interface-identity"]}
+    {"id": "messaging", "family": "messaging", "revision": "1", "qualification": "normalized-evidence-conformance", "criteria": ["messaging-channel-authorization", "ibm-mq-channel-client-certificate-required", "shared-interface-identity"]},
+    {
+      "id": "fraud-monitoring-platform",
+      "family": "financial-crime-platform",
+      "revision": "1",
+      "qualification": "normalized-evidence-conformance",
+      "criteria": [
+        "fraud-deployment-trust-boundaries",
+        "fraud-transaction-integrity",
+        "fraud-interface-security",
+        "fraud-service-identity-authentication",
+        "fraud-administrative-analyst-access",
+        "fraud-least-privilege-separation",
+        "fraud-encryption-key-management",
+        "fraud-customer-transaction-data",
+        "fraud-retention-deletion",
+        "fraud-rule-change-governance",
+        "fraud-decision-scoring-integrity",
+        "fraud-model-governance",
+        "fraud-case-management-access",
+        "fraud-audit-evidence-integrity",
+        "fraud-security-monitoring",
+        "fraud-vulnerability-management",
+        "fraud-backup-recovery",
+        "fraud-operational-resilience",
+        "fraud-fail-mode",
+        "fraud-third-party-responsibilities"
+      ],
+      "selection": "explicit-specialist-workflow-intake",
+      "profile_refs": [
+        "feedzai-assessment-profile.v1.json"
+      ]
+    },
+    {"id": "network-segmentation", "family": "network-security", "revision": "1", "qualification": "normalized-evidence-conformance", "selection": "explicit-specialist-workflow-intake", "criteria": ["network-segmentation-zone-assignment", "network-segmentation-stage-separation", "network-segmentation-matrix-conformance", "network-segmentation-enforcement-policy", "network-segmentation-rule-governance", "network-segmentation-control-evidence"]}
   ],
   "products": [
     {"product": "jboss-eap", "edition": "eap", "version": "7.4.0", "deployment": "standalone", "method": "application-server", "qualification": "normalized-evidence-conformance"},

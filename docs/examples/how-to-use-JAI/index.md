@@ -7,7 +7,7 @@ interact with your provider, and work through one case. JAI's commands select
 procedures; they do not automatically approve a result.
 
 If you already know your business task, you can instead choose a
-[task walkthrough](../index.md). That optional route covers 24 enterprise
+[task walkthrough](../index.md). That optional route covers 24 base enterprise
 workflow recipes and additional proposal, SABSA, assessment and decision
 examples. For an offer, choose the [commercial proposal](../proposal.md);
 the [commercial delivery capability](../../capabilities/commercial-delivery.md)
@@ -26,6 +26,20 @@ and operator responsibilities.
 ### Security assessment: stop at a reviewed assessment
 
 [Assess a deployed system with SABSA](security-assessment.md) follows `/sabsa` from business drivers to a reference architecture, observed deployment, findings and a transformation roadmap. Its main exercise stops at assessment and architecture-owner approval. An optional extension reviews the exact model snapshot for a transformation decision.
+
+### Network segmentation: compare policy and supplied enforcement evidence
+
+[Assess a synthetic bank network](network-segmentation-assessment.md) uses the
+segmentation specialist workflow, local adapters and reviewed findings to
+compare approved communications with configured rules, surface rule-quality
+and unresolved assignment issues, and prepare accountable recommendations.
+
+### Fraud monitoring: assess transaction and decision integrity
+
+[Assess a synthetic fraud monitoring platform](fraud-monitoring-platform-assessment.md)
+uses the product-independent specialist method and evidence-guidance Feedzai
+profile to scope interfaces, decision changes and operational resilience. It
+shows a supported finding, missing evidence and a held assessment disposition.
 
 ### Android: build, reconcile, then ask a new release question
 

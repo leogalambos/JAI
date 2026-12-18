@@ -18,9 +18,10 @@ assignments, independent review and formal human authority.
 
 ## Get started
 
-This product is an unreleased development candidate for JAI 26.12.5. Its
-packages can be generated offline from the source checkout by a technical
-operator:
+JAI 26.12.5 includes the SABSA Draft preview source and generator. Production
+qualification requires actual host feasibility evidence, so the two preview
+ZIPs are withheld from the public installation assets. A technical operator
+can generate them offline from the matching universal source:
 
 ```bash
 python3 .ai/setup/web/sabsa_draft_package.py --output build/sabsa-draft

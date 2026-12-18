@@ -5,9 +5,9 @@ optional discovery; [refresh it after tool changes](../getting-started/install.m
 Version probes use portable Python subprocesses, but actual rendering and
 provider confinement remain environment-dependent and are not certified by discovery.
 
-This page records the native package release inventory. The two native
-provider projections identified below have a different scope from the four
-execution carrier choices in the governed service. See the
+This page records the current canonical native package inventory. The native
+provider projections identified below have a different scope from the
+{{ JAI_EXECUTION_CARRIER_COUNT }} registered execution carrier choices in the governed service. See the
 [deployment comparison](../getting-started/deployment-options.md) and
 [provider account requirements](../getting-started/provider-access.md). For the composed role
 catalogue in the current checkout, use [Roles and disciplines](../using/roles.md).
@@ -17,7 +17,9 @@ catalogue in the current checkout, use [Roles and disciplines](../using/roles.md
 
 This block is generated from canonical package sources by
 `.ai/runtime/tools/generate_docs.py`. Manual count edits are not
-authoritative.
+authoritative. Counts describe the effective role catalogue and its base and
+specialist composition, along with unique source skill and workflow identities.
+Base and specialized role counts partition the unique professional role total.
 
 Supported scope: **GA_COMPATIBLE/2**.
 
@@ -25,14 +27,19 @@ Enabled features: `role-workflows`, `workspace-authoring`,
 `local-publication`, `human-git`, `operator-handoff`,
 `operator-attested-local-l0`.
 
-- Roles: **286**
+- Unique professional roles: **314**
+- Base roles: **286**
+- Specialized roles: **28**
+- Role categories: **17**
 - Agents: **27**
-- Skills: **24**
-- Workflows: **26**
+- Source skills: **24**
+- Enterprise workflows: **28**
+- Operating paths: **95**
+- Registered handoffs: **256**
 - Artifact Types: **28**
-- Schemas: **33**
+- Registered schemas: **36**
 - Renderers: **4**
-- Provider Adapters: **2**
+- Native provider adapters: **2**
 
 ### Compatibility matrix
 

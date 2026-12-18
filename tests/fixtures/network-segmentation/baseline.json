@@ -1,0 +1,259 @@
+{
+  "schema": "jai.network-segmentation-evidence/v1",
+  "assessment_id": "synthetic",
+  "scope_ref": "assessment-scope",
+  "as_of": "2026-12-18T18:00:00Z",
+  "matrix_revision": "1",
+  "matrix_coverage": "complete",
+  "cross_stage_policy": "explicit-exception-required",
+  "networks": [
+    {
+      "id": "client",
+      "source": {
+        "ref": "synthetic-evidence",
+        "revision": "1",
+        "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "locator": "record"
+      },
+      "cidr": "192.0.2.0/28"
+    },
+    {
+      "id": "service",
+      "source": {
+        "ref": "synthetic-evidence",
+        "revision": "1",
+        "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "locator": "record"
+      },
+      "cidr": "198.51.100.0/28"
+    },
+    {
+      "id": "development",
+      "source": {
+        "ref": "synthetic-evidence",
+        "revision": "1",
+        "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "locator": "record"
+      },
+      "cidr": "203.0.113.0/28"
+    },
+    {
+      "id": "unassigned",
+      "source": {
+        "ref": "synthetic-evidence",
+        "revision": "1",
+        "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "locator": "record"
+      },
+      "cidr": "203.0.113.16/28"
+    }
+  ],
+  "address_objects": [
+    {
+      "id": "client-half",
+      "source": {
+        "ref": "synthetic-evidence",
+        "revision": "1",
+        "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "locator": "record"
+      },
+      "cidrs": [
+        "192.0.2.0/29"
+      ]
+    }
+  ],
+  "zones": [
+    {
+      "id": "users",
+      "source": {
+        "ref": "synthetic-evidence",
+        "revision": "1",
+        "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "locator": "record"
+      }
+    },
+    {
+      "id": "servers",
+      "source": {
+        "ref": "synthetic-evidence",
+        "revision": "1",
+        "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "locator": "record"
+      }
+    },
+    {
+      "id": "developer",
+      "source": {
+        "ref": "synthetic-evidence",
+        "revision": "1",
+        "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "locator": "record"
+      }
+    }
+  ],
+  "stages": [
+    {
+      "id": "PROD",
+      "source": {
+        "ref": "synthetic-evidence",
+        "revision": "1",
+        "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "locator": "record"
+      }
+    },
+    {
+      "id": "DEV",
+      "source": {
+        "ref": "synthetic-evidence",
+        "revision": "1",
+        "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "locator": "record"
+      }
+    }
+  ],
+  "approved_assignments": [
+    {
+      "id": "approved-client",
+      "source": {
+        "ref": "synthetic-evidence",
+        "revision": "1",
+        "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "locator": "record"
+      },
+      "network": "client",
+      "zone": "users",
+      "stage": "PROD",
+      "approval_ref": "approved-zoning"
+    },
+    {
+      "id": "approved-service",
+      "source": {
+        "ref": "synthetic-evidence",
+        "revision": "1",
+        "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "locator": "record"
+      },
+      "network": "service",
+      "zone": "servers",
+      "stage": "PROD",
+      "approval_ref": "approved-zoning"
+    },
+    {
+      "id": "approved-development",
+      "source": {
+        "ref": "synthetic-evidence",
+        "revision": "1",
+        "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "locator": "record"
+      },
+      "network": "development",
+      "zone": "developer",
+      "stage": "DEV",
+      "approval_ref": "approved-zoning"
+    }
+  ],
+  "candidate_assignments": [
+    {
+      "id": "proposed",
+      "source": {
+        "ref": "synthetic-evidence",
+        "revision": "1",
+        "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "locator": "record"
+      },
+      "network": "unassigned",
+      "zone": "users",
+      "stage": "PROD",
+      "status": "proposed"
+    }
+  ],
+  "enforcement_points": [
+    {
+      "id": "fw",
+      "source": {
+        "ref": "synthetic-evidence",
+        "revision": "1",
+        "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "locator": "record"
+      },
+      "vendor": "normalized",
+      "platform": "fixture",
+      "control_observations": []
+    }
+  ],
+  "policies": [
+    {
+      "id": "policy",
+      "source": {
+        "ref": "synthetic-evidence",
+        "revision": "1",
+        "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "locator": "record"
+      },
+      "vendor": "normalized",
+      "original_id": "policy",
+      "enforcement_point": "fw",
+      "scope": "scope",
+      "hierarchy": [
+        "policy"
+      ],
+      "semantics": "ordered-first-match-ip-service/v1",
+      "coverage": "complete",
+      "default_action": "deny",
+      "nat_status": "not-applicable",
+      "limitations": [],
+      "semantic_review_ref": "reviewed-order"
+    }
+  ],
+  "rules": [],
+  "communication_requirements": [
+    {
+      "id": "allowed",
+      "source": {
+        "ref": "synthetic-evidence",
+        "revision": "1",
+        "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "locator": "record"
+      },
+      "source_zone": "users",
+      "destination_zone": "servers",
+      "source_stage": "PROD",
+      "destination_stage": "PROD",
+      "decision": "allow",
+      "services": [
+        {
+          "protocol": 6,
+          "port_start": 443,
+          "port_end": 443
+        }
+      ],
+      "approval_ref": "matrix-approval",
+      "exception_ref": null
+    },
+    {
+      "id": "prohibited",
+      "source": {
+        "ref": "synthetic-evidence",
+        "revision": "1",
+        "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "locator": "record"
+      },
+      "source_zone": "servers",
+      "destination_zone": "users",
+      "source_stage": "PROD",
+      "destination_stage": "PROD",
+      "decision": "deny",
+      "services": [
+        {
+          "protocol": 6,
+          "port_start": 443,
+          "port_end": 443
+        }
+      ],
+      "approval_ref": "matrix-approval",
+      "exception_ref": null
+    }
+  ],
+  "observed_traffic": [],
+  "paths": []
+}

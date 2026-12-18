@@ -71,10 +71,10 @@ def test_native_projection_and_typed_id_parity(compiled, tmp_path, monkeypatch):
     assert set(compiled["records"]["role"]) == set(reference.instructions)
     assert len(reference.instructions) == 314
     workflows = compiled["records"]["workflow"]
-    assert len(workflows) == 26
+    assert len(workflows) == 28
     steps = [step for workflow in workflows.values() for step in workflow["data"]["steps"]]
     assert Counter(step["target"]["kind"] for step in steps) == {
-        "role": 228, "agent": 5, "dynamic-specialist": 1, "external-human": 6,
+        "role": 244, "agent": 5, "dynamic-specialist": 1, "external-human": 6,
     }
     homes = [tmp_path / group for group in ("common", "claude", "codex")]
     models = json.loads((ROOT / ".ai/runtime/models/model-registry.json").read_bytes())

@@ -33,6 +33,8 @@ _SINGLE_DOMAIN = (
     ("Draft a service retirement plan with evidence from resilience validation.", "service-operations"),
     ("Outline an inherited codebase takeover and its software testing priorities.", "software-quality"),
     ("Draft a supplier onboarding and contract handoff plan for commercial sourcing.", "sourcing"),
+    ("Assess network segmentation and firewall communication rules.", "technical-security-assessments"),
+    ("Assess fraud monitoring platform security and privileged decision rules.", "technical-security-assessments"),
 )
 _CROSS_DOMAIN = (
     (

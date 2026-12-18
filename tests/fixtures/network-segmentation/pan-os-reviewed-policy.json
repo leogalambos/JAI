@@ -1,0 +1,177 @@
+{
+  "schema": "jai.network-policy-export/v1",
+  "format": "pan-os-reviewed-policy/v1",
+  "policy_id": "vsys-fixture",
+  "enforcement_point": "pan-fw",
+  "scope": "fixture-policy-scope",
+  "assessment_scope_ref": "assessment-scope",
+  "source_ref": "synthetic-pan-fw",
+  "source_revision": "1",
+  "semantic_review_ref": "synthetic-reviewed-semantics",
+  "default_action": "deny",
+  "nat_status": "not-applicable",
+  "payload": {
+    "hierarchy_complete": true,
+    "zone_scope_resolved": true,
+    "defaults_resolved": true,
+    "conditional_controls_resolved": true,
+    "device_group_chain": [
+      "shared",
+      "device-group"
+    ],
+    "address_objects": [
+      {
+        "id": "src",
+        "cidrs": [
+          "192.0.2.0/28"
+        ]
+      },
+      {
+        "id": "dst",
+        "cidrs": [
+          "198.51.100.0/28"
+        ]
+      }
+    ],
+    "blocks": [
+      {
+        "context": "shared",
+        "kind": "post",
+        "rules": [
+          {
+            "name": "post",
+            "source": [
+              "src"
+            ],
+            "destination": [
+              "dst"
+            ],
+            "from_zones": [
+              "any"
+            ],
+            "to_zones": [
+              "any"
+            ],
+            "services": [
+              {
+                "protocol": 6,
+                "port_start": 443,
+                "port_end": 443
+              }
+            ],
+            "applications": [
+              "any"
+            ],
+            "users": [
+              "any"
+            ],
+            "conditional_features": [],
+            "negate_source": false,
+            "negate_destination": false,
+            "action": "deny",
+            "enabled": true,
+            "log_start": false,
+            "log_end": true
+          }
+        ]
+      },
+      {
+        "context": "device-group",
+        "kind": "pre",
+        "rules": [
+          {
+            "name": "pre",
+            "source": [
+              "src"
+            ],
+            "destination": [
+              "dst"
+            ],
+            "from_zones": [
+              "any"
+            ],
+            "to_zones": [
+              "any"
+            ],
+            "services": [
+              {
+                "protocol": 6,
+                "port_start": 443,
+                "port_end": 443
+              }
+            ],
+            "applications": [
+              "any"
+            ],
+            "users": [
+              "any"
+            ],
+            "conditional_features": [],
+            "negate_source": false,
+            "negate_destination": false,
+            "action": "allow",
+            "enabled": true,
+            "log_start": false,
+            "log_end": true
+          }
+        ]
+      },
+      {
+        "context": "vsys-fixture",
+        "kind": "local",
+        "rules": [
+          {
+            "name": "local",
+            "source": [
+              "src"
+            ],
+            "destination": [
+              "dst"
+            ],
+            "from_zones": [
+              "any"
+            ],
+            "to_zones": [
+              "any"
+            ],
+            "services": [
+              {
+                "protocol": 6,
+                "port_start": 443,
+                "port_end": 443
+              }
+            ],
+            "applications": [
+              "any"
+            ],
+            "users": [
+              "any"
+            ],
+            "conditional_features": [],
+            "negate_source": false,
+            "negate_destination": false,
+            "action": "deny",
+            "enabled": true,
+            "log_start": false,
+            "log_end": true
+          }
+        ]
+      },
+      {
+        "context": "shared",
+        "kind": "pre",
+        "rules": []
+      },
+      {
+        "context": "device-group",
+        "kind": "post",
+        "rules": []
+      },
+      {
+        "context": "vsys-fixture",
+        "kind": "default",
+        "rules": []
+      }
+    ]
+  }
+}

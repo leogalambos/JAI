@@ -13,7 +13,7 @@ SABSA also has a domain-native document path through `/sabsa document` (Claude) 
 
 For SABSA the conversation default is Markdown. Ask naturally for a viewpoint and formats, such as “Component Engineering Specification as LaTeX and PDF”; request DOCX when needed. Authors supply reviewed narrative rather than asking a renderer to invent it. TeX emission needs Pandoc, controlled PDF compilation adds XeLaTeX and fonts, and DOCX generation uses Pandoc. Required visual QA applies to the files produced; Office conversion is not a prerequisite for producing SABSA TeX/PDF. The [worked tutorials](../examples/how-to-use-JAI/index.md) place these choices in an engagement.
 
-The current taxonomy defines **28 artefact classes**.
+The current taxonomy defines **{{ JAI_ARTIFACT_COUNT }} artefact classes**.
 
 | Artifact type | Production mode | Render targets | Acceptance profile |
 | --- | --- | --- | --- |

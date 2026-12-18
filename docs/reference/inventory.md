@@ -1,6 +1,6 @@
 # Release inventory
 
-This inventory is rendered from the canonical release manifest at `.ai/runtime/_meta/release-manifest.json` in the source checkout. Counts and agent identifiers are generated together during the documentation build; they are not a separately maintained catalogue. An installed runtime places the corresponding manifest under `~/.ai/it-role-house/_meta/`.
+The current development inventory is derived from the canonical source registries and role composition during the documentation build. `.ai/runtime/tools/generate_docs.py` also projects the same counts and agent identities into the generated manifest and README inventory blocks. An installed runtime places its corresponding manifest under `~/.ai/it-role-house/_meta/`. Each role, source skill, workflow, operating path and registered handoff is counted once in its own catalogue. Provider projections and dependency copies do not increase these totals.
 
 {{ JAI_RELEASE_INVENTORY }}
 

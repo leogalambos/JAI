@@ -1,5 +1,7 @@
 # Designing specialist workflows
 
+For canonical source directories, generation commands and contributor checks, see `docs/architecture/extending-catalogue.md` in the matching source checkout.
+
 Start with the trigger, intended outcome, receiving duty and closure. Use
 these to decide whether JAI needs a method, a path or a workflow.
 
@@ -138,6 +140,34 @@ Escalate suspected compromise through the existing incident route. Mapping
 an event to Valid Accounts by itself does not establish compromise.
 [ATT&CK T1078](https://attack.mitre.org/techniques/T1078/) ·
 [ATT&CK T1098](https://attack.mitre.org/techniques/T1098/)
+
+
+## Enterprise security assessment specializations
+
+The catalogue registers two additional chains with distinct owner-facing work
+products. Both compose the technical security assessment lifecycle, common
+scope/plan/report/response records and receiving authority mechanisms. Their
+stable workflow IDs select their own stages and exact handoff IDs. Each
+stage has an attributable producer and receiving duty, and the independent
+Internal IT Auditor assesses the exact dossier before owner disposition.
+
+| Design field | Network security segmentation assessment | Fraud monitoring platform security assessment |
+| --- | --- | --- |
+| Starting request and result | Assess zone/stage separation and firewall policy against the approved communication matrix. Produce a zoning and inventory baseline, normalized evidence, communication comparison, enforcement coverage and reviewed reports. | Assess cybersecurity of a financial crime monitoring platform such as Feedzai, including transaction and decision integrity. Produce its deployment/interface baseline and reviewed platform, decision-logic and resilience assessment reports. |
+| Classification | `network-security-segmentation-assessment` has distinct baseline, comparison and coverage handoffs. Vendor adapters vary within this chain as methods. | `fraud-monitoring-platform-security-assessment` has distinct deployment, transaction, decision and resilience handoffs. Product profiles vary within this chain as methods. |
+| Nearest existing route | `technical-security-evidence-assessment` for bounded technical questions with a shared report/response. Normalization and comparison are reusable domain work products requiring their own gates. | `technical-security-evidence-assessment` for bounded application, messaging and interface questions. The platform baseline and integrated decision and resilience evidence require their own gates. |
+| Handoff and evidence | Network Architect supplies the approved baseline and plan, Firewall and Perimeter Engineer normalizes supplied exports, Security Engineer evaluates communications and Security Architect interprets control coverage. | Application Architect supplies the deployment/interface baseline, Security Architect plans methods, Application Security Engineer assesses platform and interface controls, and Security Engineer assesses decision integrity and resilience. |
+| Review and closure | IT Risk Manager consolidates the exact findings into reports. Internal IT Auditor independently reviews participants, evidence, coverage and conclusions. Control Owner records named receiving duties and the scoped disposition. | IT Risk Manager consolidates the exact findings into reports. Internal IT Auditor independently reviews participants, evidence, coverage and conclusions. Control Owner records the accountable platform owner's scoped disposition. |
+| Block or continue | Unsupported semantics, unresolved assignments or insufficient route/traffic evidence constrain claims. Hold mandatory indeterminate conclusions, failed independent review and missing authority. | Product version, interface, decision or resilience evidence gaps constrain applicable claims. Hold mandatory indeterminate conclusions, failed independent review and missing authority. |
+| Compatibility and maintenance | Catalogue maintainer owns stable route/contract IDs and method maintainers own exact adapter coverage. Local authorized execution and evidence projection are required for deterministic analysis. | Catalogue maintainer owns stable route/contract IDs and method maintainers own exact criterion/product profile revisions. Product-specific unknowns stay pending and cybersecurity scope remains product-neutral. |
+
+Use the existing `supplied-evidence` mechanism in each chain. These outcomes
+require independent review and human authority where applicable. A completed
+assessment can refer findings to an existing remediation chain after
+recipient permission and acknowledgment are established. Both remain discoverable
+through `it-role-workflows` references, which compose existing role skills.
+The generic assessment and its existing methods retain their original scope.
+
 
 ## Maintaining the examples
 

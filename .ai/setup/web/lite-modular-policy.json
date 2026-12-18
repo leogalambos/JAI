@@ -98,6 +98,13 @@
       "workflows": ["vulnerability-to-remediation", "dast-control-assurance"],
       "skills": []
     },
+    "technical-security-assessments": {
+      "area": "cybersecurity-risk-compliance",
+      "title": "Network segmentation and fraud monitoring platform security assessments",
+      "categories": [],
+      "workflows": ["network-security-segmentation-assessment", "fraud-monitoring-platform-security-assessment"],
+      "skills": []
+    },
     "risk-compliance": {
       "area": "cybersecurity-risk-compliance",
       "title": "Governance, risk, compliance, audit and privacy",

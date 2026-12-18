@@ -10,10 +10,8 @@ does not build, download or install the viewer. See the
 
 ## Install and start your first session
 
-Use the universal archive for your chosen published release (currently
-**26.12.4**). This documentation follows **{{ JAI_VERSION }}** development
-source, so evaluate its newer additions from a verified checkout. Verify a
-download before extracting it.
+Use the universal archive matching this documentation (**{{ JAI_VERSION }}**)
+from JAI Releases. Verify a download before extracting it.
 [JAI Releases](https://github.com/leogalambos/JAI/releases) · [Verify a download](../reference/versioning.md#verify-a-download)
 
 Use Python 3.10 or newer. Run the following installation commands from the
@@ -567,12 +565,12 @@ separate configuration and authorization for the dedicated private connection.
 ## Prepare an MCP connection { #prepare-a-claude-mcp-connection }
 
 Read-only access and Persistent Workflow Management use Model Context
-Protocol (MCP) to call the JAI service. In the 26.12.5 development checkout,
+Protocol (MCP) to call the JAI service. In JAI 26.12.5,
 a compatible client on Linux can
 launch the provider-independent local standard input/output connection,
 with independent machine approval and no publicly reachable endpoint,
 OAuth registration or tunnel. Hosted Claude custom connectors use the
-authenticated remote connection. The development source supplies the runtime
+authenticated remote connection. The universal source supplies the runtime
 and canonical catalogue for both forms. Follow
 [Connect JAI to Claude and other MCP clients](claude-mcp.md) for offline
 preparation, eligibility, configuration, separate authorization, client
@@ -587,7 +585,7 @@ An isolated native Codex author and an independent reviewer have completed a
 handoff with both results accepted by the native validator. Local tests
 cover managed startup, persistent jobs, operator authorization, bounded
 Codex worker execution and purpose-separated receipt authorization.
-The development implementation adds Claude Code, OpenAI API and Anthropic API carriers using the same
+JAI 26.12.5 adds Claude Code, OpenAI API and Anthropic API carriers using the same
 durable jobs, native result validation and human authority mechanisms.
 Actual Claude Code, OpenAI API and Anthropic API worker execution still require separate qualification.
 The [native setup](#install-and-start-your-first-session) remains available
@@ -595,8 +593,8 @@ independently.
 
 ### Export the unbound candidate
 
-The published 26.12.4 GitHub Release provides the unbound installation ZIP
-for its Codex route. Verify it
+The matching GitHub Release provides the unbound installation ZIP
+with the qualified Codex route and locally verified additional carriers. Verify it
 using the shared [release checksums](../reference/versioning.md#verify-a-download).
 To build the matching source candidate locally from a Linux checkout, use a
 fresh destination with an existing parent.
@@ -641,12 +639,12 @@ To remove the unchanged files listed in the preview checksum manifest, run
 ### Production activation requirements
 
 The original deployment uses an eligible ChatGPT Work workspace and private
-connection for the authorized operator. The development implementation also
+connection for the authorized operator. JAI 26.12.5 also
 supports separately admitted Claude remote connections. The JAI backend on
 the operator's Linux host stores workflow state and runs the administrator's
 selected execution carrier using the enrolled account and configured model.
 Codex remains the default. Claude Code uses its approved native client and
-account. Direct OpenAI or Anthropic API execution is an explicitly enabled development
+account. Direct OpenAI or Anthropic API execution is an explicitly enabled
 alternative using a protected API key for the authorized API project or
 workspace and model. Both API routes operate without an installed or signed-in
 Codex or Claude Code client. The

@@ -1,0 +1,1284 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ai-it-house.local/schema/contracts/network-segmentation-findings-v1.schema.json",
+  "title": "Local network segmentation findings v1",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schema": {
+      "const": "jai.network-segmentation-findings/v1"
+    },
+    "assessment_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "scope_ref": {
+      "type": "string",
+      "minLength": 1
+    },
+    "input_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "check": {
+            "enum": [
+              "zone-assignment",
+              "stage-separation",
+              "matrix-conformance",
+              "default-deny",
+              "broad-allow",
+              "duplicate-rule",
+              "shadowing",
+              "conflicting-overlap",
+              "disabled-rule",
+              "expired-rule",
+              "rule-approval",
+              "management-access",
+              "logging-coverage",
+              "anti-spoofing",
+              "periodic-review",
+              "lateral-movement",
+              "hit-observation",
+              "policy-coverage",
+              "reachability"
+            ]
+          },
+          "status": {
+            "enum": [
+              "conforming",
+              "deviation",
+              "indeterminate",
+              "observation"
+            ]
+          },
+          "subject": {
+            "type": "string",
+            "minLength": 1
+          },
+          "reason": {
+            "enum": [
+              "allow-default-configured-coverage-unresolved",
+              "allow-default-unmatched-traffic",
+              "approved-matrix-coverage",
+              "candidate-comparison-limit",
+              "conflicting-approved-assignments",
+              "conflicting-matrix-requirements",
+              "cross-stage-communication-without-established-exception",
+              "default-behavior-unresolved",
+              "default-deny-evidenced",
+              "effective-fragment-coverage-unresolved",
+              "end-to-end-route-nat-and-enforcement-not-evaluated",
+              "expiry-elapsed",
+              "explicit-matrix-prohibition",
+              "explicit-universal-deny",
+              "explicitly-approved-stage-exception",
+              "fully-shadowed",
+              "incomplete-or-unsupported-policy-semantics",
+              "matrix-fragment-limit",
+              "missing-approved-assignment",
+              "missing-matrix-coverage",
+              "missing-or-conflicting-control-evidence",
+              "missing-rule-approval",
+              "network-partition-limit",
+              "ordered-opposite-actions",
+              "overlap-effect-unresolved",
+              "overlapping-network-inventory",
+              "partially-shadowed",
+              "rule-disabled",
+              "rule-logging-not-established",
+              "same-match-and-action",
+              "supplied-control-observation",
+              "supported-ordered-configuration",
+              "symbolic-fragment-limit",
+              "unresolved-zone-or-stage",
+              "unrestricted-address-selector",
+              "unsupported-or-incomplete-effective-policy",
+              "within-zone-configured-communication",
+              "zero-hits-in-evidenced-period",
+              "zero-hits-without-reliable-period",
+              "unrestricted-service-selector",
+              "missing-enforcement-policy",
+              "path-enforcement-coverage-unresolved",
+              "path-topology-or-control-evidence-incomplete",
+              "approved-matrix-flow-configured-denied",
+              "prohibited-matrix-flow-configured-denied",
+              "observed-permitted-traffic-differs-from-current-matrix",
+              "observed-denied-traffic-at-enforcement-point",
+              "observed-traffic-matrix-scope-unresolved",
+              "competing-effective-policy-models",
+              "explicit-universal-deny-fully-shadowed",
+              "explicit-universal-deny-residual-unresolved"
+            ]
+          },
+          "related_refs": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 0
+          }
+        },
+        "required": [
+          "id",
+          "check",
+          "status",
+          "subject",
+          "reason",
+          "related_refs"
+        ]
+      },
+      "minItems": 0
+    },
+    "communications": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "rule": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1
+          },
+          "source_network": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1
+          },
+          "destination_network": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1
+          },
+          "approved": {
+            "enum": [
+              "approved",
+              "prohibited",
+              "indeterminate"
+            ]
+          },
+          "configured": {
+            "enum": [
+              "configured",
+              "indeterminate",
+              "denied"
+            ]
+          },
+          "observed": {
+            "enum": [
+              "observed",
+              "indeterminate"
+            ]
+          },
+          "reachable": {
+            "enum": [
+              "reachable",
+              "indeterminate"
+            ]
+          },
+          "requirement_refs": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 0
+          },
+          "traffic_refs": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 0
+          },
+          "flow": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "family": {
+                    "enum": [
+                      4,
+                      6
+                    ]
+                  },
+                  "source_start": {
+                    "type": "string"
+                  },
+                  "source_end": {
+                    "type": "string"
+                  },
+                  "destination_start": {
+                    "type": "string"
+                  },
+                  "destination_end": {
+                    "type": "string"
+                  },
+                  "protocol_start": {
+                    "type": "integer"
+                  },
+                  "protocol_end": {
+                    "type": "integer"
+                  },
+                  "port_start": {
+                    "type": "integer"
+                  },
+                  "port_end": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "family",
+                  "source_start",
+                  "source_end",
+                  "destination_start",
+                  "destination_end",
+                  "protocol_start",
+                  "protocol_end",
+                  "port_start",
+                  "port_end"
+                ]
+              }
+            ]
+          },
+          "observed_action": {
+            "enum": [
+              "allow",
+              "deny",
+              "unknown"
+            ]
+          }
+        },
+        "required": [
+          "rule",
+          "source_network",
+          "destination_network",
+          "approved",
+          "configured",
+          "observed",
+          "reachable",
+          "requirement_refs",
+          "traffic_refs",
+          "flow",
+          "observed_action"
+        ]
+      },
+      "minItems": 0
+    },
+    "unmapped_networks": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "minItems": 0
+    },
+    "coverage": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "rules": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "enabled_rules": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "exact_policy_rules": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "candidate_comparisons": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "checks": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 0
+        },
+        "limitations": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 0
+        },
+        "findings_by_check": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "zone-assignment": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "conforming": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "deviation": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "indeterminate": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "observation": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "conforming",
+                "deviation",
+                "indeterminate",
+                "observation"
+              ]
+            },
+            "stage-separation": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "conforming": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "deviation": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "indeterminate": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "observation": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "conforming",
+                "deviation",
+                "indeterminate",
+                "observation"
+              ]
+            },
+            "matrix-conformance": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "conforming": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "deviation": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "indeterminate": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "observation": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "conforming",
+                "deviation",
+                "indeterminate",
+                "observation"
+              ]
+            },
+            "default-deny": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "conforming": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "deviation": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "indeterminate": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "observation": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "conforming",
+                "deviation",
+                "indeterminate",
+                "observation"
+              ]
+            },
+            "broad-allow": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "conforming": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "deviation": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "indeterminate": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "observation": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "conforming",
+                "deviation",
+                "indeterminate",
+                "observation"
+              ]
+            },
+            "duplicate-rule": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "conforming": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "deviation": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "indeterminate": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "observation": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "conforming",
+                "deviation",
+                "indeterminate",
+                "observation"
+              ]
+            },
+            "shadowing": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "conforming": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "deviation": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "indeterminate": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "observation": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "conforming",
+                "deviation",
+                "indeterminate",
+                "observation"
+              ]
+            },
+            "conflicting-overlap": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "conforming": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "deviation": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "indeterminate": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "observation": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "conforming",
+                "deviation",
+                "indeterminate",
+                "observation"
+              ]
+            },
+            "disabled-rule": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "conforming": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "deviation": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "indeterminate": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "observation": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "conforming",
+                "deviation",
+                "indeterminate",
+                "observation"
+              ]
+            },
+            "expired-rule": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "conforming": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "deviation": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "indeterminate": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "observation": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "conforming",
+                "deviation",
+                "indeterminate",
+                "observation"
+              ]
+            },
+            "rule-approval": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "conforming": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "deviation": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "indeterminate": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "observation": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "conforming",
+                "deviation",
+                "indeterminate",
+                "observation"
+              ]
+            },
+            "management-access": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "conforming": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "deviation": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "indeterminate": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "observation": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "conforming",
+                "deviation",
+                "indeterminate",
+                "observation"
+              ]
+            },
+            "logging-coverage": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "conforming": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "deviation": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "indeterminate": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "observation": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "conforming",
+                "deviation",
+                "indeterminate",
+                "observation"
+              ]
+            },
+            "anti-spoofing": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "conforming": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "deviation": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "indeterminate": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "observation": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "conforming",
+                "deviation",
+                "indeterminate",
+                "observation"
+              ]
+            },
+            "periodic-review": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "conforming": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "deviation": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "indeterminate": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "observation": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "conforming",
+                "deviation",
+                "indeterminate",
+                "observation"
+              ]
+            },
+            "lateral-movement": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "conforming": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "deviation": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "indeterminate": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "observation": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "conforming",
+                "deviation",
+                "indeterminate",
+                "observation"
+              ]
+            },
+            "hit-observation": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "conforming": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "deviation": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "indeterminate": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "observation": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "conforming",
+                "deviation",
+                "indeterminate",
+                "observation"
+              ]
+            },
+            "policy-coverage": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "conforming": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "deviation": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "indeterminate": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "observation": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "conforming",
+                "deviation",
+                "indeterminate",
+                "observation"
+              ]
+            },
+            "reachability": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "conforming": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "deviation": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "indeterminate": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "observation": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "conforming",
+                "deviation",
+                "indeterminate",
+                "observation"
+              ]
+            }
+          },
+          "required": [
+            "zone-assignment",
+            "stage-separation",
+            "matrix-conformance",
+            "default-deny",
+            "broad-allow",
+            "duplicate-rule",
+            "shadowing",
+            "conflicting-overlap",
+            "disabled-rule",
+            "expired-rule",
+            "rule-approval",
+            "management-access",
+            "logging-coverage",
+            "anti-spoofing",
+            "periodic-review",
+            "lateral-movement",
+            "hit-observation",
+            "policy-coverage",
+            "reachability"
+          ]
+        },
+        "policies_evaluated": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "configured_fragments": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "rules",
+        "enabled_rules",
+        "exact_policy_rules",
+        "candidate_comparisons",
+        "checks",
+        "limitations",
+        "findings_by_check",
+        "policies_evaluated",
+        "configured_fragments"
+      ]
+    },
+    "method": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "const": "network-segmentation"
+        },
+        "revision": {
+          "const": "1"
+        },
+        "manifest_revision": {
+          "type": "string",
+          "minLength": 1
+        },
+        "manifest_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "criteria": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "zone-assignment": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "const": "network-segmentation-zone-assignment"
+                },
+                "revision": {
+                  "const": "1"
+                }
+              },
+              "required": [
+                "id",
+                "revision"
+              ]
+            },
+            "stage-separation": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "const": "network-segmentation-stage-separation"
+                },
+                "revision": {
+                  "const": "1"
+                }
+              },
+              "required": [
+                "id",
+                "revision"
+              ]
+            },
+            "matrix-conformance": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "const": "network-segmentation-matrix-conformance"
+                },
+                "revision": {
+                  "const": "1"
+                }
+              },
+              "required": [
+                "id",
+                "revision"
+              ]
+            },
+            "default-deny": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "const": "network-segmentation-enforcement-policy"
+                },
+                "revision": {
+                  "const": "1"
+                }
+              },
+              "required": [
+                "id",
+                "revision"
+              ]
+            },
+            "broad-allow": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "const": "network-segmentation-enforcement-policy"
+                },
+                "revision": {
+                  "const": "1"
+                }
+              },
+              "required": [
+                "id",
+                "revision"
+              ]
+            },
+            "duplicate-rule": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "const": "network-segmentation-enforcement-policy"
+                },
+                "revision": {
+                  "const": "1"
+                }
+              },
+              "required": [
+                "id",
+                "revision"
+              ]
+            },
+            "shadowing": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "const": "network-segmentation-enforcement-policy"
+                },
+                "revision": {
+                  "const": "1"
+                }
+              },
+              "required": [
+                "id",
+                "revision"
+              ]
+            },
+            "conflicting-overlap": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "const": "network-segmentation-enforcement-policy"
+                },
+                "revision": {
+                  "const": "1"
+                }
+              },
+              "required": [
+                "id",
+                "revision"
+              ]
+            },
+            "policy-coverage": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "const": "network-segmentation-enforcement-policy"
+                },
+                "revision": {
+                  "const": "1"
+                }
+              },
+              "required": [
+                "id",
+                "revision"
+              ]
+            },
+            "reachability": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "const": "network-segmentation-enforcement-policy"
+                },
+                "revision": {
+                  "const": "1"
+                }
+              },
+              "required": [
+                "id",
+                "revision"
+              ]
+            },
+            "disabled-rule": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "const": "network-segmentation-rule-governance"
+                },
+                "revision": {
+                  "const": "1"
+                }
+              },
+              "required": [
+                "id",
+                "revision"
+              ]
+            },
+            "expired-rule": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "const": "network-segmentation-rule-governance"
+                },
+                "revision": {
+                  "const": "1"
+                }
+              },
+              "required": [
+                "id",
+                "revision"
+              ]
+            },
+            "rule-approval": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "const": "network-segmentation-rule-governance"
+                },
+                "revision": {
+                  "const": "1"
+                }
+              },
+              "required": [
+                "id",
+                "revision"
+              ]
+            },
+            "logging-coverage": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "const": "network-segmentation-rule-governance"
+                },
+                "revision": {
+                  "const": "1"
+                }
+              },
+              "required": [
+                "id",
+                "revision"
+              ]
+            },
+            "hit-observation": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "const": "network-segmentation-rule-governance"
+                },
+                "revision": {
+                  "const": "1"
+                }
+              },
+              "required": [
+                "id",
+                "revision"
+              ]
+            },
+            "management-access": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "const": "network-segmentation-control-evidence"
+                },
+                "revision": {
+                  "const": "1"
+                }
+              },
+              "required": [
+                "id",
+                "revision"
+              ]
+            },
+            "anti-spoofing": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "const": "network-segmentation-control-evidence"
+                },
+                "revision": {
+                  "const": "1"
+                }
+              },
+              "required": [
+                "id",
+                "revision"
+              ]
+            },
+            "periodic-review": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "const": "network-segmentation-control-evidence"
+                },
+                "revision": {
+                  "const": "1"
+                }
+              },
+              "required": [
+                "id",
+                "revision"
+              ]
+            },
+            "lateral-movement": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "const": "network-segmentation-control-evidence"
+                },
+                "revision": {
+                  "const": "1"
+                }
+              },
+              "required": [
+                "id",
+                "revision"
+              ]
+            }
+          },
+          "required": [
+            "zone-assignment",
+            "stage-separation",
+            "matrix-conformance",
+            "default-deny",
+            "broad-allow",
+            "duplicate-rule",
+            "shadowing",
+            "conflicting-overlap",
+            "policy-coverage",
+            "reachability",
+            "disabled-rule",
+            "expired-rule",
+            "rule-approval",
+            "logging-coverage",
+            "hit-observation",
+            "management-access",
+            "anti-spoofing",
+            "periodic-review",
+            "lateral-movement"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "revision",
+        "manifest_revision",
+        "manifest_sha256",
+        "criteria"
+      ]
+    }
+  },
+  "required": [
+    "schema",
+    "assessment_id",
+    "scope_ref",
+    "input_sha256",
+    "findings",
+    "communications",
+    "unmapped_networks",
+    "coverage",
+    "method"
+  ]
+}

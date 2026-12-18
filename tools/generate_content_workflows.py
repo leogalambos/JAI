@@ -19,7 +19,7 @@ from workflow_professional_definitions import workflow_discovery_groups
 
 from content_workflow import HANDOFF_CONTENT_CONTRACTS, SELECTIONS
 import infrastructure_workflow_definitions as infrastructure
-from workflow_professional_definitions import (DAST_METHOD_SECTIONS, HANDOFF_REQUIREMENTS, WORKFLOW_PROFILES,
+from workflow_professional_definitions import (ASSESSMENT_METHOD_REFERENCES, DAST_METHOD_SECTIONS, HANDOFF_REQUIREMENTS, WORKFLOW_PROFILES,
     WORKFLOW_VARIANT_CONDITIONS, WORKFLOW_MECHANISMS, WORKFLOW_MECHANISM_BASES,
     WORKFLOW_PATH_MECHANISMS, WORKFLOW_PATH_STEPS,
     VARIANT_HANDOFF_REQUIREMENTS, ONBOARDING_MECHANISMS, ONBOARDING_OVERLAYS,
@@ -123,6 +123,71 @@ SOURCE_HANDOFF_CONTENT = {
         'conditional': [{'when': 'The governing decision requires an L0 signature.', 'requirement': 'Reference the actual operator-signed decision bound to these effects; do not manufacture a signature or inherit another output approval.'}],
         'optional': ['Communication instructions that stay within the approved audience and scope.']},
 }
+
+
+# Share the scope, planning, reporting and response obligations from the
+# common lifecycle. Only the specialist outcomes introduce new requirements.
+for workflow_key in ('network-security-segmentation-assessment',
+                     'fraud-monitoring-platform-security-assessment'):
+    for stage, common_stage in ((1, 1), (6, 3), (8, 4)):
+        SOURCE_HANDOFF_CONTENT[f'{workflow_key}:{stage}'] = copy.deepcopy(
+            SOURCE_HANDOFF_CONTENT[f'technical-security-evidence-assessment:{common_stage}'])
+    SOURCE_HANDOFF_CONTENT[f'{workflow_key}:1']['required'].append(
+        'Bind the exact evidence and handling scope to its existing authorization record and identify client policy, regulatory, industry or vendor criterion source revisions separately.')
+    SOURCE_HANDOFF_CONTENT[f'{workflow_key}:6']['required'].extend([
+        'Supply technical and executive report references with traceable findings, exception and approval register, prioritized remediation recommendations and participant identities.',
+        'Keep evidence-based outcomes, professional risk interpretation and the accountable owner decision distinguishable.'])
+    SOURCE_HANDOFF_CONTENT[f'{workflow_key}:7'] = {
+        'required': [
+            'Record the named reviewer, actual independence from all assessment authors and control operators, exact dossier, criteria and evidence revisions.',
+            'Record the reviewed findings, gaps and verdict. Return unsupported claims and failed review to accountable authors; hold intended use until the required independent review is established.'],
+        'conditional': [], 'optional': []}
+    SOURCE_HANDOFF_CONTENT[f'{workflow_key}:8']['required'].append(
+        'Reference the independent review for the exact report before recording the intended-use response; hold mandatory unsupported claims and absent authority.')
+
+SOURCE_HANDOFF_CONTENT['network-security-segmentation-assessment:1']['required'].append(
+    'Identify client-approved zoning/stage guideline, approved communication matrix and exception/assignment source revisions; state policy gaps.')
+SOURCE_HANDOFF_CONTENT['fraud-monitoring-platform-security-assessment:1']['required'].append(
+    'Define the exact platform cybersecurity scope, product profile applicability and evidence limits; exclude commercial fraud detection effectiveness unless independently scoped.')
+SOURCE_HANDOFF_CONTENT['network-security-segmentation-assessment:2'] = {
+    'required': [
+        *SOURCE_HANDOFF_CONTENT['technical-security-evidence-assessment:2']['required'],
+        'Supply approved zoning/stage baseline, approved and unresolved assignment registers, versioned inventory of networks, enforcement points and communication paths.',
+        'Retain proposed assignments separately from approved assignments; bind the evidence plan to the actual policy revision and applicable adapter coverage.'],
+    'conditional': copy.deepcopy(SOURCE_HANDOFF_CONTENT['technical-security-evidence-assessment:2']['conditional']),
+    'optional': []}
+SOURCE_HANDOFF_CONTENT['network-security-segmentation-assessment:3'] = {
+    'required': [
+        'Bind normalized policy and selector records to supplied original evidence digests, vendor identity, policy hierarchy, order and enforcement point scope.',
+        'Record normalization coverage, unsupported features and unresolved references. Retain raw sources locally and project only authorized fields.'],
+    'conditional': [], 'optional': []}
+SOURCE_HANDOFF_CONTENT['network-security-segmentation-assessment:4'] = {
+    'required': [
+        'Supply the communication comparison against the exact approved matrix, with independent configured and observed evidence and scope of reachability evidence.',
+        'Identify cross-stage exceptions, unresolved assignments, enforcement coverage and technical findings. Missing routing, NAT or policy semantics leave affected conclusions indeterminate.'],
+    'conditional': [], 'optional': []}
+SOURCE_HANDOFF_CONTENT['network-security-segmentation-assessment:5'] = {
+    'required': [
+        'Supply rule quality, management access, logging, anti-spoofing, lateral movement and periodic governance findings against versioned criteria.',
+        'Record actual check coverage, approval and exception evidence, and the difference between deterministic findings and professional interpretation. Zero counters without a reliable observation interval establish no unused-rule conclusion.'],
+    'conditional': [], 'optional': []}
+SOURCE_HANDOFF_CONTENT['fraud-monitoring-platform-security-assessment:2'] = {
+    'required': [
+        'Supply exact deployment, modules, version, component, interface, data-flow, classification and trust-boundary revisions with accountable duties.',
+        'Record unavailable and contradictory deployment evidence and route precise evidence requests. Product assumptions do not establish applicability.'],
+    'conditional': [], 'optional': []}
+SOURCE_HANDOFF_CONTENT['fraud-monitoring-platform-security-assessment:3'] = copy.deepcopy(
+    SOURCE_HANDOFF_CONTENT['technical-security-evidence-assessment:2'])
+SOURCE_HANDOFF_CONTENT['fraud-monitoring-platform-security-assessment:4'] = {
+    'required': [
+        'Supply scoped transaction integrity, platform, interface, identity/access, data protection, monitoring and vulnerability-management findings bound to exact criteria and sources.',
+        'Report pending and unsupported evidence, actual coverage and limitations. Keep raw supplied material and transaction data inside authorized custody.'],
+    'conditional': [], 'optional': []}
+SOURCE_HANDOFF_CONTENT['fraud-monitoring-platform-security-assessment:5'] = {
+    'required': [
+        'Supply evidence of privileged decision and rule/threshold governance, applicable model governance, case access and audit integrity, and resilience, recovery, fail behavior and supplier responsibilities.',
+        'Preserve control applicability and unsupported conclusions, especially missing dual-control approval, audit or behavioral resilience evidence.'],
+    'conditional': [], 'optional': []}
 
 
 def _variant_requirement(workflow, step, selector, base):
@@ -230,6 +295,12 @@ def professional_workflows(root=ROOT):
                 contract['units'][0]['acceptance_criterion'] += (
                     ' Apply the relevant requirements and evidence criteria in dast-methodology.md: '
                     + sections + '. Record each unmet or inapplicable obligation and its disposition.')
+            if key in ASSESSMENT_METHOD_REFERENCES:
+                contract['units'][0]['acceptance_criterion'] += (
+                    ' Apply the applicable evidence and limitation requirements in it-role-workflows/references/'
+                    + ASSESSMENT_METHOD_REFERENCES[key] +
+                    ' and the shared technical-security-evidence-assessment.md lifecycle. '
+                    'For banking scope, record applicability using banking-ict-assessment-applicability.md.')
             contract['subject'] = step['hands_over']
             contract['workflow_profile_hash'] = canonical_hash(profile)
             contract['units'].append({
@@ -426,16 +497,109 @@ def summary_projections(root=ROOT):
         selected = [role for role in roles if role['skill'] == skill]
         relative = f'.ai/skills/{skill}/SKILL.md'
         text = read(relative)
-        text = replace(r'role skills: \d+ defined roles', f'role skills: {len(selected)} defined roles', text, relative)
-        text = replace(r'`roles: \d+`', f'`roles: {len(selected)}`', text, relative)
+        text = replace(r'role skills: \d+ (?:defined|base) roles', f'role skills: {len(selected)} base roles', text, relative)
+        text = replace(r'`(?:base )?roles: \d+`', f'`base roles: {len(selected)}`', text, relative)
         advises = sum(role['tool_tier'] == 'advise' for role in selected)
         if advises:
-            text = replace(r'\d+ of the \d+ roles here', f'{advises} of the {len(selected)} roles here', text, relative)
+            text = replace(r'\d+ of the \d+ (?:base )?roles here', f'{advises} of the {len(selected)} base roles here', text, relative)
         result[relative] = text
     return result
 
 
-def _workflow_navigation(root):
+def _product_profile_text(profile, method):
+    if (profile.get('schema') != 'jai.technical-security-product-profile/v1'
+            or profile.get('method') != method['id']
+            or not profile.get('aliases') or not profile.get('revision')):
+        raise ValueError('Invalid technical security product profile')
+    title = profile['aliases'][0] + ' assessment product profile'
+    sources = {row['id']: row for row in profile['vendor_sources']}
+    if len(sources) != len(profile['vendor_sources']):
+        raise ValueError('Duplicate product profile source identity')
+    lines = [f'# {title}', '',
+             f"Profile revision `{profile['revision']}`. Applicable assessment method `{method['id']}`.", '',
+             'Use this profile to identify product-specific questions and obtain attributable evidence for the actual deployment.', '',
+             '## Qualification and scope', '',
+             f"**Qualification** {profile['qualification'].replace('-', ' ').capitalize()}.", '']
+    scopes = profile['qualified_product_scopes']
+    if scopes:
+        lines += ['Qualified product scopes supplied by the profile:', '', '```json',
+                  json.dumps(scopes, indent=2, ensure_ascii=False), '```', '']
+    else:
+        lines += ['The profile contains no qualified product release or deployment scope.', '']
+    lines += ['## Vendor-described product capabilities', '']
+    for fact in profile['verified_product_facts']:
+        source = sources[fact['source']]
+        lines.append(f"- {fact['fact']} [Official vendor overview]({source['url']}).")
+    for heading, key in (('Version-dependent behavior', 'version_dependent'),
+                         ('Customer deployment decisions', 'customer_deployment'),
+                         ('Unknown or unavailable evidence', 'unknown_or_unavailable')):
+        lines += ['', f'## {heading}', '', *['- ' + item for item in profile[key]]]
+    lines += ['', '## Evidence request template', '',
+              '| Evidence area | Request |', '| --- | --- |',
+              *[f"| {item['id'].replace('-', ' ').capitalize()} | {item['request']} |"
+                for item in profile['intake_template']], '', profile['unavailable_evidence'], '',
+              '## Sources', '']
+    for source in sources.values():
+        lines.append(f"- {source['scope']} Accessed {source['accessed']}. [Official vendor source]({source['url']}).")
+    lines += ['', 'Maintained by the technical security evidence method maintainer. Review when official product facts, the evidence contract or qualification changes.', '']
+    return '\n'.join(lines)
+
+
+def method_reference_projections(root=ROOT):
+    """Project maintained method guides and registered product profiles.
+
+    Args:
+        root: Repository containing skill references and the method manifest.
+    Returns:
+        Mapping of public method/profile pages and installed profile guides to text.
+    Raises:
+        ValueError: A profile reference, declared method or profile identity is invalid.
+        OSError: A required source reference is absent.
+    """
+    root = Path(root)
+    directory = '.ai/skills/it-role-workflows/references'
+    references = root / directory
+    names = ('dast-methodology.md', *dict.fromkeys(ASSESSMENT_METHOD_REFERENCES.values()),
+             'banking-ict-assessment-applicability.md')
+    result = {f'docs/reference/{name}': (references / name).read_text() for name in names}
+    manifest = load_method_manifest(references / 'technical-security-evidence-methods.v1.json')
+    for method in manifest.methods.values():
+        for profile_ref in method.get('profile_refs', []):
+            if not isinstance(profile_ref, str) or not re.fullmatch(r'[a-z0-9-]+\.v[0-9]+\.json', profile_ref):
+                raise ValueError('Invalid product profile reference')
+            profile = json.loads((references / profile_ref).read_text())
+            name = profile_ref.split('.v', 1)[0] + '.md'
+            public = f'docs/reference/{name}'
+            if public in result:
+                raise ValueError('Duplicate product profile projection')
+            result[public] = result[f'{directory}/{name}'] = _product_profile_text(profile, method)
+    return result
+
+
+def _project_operator_guidance(source, public, workflow_names, reference_names):
+    start = '<!-- BEGIN workflow-operator-guidance -->'
+    end = '<!-- END workflow-operator-guidance -->'
+    if not any(marker in text for text in (source, public) for marker in (start, end)):
+        return public
+    if source.count(start) != 1 or source.count(end) != 1 or source.index(end) < source.index(start):
+        raise ValueError('Expected exactly one ordered source operator-guidance marker pair')
+    content = source.split(start, 1)[1].split(end, 1)[0].strip()
+    if not content:
+        raise ValueError('Source operator guidance is empty')
+
+    def public_link(match):
+        name, fragment = match.group(1), match.group(2) or ''
+        if name in workflow_names:
+            return match.group(0)
+        if name in reference_names:
+            return f'](../reference/{name}{fragment})'
+        raise ValueError(f'No public projection for operator guidance reference {name}')
+
+    content = re.sub(r'\]\(([a-z0-9-]+\.md)(#[^\s)]+)?\)', public_link, content)
+    return replace_block(public, content, start, end)
+
+
+def _workflow_navigation(root, method_pages):
     path = root / 'mkdocs.yml'
     text = path.read_text()
     workflows = json.loads((root / '.ai/runtime/workflows.json').read_text())['workflows']
@@ -448,6 +612,15 @@ def _workflow_navigation(root):
         rows.append(f"          - {title}: workflow-library/{workflow['key']}.md")
     rendered = replace_block(text, '\n'.join(rows), start, end)
     rendered = rendered.replace(f'\n{end}', f'\n          {end}')
+    method_start = '# JAI:WORKFLOW-METHODS:START'
+    method_end = '# JAI:WORKFLOW-METHODS:END'
+    method_rows = []
+    for relative, content in method_pages.items():
+        if relative.startswith('docs/reference/'):
+            title = json.dumps(content.splitlines()[0].removeprefix('# '), ensure_ascii=False)
+            method_rows.append(f"          - {title}: {relative.removeprefix('docs/')}")
+    rendered = replace_block(rendered, '\n'.join(method_rows), method_start, method_end)
+    rendered = rendered.replace(f'\n{method_end}', f'\n          {method_end}')
     library = rendered.split('  - Workflow library:\n', 1)[1].split('  - Capabilities:', 1)[0]
     base_navigation = library.split('      - Specialist workflows:', 1)[0]
     base_keys = re.findall(r'workflow-library/([\w-]+)\.md', base_navigation)
@@ -456,11 +629,12 @@ def _workflow_navigation(root):
     return rendered
 
 
-def applicability_projections(root=ROOT):
+def applicability_projections(root=ROOT, method_pages=None):
     """Return workflow skill and public guidance with canonical context rules.
 
     Args:
         root: Repository root containing workflows and maintained references.
+        method_pages: Optional projected method and profile pages for public links.
     Returns:
         Relative skill/public paths mapped to text. Public guidance precedes
         the reference diagram or step table. Only workflows with an explicit
@@ -473,6 +647,9 @@ def applicability_projections(root=ROOT):
     workflows = json.loads((root / '.ai/runtime/workflows.json').read_text())['workflows']
     if {workflow['key'] for workflow in workflows} == set(WORKFLOW_PROFILES):
         workflows = professional_workflows(root)['workflows']
+    workflow_names = {workflow['key'] + '.md' for workflow in workflows}
+    reference_names = {Path(path).name for path in (method_pages or {}) if path.startswith('docs/reference/')}
+    reference_names.update(path.name for path in (root / 'docs/reference').glob('*.md'))
     start = '<!-- BEGIN workflow-applicability -->'
     end = '<!-- END workflow-applicability -->'
     result = {}
@@ -512,6 +689,12 @@ def applicability_projections(root=ROOT):
         for relative in (f".ai/skills/it-role-workflows/references/{workflow['key']}.md",
                          f"docs/workflow-library/{workflow['key']}.md"):
             text = (root / relative).read_text()
+            if '<!-- BEGIN workflow-operator-guidance -->' in text:
+                for heading, field in (('Trigger', 'trigger'), ('Intended outcome', 'outcome')):
+                    pattern = rf'(## {heading}\s*\n\s*\n)[^\n]+'
+                    text, count = re.subn(pattern, lambda match: match.group(1) + workflow[field], text, count=1)
+                    if count != 1:
+                        raise ValueError(f'Workflow metadata heading missing: {relative} {heading}')
             if workflow.get('operating_profile'):
                 by_number = {step['step']: step for step in workflow['steps']}
                 def source_row(match):
@@ -537,6 +720,9 @@ def applicability_projections(root=ROOT):
                 text = text[:text.index(start)] + block + text[text.index(end) + len(end):]
             else:
                 raise ValueError(f'WORKFLOW_APPLICABILITY_MARKERS: {workflow["key"]}')
+            if relative.startswith('docs/'):
+                source = result[f".ai/skills/it-role-workflows/references/{workflow['key']}.md"]
+                text = _project_operator_guidance(source, text, workflow_names, reference_names)
             result[relative] = text
     return result
 
@@ -621,12 +807,10 @@ def main(argv=None):
         return 0
     if args.product_scopes is not None:
         parser.error('--product-scopes requires --stage-siem-pilot')
+    method_pages = method_reference_projections(ROOT)
     payloads = {**professional_projection(), '.ai/runtime/content/workflow-acceptance.json': json.dumps(build(),indent=2,ensure_ascii=False)+'\n',
-                **summary_projections(), **applicability_projections()}
-    payloads['mkdocs.yml'] = _workflow_navigation(ROOT)
-    load_method_manifest(ROOT / '.ai/skills/it-role-workflows/references/technical-security-evidence-methods.v1.json')
-    methodology = ROOT / '.ai/skills/it-role-workflows/references/dast-methodology.md'
-    payloads['docs/reference/dast-methodology.md'] = methodology.read_text()
+                **summary_projections(), **applicability_projections(ROOT, method_pages), **method_pages}
+    payloads['mkdocs.yml'] = _workflow_navigation(ROOT, method_pages)
     guidance = ROOT / 'docs/architecture/specialist-workflows.md'
     payloads['.ai/skills/it-role-workflows/references/specialist-workflows.md'] = guidance.read_text()
     role_guidance = ROOT / 'docs/architecture/specialist-roles.md'

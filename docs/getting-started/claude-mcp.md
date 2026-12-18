@@ -1,9 +1,9 @@
 # Connect JAI to Claude and other MCP clients
 
-**Development scope (26.12.5).** Local stdio and Claude remote MCP access
-are implemented in the unreleased development source. The published 26.12.4
-release supports the [ChatGPT Work private route](chatgpt-mcp-read-only.md).
-Use a verified matching development checkout for the preparation commands below.
+**JAI 26.12.5.** Local stdio and Claude remote MCP access are implemented
+and locally verified. Actual Claude client interoperability remains unobserved.
+The [ChatGPT Work private route](chatgpt-mcp-read-only.md) remains available.
+Use a verified matching universal archive or source checkout for these commands.
 
 Use this guide to let a compatible assistant look up authorized JAI
 information or manage durable workflow drafts. Model Context Protocol (MCP)
@@ -24,7 +24,7 @@ Persistent Workflow Management cannot accept or release an artifact, sign a
 human decision or dispatch governed specialist work. Native JAI workflows in
 Claude Code and Codex are available separately. The chat provider and the
 software that runs a specialist assignment are independent choices. The
-governed execution development implementation supports Codex, Claude Code
+governed execution implementation supports Codex, Claude Code
 and direct OpenAI and Anthropic API worker carriers selected through trusted service
 configuration. Direct API execution uses an authorized developer project or API workspace and
 API key, independently of Claude's connection and account. Governed work
@@ -44,7 +44,7 @@ observations.
 | [Anthropic Enterprise tunnels](#enterprise-private-tunnels) | A protected Linux service behind a private outbound network route. | Eligible Enterprise organization, tunnel permissions, OAuth and separate JAI route qualification. Provider-documented, with actual JAI interoperability still unobserved. |
 
 The provider-independent local adapter supports read-only access and
-Persistent Workflow Management. The development source contains both
+Persistent Workflow Management. The universal source contains both
 transports, the server and its canonical operation catalogue. Provider
 subscriptions and account settings still govern use of the client.
 
@@ -101,7 +101,7 @@ operation.
 
 ### Prepare the local runtime and client configuration
 
-Use a verified JAI 26.12.5 development source checkout. Keep the source tree available at a stable
+Use a verified JAI 26.12.5 universal source checkout. Keep the source tree available at a stable
 absolute path. Use the approved Python executable with the pinned runtime
 dependencies from `.ai/setup/web/requirements-read-only.txt` already
 installed, and an approved OpenSSL installation for the native verification
@@ -406,7 +406,7 @@ not been live-tested by JAI.
 
 ## Prepare the remote JAI connection offline { #prepare-jai-offline }
 
-Use a verified matching JAI 26.12.5 development checkout. The common installer and the
+Use a verified matching JAI 26.12.5 universal source checkout. The common installer and the
 existing Lite Complete and Modular exports remain independent of provider
 accounts. A Claude remote custom connector uses its URL and sign-in settings
 instead of an additional Claude-specific JAI ZIP.

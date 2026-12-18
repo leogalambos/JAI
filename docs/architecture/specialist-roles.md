@@ -1,5 +1,7 @@
 # Designing specialist roles
 
+For canonical source directories, generation commands and contributor checks, see `docs/architecture/extending-catalogue.md` in the matching source checkout.
+
 Start with the requested deliverable, the accountable professional duty and
 the limits of the assignment. Identify the existing base role and read its
 scope and output contract before deciding how to represent a specialization.

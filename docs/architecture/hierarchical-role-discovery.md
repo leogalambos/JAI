@@ -7,13 +7,14 @@ catalogue with reference files. An activity can select the roles and knowledge
 it needs. The complete catalogue remains available for controlled exploration
 during applicable selection phases.
 
-The current composed installation contains **314 professional roles in 17
-role-bearing categorical skills**, including 28 product specializations. The
-base source registry contains 286 entries. Composition adds the specialist
-entries and the installer projects the resulting catalogue and references.
-These counts describe the current distribution. The 17 categories are one
-part of the host's native skill inventory, which can also include JAI
-workflow skills, reusable operator skills and other installed skills.
+The current composed catalogue contains **{{ JAI_ROLE_COUNT }} professional roles in
+{{ JAI_ROLE_CATEGORY_COUNT }} role-bearing categorical skills**, including
+{{ JAI_SPECIALIZATION_COVERAGE }}. The base source registry contains
+{{ JAI_BASE_ROLE_COUNT }} entries. Composition adds the specialist entries and
+the installer projects the resulting catalogue and references. The categories
+belong to the {{ JAI_SOURCE_SKILL_COUNT }} canonical source skills, alongside
+workflow and reusable operator skills. Provider-generated agent and command
+projections and separately installed host skills have their own identities.
 [Role catalogue](../reference/roles.md) ·
 [Installation](../getting-started/install.md) ·
 [Composition source](https://github.com/leogalambos/JAI/blob/main/tools/compose_role_library.py) ·
@@ -204,7 +205,7 @@ accumulated conversation. No fixed token cost follows from **C** or **K** alone.
 
 | Catalogue scenario | Available roles N | Flat role-discovery entries before host limits | JAI category entries C |
 | --- | ---: | ---: | ---: |
-| Current composed distribution | 314 | 314 | 17 |
+| Current composed distribution | {{ JAI_ROLE_COUNT }} | {{ JAI_ROLE_COUNT }} | {{ JAI_ROLE_CATEGORY_COUNT }} |
 | Hypothetical catalogue | 1,000 | 1,000 | 17 if the same categories suffice |
 | Hypothetical catalogue | 5,000 | 5,000 | 17 if the same categories suffice |
 | Hypothetical catalogue | 10,000 | 10,000 | 17 if the same categories suffice |
@@ -247,8 +248,8 @@ actual host behaviour. No performance result here establishes support for
 
 | Evidence | What it establishes |
 | --- | --- |
-| Composed catalogue and installation source | 314 unique roles across 17 categorical skills. The installer supplies both provider projections from the same composition. |
-| Installation observations for the current catalogue | All 314 Codex role references were checked on disk. Installer state recorded all 314 role reference destinations for Claude. A fresh Codex App Server skills listing found the role router and the QRadar category skill. |
+| Composed catalogue and installation source | {{ JAI_ROLE_COUNT }} unique roles across {{ JAI_ROLE_CATEGORY_COUNT }} categorical skills. The installer supplies both provider projections from the same composition. |
+| Recorded installation observations for the 314-role catalogue | All 314 Codex role references were checked on disk. Installer state recorded all 314 role reference destinations for Claude. A fresh Codex App Server skills listing found the role router and the QRadar category skill. |
 | Maintained offline routing and transport tests | Tests exercise complete catalogue capture, exact resolution, navigation, workflow eligibility, context filtering and byte-budget rejection. Both provider shapes are exercised offline. The maintained default full-catalogue budget test uses the 286-role source registry fixture. |
 | Live provider limits | Installer records identify projected destinations. Offline Claude invocation tests establish intended transport. Equivalent live Claude Code specialist discovery and execution has not been independently qualified in the maintained evidence reviewed for this chapter. The Codex App Server observation covers skill discovery. |
 | Capacity limits | The architecture separates registration counts from catalogue size. The hypothetical sizes above remain untested capacity assumptions. |

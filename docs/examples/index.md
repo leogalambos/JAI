@@ -27,6 +27,10 @@ the most impressive output format:
   [SABSA development](sabsa-development.md).
 - You need to assess an existing deployed system: use the
   [security assessment](how-to-use-JAI/security-assessment.md).
+- You need security-zone, stage and firewall policy assessment: use the
+  [network segmentation exercise](how-to-use-JAI/network-segmentation-assessment.md).
+- You need cybersecurity assessment of a fraud monitoring platform: use the
+  [fraud monitoring exercise](how-to-use-JAI/fraud-monitoring-platform-assessment.md).
 - A test fails intermittently: use
   [incident diagnosis](incident-diagnosis.md) and the [executed demonstration](../demonstrations/payment-diagnosis/index.md).
 - Your team must receive a new service: compare
@@ -35,10 +39,10 @@ the most impressive output format:
 - You need to understand unfamiliar source before committing to changes:
   use [codebase takeover](inherited-codebase.md). See the [executed demonstration](../demonstrations/codebase-takeover/index.md).
 
-The coverage table below maps 24 enterprise workflows to a
+The coverage table below maps 24 base enterprise workflows to a
 primary walkthrough. Five additional guides cover proposal, SABSA,
 assessment, an architecture board and a general consequential decision:
-29 commented walkthroughs in total. A mapping illustrates a recipe; it
+29 primary commented walkthroughs, with additional specialist assessment exercises linked above. A mapping illustrates a recipe; it
 does not claim that every action in that recipe runs automatically.
 
 ## Prepare the workspace before asking for outputs

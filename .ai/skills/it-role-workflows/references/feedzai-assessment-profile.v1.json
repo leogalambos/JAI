@@ -1,0 +1,96 @@
+{
+  "schema": "jai.technical-security-product-profile/v1",
+  "revision": "1.0.0",
+  "profile_id": "feedzai-fraud-monitoring",
+  "product": "feedzai",
+  "aliases": [
+    "Feedzai",
+    "Feedzai RiskOps",
+    "Feedzai Transaction Fraud"
+  ],
+  "method": "fraud-monitoring-platform",
+  "qualification": "evidence-guidance-only",
+  "vendor_sources": [
+    {
+      "id": "feedzai-transaction-fraud-overview",
+      "url": "https://www.feedzai.com/solutions/transaction-fraud/",
+      "accessed": "2026-12-18",
+      "kind": "vendor-guidance",
+      "scope": "Vendor-described solution capabilities; no deployment or version-specific technical security qualification.",
+      "source_type": "official-product-overview"
+    }
+  ],
+  "verified_product_facts": [
+    {
+      "source": "feedzai-transaction-fraud-overview",
+      "fact": "The vendor describes RiskOps and Transaction Fraud as financial-crime and fraud decisioning offerings."
+    },
+    {
+      "source": "feedzai-transaction-fraud-overview",
+      "fact": "The vendor describes real-time risk assessment, transaction data ingestion, rule and model use, and integrated case-management capabilities."
+    },
+    {
+      "source": "feedzai-transaction-fraud-overview",
+      "fact": "The vendor describes integration with transaction systems, data sources and external scoring tools."
+    }
+  ],
+  "version_dependent": [
+    "Supported integration protocols, authentication mechanisms and administrative interfaces.",
+    "Module availability, role and permission semantics, rule and model lifecycle capabilities, and audit event coverage.",
+    "Recovery mechanisms, deployment topology, failure behavior and supported upgrade paths."
+  ],
+  "customer_deployment": [
+    "Enabled modules and components, actual deployment form, data boundaries and network paths.",
+    "Integration identities, data classification and retention, assigned privileges, approvals and monitoring.",
+    "Service ownership, supplier responsibilities, impact tolerances, recovery design and tested failure handling."
+  ],
+  "unknown_or_unavailable": [
+    "Exact product version, edition and modules in the assessed deployment until the customer supplies an attributed inventory.",
+    "Version-specific installed configuration and control semantics until the corresponding official product documentation and customer evidence are supplied.",
+    "No version-specific collection interface, internal endpoint, default account, command or configuration layout qualified by this profile."
+  ],
+  "intake_template": [
+    {
+      "id": "version",
+      "request": "Product name, edition, exact version/build and supported version documentation."
+    },
+    {
+      "id": "modules",
+      "request": "Installed and enabled modules; explicitly identify model, rule and case-management applicability."
+    },
+    {
+      "id": "deployment",
+      "request": "Actual deployment model, operating and supplier responsibility boundaries, environment and service criticality."
+    },
+    {
+      "id": "architecture",
+      "request": "Versioned component inventory, architecture, trust boundaries and data-flow diagram."
+    },
+    {
+      "id": "integration",
+      "request": "Interfaces, endpoint identities, protocols and authentication; scoped interface and transaction reconciliation evidence."
+    },
+    {
+      "id": "data",
+      "request": "Data classifications, customer and transaction flows, data stores, retention and deletion obligations."
+    },
+    {
+      "id": "identity",
+      "request": "Identity provider, service accounts, administrative and analyst access mapping, effective permissions and approved duties."
+    },
+    {
+      "id": "decision-logic",
+      "request": "Rule, threshold and model change processes, exact deployment revisions and independent approvals with attributable evidence."
+    },
+    {
+      "id": "audit",
+      "request": "Administrative and decision audit requirements, configured coverage, observed records and protection controls."
+    },
+    {
+      "id": "resilience",
+      "request": "Availability and recovery objectives, dependencies, fail-mode requirements and observed backup/restore and failure scenarios."
+    }
+  ],
+  "qualified_product_scopes": [],
+  "unavailable_evidence": "Request the specific missing version, module, deployment or control record. Keep the affected criteria pending and do not infer product behavior."
+}

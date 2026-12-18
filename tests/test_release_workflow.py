@@ -173,6 +173,9 @@ def test_release_publication_includes_all_assets_in_the_public_create_call(tmp_p
     root.mkdir()
     subprocess.run(['git', 'init', '-q', str(root)], check=True)
     (root / '.gitignore').write_text('__pycache__/\n')
+    (root / 'CHANGELOG.md').write_text(f'# Changelog\n\n## {version}\n\n### Version changes\n\n'
+                                       'See [setup](docs/getting-started/deployment-options.md).\n\n'
+                                       '## 00.00.0\n\nHistorical fixture.\n')
     (root / 'scripts').symlink_to(ROOT / 'scripts', target_is_directory=True)
     (root / '.ai/setup').mkdir(parents=True)
     web = root / '.ai/setup/web'
@@ -201,7 +204,7 @@ def test_release_publication_includes_all_assets_in_the_public_create_call(tmp_p
     original_plan = {'schema_version': 'jai-distribution-qualification/1', 'release': version,
                      'reviewed_source_sha256': release.reviewed_source_digest(root), 'distributions': distributions}
     plan.write_bytes(_json_bytes(original_plan))
-    subprocess.run(['git', '-C', str(root), 'add', '.gitignore', 'scripts', '.ai/setup/web', release.QUALIFICATION], check=True)
+    subprocess.run(['git', '-C', str(root), 'add', '.gitignore', 'CHANGELOG.md', 'scripts', '.ai/setup/web', release.QUALIFICATION], check=True)
     subprocess.run(['git', '-C', str(root), '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid',
                     'commit', '--allow-empty', '-qm', 'Fixture source'], check=True)
     revision = subprocess.check_output(['git', '-C', str(root), 'rev-parse', 'HEAD'], text=True).strip()
@@ -341,6 +344,9 @@ printf '%s\\n' "$@" > "$GH_CAPTURE"
     assert f'jai-lite-modular-{version}.modules.md' in notes
     assert f'jai-release-{version}.verification.zip' in notes
     assert 'getting-started/jai-lite-modular.md' in notes
+    assert '### Version changes' in notes
+    assert f'https://github.com/leogalambos/JAI/blob/release@{version}/docs/getting-started/deployment-options.md' in notes
+    assert 'Historical fixture.' not in notes
     capture.unlink()
 
     for key, invalid in [('GH_TAG_SOURCE', 'b' * 40), ('GH_VERIFIED', 'false'), ('GH_PRIVATE', 'true'), ('GH_COMMITTER', 'outsider'),

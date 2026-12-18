@@ -199,6 +199,24 @@
       "version": "1.0.0",
       "path": "schema/contracts/commercial-snapshot-v1.schema.json",
       "critical": true
+    },
+    {
+      "name": "NetworkSegmentationEvidence",
+      "version": "1.0.0",
+      "path": "schema/contracts/network-segmentation-evidence-v1.schema.json",
+      "critical": true
+    },
+    {
+      "name": "NetworkSegmentationFindings",
+      "version": "1.0.0",
+      "path": "schema/contracts/network-segmentation-findings-v1.schema.json",
+      "critical": true
+    },
+    {
+      "name": "FraudMonitoringAssessmentIntake",
+      "version": "1.0.0",
+      "path": "schema/contracts/fraud-monitoring-assessment-v1.schema.json",
+      "critical": true
     }
   ]
 }

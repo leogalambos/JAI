@@ -19,11 +19,11 @@ their own intake boundary.
 
 ## Provider and host boundaries
 
-The published 26.12.4 baseline includes the native Codex governed execution
-route and private ChatGPT Work-connected distributions. Local MCP transport,
-Claude remote connectivity, portable SABSA Draft and the additional Claude
-Code and direct model API carriers are unreleased 26.12.5 development
-capabilities. Offline implementation checks provide evidence for specific
+JAI 26.12.5 includes the native Codex governed execution route and private
+ChatGPT Work-connected distributions. Local MCP transport, Claude remote
+connectivity and the additional Claude Code and direct model API carriers
+are implemented with offline verification. SABSA Draft is available as an
+offline source preview pending host feasibility and production qualification. Offline implementation checks provide evidence for specific
 contracts. Client activation, live inference, worker isolation and actual
 account eligibility require applicable observations. See the [product
 comparison](../getting-started/deployment-options.md#qualification-and-current-limitations)

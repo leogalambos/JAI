@@ -9,16 +9,15 @@ brings several jobs together in a defined order.
 Already set up? [Choose how to work](../using/usage-modes.md) to decide
 whether your task needs a specialist, a workflow or a governed process.
 
-**Published JAI 26.12.4** supplies the universal archive for native
+**JAI {{ JAI_VERSION }}** supplies the universal archive for native
 installation, Lite Complete, both Modular archive formats, read-only access,
-Persistent Workflow Management and Governed Workflow Execution with Codex.
-This documentation follows the **unreleased {{ JAI_VERSION }} development
-source**, which also implements SABSA Draft, local Model Context Protocol
-(MCP) access using standard input/output (stdio), Claude remote MCP access
-and the Claude Code, OpenAI application programming interface (API) and
-Anthropic API governed execution carriers. Use the matching published archive for released features.
-Evaluate the development additions from a verified source checkout. Each
-actual connected deployment requires separate approval.
+Persistent Workflow Management and Governed Workflow Execution. It implements
+local Model Context Protocol (MCP) access using standard input/output (stdio),
+Claude remote MCP access and the Claude Code, OpenAI application programming
+interface (API) and Anthropic API governed execution carriers. The universal
+source also includes the SABSA Draft preview generator. Provider-specific
+interoperability and production qualification of SABSA Draft remain separate.
+Each actual connected deployment requires separate approval.
 [JAI Releases](https://github.com/leogalambos/JAI/releases) ·
 [Check your account and provider permissions](provider-access.md).
 
@@ -34,8 +33,12 @@ actual connected deployment requires separate approval.
 | Do I need work that can continue after I close the conversation? | Save a **JAI SABSA Draft** checkpoint in JavaScript Object Notation (JSON) and re-upload it later for advisory architecture work. Use **JAI for Codex or Claude Code** for native workflows or **JAI Persistent Workflow Management** for connected drafts. [Set up persistent workflow management](../operations/persistent-workflow-management.md). |
 | Do I need someone else to review the work, a human to approve it, or a record I can audit? | Use **JAI for Codex or Claude Code** with the appropriate review and approval process. [Install JAI](install.md) and [set up human approval](../operations/human-authority.md). |
 | Can I request governed specialist work from chat? | **JAI Governed Workflow Execution** provides an unbound Linux distribution. An actual connection requires independent deployment admission. [Check setup and activation requirements](install.md#jai-governed-workflow-execution). |
-| Do I have a separate developer API account and need unattended specialist execution? | Evaluate the explicit OpenAI API or Anthropic API carrier in the development governed service. [Configure a carrier](../operations/governed-dispatch.md#managed-service-and-job-enrollment). |
+| Do I have a separate developer API account and need unattended specialist execution? | Evaluate the explicit OpenAI API or Anthropic API carrier in the governed service. [Configure a carrier](../operations/governed-dispatch.md#managed-service-and-job-enrollment). |
 | Does my organization need to operate a managed service? | Select the required capability and connection first. Assign the deployment, model account, storage and human approval responsibilities. [Plan the rollout](deployment-notes.md). |
+
+For network segmentation and fraud monitoring security assessments, compare the
+[assessment-specific deployment options](../using/workflows.md#run-specialist-assessments-in-your-jai-setup)
+before deciding where to process confidential evidence.
 
 ## JAI Lite
 
@@ -83,7 +86,7 @@ JSON checkpoints. The product needs only a compatible chat with access to the
 packaged references. The draft and checkpoint always carry the assurance
 label **DRAFT / INCOMPLETE — NOT GOVERNED**. Offline development packages
 are available from source. Live host feasibility and production qualification
-remain pending. [Use JAI SABSA Draft](jai-sabsa-draft.md).
+remain pending, so both preview ZIPs are withheld from the public installation assets. [Use JAI SABSA Draft](jai-sabsa-draft.md).
 
 ## JAI for Codex and Claude Code
 
@@ -147,7 +150,7 @@ conversation. The connection controls access to the service.
 | Claude web, Desktop and Cowork remote connectors | Authenticated HTTPS (HTTP protected by Transport Layer Security), through an approved network edge. Anthropic also documents private tunnels for eligible Enterprise organisations. A JAI tunnel deployment needs separate interoperability and access-boundary verification. | See the [Claude account requirements](provider-access.md#anthropic). JAI's Claude-compatible runtime is locally tested and the actual Claude connection remains unobserved. [Check requirements and set up Claude](claude-mcp.md). |
 | Claude Code with a local HTTP client | Loopback HTTPS with OAuth. | Same-host use with no public endpoint. The JAI connection has local implementation verification. Actual Claude Code client activation remains unobserved. [Connection guide](claude-mcp.md#start-and-connect-claude). |
 
-Choose stdio in the development checkout for a supported same-machine client.
+Choose stdio in the matching source for a supported same-machine client.
 Cloud sessions need a reachable authenticated endpoint, and networked service
 operation needs separate access-boundary approval. The [connection guide](claude-mcp.md)
 describes operating-system requirements, provider eligibility and removal.
@@ -172,7 +175,7 @@ operator and service. ChatGPT write discovery and calls, its approval
 interface, remote lifecycle updates, and live import and attachment of the
 exact distribution remain unobserved.
 
-In the 26.12.5 development checkout, prepare the canonical workflow runtime
+In the 26.12.5 universal source, prepare the canonical workflow runtime
 and client configuration offline for compatible local MCP clients. Use an
 approved Linux account and local stdio connection. For a hosted Claude
 connector, prepare the separate authenticated remote configuration instead.
@@ -195,7 +198,7 @@ routes work through independent review and formal human decisions.
 The AI chat client requests the work. The execution carrier is the software
 on the operator's Linux host that runs each specialist assignment. The
 administrator selects the carrier independently of the chat connection.
-Codex is the default carrier. The development implementation also supports
+Codex is the default carrier. JAI 26.12.5 also supports
 Claude Code, direct OpenAI application programming interface (API) execution
 and direct Anthropic API execution as separately configured carriers within
 the same governed service.
@@ -246,7 +249,7 @@ before a new attempt.
 The local components include the governed MCP service interface, durable job
 state and controls for individual specialist workers. The managed Linux
 listener verifies the approved deployment and matches authorized tool requests
-to durable server-issued job references. On Linux, you can download the published 26.12.4 unbound Codex-route
+to durable server-issued job references. On Linux, you can download the matching unbound governed
 distribution from GitHub Releases or export a matching source candidate
 locally for packaging and connection verification. It carries the governed tool contracts and has no
 customer connections or credentials. The matching release checksum and verification archive provide distribution
@@ -261,7 +264,7 @@ tested with an isolated connection fixture. Shared component evidence can
 support qualification of an unbound governed product and distribution.
 A specific deployment requires independent authorization for its exact
 connection, access boundary and runtime. The Claude Code carrier is a
-development implementation with offline verification, as are both API carriers. Actual worker
+locally verified implementation, as are both API carriers. Actual worker
 execution and account compatibility have yet to be observed for Claude Code
 and either direct API carrier. Live connection
 and invocation through each chat product also require separate evidence.
@@ -281,6 +284,9 @@ inputs. Formal acceptance also needs a human decision through the
 configured approval process.
 
 ## Compare what each option can do
+
+The comparison covers **{{ JAI_DEPLOYMENT_VARIANT_COUNT }} deployment variants**.
+Governed Workflow Execution has **{{ JAI_EXECUTION_CARRIER_COUNT }} registered execution carriers**.
 
 These product comparisons describe professional advisory capabilities,
 connection requirements and the governed controls each product can provide.
@@ -305,10 +311,10 @@ product implementation. Provider-specific options can arrive later.
 | --- | --- | --- |
 | JAI Lite Complete | ChatGPT Work. Owner also observed Anthropic products with unspecified product versions. | 26.12.1 |
 | JAI Lite Modular | ChatGPT Work plugin, Claude standalone skill. Microsoft 365 Copilot Chat personal skill trial subject to provider requirements. | 26.12.3 |
-| JAI with read-only access (MCP) | ChatGPT Work, compatible local MCP clients and eligible Claude connectors. | 26.12.2 (ChatGPT Work), 26.12.5 development (local/Claude routes) |
-| JAI Persistent Workflow Management | ChatGPT Work, eligible Claude connectors and compatible local MCP clients. | 26.12.3 (ChatGPT Work), 26.12.5 development (local/Claude routes) |
+| JAI with read-only access (MCP) | ChatGPT Work, compatible local MCP clients and eligible Claude connectors. | 26.12.2 (ChatGPT Work), 26.12.5 (local/Claude routes) |
+| JAI Persistent Workflow Management | ChatGPT Work, eligible Claude connectors and compatible local MCP clients. | 26.12.3 (ChatGPT Work), 26.12.5 (local/Claude routes) |
 | JAI SABSA Draft | Target ChatGPT Work and compatible standalone skills hosts. | 26.12.5 development candidate |
-| JAI Governed Workflow Execution | ChatGPT Work, approved Claude connection or authorized host operator. Codex carrier (default), Claude Code, OpenAI API and Anthropic API development carriers. | 26.12.4 (Codex route), 26.12.5 development (Claude and API routes) |
+| JAI Governed Workflow Execution | ChatGPT Work, approved Claude connection or authorized host operator. Codex carrier (default), Claude Code, OpenAI API and Anthropic API carriers. | 26.12.4 (Codex route), 26.12.5 (Claude and API routes) |
 | Native JAI for Codex and Claude Code | OpenAI Codex or Anthropic Claude Code. Governed worker qualification differs by carrier. | 26.10.4 (native), 26.11.0 (layered), 26.12.0 (dedicated governed SABSA) |
 
 ### Account and connection requirements
@@ -337,7 +343,7 @@ See [provider eligibility, accounts and costs](provider-access.md).
 | JAI Persistent Workflow Management | Local recovery and native signed lifecycle update verified. ChatGPT product qualification reuses live private read-only connection evidence. Actual write calls, exact archive attachment and Claude operation remain unobserved. |
 | JAI SABSA Draft | Development packages and deterministic offline checks. Actual host reference access, draft chain, conflict pause, transfer and formal-release rejection remain to be observed. |
 | JAI Governed Workflow Execution | Accepted isolated Codex author/reviewer handoff and local managed integration evidence. Unbound product qualification separate from deployment admission. Actual chat invocation and Claude Code, OpenAI API and Anthropic API worker execution remain unobserved. |
-| Native JAI for Codex and Claude Code | Native Codex governed execution has live validation. Claude Code integration and development carrier have local checks with live governed execution pending. Setup, authority enrolment and workflow scope determine applicable controls. |
+| Native JAI for Codex and Claude Code | Native Codex governed execution has live validation. Claude Code integration and carrier have local checks with live governed execution pending. Setup, authority enrolment and workflow scope determine applicable controls. |
 
 ## Check access and costs before choosing
 

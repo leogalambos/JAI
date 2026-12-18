@@ -16,9 +16,9 @@ SPEC.loader.exec_module(generator)
 
 def test_current_complete_catalogue_covers_all_explicit_stages():
     catalog = generator.build(ROOT)
-    assert catalog['workflow_count'] == 26
-    assert catalog['handoff_count'] == 240
-    assert len({row['handoff_id'] for row in catalog['bindings']}) == 240
+    assert catalog['workflow_count'] == 28
+    assert catalog['handoff_count'] == 256
+    assert len({row['handoff_id'] for row in catalog['bindings']}) == 256
 
 
 def test_mobile_delivery_inserts_automation_before_independent_verdict():
@@ -71,8 +71,8 @@ def test_every_boundary_has_source_specific_content_and_current_route_obligation
 
 def test_professional_workflows_selects_exact_intake_and_handoff_definitions():
     document = generator.professional_workflows(ROOT)
-    assert len(document['workflows']) == 26
-    assert sum(len(workflow['steps']) for workflow in document['workflows']) == 240
+    assert len(document['workflows']) == 28
+    assert sum(len(workflow['steps']) for workflow in document['workflows']) == 256
     assert set(generator.professional_projection(ROOT)) == {'.ai/runtime/workflows.json'}
     assert json.loads(generator.professional_projection(ROOT)['.ai/runtime/workflows.json']) == document
 
@@ -127,14 +127,127 @@ def test_technical_security_assessment_has_exact_consecutive_handoffs():
 
 
 def test_specialist_discovery_groups_are_disjoint_and_leave_staged_siem_out():
+    from workflow_professional_definitions import workflow_discovery_groups
+
     registered = generator.professional_workflows(ROOT)['workflows']
-    groups = generator.workflow_discovery_groups(registered)
+    groups = workflow_discovery_groups(registered)
     assert {row['key'] for row in groups['Specialist workflows']} == {
         'dast-control-assurance', 'technical-security-evidence-assessment',
+        'network-security-segmentation-assessment', 'fraud-monitoring-platform-security-assessment',
     }
     flattened = [row['key'] for members in groups.values() for row in members]
     assert len(flattened) == len(set(flattened)) == len(registered)
     assert 'siem-log-source-integration' not in flattened
+    with pytest.raises(ValueError, match='Invalid workflow discovery catalogue keys'):
+        workflow_discovery_groups(registered + [registered[0]])
+    with pytest.raises(ValueError, match='Invalid workflow discovery catalogue keys'):
+        workflow_discovery_groups([row for row in registered
+                                   if row['key'] != 'network-security-segmentation-assessment'])
+
+
+@pytest.mark.parametrize('workflow,records', [
+    ('network-security-segmentation-assessment', (
+        'network_assessment_baseline', 'normalized_network_configuration',
+        'network_communication_comparison', 'network_control_quality_findings')),
+    ('fraud-monitoring-platform-security-assessment', (
+        'fraud_platform_deployment_baseline', 'technical_assessment_plan',
+        'fraud_platform_security_findings', 'fraud_decision_resilience_findings')),
+])
+def test_specialist_assessment_contracts_compose_common_lifecycle(workflow, records):
+    catalogue = generator.build(ROOT)
+    rows = [row for row in catalogue['bindings'] if row['workflow_id'] == workflow]
+    path, = catalogue['profiles'][workflow]['paths']
+    assert path['id'] == 'supplied-evidence'
+    assert path['steps'] == list(range(1, 9)) and path['terminal_step'] == 8
+    assert [row['handoff_content_contract']['units'][0]['semantic_field'] for row in rows] == [
+        'handoff_technical_assessment_scope', *['handoff_' + record for record in records],
+        'handoff_technical_assessment_report', 'handoff_technical_assessment_independent_review',
+        'handoff_technical_assessment_response']
+    assert all(row['source_content_contract'] for row in rows)
+    for row in rows:
+        criterion = row['handoff_content_contract']['units'][0]['acceptance_criterion']
+        assert generator.ASSESSMENT_METHOD_REFERENCES[workflow] in criterion
+        assert 'technical-security-evidence-assessment.md' in criterion
+    assert rows[5]['receiving_role'] == rows[6]['producer_role'] == 'internal-it-auditor'
+    assert rows[6]['producer_role'] not in {row['producer_role'] for row in rows[:6]}
+    assert rows[6]['receiving_role'] == rows[7]['producer_role'] == 'control-owner'
+    assert rows[7]['receiving_role'] == 'engagement:named-authority'
+    assert 'independence' in rows[6]['handoff_content_contract']['units'][0]['required_fields']
+    assert 'evidence_authority_ref' in rows[0]['handoff_content_contract']['units'][0]['required_fields']
+    assert 'review_ref' in rows[7]['handoff_content_contract']['units'][0]['required_fields']
+    assert 'mandatory' in rows[7]['acceptance_criterion']
+    assert 'authority' in rows[7]['acceptance_criterion']
+    assert 'permission' in rows[7]['acceptance_criterion']
+    common = [row for row in catalogue['bindings'] if row['workflow_id'] == 'technical-security-evidence-assessment']
+    for specialist, base in ((rows[0], common[0]), (rows[5], common[2]), (rows[7], common[3])):
+        assert set(specialist['handoff_content_contract']['units'][0]['required_fields']) >= set(
+            base['handoff_content_contract']['units'][0]['required_fields'])
+        assert specialist['source_content_contract']['required'][:len(base['source_content_contract']['required'])] == base['source_content_contract']['required']
+    from content_workflow import prepare_packet, packet_stage
+    packet = prepare_packet(catalogue, workflow, 'supplied-evidence', {'synthetic': 'a' * 64})
+    review = packet_stage(packet, 7)['stage']['binding']
+    assert review['producer_role'] == 'internal-it-auditor' and review['next_step'] == 8
+    with pytest.raises(ValueError, match='WORKFLOW_PACKET_PATH'):
+        prepare_packet(catalogue, workflow, 'live-collection', {})
+    with pytest.raises(ValueError, match='WORKFLOW_PACKET_STAGE'):
+        packet_stage(packet, 9)
+
+
+@pytest.mark.parametrize('workflow,method', [
+    ('network-security-segmentation-assessment', 'network-segmentation-methods.md'),
+    ('fraud-monitoring-platform-security-assessment', 'fraud-monitoring-assessment-method.md'),
+])
+def test_specialist_assessment_guidance_projection_matches_canonical_workflow(workflow, method):
+    references = ROOT / '.ai/skills/it-role-workflows/references'
+    public = ROOT / 'docs/reference'
+    for name in (method, 'banking-ict-assessment-applicability.md'):
+        assert (references / name).read_bytes() == (public / name).read_bytes()
+    generated = generator.applicability_projections(ROOT)
+    for relative in (f'.ai/skills/it-role-workflows/references/{workflow}.md',
+                     f'docs/workflow-library/{workflow}.md'):
+        text = (ROOT / relative).read_text()
+        assert text == generated[relative]
+        row = next(item for item in generator.professional_workflows(ROOT)['workflows'] if item['key'] == workflow)
+        assert '## Trigger\n\n' + row['trigger'] in text
+        assert '## Intended outcome\n\n' + row['outcome'] in text
+        assert method in text and 'banking-ict-assessment-applicability.md' in text
+        assert 'technical-security-evidence-assessment.md' in text
+        assert len([line for line in text.splitlines() if line.startswith(tuple(f'| {n} |' for n in range(1, 9)))]) == 8
+
+
+def test_registered_product_profile_is_projected_from_json_and_discoverable():
+    pages = generator.method_reference_projections(ROOT)
+    public = 'docs/reference/feedzai-assessment-profile.md'
+    installed = '.ai/skills/it-role-workflows/references/feedzai-assessment-profile.md'
+    assert pages[public] == pages[installed]
+    assert (ROOT / public).read_text() == (ROOT / installed).read_text() == pages[public]
+    profile = json.loads((ROOT / installed.replace('.md', '.v1.json')).read_text())
+    assert profile['revision'] in pages[public]
+    assert all(fact['fact'] in pages[public] for fact in profile['verified_product_facts'])
+    assert all(item['request'] in pages[public] for item in profile['intake_template'])
+    assert 'no qualified product release' in pages[public]
+    navigation = generator._workflow_navigation(ROOT, pages)
+    assert navigation == (ROOT / 'mkdocs.yml').read_text()
+    assert 'reference/feedzai-assessment-profile.md' in navigation
+
+
+def test_shared_operator_guidance_projects_links_and_retains_public_prose():
+    start = '<!-- BEGIN workflow-operator-guidance -->'
+    end = '<!-- END workflow-operator-guidance -->'
+    body = 'Read [method](method.md#scope) and [workflow](other-workflow.md).'
+    source = f'{start}\n{body}\n{end}'
+    public = f'Public introduction.\n{start}\nold text\n{end}\nPublic example.'
+    projected = generator._project_operator_guidance(source, public,
+                                                      {'other-workflow.md'}, {'method.md'})
+    assert 'Public introduction.' in projected and 'Public example.' in projected
+    assert '[method](../reference/method.md#scope)' in projected
+    assert '[workflow](other-workflow.md)' in projected
+    assert 'old text' not in projected
+    assert generator._project_operator_guidance(source, projected, {'other-workflow.md'}, {'method.md'}) == projected
+    with pytest.raises(ValueError, match='No public projection'):
+        generator._project_operator_guidance(source, public, {'other-workflow.md'}, set())
+    with pytest.raises(ValueError, match='marker pair'):
+        generator._project_operator_guidance(source, 'Public only.', {'other-workflow.md'}, {'method.md'})
 
 
 def test_workflow_and_domain_summaries_match_canonical_counts():
@@ -148,11 +261,11 @@ def test_workflow_and_domain_summaries_match_canonical_counts():
     for skill in {role['skill'] for role in roles}:
         text = (ROOT / '.ai/skills' / skill / 'SKILL.md').read_text()
         selected = [role for role in roles if role['skill'] == skill]
-        assert f'role skills: {len(selected)} defined roles' in text, skill
-        assert f'`roles: {len(selected)}`' in text, skill
+        assert f'role skills: {len(selected)} base roles' in text, skill
+        assert f'`base roles: {len(selected)}`' in text, skill
         advises = sum(role['tool_tier'] == 'advise' for role in selected)
         if advises:
-            assert f'{advises} of the {len(selected)} roles here' in text, skill
+            assert f'{advises} of the {len(selected)} base roles here' in text, skill
 
 
 def test_summary_generation_preserves_manual_text_and_is_idempotent():

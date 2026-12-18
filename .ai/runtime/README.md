@@ -22,7 +22,9 @@ instructions. This package contains no private signing key or signing authority.
 
 This block is generated from canonical package sources by
 `.ai/runtime/tools/generate_docs.py`. Manual count edits are not
-authoritative.
+authoritative. Counts describe the effective role catalogue and its base and
+specialist composition, along with unique source skill and workflow identities.
+Base and specialized role counts partition the unique professional role total.
 
 Supported scope: **GA_COMPATIBLE/2**.
 
@@ -30,14 +32,19 @@ Enabled features: `role-workflows`, `workspace-authoring`,
 `local-publication`, `human-git`, `operator-handoff`,
 `operator-attested-local-l0`.
 
-- Roles: **286**
+- Unique professional roles: **314**
+- Base roles: **286**
+- Specialized roles: **28**
+- Role categories: **17**
 - Agents: **27**
-- Skills: **24**
-- Workflows: **26**
+- Source skills: **24**
+- Enterprise workflows: **28**
+- Operating paths: **95**
+- Registered handoffs: **256**
 - Artifact Types: **28**
-- Schemas: **33**
+- Registered schemas: **36**
 - Renderers: **4**
-- Provider Adapters: **2**
+- Native provider adapters: **2**
 
 ### Compatibility matrix
 

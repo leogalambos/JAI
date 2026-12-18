@@ -280,6 +280,8 @@ def _scope(source, module):
             for entry in index["entries"][kind].values()
         ) + "\n").encode()
     files.update(lite._selection_pages(source.before | files, index, source.command_map))
+    assessment_pages, _ = lite._assessment_pages(source.snapshot, index, source.before | files)
+    files.update(assessment_pages)
     for key, row in index["entries"]["role"].items():
         primary = key in module.roles
         row["module_role"] = "primary" if primary else "workflow-dependency"

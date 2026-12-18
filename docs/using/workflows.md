@@ -23,6 +23,9 @@ detailed page with role hand-offs, gates and an operating prompt.
 | Deliver and validate a mobile app | [Idea to production](../workflow-library/idea-to-production.md#context-and-mechanism-applicability), path `mobile-delivery`. |
 | Release an ABAP Cloud extension | [Production change](../workflow-library/production-change.md#context-and-mechanism-applicability), path `normal/abap-cloud`. |
 | Introduce DAST into an existing pipeline, qualify it, assess release evidence or review drift | [DAST control assurance](../workflow-library/dast-control-assurance.md). Supply the exact application scope and the evidence for the selected path. |
+| Examine a bounded technical security claim | [Technical security evidence assessment](../workflow-library/technical-security-evidence-assessment.md). Identify the subject, applicable criterion and supplied evidence. |
+| Assess security zones, stage separation and effective firewall policy | [Network security segmentation assessment](../workflow-library/network-security-segmentation-assessment.md). Provide the approved zoning and communication policy, enforcement inventory and supplied configuration evidence. |
+| Assess the cybersecurity of a financial crime or fraud monitoring platform | [Fraud monitoring platform security assessment](../workflow-library/fraud-monitoring-platform-security-assessment.md). Provide the deployment, transaction interfaces, privileged decision logic and resilience evidence. |
 | Restore service, remove a vulnerability or validate recovery | Select incident, vulnerability or resilience work from [commented task walkthroughs](../examples/index.md); retain its evidence and emergency boundaries. |
 | Prepare a supplier proposal or select a supplier | [Proposal](../examples/proposal.md) for supplier-side work; the workflow reference's sourcing and supplier chains for buyer-side work. |
 | Govern architecture, access, change or release | Choose the corresponding chain in the [workflow reference](../reference/workflows.md). |
@@ -60,6 +63,46 @@ For an existing network, ask for the `zero-trust-migration` path in
 observed dependencies and continuity requirements. Ask for the next receiving
 role, required flow evidence and the rehearsal reversal limit before
 preparing the production change.
+
+## Run specialist assessments in your JAI setup
+
+Both security assessment specializations are development capabilities in the
+current source. Use the same registered workflow, scope, criterion revisions,
+and evidence and receiving duties in each deployment. An actual assessment
+requires authorized access to its evidence and independent review of its
+conclusions. The local deterministic helpers are available where the matching
+Python runtime, schemas, method manifest and `jsonschema` dependency are
+installed in an approved environment.
+
+| Setup | What the assessment can do | Evidence processing and closure |
+| --- | --- | --- |
+| [JAI Lite Complete](../getting-started/chatgpt-lite.md) | Discover either specialist workflow, draft an assessment plan, interpret approved structured findings and prepare recommendations using the full advisory library. | Provide a previously prepared, permitted projection or reviewed observations in chat. The assessment needs a separate local operator for deterministic normalization and validation, and external independent review and human disposition. |
+| [JAI Lite Modular](../getting-started/jai-lite-modular.md) | Select the **Network segmentation and fraud monitoring platform security assessments** module (`jai-lite-modular-technical-security-assessments`). It contains both workflows and their required existing roles. | Same advisory scope as Complete. Use a matching current source export or matching released package when available. Import and activation depend on the host. |
+| [Native JAI for Codex or Claude Code](../getting-started/install.md) | Coordinate stages with local workspace evidence, run the supplied offline Python components in an authorized execution context, and retain source-linked results. | The operator controls local custody and decides which finding projections may enter model context. Follow native supported review and human authority mechanisms. A provider model still receives the permitted model inputs. |
+| [Persistent Workflow Management](../operations/persistent-workflow-management.md) | Create a saved draft using the exact workflow ID, preserve permitted findings and draft revisions, and resume the assessment in another session. | The listener checks draft bytes and catalogue basis. Arrange technical processing locally and submit only authorized structured results. Independent review and reserved lifecycle decisions use the applicable native mechanisms. |
+| [Governed Workflow Execution](../getting-started/install.md#jai-governed-workflow-execution) | In an independently admitted managed deployment, request a supported scoped specialist handoff with the named producer, reviewed material and exact accepting duty. | Admission, role and tool scope, evidence custody and current authority govern each actual operation. Have the authorized local operator run the offline helpers and disclose only selected structured evidence. A governed workflow definition alone does not establish analyzer access or qualification of live specialist execution. |
+
+The local helpers examine supplied evidence. They grant no access to a bank,
+firewall or fraud platform and make no administrative changes. Determine the
+allowed evidence location and classification before processing. Use the actual
+local procedure in the [network method](../reference/network-segmentation-methods.md)
+or [fraud method](../reference/fraud-monitoring-assessment-method.md).
+
+### When you cannot run a local script
+
+Ask the evidence custodian or authorized specialist to prepare a structured
+finding projection with the local method, or provide an independently reviewed
+normalized observation. Supply only the material authorized for the receiving
+session. Keep the original export, actual network or transaction identifiers,
+raw source bindings and sensitive data in the approved custody location.
+An observation must retain the scoped criterion, method, subject revision,
+status, limitations and a permitted attributable evidence reference. A typed
+observation is assessed against its evidence conditions; it cannot substitute
+for unperformed technical analysis. Ask JAI to distinguish supported outcomes,
+missing evidence and recommendations for the responsible owner. The
+[network synthetic exercise](../examples/how-to-use-JAI/network-segmentation-assessment.md)
+and [fraud synthetic exercise](../examples/how-to-use-JAI/fraud-monitoring-platform-assessment.md)
+show examples of those handoffs.
 
 ## Why workflows are better than ad-hoc prompts
 

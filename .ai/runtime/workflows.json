@@ -1,6 +1,6 @@
 {
   "version": "26.12.5",
-  "count": 26,
+  "count": 28,
   "workflows": [
     {
       "key": "idea-to-production",
@@ -45735,6 +45735,1690 @@
           }
         ],
         "disposition_rule": "Return failed criteria to the accountable stage and preserve valid evidence for unaffected scope. Block on absent or incompatible prerequisites, untrusted evidence, or missing required authority. Use only supplied scan evidence. Record the bounded decision and route material changes to qualification and confirmed findings to vulnerability remediation. Mechanism selection is not a waiver of security, legal or acceptance obligations."
+      }
+    },
+    {
+      "key": "network-security-segmentation-assessment",
+      "title": "Network security segmentation assessment",
+      "trigger": "An owner requests an assessment of security-zone and stage separation, approved communications and firewall rules, such as Check Point, Azure Firewall or Palo Alto NGFW policies.",
+      "outcome": "An independently reviewed zoning and network baseline, normalized evidence, communication comparison, enforcement coverage and prioritized technical and executive assessment reports with accountable disposition.",
+      "steps": [
+        {
+          "step": 1,
+          "role": "Solution Architect",
+          "slug": "solution-architect",
+          "skill": "it-roles-architecture",
+          "tool_tier": "author",
+          "operator_agent": "role-author",
+          "does": "Establish segmentation assessment scope, authority, intended use and client policy baseline.",
+          "hands_over": "assessment scope record",
+          "gate": "Exact subjects, accountable duties, client-approved zoning/stage guidelines, communication matrix revisions, evidence custody and exact authorized handling scope are identified; disputed or missing policy remains explicit. Scope permits only supplied offline evidence",
+          "handoff_content_contract": {
+            "id": "handoff/network-security-segmentation-assessment:1",
+            "version": "1.0.0",
+            "basis": "JAI-authored exact handoff information; complements the source gate and role obligations without granting authority.",
+            "units": [
+              {
+                "id": "handoff/network-security-segmentation-assessment:1.technical_assessment_scope",
+                "semantic_field": "handoff_technical_assessment_scope",
+                "required_fields": [
+                  "scope_ref",
+                  "intended_use",
+                  "subjects",
+                  "accountable_duties",
+                  "policy_ref",
+                  "custody_scope",
+                  "evidence_availability",
+                  "evidence_authority_ref",
+                  "criterion_source_refs"
+                ],
+                "acceptance_criterion": "For assessment scope record, supply the actual versioned technical assessment scope record, including scope_ref, intended_use, subjects, accountable_duties, policy_ref, custody_scope, evidence_availability, evidence_authority_ref, criterion_source_refs. Independently assess the evidence against this exact criterion: Exact subjects, accountable duties, client-approved zoning/stage guidelines, communication matrix revisions, evidence custody and exact authorized handling scope are identified; disputed or missing policy remains explicit. Scope permits only supplied offline evidence. Do not substitute a related policy, plan or claimed execution for the required work product and observations. Apply the applicable evidence and limitation requirements in it-role-workflows/references/network-segmentation-methods.md and the shared technical-security-evidence-assessment.md lifecycle. For banking scope, record applicability using banking-ict-assessment-applicability.md."
+              },
+              {
+                "id": "handoff/network-security-segmentation-assessment:1.workflow_context",
+                "semantic_field": "workflow_context",
+                "required_fields": [
+                  "context_ref",
+                  "route",
+                  "input_refs",
+                  "route_evidence"
+                ],
+                "acceptance_criterion": "Reference the already-reviewed versioned intake context and selected mechanism variant; identify actual input versions and current continue/rework/stop/exit disposition with evidence. Do not reconstruct unchanged intake or historical decisions. Recheck only mutable prerequisites governing this action; a context reference cannot grant approval."
+              }
+            ],
+            "subject": "assessment scope record",
+            "workflow_profile_hash": "0e7c6cacc8f01ce404357424b1ff8f5a1c5a8dd5cc4e25de984d860bdd2cbcd7"
+          },
+          "variant_bindings": {
+            "supplied-evidence": {
+              "contract_ids": [],
+              "producer_role": "solution-architect",
+              "receiving_role": "network-architect",
+              "acceptance_criterion": "Exact subjects, accountable duties, client-approved zoning/stage guidelines, communication matrix revisions, evidence custody and exact authorized handling scope are identified; disputed or missing policy remains explicit. Scope permits only supplied offline evidence",
+              "handoff_content_contract": {
+                "id": "handoff/network-security-segmentation-assessment:1",
+                "version": "1.0.0",
+                "basis": "JAI-authored exact handoff information; complements the source gate and role obligations without granting authority.",
+                "units": [
+                  {
+                    "id": "handoff/network-security-segmentation-assessment:1.technical_assessment_scope",
+                    "semantic_field": "handoff_technical_assessment_scope",
+                    "required_fields": [
+                      "scope_ref",
+                      "intended_use",
+                      "subjects",
+                      "accountable_duties",
+                      "policy_ref",
+                      "custody_scope",
+                      "evidence_availability",
+                      "evidence_authority_ref",
+                      "criterion_source_refs"
+                    ],
+                    "acceptance_criterion": "For assessment scope record, supply the actual versioned technical assessment scope record, including scope_ref, intended_use, subjects, accountable_duties, policy_ref, custody_scope, evidence_availability, evidence_authority_ref, criterion_source_refs. Independently assess the evidence against this exact criterion: Exact subjects, accountable duties, client-approved zoning/stage guidelines, communication matrix revisions, evidence custody and exact authorized handling scope are identified; disputed or missing policy remains explicit. Scope permits only supplied offline evidence. Do not substitute a related policy, plan or claimed execution for the required work product and observations. Apply the applicable evidence and limitation requirements in it-role-workflows/references/network-segmentation-methods.md and the shared technical-security-evidence-assessment.md lifecycle. For banking scope, record applicability using banking-ict-assessment-applicability.md."
+                  },
+                  {
+                    "id": "handoff/network-security-segmentation-assessment:1.workflow_context",
+                    "semantic_field": "workflow_context",
+                    "required_fields": [
+                      "context_ref",
+                      "route",
+                      "input_refs",
+                      "route_evidence"
+                    ],
+                    "acceptance_criterion": "Reference the already-reviewed versioned intake context and selected mechanism variant; identify actual input versions and current continue/rework/stop/exit disposition with evidence. Do not reconstruct unchanged intake or historical decisions. Recheck only mutable prerequisites governing this action; a context reference cannot grant approval."
+                  }
+                ],
+                "subject": "assessment scope record",
+                "workflow_profile_hash": "0e7c6cacc8f01ce404357424b1ff8f5a1c5a8dd5cc4e25de984d860bdd2cbcd7"
+              },
+              "next_step": 2
+            }
+          }
+        },
+        {
+          "step": 2,
+          "role": "Network Architect",
+          "slug": "network-architect",
+          "skill": "it-roles-architecture",
+          "tool_tier": "author",
+          "operator_agent": "role-author",
+          "does": "Inventory networks, stages, zones, enforcement points and communication paths; specify criteria and the evidence plan.",
+          "hands_over": "approved zoning and stage baseline, network and enforcement inventory, unmapped network register and assessment plan",
+          "gate": "Inventory separates approved assignments from proposed or unresolved assignments. Plan identifies exact policy and method revisions, coverage, required evidence and independent review requirements",
+          "handoff_content_contract": {
+            "id": "handoff/network-security-segmentation-assessment:2",
+            "version": "1.0.0",
+            "basis": "JAI-authored exact handoff information; complements the source gate and role obligations without granting authority.",
+            "units": [
+              {
+                "id": "handoff/network-security-segmentation-assessment:2.network_assessment_baseline",
+                "semantic_field": "handoff_network_assessment_baseline",
+                "required_fields": [
+                  "scope_ref",
+                  "baseline_ref",
+                  "approved_zones",
+                  "approved_stages",
+                  "network_inventory",
+                  "approved_assignments",
+                  "unresolved_assignments",
+                  "enforcement_inventory",
+                  "path_inventory",
+                  "communication_requirements",
+                  "plan_ref",
+                  "criteria_refs",
+                  "method_refs",
+                  "evidence_requirements",
+                  "independence_requirements"
+                ],
+                "acceptance_criterion": "For approved zoning and stage baseline, network and enforcement inventory, unmapped network register and assessment plan, supply the actual versioned network assessment baseline record, including scope_ref, baseline_ref, approved_zones, approved_stages, network_inventory, approved_assignments, unresolved_assignments, enforcement_inventory, path_inventory, communication_requirements, plan_ref, criteria_refs, method_refs, evidence_requirements, independence_requirements. Independently assess the evidence against this exact criterion: Inventory separates approved assignments from proposed or unresolved assignments. Plan identifies exact policy and method revisions, coverage, required evidence and independent review requirements. Do not substitute a related policy, plan or claimed execution for the required work product and observations. Apply the applicable evidence and limitation requirements in it-role-workflows/references/network-segmentation-methods.md and the shared technical-security-evidence-assessment.md lifecycle. For banking scope, record applicability using banking-ict-assessment-applicability.md."
+              },
+              {
+                "id": "handoff/network-security-segmentation-assessment:2.workflow_context",
+                "semantic_field": "workflow_context",
+                "required_fields": [
+                  "context_ref",
+                  "route",
+                  "input_refs",
+                  "route_evidence"
+                ],
+                "acceptance_criterion": "Reference the already-reviewed versioned intake context and selected mechanism variant; identify actual input versions and current continue/rework/stop/exit disposition with evidence. Do not reconstruct unchanged intake or historical decisions. Recheck only mutable prerequisites governing this action; a context reference cannot grant approval."
+              }
+            ],
+            "subject": "approved zoning and stage baseline, network and enforcement inventory, unmapped network register and assessment plan",
+            "workflow_profile_hash": "0e7c6cacc8f01ce404357424b1ff8f5a1c5a8dd5cc4e25de984d860bdd2cbcd7"
+          },
+          "variant_bindings": {
+            "supplied-evidence": {
+              "contract_ids": [],
+              "producer_role": "network-architect",
+              "receiving_role": "firewall-and-perimeter-engineer",
+              "acceptance_criterion": "Inventory separates approved assignments from proposed or unresolved assignments. Plan identifies exact policy and method revisions, coverage, required evidence and independent review requirements",
+              "handoff_content_contract": {
+                "id": "handoff/network-security-segmentation-assessment:2",
+                "version": "1.0.0",
+                "basis": "JAI-authored exact handoff information; complements the source gate and role obligations without granting authority.",
+                "units": [
+                  {
+                    "id": "handoff/network-security-segmentation-assessment:2.network_assessment_baseline",
+                    "semantic_field": "handoff_network_assessment_baseline",
+                    "required_fields": [
+                      "scope_ref",
+                      "baseline_ref",
+                      "approved_zones",
+                      "approved_stages",
+                      "network_inventory",
+                      "approved_assignments",
+                      "unresolved_assignments",
+                      "enforcement_inventory",
+                      "path_inventory",
+                      "communication_requirements",
+                      "plan_ref",
+                      "criteria_refs",
+                      "method_refs",
+                      "evidence_requirements",
+                      "independence_requirements"
+                    ],
+                    "acceptance_criterion": "For approved zoning and stage baseline, network and enforcement inventory, unmapped network register and assessment plan, supply the actual versioned network assessment baseline record, including scope_ref, baseline_ref, approved_zones, approved_stages, network_inventory, approved_assignments, unresolved_assignments, enforcement_inventory, path_inventory, communication_requirements, plan_ref, criteria_refs, method_refs, evidence_requirements, independence_requirements. Independently assess the evidence against this exact criterion: Inventory separates approved assignments from proposed or unresolved assignments. Plan identifies exact policy and method revisions, coverage, required evidence and independent review requirements. Do not substitute a related policy, plan or claimed execution for the required work product and observations. Apply the applicable evidence and limitation requirements in it-role-workflows/references/network-segmentation-methods.md and the shared technical-security-evidence-assessment.md lifecycle. For banking scope, record applicability using banking-ict-assessment-applicability.md."
+                  },
+                  {
+                    "id": "handoff/network-security-segmentation-assessment:2.workflow_context",
+                    "semantic_field": "workflow_context",
+                    "required_fields": [
+                      "context_ref",
+                      "route",
+                      "input_refs",
+                      "route_evidence"
+                    ],
+                    "acceptance_criterion": "Reference the already-reviewed versioned intake context and selected mechanism variant; identify actual input versions and current continue/rework/stop/exit disposition with evidence. Do not reconstruct unchanged intake or historical decisions. Recheck only mutable prerequisites governing this action; a context reference cannot grant approval."
+                  }
+                ],
+                "subject": "approved zoning and stage baseline, network and enforcement inventory, unmapped network register and assessment plan",
+                "workflow_profile_hash": "0e7c6cacc8f01ce404357424b1ff8f5a1c5a8dd5cc4e25de984d860bdd2cbcd7"
+              },
+              "next_step": 3
+            }
+          }
+        },
+        {
+          "step": 3,
+          "role": "Firewall and Perimeter Engineer",
+          "slug": "firewall-and-perimeter-engineer",
+          "skill": "it-roles-network-and-telecommunications",
+          "tool_tier": "execute",
+          "operator_agent": "role-engineer",
+          "does": "Acquire supplied configuration evidence within current approval and normalize locally using applicable documented adapters.",
+          "hands_over": "normalized configuration evidence",
+          "gate": "Source identity and policy hierarchy/order are attributable. Unsupported objects, actions and features remain unresolved; raw evidence stays within approved custody and only authorized projections leave the host",
+          "handoff_content_contract": {
+            "id": "handoff/network-security-segmentation-assessment:3",
+            "version": "1.0.0",
+            "basis": "JAI-authored exact handoff information; complements the source gate and role obligations without granting authority.",
+            "units": [
+              {
+                "id": "handoff/network-security-segmentation-assessment:3.normalized_network_configuration",
+                "semantic_field": "handoff_normalized_network_configuration",
+                "required_fields": [
+                  "plan_ref",
+                  "model_ref",
+                  "evidence_refs",
+                  "source_bindings",
+                  "adapter_revisions",
+                  "policy_ordering",
+                  "normalization_coverage",
+                  "unresolved_features",
+                  "limitations"
+                ],
+                "acceptance_criterion": "For normalized configuration evidence, supply the actual versioned normalized network configuration record, including plan_ref, model_ref, evidence_refs, source_bindings, adapter_revisions, policy_ordering, normalization_coverage, unresolved_features, limitations. Independently assess the evidence against this exact criterion: Source identity and policy hierarchy/order are attributable. Unsupported objects, actions and features remain unresolved; raw evidence stays within approved custody and only authorized projections leave the host. Do not substitute a related policy, plan or claimed execution for the required work product and observations. Apply the applicable evidence and limitation requirements in it-role-workflows/references/network-segmentation-methods.md and the shared technical-security-evidence-assessment.md lifecycle. For banking scope, record applicability using banking-ict-assessment-applicability.md."
+              },
+              {
+                "id": "handoff/network-security-segmentation-assessment:3.workflow_context",
+                "semantic_field": "workflow_context",
+                "required_fields": [
+                  "context_ref",
+                  "route",
+                  "input_refs",
+                  "route_evidence"
+                ],
+                "acceptance_criterion": "Reference the already-reviewed versioned intake context and selected mechanism variant; identify actual input versions and current continue/rework/stop/exit disposition with evidence. Do not reconstruct unchanged intake or historical decisions. Recheck only mutable prerequisites governing this action; a context reference cannot grant approval."
+              }
+            ],
+            "subject": "normalized configuration evidence",
+            "workflow_profile_hash": "0e7c6cacc8f01ce404357424b1ff8f5a1c5a8dd5cc4e25de984d860bdd2cbcd7"
+          },
+          "variant_bindings": {
+            "supplied-evidence": {
+              "contract_ids": [],
+              "producer_role": "firewall-and-perimeter-engineer",
+              "receiving_role": "security-engineer",
+              "acceptance_criterion": "Source identity and policy hierarchy/order are attributable. Unsupported objects, actions and features remain unresolved; raw evidence stays within approved custody and only authorized projections leave the host",
+              "handoff_content_contract": {
+                "id": "handoff/network-security-segmentation-assessment:3",
+                "version": "1.0.0",
+                "basis": "JAI-authored exact handoff information; complements the source gate and role obligations without granting authority.",
+                "units": [
+                  {
+                    "id": "handoff/network-security-segmentation-assessment:3.normalized_network_configuration",
+                    "semantic_field": "handoff_normalized_network_configuration",
+                    "required_fields": [
+                      "plan_ref",
+                      "model_ref",
+                      "evidence_refs",
+                      "source_bindings",
+                      "adapter_revisions",
+                      "policy_ordering",
+                      "normalization_coverage",
+                      "unresolved_features",
+                      "limitations"
+                    ],
+                    "acceptance_criterion": "For normalized configuration evidence, supply the actual versioned normalized network configuration record, including plan_ref, model_ref, evidence_refs, source_bindings, adapter_revisions, policy_ordering, normalization_coverage, unresolved_features, limitations. Independently assess the evidence against this exact criterion: Source identity and policy hierarchy/order are attributable. Unsupported objects, actions and features remain unresolved; raw evidence stays within approved custody and only authorized projections leave the host. Do not substitute a related policy, plan or claimed execution for the required work product and observations. Apply the applicable evidence and limitation requirements in it-role-workflows/references/network-segmentation-methods.md and the shared technical-security-evidence-assessment.md lifecycle. For banking scope, record applicability using banking-ict-assessment-applicability.md."
+                  },
+                  {
+                    "id": "handoff/network-security-segmentation-assessment:3.workflow_context",
+                    "semantic_field": "workflow_context",
+                    "required_fields": [
+                      "context_ref",
+                      "route",
+                      "input_refs",
+                      "route_evidence"
+                    ],
+                    "acceptance_criterion": "Reference the already-reviewed versioned intake context and selected mechanism variant; identify actual input versions and current continue/rework/stop/exit disposition with evidence. Do not reconstruct unchanged intake or historical decisions. Recheck only mutable prerequisites governing this action; a context reference cannot grant approval."
+                  }
+                ],
+                "subject": "normalized configuration evidence",
+                "workflow_profile_hash": "0e7c6cacc8f01ce404357424b1ff8f5a1c5a8dd5cc4e25de984d860bdd2cbcd7"
+              },
+              "next_step": 4
+            }
+          }
+        },
+        {
+          "step": 4,
+          "role": "Security Engineer",
+          "slug": "security-engineer",
+          "skill": "it-roles-security-operations-and-defensive-security",
+          "tool_tier": "execute",
+          "operator_agent": "role-engineer",
+          "does": "Evaluate approved, configured and observed communications, stage separation and available path evidence.",
+          "hands_over": "communication comparison and segmentation enforcement coverage findings",
+          "gate": "Approved, configured and observed evidence remain separate. Missing zone assignments remain unresolved; unsupported policy semantics, absent routes/NAT or other enforcement evidence block definitive effective-policy or reachability claims",
+          "handoff_content_contract": {
+            "id": "handoff/network-security-segmentation-assessment:4",
+            "version": "1.0.0",
+            "basis": "JAI-authored exact handoff information; complements the source gate and role obligations without granting authority.",
+            "units": [
+              {
+                "id": "handoff/network-security-segmentation-assessment:4.network_communication_comparison",
+                "semantic_field": "handoff_network_communication_comparison",
+                "required_fields": [
+                  "model_ref",
+                  "matrix_ref",
+                  "approved_configured_observed_comparison",
+                  "reachability_evidence",
+                  "stage_separation",
+                  "unresolved_assignments",
+                  "enforcement_coverage",
+                  "technical_findings",
+                  "limitations"
+                ],
+                "acceptance_criterion": "For communication comparison and segmentation enforcement coverage findings, supply the actual versioned network communication comparison record, including model_ref, matrix_ref, approved_configured_observed_comparison, reachability_evidence, stage_separation, unresolved_assignments, enforcement_coverage, technical_findings, limitations. Independently assess the evidence against this exact criterion: Approved, configured and observed evidence remain separate. Missing zone assignments remain unresolved; unsupported policy semantics, absent routes/NAT or other enforcement evidence block definitive effective-policy or reachability claims. Do not substitute a related policy, plan or claimed execution for the required work product and observations. Apply the applicable evidence and limitation requirements in it-role-workflows/references/network-segmentation-methods.md and the shared technical-security-evidence-assessment.md lifecycle. For banking scope, record applicability using banking-ict-assessment-applicability.md."
+              },
+              {
+                "id": "handoff/network-security-segmentation-assessment:4.workflow_context",
+                "semantic_field": "workflow_context",
+                "required_fields": [
+                  "context_ref",
+                  "route",
+                  "input_refs",
+                  "route_evidence"
+                ],
+                "acceptance_criterion": "Reference the already-reviewed versioned intake context and selected mechanism variant; identify actual input versions and current continue/rework/stop/exit disposition with evidence. Do not reconstruct unchanged intake or historical decisions. Recheck only mutable prerequisites governing this action; a context reference cannot grant approval."
+              }
+            ],
+            "subject": "communication comparison and segmentation enforcement coverage findings",
+            "workflow_profile_hash": "0e7c6cacc8f01ce404357424b1ff8f5a1c5a8dd5cc4e25de984d860bdd2cbcd7"
+          },
+          "variant_bindings": {
+            "supplied-evidence": {
+              "contract_ids": [],
+              "producer_role": "security-engineer",
+              "receiving_role": "security-architect",
+              "acceptance_criterion": "Approved, configured and observed evidence remain separate. Missing zone assignments remain unresolved; unsupported policy semantics, absent routes/NAT or other enforcement evidence block definitive effective-policy or reachability claims",
+              "handoff_content_contract": {
+                "id": "handoff/network-security-segmentation-assessment:4",
+                "version": "1.0.0",
+                "basis": "JAI-authored exact handoff information; complements the source gate and role obligations without granting authority.",
+                "units": [
+                  {
+                    "id": "handoff/network-security-segmentation-assessment:4.network_communication_comparison",
+                    "semantic_field": "handoff_network_communication_comparison",
+                    "required_fields": [
+                      "model_ref",
+                      "matrix_ref",
+                      "approved_configured_observed_comparison",
+                      "reachability_evidence",
+                      "stage_separation",
+                      "unresolved_assignments",
+                      "enforcement_coverage",
+                      "technical_findings",
+                      "limitations"
+                    ],
+                    "acceptance_criterion": "For communication comparison and segmentation enforcement coverage findings, supply the actual versioned network communication comparison record, including model_ref, matrix_ref, approved_configured_observed_comparison, reachability_evidence, stage_separation, unresolved_assignments, enforcement_coverage, technical_findings, limitations. Independently assess the evidence against this exact criterion: Approved, configured and observed evidence remain separate. Missing zone assignments remain unresolved; unsupported policy semantics, absent routes/NAT or other enforcement evidence block definitive effective-policy or reachability claims. Do not substitute a related policy, plan or claimed execution for the required work product and observations. Apply the applicable evidence and limitation requirements in it-role-workflows/references/network-segmentation-methods.md and the shared technical-security-evidence-assessment.md lifecycle. For banking scope, record applicability using banking-ict-assessment-applicability.md."
+                  },
+                  {
+                    "id": "handoff/network-security-segmentation-assessment:4.workflow_context",
+                    "semantic_field": "workflow_context",
+                    "required_fields": [
+                      "context_ref",
+                      "route",
+                      "input_refs",
+                      "route_evidence"
+                    ],
+                    "acceptance_criterion": "Reference the already-reviewed versioned intake context and selected mechanism variant; identify actual input versions and current continue/rework/stop/exit disposition with evidence. Do not reconstruct unchanged intake or historical decisions. Recheck only mutable prerequisites governing this action; a context reference cannot grant approval."
+                  }
+                ],
+                "subject": "communication comparison and segmentation enforcement coverage findings",
+                "workflow_profile_hash": "0e7c6cacc8f01ce404357424b1ff8f5a1c5a8dd5cc4e25de984d860bdd2cbcd7"
+              },
+              "next_step": 5
+            }
+          }
+        },
+        {
+          "step": 5,
+          "role": "Security Architect",
+          "slug": "security-architect",
+          "skill": "it-roles-architecture",
+          "tool_tier": "author",
+          "operator_agent": "role-author",
+          "does": "Assess rule quality, enforcement coverage and governance controls using normalized findings and exact criterion evidence.",
+          "hands_over": "firewall rule quality, management-plane, logging, anti-spoofing and governance findings",
+          "gate": "Deterministic findings are separated from professional interpretation. Rule approval, review, management access, logging and anti-spoofing gaps remain indeterminate with accountable evidence requests",
+          "handoff_content_contract": {
+            "id": "handoff/network-security-segmentation-assessment:5",
+            "version": "1.0.0",
+            "basis": "JAI-authored exact handoff information; complements the source gate and role obligations without granting authority.",
+            "units": [
+              {
+                "id": "handoff/network-security-segmentation-assessment:5.network_control_quality_findings",
+                "semantic_field": "handoff_network_control_quality_findings",
+                "required_fields": [
+                  "model_ref",
+                  "comparison_ref",
+                  "rule_findings",
+                  "management_plane_findings",
+                  "logging_findings",
+                  "anti_spoofing_findings",
+                  "lateral_movement_findings",
+                  "rule_review_evidence",
+                  "exception_register",
+                  "coverage",
+                  "limitations"
+                ],
+                "acceptance_criterion": "For firewall rule quality, management-plane, logging, anti-spoofing and governance findings, supply the actual versioned network control quality findings record, including model_ref, comparison_ref, rule_findings, management_plane_findings, logging_findings, anti_spoofing_findings, lateral_movement_findings, rule_review_evidence, exception_register, coverage, limitations. Independently assess the evidence against this exact criterion: Deterministic findings are separated from professional interpretation. Rule approval, review, management access, logging and anti-spoofing gaps remain indeterminate with accountable evidence requests. Do not substitute a related policy, plan or claimed execution for the required work product and observations. Apply the applicable evidence and limitation requirements in it-role-workflows/references/network-segmentation-methods.md and the shared technical-security-evidence-assessment.md lifecycle. For banking scope, record applicability using banking-ict-assessment-applicability.md."
+              },
+              {
+                "id": "handoff/network-security-segmentation-assessment:5.workflow_context",
+                "semantic_field": "workflow_context",
+                "required_fields": [
+                  "context_ref",
+                  "route",
+                  "input_refs",
+                  "route_evidence"
+                ],
+                "acceptance_criterion": "Reference the already-reviewed versioned intake context and selected mechanism variant; identify actual input versions and current continue/rework/stop/exit disposition with evidence. Do not reconstruct unchanged intake or historical decisions. Recheck only mutable prerequisites governing this action; a context reference cannot grant approval."
+              }
+            ],
+            "subject": "firewall rule quality, management-plane, logging, anti-spoofing and governance findings",
+            "workflow_profile_hash": "0e7c6cacc8f01ce404357424b1ff8f5a1c5a8dd5cc4e25de984d860bdd2cbcd7"
+          },
+          "variant_bindings": {
+            "supplied-evidence": {
+              "contract_ids": [],
+              "producer_role": "security-architect",
+              "receiving_role": "it-risk-manager",
+              "acceptance_criterion": "Deterministic findings are separated from professional interpretation. Rule approval, review, management access, logging and anti-spoofing gaps remain indeterminate with accountable evidence requests",
+              "handoff_content_contract": {
+                "id": "handoff/network-security-segmentation-assessment:5",
+                "version": "1.0.0",
+                "basis": "JAI-authored exact handoff information; complements the source gate and role obligations without granting authority.",
+                "units": [
+                  {
+                    "id": "handoff/network-security-segmentation-assessment:5.network_control_quality_findings",
+                    "semantic_field": "handoff_network_control_quality_findings",
+                    "required_fields": [
+                      "model_ref",
+                      "comparison_ref",
+                      "rule_findings",
+                      "management_plane_findings",
+                      "logging_findings",
+                      "anti_spoofing_findings",
+                      "lateral_movement_findings",
+                      "rule_review_evidence",
+                      "exception_register",
+                      "coverage",
+                      "limitations"
+                    ],
+                    "acceptance_criterion": "For firewall rule quality, management-plane, logging, anti-spoofing and governance findings, supply the actual versioned network control quality findings record, including model_ref, comparison_ref, rule_findings, management_plane_findings, logging_findings, anti_spoofing_findings, lateral_movement_findings, rule_review_evidence, exception_register, coverage, limitations. Independently assess the evidence against this exact criterion: Deterministic findings are separated from professional interpretation. Rule approval, review, management access, logging and anti-spoofing gaps remain indeterminate with accountable evidence requests. Do not substitute a related policy, plan or claimed execution for the required work product and observations. Apply the applicable evidence and limitation requirements in it-role-workflows/references/network-segmentation-methods.md and the shared technical-security-evidence-assessment.md lifecycle. For banking scope, record applicability using banking-ict-assessment-applicability.md."
+                  },
+                  {
+                    "id": "handoff/network-security-segmentation-assessment:5.workflow_context",
+                    "semantic_field": "workflow_context",
+                    "required_fields": [
+                      "context_ref",
+                      "route",
+                      "input_refs",
+                      "route_evidence"
+                    ],
+                    "acceptance_criterion": "Reference the already-reviewed versioned intake context and selected mechanism variant; identify actual input versions and current continue/rework/stop/exit disposition with evidence. Do not reconstruct unchanged intake or historical decisions. Recheck only mutable prerequisites governing this action; a context reference cannot grant approval."
+                  }
+                ],
+                "subject": "firewall rule quality, management-plane, logging, anti-spoofing and governance findings",
+                "workflow_profile_hash": "0e7c6cacc8f01ce404357424b1ff8f5a1c5a8dd5cc4e25de984d860bdd2cbcd7"
+              },
+              "next_step": 6
+            }
+          }
+        },
+        {
+          "step": 6,
+          "role": "IT Risk Manager",
+          "slug": "it-risk-manager",
+          "skill": "it-roles-governance-risk-compliance-audit-and-privacy",
+          "tool_tier": "advise",
+          "operator_agent": "role-advisor",
+          "does": "Consolidate technical conclusions, business risks, approval and exception evidence and prioritized remediation recommendations.",
+          "hands_over": "technical and executive assessment reports and exception register",
+          "gate": "Reports bind assessed scope, criteria, evidence, technical findings, limitations and supported impact. All unresolved mandatory claims and proposed dispositions remain visible; exception and remediation decisions remain with entitled owners",
+          "handoff_content_contract": {
+            "id": "handoff/network-security-segmentation-assessment:6",
+            "version": "1.0.0",
+            "basis": "JAI-authored exact handoff information; complements the source gate and role obligations without granting authority.",
+            "units": [
+              {
+                "id": "handoff/network-security-segmentation-assessment:6.technical_assessment_report",
+                "semantic_field": "handoff_technical_assessment_report",
+                "required_fields": [
+                  "report_ref",
+                  "plan_ref",
+                  "scope_ref",
+                  "evidence_refs",
+                  "attribution",
+                  "criterion_outcomes",
+                  "coverage",
+                  "limitations",
+                  "assessed_impact",
+                  "technical_report_ref",
+                  "executive_report_ref",
+                  "exception_register_ref",
+                  "prioritized_remediation_refs",
+                  "assessment_participants"
+                ],
+                "acceptance_criterion": "For technical and executive assessment reports and exception register, supply the actual versioned technical assessment report record, including report_ref, plan_ref, scope_ref, evidence_refs, attribution, criterion_outcomes, coverage, limitations, assessed_impact, technical_report_ref, executive_report_ref, exception_register_ref, prioritized_remediation_refs, assessment_participants. Independently assess the evidence against this exact criterion: Reports bind assessed scope, criteria, evidence, technical findings, limitations and supported impact. All unresolved mandatory claims and proposed dispositions remain visible; exception and remediation decisions remain with entitled owners. Do not substitute a related policy, plan or claimed execution for the required work product and observations. Apply the applicable evidence and limitation requirements in it-role-workflows/references/network-segmentation-methods.md and the shared technical-security-evidence-assessment.md lifecycle. For banking scope, record applicability using banking-ict-assessment-applicability.md."
+              },
+              {
+                "id": "handoff/network-security-segmentation-assessment:6.workflow_context",
+                "semantic_field": "workflow_context",
+                "required_fields": [
+                  "context_ref",
+                  "route",
+                  "input_refs",
+                  "route_evidence"
+                ],
+                "acceptance_criterion": "Reference the already-reviewed versioned intake context and selected mechanism variant; identify actual input versions and current continue/rework/stop/exit disposition with evidence. Do not reconstruct unchanged intake or historical decisions. Recheck only mutable prerequisites governing this action; a context reference cannot grant approval."
+              }
+            ],
+            "subject": "technical and executive assessment reports and exception register",
+            "workflow_profile_hash": "0e7c6cacc8f01ce404357424b1ff8f5a1c5a8dd5cc4e25de984d860bdd2cbcd7"
+          },
+          "variant_bindings": {
+            "supplied-evidence": {
+              "contract_ids": [],
+              "producer_role": "it-risk-manager",
+              "receiving_role": "internal-it-auditor",
+              "acceptance_criterion": "Reports bind assessed scope, criteria, evidence, technical findings, limitations and supported impact. All unresolved mandatory claims and proposed dispositions remain visible; exception and remediation decisions remain with entitled owners",
+              "handoff_content_contract": {
+                "id": "handoff/network-security-segmentation-assessment:6",
+                "version": "1.0.0",
+                "basis": "JAI-authored exact handoff information; complements the source gate and role obligations without granting authority.",
+                "units": [
+                  {
+                    "id": "handoff/network-security-segmentation-assessment:6.technical_assessment_report",
+                    "semantic_field": "handoff_technical_assessment_report",
+                    "required_fields": [
+                      "report_ref",
+                      "plan_ref",
+                      "scope_ref",
+                      "evidence_refs",
+                      "attribution",
+                      "criterion_outcomes",
+                      "coverage",
+                      "limitations",
+                      "assessed_impact",
+                      "technical_report_ref",
+                      "executive_report_ref",
+                      "exception_register_ref",
+                      "prioritized_remediation_refs",
+                      "assessment_participants"
+                    ],
+                    "acceptance_criterion": "For technical and executive assessment reports and exception register, supply the actual versioned technical assessment report record, including report_ref, plan_ref, scope_ref, evidence_refs, attribution, criterion_outcomes, coverage, limitations, assessed_impact, technical_report_ref, executive_report_ref, exception_register_ref, prioritized_remediation_refs, assessment_participants. Independently assess the evidence against this exact criterion: Reports bind assessed scope, criteria, evidence, technical findings, limitations and supported impact. All unresolved mandatory claims and proposed dispositions remain visible; exception and remediation decisions remain with entitled owners. Do not substitute a related policy, plan or claimed execution for the required work product and observations. Apply the applicable evidence and limitation requirements in it-role-workflows/references/network-segmentation-methods.md and the shared technical-security-evidence-assessment.md lifecycle. For banking scope, record applicability using banking-ict-assessment-applicability.md."
+                  },
+                  {
+                    "id": "handoff/network-security-segmentation-assessment:6.workflow_context",
+                    "semantic_field": "workflow_context",
+                    "required_fields": [
+                      "context_ref",
+                      "route",
+                      "input_refs",
+                      "route_evidence"
+                    ],
+                    "acceptance_criterion": "Reference the already-reviewed versioned intake context and selected mechanism variant; identify actual input versions and current continue/rework/stop/exit disposition with evidence. Do not reconstruct unchanged intake or historical decisions. Recheck only mutable prerequisites governing this action; a context reference cannot grant approval."
+                  }
+                ],
+                "subject": "technical and executive assessment reports and exception register",
+                "workflow_profile_hash": "0e7c6cacc8f01ce404357424b1ff8f5a1c5a8dd5cc4e25de984d860bdd2cbcd7"
+              },
+              "next_step": 7
+            }
+          }
+        },
+        {
+          "step": 7,
+          "role": "Internal IT Auditor",
+          "slug": "internal-it-auditor",
+          "skill": "it-roles-governance-risk-compliance-audit-and-privacy",
+          "tool_tier": "advise",
+          "operator_agent": "role-advisor",
+          "does": "Independently review exact baseline, methods, normalized evidence, findings, risk interpretation and reports.",
+          "hands_over": "independent technical assessment review",
+          "gate": "Review identifies actual reviewer and evidence of independence from assessment authors and control operators, exact report/evidence revisions, criterion-specific findings, coverage and verdict. Failed or unsupported review blocks assessment use",
+          "handoff_content_contract": {
+            "id": "handoff/network-security-segmentation-assessment:7",
+            "version": "1.0.0",
+            "basis": "JAI-authored exact handoff information; complements the source gate and role obligations without granting authority.",
+            "units": [
+              {
+                "id": "handoff/network-security-segmentation-assessment:7.technical_assessment_independent_review",
+                "semantic_field": "handoff_technical_assessment_independent_review",
+                "required_fields": [
+                  "review_ref",
+                  "report_ref",
+                  "reviewer",
+                  "independence",
+                  "assessment_participants",
+                  "criteria_refs",
+                  "evidence_refs",
+                  "findings",
+                  "verdict"
+                ],
+                "acceptance_criterion": "For independent technical assessment review, supply the actual versioned technical assessment independent review record, including review_ref, report_ref, reviewer, independence, assessment_participants, criteria_refs, evidence_refs, findings, verdict. Independently assess the evidence against this exact criterion: Review identifies actual reviewer and evidence of independence from assessment authors and control operators, exact report/evidence revisions, criterion-specific findings, coverage and verdict. Failed or unsupported review blocks assessment use. Do not substitute a related policy, plan or claimed execution for the required work product and observations. Apply the applicable evidence and limitation requirements in it-role-workflows/references/network-segmentation-methods.md and the shared technical-security-evidence-assessment.md lifecycle. For banking scope, record applicability using banking-ict-assessment-applicability.md."
+              },
+              {
+                "id": "handoff/network-security-segmentation-assessment:7.workflow_context",
+                "semantic_field": "workflow_context",
+                "required_fields": [
+                  "context_ref",
+                  "route",
+                  "input_refs",
+                  "route_evidence"
+                ],
+                "acceptance_criterion": "Reference the already-reviewed versioned intake context and selected mechanism variant; identify actual input versions and current continue/rework/stop/exit disposition with evidence. Do not reconstruct unchanged intake or historical decisions. Recheck only mutable prerequisites governing this action; a context reference cannot grant approval."
+              }
+            ],
+            "subject": "independent technical assessment review",
+            "workflow_profile_hash": "0e7c6cacc8f01ce404357424b1ff8f5a1c5a8dd5cc4e25de984d860bdd2cbcd7"
+          },
+          "variant_bindings": {
+            "supplied-evidence": {
+              "contract_ids": [],
+              "producer_role": "internal-it-auditor",
+              "receiving_role": "control-owner",
+              "acceptance_criterion": "Review identifies actual reviewer and evidence of independence from assessment authors and control operators, exact report/evidence revisions, criterion-specific findings, coverage and verdict. Failed or unsupported review blocks assessment use",
+              "handoff_content_contract": {
+                "id": "handoff/network-security-segmentation-assessment:7",
+                "version": "1.0.0",
+                "basis": "JAI-authored exact handoff information; complements the source gate and role obligations without granting authority.",
+                "units": [
+                  {
+                    "id": "handoff/network-security-segmentation-assessment:7.technical_assessment_independent_review",
+                    "semantic_field": "handoff_technical_assessment_independent_review",
+                    "required_fields": [
+                      "review_ref",
+                      "report_ref",
+                      "reviewer",
+                      "independence",
+                      "assessment_participants",
+                      "criteria_refs",
+                      "evidence_refs",
+                      "findings",
+                      "verdict"
+                    ],
+                    "acceptance_criterion": "For independent technical assessment review, supply the actual versioned technical assessment independent review record, including review_ref, report_ref, reviewer, independence, assessment_participants, criteria_refs, evidence_refs, findings, verdict. Independently assess the evidence against this exact criterion: Review identifies actual reviewer and evidence of independence from assessment authors and control operators, exact report/evidence revisions, criterion-specific findings, coverage and verdict. Failed or unsupported review blocks assessment use. Do not substitute a related policy, plan or claimed execution for the required work product and observations. Apply the applicable evidence and limitation requirements in it-role-workflows/references/network-segmentation-methods.md and the shared technical-security-evidence-assessment.md lifecycle. For banking scope, record applicability using banking-ict-assessment-applicability.md."
+                  },
+                  {
+                    "id": "handoff/network-security-segmentation-assessment:7.workflow_context",
+                    "semantic_field": "workflow_context",
+                    "required_fields": [
+                      "context_ref",
+                      "route",
+                      "input_refs",
+                      "route_evidence"
+                    ],
+                    "acceptance_criterion": "Reference the already-reviewed versioned intake context and selected mechanism variant; identify actual input versions and current continue/rework/stop/exit disposition with evidence. Do not reconstruct unchanged intake or historical decisions. Recheck only mutable prerequisites governing this action; a context reference cannot grant approval."
+                  }
+                ],
+                "subject": "independent technical assessment review",
+                "workflow_profile_hash": "0e7c6cacc8f01ce404357424b1ff8f5a1c5a8dd5cc4e25de984d860bdd2cbcd7"
+              },
+              "next_step": 8
+            }
+          }
+        },
+        {
+          "step": 8,
+          "role": "Control Owner",
+          "slug": "control-owner",
+          "skill": "it-roles-governance-risk-compliance-audit-and-privacy",
+          "tool_tier": "author",
+          "operator_agent": "role-author",
+          "does": "Transfer reviewed segmentation assessment and owned actions to accountable receiving duties.",
+          "hands_over": "assessment response record",
+          "gate": "Response binds the exact independently reviewed report and intended use. Required named human authority disposition and current scoped referral permission are recorded; each referral has acknowledgment or held transfer. Unmet mandatory criteria hold intended use and treatment is referred separately",
+          "handoff_content_contract": {
+            "id": "handoff/network-security-segmentation-assessment:8",
+            "version": "1.0.0",
+            "basis": "JAI-authored exact handoff information; complements the source gate and role obligations without granting authority.",
+            "units": [
+              {
+                "id": "handoff/network-security-segmentation-assessment:8.technical_assessment_response",
+                "semantic_field": "handoff_technical_assessment_response",
+                "required_fields": [
+                  "report_ref",
+                  "intended_use",
+                  "finding_dispositions",
+                  "accountable_receivers",
+                  "authority_applicability",
+                  "referral_outcomes",
+                  "review_ref"
+                ],
+                "acceptance_criterion": "For assessment response record, supply the actual versioned technical assessment response record, including report_ref, intended_use, finding_dispositions, accountable_receivers, authority_applicability, referral_outcomes, review_ref. Independently assess the evidence against this exact criterion: Response binds the exact independently reviewed report and intended use. Required named human authority disposition and current scoped referral permission are recorded; each referral has acknowledgment or held transfer. Unmet mandatory criteria hold intended use and treatment is referred separately. Do not substitute a related policy, plan or claimed execution for the required work product and observations. Apply the applicable evidence and limitation requirements in it-role-workflows/references/network-segmentation-methods.md and the shared technical-security-evidence-assessment.md lifecycle. For banking scope, record applicability using banking-ict-assessment-applicability.md."
+              },
+              {
+                "id": "handoff/network-security-segmentation-assessment:8.workflow_context",
+                "semantic_field": "workflow_context",
+                "required_fields": [
+                  "context_ref",
+                  "route",
+                  "input_refs",
+                  "route_evidence"
+                ],
+                "acceptance_criterion": "Reference the already-reviewed versioned intake context and selected mechanism variant; identify actual input versions and current continue/rework/stop/exit disposition with evidence. Do not reconstruct unchanged intake or historical decisions. Recheck only mutable prerequisites governing this action; a context reference cannot grant approval."
+              }
+            ],
+            "subject": "assessment response record",
+            "workflow_profile_hash": "0e7c6cacc8f01ce404357424b1ff8f5a1c5a8dd5cc4e25de984d860bdd2cbcd7"
+          },
+          "variant_bindings": {
+            "supplied-evidence": {
+              "contract_ids": [],
+              "producer_role": "control-owner",
+              "receiving_role": "engagement:named-authority",
+              "acceptance_criterion": "Response binds the exact independently reviewed report and intended use. Required named human authority disposition and current scoped referral permission are recorded; each referral has acknowledgment or held transfer. Unmet mandatory criteria hold intended use and treatment is referred separately",
+              "handoff_content_contract": {
+                "id": "handoff/network-security-segmentation-assessment:8",
+                "version": "1.0.0",
+                "basis": "JAI-authored exact handoff information; complements the source gate and role obligations without granting authority.",
+                "units": [
+                  {
+                    "id": "handoff/network-security-segmentation-assessment:8.technical_assessment_response",
+                    "semantic_field": "handoff_technical_assessment_response",
+                    "required_fields": [
+                      "report_ref",
+                      "intended_use",
+                      "finding_dispositions",
+                      "accountable_receivers",
+                      "authority_applicability",
+                      "referral_outcomes",
+                      "review_ref"
+                    ],
+                    "acceptance_criterion": "For assessment response record, supply the actual versioned technical assessment response record, including report_ref, intended_use, finding_dispositions, accountable_receivers, authority_applicability, referral_outcomes, review_ref. Independently assess the evidence against this exact criterion: Response binds the exact independently reviewed report and intended use. Required named human authority disposition and current scoped referral permission are recorded; each referral has acknowledgment or held transfer. Unmet mandatory criteria hold intended use and treatment is referred separately. Do not substitute a related policy, plan or claimed execution for the required work product and observations. Apply the applicable evidence and limitation requirements in it-role-workflows/references/network-segmentation-methods.md and the shared technical-security-evidence-assessment.md lifecycle. For banking scope, record applicability using banking-ict-assessment-applicability.md."
+                  },
+                  {
+                    "id": "handoff/network-security-segmentation-assessment:8.workflow_context",
+                    "semantic_field": "workflow_context",
+                    "required_fields": [
+                      "context_ref",
+                      "route",
+                      "input_refs",
+                      "route_evidence"
+                    ],
+                    "acceptance_criterion": "Reference the already-reviewed versioned intake context and selected mechanism variant; identify actual input versions and current continue/rework/stop/exit disposition with evidence. Do not reconstruct unchanged intake or historical decisions. Recheck only mutable prerequisites governing this action; a context reference cannot grant approval."
+                  }
+                ],
+                "subject": "assessment response record",
+                "workflow_profile_hash": "0e7c6cacc8f01ce404357424b1ff8f5a1c5a8dd5cc4e25de984d860bdd2cbcd7"
+              },
+              "next_step": null
+            }
+          }
+        }
+      ],
+      "operating_profile": {
+        "id": "workflow-profile/network-security-segmentation-assessment",
+        "version": "1.0.0",
+        "basis": "JAI-authored professional intake and route practice; independent professional qualification remains separate.",
+        "entry_inputs": [
+          "Exact network and enforcement scope, intended use, named accountable duties and evidence authority",
+          "Approved zoning and stage guidelines, communication matrix and exception/assignment revisions",
+          "Supplied configuration exports, topology, routes/NAT, traffic observations and control evidence with custody limits and platform versions"
+        ],
+        "variants": [
+          {
+            "id": "supplied-evidence",
+            "mechanisms": "Normalize authorized supplied network records locally, compare approved and evaluated communications and independently review findings",
+            "evidence": "Scope, zoning and stage baseline, normalized model, communication comparison, control findings, reviewed report and exact response"
+          }
+        ],
+        "routes": [
+          {
+            "id": "continue",
+            "trigger": "The current handoff criteria and applicable prerequisites are satisfied.",
+            "action": "Continue to the registered receiving duty with exact output and evidence references."
+          },
+          {
+            "id": "rework",
+            "trigger": "A current criterion fails or required information changes.",
+            "action": "Return missing assignments, contradictory policy, unsupported semantics and evidence gaps to the accountable owners; reassess only the affected scope."
+          },
+          {
+            "id": "stop",
+            "trigger": "An applicable authority, legal, safety or mandatory-control boundary forbids the effect.",
+            "action": "Hold use on mandatory indeterminate conclusions, unsupported effective-policy claims, failed independent review or missing exact authority. Decline live collection or administration."
+          },
+          {
+            "id": "exit",
+            "trigger": "The bounded outcome is accepted or the entitled owner rejects, cancels or defers the scope.",
+            "action": "Record usable, limited, deferred or cancelled disposition against the reviewed report and intended use; refer findings with permission and acknowledgment."
+          }
+        ],
+        "context_policy": "Select intake and mechanism variant once per actual context version. Carry the reviewed record by versioned evidence reference. Reuse unchanged evidence; recheck mutable prerequisites only at the action they govern. A new context version requires its own relevant review, not reconstruction of historical work.",
+        "scope_assessment": "Select supplied-evidence for an approved zoning or stage policy baseline and a normalized network assessment. Select adapters only for their documented formats and supported semantics. Missing topology, NAT or policy ordering limits effective-policy and reachability conclusions.",
+        "paths": [
+          {
+            "id": "supplied-evidence",
+            "variant": "supplied-evidence",
+            "mechanism": "supplied-evidence",
+            "steps": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "terminal_step": 8
+          }
+        ]
+      },
+      "applicability": {
+        "selection_rule": "Use the actual bounded request, current environment and decision rights to select one applicable mechanism variant. Unknown applicability remains pending; the routing record grants no authority.",
+        "invariant_outcomes": [
+          "An independently reviewed zoning and network baseline, normalized evidence, communication comparison, enforcement coverage and prioritized technical and executive assessment reports with accountable disposition.",
+          "Retain source-version traceability, accountable receiving duties and every applicable existing gate."
+        ],
+        "variants": [
+          {
+            "context": "supplied-evidence",
+            "mechanisms": "Normalize authorized supplied network records locally, compare approved and evaluated communications and independently review findings",
+            "evidence": "Scope, zoning and stage baseline, normalized model, communication comparison, control findings, reviewed report and exact response"
+          }
+        ],
+        "disposition_rule": "Return missing assignments, contradictory policy, unsupported semantics and evidence gaps to the accountable owners; reassess only the affected scope. Hold use on mandatory indeterminate conclusions, unsupported effective-policy claims, failed independent review or missing exact authority. Decline live collection or administration. Record usable, limited, deferred or cancelled disposition against the reviewed report and intended use; refer findings with permission and acknowledgment. Mechanism selection is not a waiver of security, legal or acceptance obligations."
+      }
+    },
+    {
+      "key": "fraud-monitoring-platform-security-assessment",
+      "title": "Fraud monitoring platform security assessment",
+      "trigger": "An owner requests cybersecurity assessment of a financial crime or fraud monitoring platform, such as Feedzai, including transaction interfaces, privileged decisions or operational resilience.",
+      "outcome": "An independently reviewed deployment and interface baseline, transaction integrity, privileged decision-logic and resilience findings, prioritized technical and executive assessment reports and accountable disposition.",
+      "steps": [
+        {
+          "step": 1,
+          "role": "Solution Architect",
+          "slug": "solution-architect",
+          "skill": "it-roles-architecture",
+          "tool_tier": "author",
+          "operator_agent": "role-author",
+          "does": "Establish deployment scope, authority, intended cybersecurity use and applicable assessment criteria.",
+          "hands_over": "assessment scope record",
+          "gate": "Scope identifies exact subjects, accountable duties, policy/criterion sources, evidence custody, exact authorized handling scope and supplied evidence. Fraud detection effectiveness is outside the cybersecurity scope unless independently requested",
+          "handoff_content_contract": {
+            "id": "handoff/fraud-monitoring-platform-security-assessment:1",
+            "version": "1.0.0",
+            "basis": "JAI-authored exact handoff information; complements the source gate and role obligations without granting authority.",
+            "units": [
+              {
+                "id": "handoff/fraud-monitoring-platform-security-assessment:1.technical_assessment_scope",
+                "semantic_field": "handoff_technical_assessment_scope",
+                "required_fields": [
+                  "scope_ref",
+                  "intended_use",
+                  "subjects",
+                  "accountable_duties",
+                  "policy_ref",
+                  "custody_scope",
+                  "evidence_availability",
+                  "evidence_authority_ref",
+                  "criterion_source_refs"
+                ],
+                "acceptance_criterion": "For assessment scope record, supply the actual versioned technical assessment scope record, including scope_ref, intended_use, subjects, accountable_duties, policy_ref, custody_scope, evidence_availability, evidence_authority_ref, criterion_source_refs. Independently assess the evidence against this exact criterion: Scope identifies exact subjects, accountable duties, policy/criterion sources, evidence custody, exact authorized handling scope and supplied evidence. Fraud detection effectiveness is outside the cybersecurity scope unless independently requested. Do not substitute a related policy, plan or claimed execution for the required work product and observations. Apply the applicable evidence and limitation requirements in it-role-workflows/references/fraud-monitoring-assessment-method.md and the shared technical-security-evidence-assessment.md lifecycle. For banking scope, record applicability using banking-ict-assessment-applicability.md."
+              },
+              {
+                "id": "handoff/fraud-monitoring-platform-security-assessment:1.workflow_context",
+                "semantic_field": "workflow_context",
+                "required_fields": [
+                  "context_ref",
+                  "route",
+                  "input_refs",
+                  "route_evidence"
+                ],
+                "acceptance_criterion": "Reference the already-reviewed versioned intake context and selected mechanism variant; identify actual input versions and current continue/rework/stop/exit disposition with evidence. Do not reconstruct unchanged intake or historical decisions. Recheck only mutable prerequisites governing this action; a context reference cannot grant approval."
+              }
+            ],
+            "subject": "assessment scope record",
+            "workflow_profile_hash": "eec5753182ae4d4acfefbf47fa7f1f1083bde5b97f4f08385b011800da9016d4"
+          },
+          "variant_bindings": {
+            "supplied-evidence": {
+              "contract_ids": [],
+              "producer_role": "solution-architect",
+              "receiving_role": "application-architect",
+              "acceptance_criterion": "Scope identifies exact subjects, accountable duties, policy/criterion sources, evidence custody, exact authorized handling scope and supplied evidence. Fraud detection effectiveness is outside the cybersecurity scope unless independently requested",
+              "handoff_content_contract": {
+                "id": "handoff/fraud-monitoring-platform-security-assessment:1",
+                "version": "1.0.0",
+                "basis": "JAI-authored exact handoff information; complements the source gate and role obligations without granting authority.",
+                "units": [
+                  {
+                    "id": "handoff/fraud-monitoring-platform-security-assessment:1.technical_assessment_scope",
+                    "semantic_field": "handoff_technical_assessment_scope",
+                    "required_fields": [
+                      "scope_ref",
+                      "intended_use",
+                      "subjects",
+                      "accountable_duties",
+                      "policy_ref",
+                      "custody_scope",
+                      "evidence_availability",
+                      "evidence_authority_ref",
+                      "criterion_source_refs"
+                    ],
+                    "acceptance_criterion": "For assessment scope record, supply the actual versioned technical assessment scope record, including scope_ref, intended_use, subjects, accountable_duties, policy_ref, custody_scope, evidence_availability, evidence_authority_ref, criterion_source_refs. Independently assess the evidence against this exact criterion: Scope identifies exact subjects, accountable duties, policy/criterion sources, evidence custody, exact authorized handling scope and supplied evidence. Fraud detection effectiveness is outside the cybersecurity scope unless independently requested. Do not substitute a related policy, plan or claimed execution for the required work product and observations. Apply the applicable evidence and limitation requirements in it-role-workflows/references/fraud-monitoring-assessment-method.md and the shared technical-security-evidence-assessment.md lifecycle. For banking scope, record applicability using banking-ict-assessment-applicability.md."
+                  },
+                  {
+                    "id": "handoff/fraud-monitoring-platform-security-assessment:1.workflow_context",
+                    "semantic_field": "workflow_context",
+                    "required_fields": [
+                      "context_ref",
+                      "route",
+                      "input_refs",
+                      "route_evidence"
+                    ],
+                    "acceptance_criterion": "Reference the already-reviewed versioned intake context and selected mechanism variant; identify actual input versions and current continue/rework/stop/exit disposition with evidence. Do not reconstruct unchanged intake or historical decisions. Recheck only mutable prerequisites governing this action; a context reference cannot grant approval."
+                  }
+                ],
+                "subject": "assessment scope record",
+                "workflow_profile_hash": "eec5753182ae4d4acfefbf47fa7f1f1083bde5b97f4f08385b011800da9016d4"
+              },
+              "next_step": 2
+            }
+          }
+        },
+        {
+          "step": 2,
+          "role": "Application Architect",
+          "slug": "application-architect",
+          "skill": "it-roles-architecture",
+          "tool_tier": "author",
+          "operator_agent": "role-author",
+          "does": "Inventory platform components, interfaces, data flows, deployment and trust boundaries.",
+          "hands_over": "deployment and interface baseline",
+          "gate": "Product/version and modules, deployment model, interfaces and data flow revisions are attributable. Unknown or contradictory inventory facts are explicit and assigned to accountable owners; product assumptions cannot resolve applicability",
+          "handoff_content_contract": {
+            "id": "handoff/fraud-monitoring-platform-security-assessment:2",
+            "version": "1.0.0",
+            "basis": "JAI-authored exact handoff information; complements the source gate and role obligations without granting authority.",
+            "units": [
+              {
+                "id": "handoff/fraud-monitoring-platform-security-assessment:2.fraud_platform_deployment_baseline",
+                "semantic_field": "handoff_fraud_platform_deployment_baseline",
+                "required_fields": [
+                  "scope_ref",
+                  "baseline_ref",
+                  "product_version",
+                  "installed_modules",
+                  "deployment_model",
+                  "component_inventory",
+                  "interface_inventory",
+                  "transaction_flows",
+                  "data_classification",
+                  "trust_boundaries",
+                  "accountable_duties",
+                  "evidence_gaps"
+                ],
+                "acceptance_criterion": "For deployment and interface baseline, supply the actual versioned fraud platform deployment baseline record, including scope_ref, baseline_ref, product_version, installed_modules, deployment_model, component_inventory, interface_inventory, transaction_flows, data_classification, trust_boundaries, accountable_duties, evidence_gaps. Independently assess the evidence against this exact criterion: Product/version and modules, deployment model, interfaces and data flow revisions are attributable. Unknown or contradictory inventory facts are explicit and assigned to accountable owners; product assumptions cannot resolve applicability. Do not substitute a related policy, plan or claimed execution for the required work product and observations. Apply the applicable evidence and limitation requirements in it-role-workflows/references/fraud-monitoring-assessment-method.md and the shared technical-security-evidence-assessment.md lifecycle. For banking scope, record applicability using banking-ict-assessment-applicability.md."
+              },
+              {
+                "id": "handoff/fraud-monitoring-platform-security-assessment:2.workflow_context",
+                "semantic_field": "workflow_context",
+                "required_fields": [
+                  "context_ref",
+                  "route",
+                  "input_refs",
+                  "route_evidence"
+                ],
+                "acceptance_criterion": "Reference the already-reviewed versioned intake context and selected mechanism variant; identify actual input versions and current continue/rework/stop/exit disposition with evidence. Do not reconstruct unchanged intake or historical decisions. Recheck only mutable prerequisites governing this action; a context reference cannot grant approval."
+              }
+            ],
+            "subject": "deployment and interface baseline",
+            "workflow_profile_hash": "eec5753182ae4d4acfefbf47fa7f1f1083bde5b97f4f08385b011800da9016d4"
+          },
+          "variant_bindings": {
+            "supplied-evidence": {
+              "contract_ids": [],
+              "producer_role": "application-architect",
+              "receiving_role": "security-architect",
+              "acceptance_criterion": "Product/version and modules, deployment model, interfaces and data flow revisions are attributable. Unknown or contradictory inventory facts are explicit and assigned to accountable owners; product assumptions cannot resolve applicability",
+              "handoff_content_contract": {
+                "id": "handoff/fraud-monitoring-platform-security-assessment:2",
+                "version": "1.0.0",
+                "basis": "JAI-authored exact handoff information; complements the source gate and role obligations without granting authority.",
+                "units": [
+                  {
+                    "id": "handoff/fraud-monitoring-platform-security-assessment:2.fraud_platform_deployment_baseline",
+                    "semantic_field": "handoff_fraud_platform_deployment_baseline",
+                    "required_fields": [
+                      "scope_ref",
+                      "baseline_ref",
+                      "product_version",
+                      "installed_modules",
+                      "deployment_model",
+                      "component_inventory",
+                      "interface_inventory",
+                      "transaction_flows",
+                      "data_classification",
+                      "trust_boundaries",
+                      "accountable_duties",
+                      "evidence_gaps"
+                    ],
+                    "acceptance_criterion": "For deployment and interface baseline, supply the actual versioned fraud platform deployment baseline record, including scope_ref, baseline_ref, product_version, installed_modules, deployment_model, component_inventory, interface_inventory, transaction_flows, data_classification, trust_boundaries, accountable_duties, evidence_gaps. Independently assess the evidence against this exact criterion: Product/version and modules, deployment model, interfaces and data flow revisions are attributable. Unknown or contradictory inventory facts are explicit and assigned to accountable owners; product assumptions cannot resolve applicability. Do not substitute a related policy, plan or claimed execution for the required work product and observations. Apply the applicable evidence and limitation requirements in it-role-workflows/references/fraud-monitoring-assessment-method.md and the shared technical-security-evidence-assessment.md lifecycle. For banking scope, record applicability using banking-ict-assessment-applicability.md."
+                  },
+                  {
+                    "id": "handoff/fraud-monitoring-platform-security-assessment:2.workflow_context",
+                    "semantic_field": "workflow_context",
+                    "required_fields": [
+                      "context_ref",
+                      "route",
+                      "input_refs",
+                      "route_evidence"
+                    ],
+                    "acceptance_criterion": "Reference the already-reviewed versioned intake context and selected mechanism variant; identify actual input versions and current continue/rework/stop/exit disposition with evidence. Do not reconstruct unchanged intake or historical decisions. Recheck only mutable prerequisites governing this action; a context reference cannot grant approval."
+                  }
+                ],
+                "subject": "deployment and interface baseline",
+                "workflow_profile_hash": "eec5753182ae4d4acfefbf47fa7f1f1083bde5b97f4f08385b011800da9016d4"
+              },
+              "next_step": 3
+            }
+          }
+        },
+        {
+          "step": 3,
+          "role": "Security Architect",
+          "slug": "security-architect",
+          "skill": "it-roles-architecture",
+          "tool_tier": "author",
+          "operator_agent": "role-author",
+          "does": "Plan applicable technical and governance evidence collection from supplied records and select methods per asset and criterion.",
+          "hands_over": "assessment plan",
+          "gate": "Plan traces each criterion to its versioned source, applicability and evidence requirements, method and independence requirements. Product and shared-interface methods require supported deployment facts; missing prerequisites remain pending",
+          "handoff_content_contract": {
+            "id": "handoff/fraud-monitoring-platform-security-assessment:3",
+            "version": "1.0.0",
+            "basis": "JAI-authored exact handoff information; complements the source gate and role obligations without granting authority.",
+            "units": [
+              {
+                "id": "handoff/fraud-monitoring-platform-security-assessment:3.technical_assessment_plan",
+                "semantic_field": "handoff_technical_assessment_plan",
+                "required_fields": [
+                  "plan_ref",
+                  "scope_ref",
+                  "assessment_objectives",
+                  "examination_objects",
+                  "criteria_refs",
+                  "method_refs",
+                  "evidence_requirements",
+                  "independence_requirements"
+                ],
+                "acceptance_criterion": "For assessment plan, supply the actual versioned technical assessment plan record, including plan_ref, scope_ref, assessment_objectives, examination_objects, criteria_refs, method_refs, evidence_requirements, independence_requirements. Independently assess the evidence against this exact criterion: Plan traces each criterion to its versioned source, applicability and evidence requirements, method and independence requirements. Product and shared-interface methods require supported deployment facts; missing prerequisites remain pending. Do not substitute a related policy, plan or claimed execution for the required work product and observations. Apply the applicable evidence and limitation requirements in it-role-workflows/references/fraud-monitoring-assessment-method.md and the shared technical-security-evidence-assessment.md lifecycle. For banking scope, record applicability using banking-ict-assessment-applicability.md."
+              },
+              {
+                "id": "handoff/fraud-monitoring-platform-security-assessment:3.workflow_context",
+                "semantic_field": "workflow_context",
+                "required_fields": [
+                  "context_ref",
+                  "route",
+                  "input_refs",
+                  "route_evidence"
+                ],
+                "acceptance_criterion": "Reference the already-reviewed versioned intake context and selected mechanism variant; identify actual input versions and current continue/rework/stop/exit disposition with evidence. Do not reconstruct unchanged intake or historical decisions. Recheck only mutable prerequisites governing this action; a context reference cannot grant approval."
+              }
+            ],
+            "subject": "assessment plan",
+            "workflow_profile_hash": "eec5753182ae4d4acfefbf47fa7f1f1083bde5b97f4f08385b011800da9016d4"
+          },
+          "variant_bindings": {
+            "supplied-evidence": {
+              "contract_ids": [],
+              "producer_role": "security-architect",
+              "receiving_role": "application-security-engineer",
+              "acceptance_criterion": "Plan traces each criterion to its versioned source, applicability and evidence requirements, method and independence requirements. Product and shared-interface methods require supported deployment facts; missing prerequisites remain pending",
+              "handoff_content_contract": {
+                "id": "handoff/fraud-monitoring-platform-security-assessment:3",
+                "version": "1.0.0",
+                "basis": "JAI-authored exact handoff information; complements the source gate and role obligations without granting authority.",
+                "units": [
+                  {
+                    "id": "handoff/fraud-monitoring-platform-security-assessment:3.technical_assessment_plan",
+                    "semantic_field": "handoff_technical_assessment_plan",
+                    "required_fields": [
+                      "plan_ref",
+                      "scope_ref",
+                      "assessment_objectives",
+                      "examination_objects",
+                      "criteria_refs",
+                      "method_refs",
+                      "evidence_requirements",
+                      "independence_requirements"
+                    ],
+                    "acceptance_criterion": "For assessment plan, supply the actual versioned technical assessment plan record, including plan_ref, scope_ref, assessment_objectives, examination_objects, criteria_refs, method_refs, evidence_requirements, independence_requirements. Independently assess the evidence against this exact criterion: Plan traces each criterion to its versioned source, applicability and evidence requirements, method and independence requirements. Product and shared-interface methods require supported deployment facts; missing prerequisites remain pending. Do not substitute a related policy, plan or claimed execution for the required work product and observations. Apply the applicable evidence and limitation requirements in it-role-workflows/references/fraud-monitoring-assessment-method.md and the shared technical-security-evidence-assessment.md lifecycle. For banking scope, record applicability using banking-ict-assessment-applicability.md."
+                  },
+                  {
+                    "id": "handoff/fraud-monitoring-platform-security-assessment:3.workflow_context",
+                    "semantic_field": "workflow_context",
+                    "required_fields": [
+                      "context_ref",
+                      "route",
+                      "input_refs",
+                      "route_evidence"
+                    ],
+                    "acceptance_criterion": "Reference the already-reviewed versioned intake context and selected mechanism variant; identify actual input versions and current continue/rework/stop/exit disposition with evidence. Do not reconstruct unchanged intake or historical decisions. Recheck only mutable prerequisites governing this action; a context reference cannot grant approval."
+                  }
+                ],
+                "subject": "assessment plan",
+                "workflow_profile_hash": "eec5753182ae4d4acfefbf47fa7f1f1083bde5b97f4f08385b011800da9016d4"
+              },
+              "next_step": 4
+            }
+          }
+        },
+        {
+          "step": 4,
+          "role": "Application Security Engineer",
+          "slug": "application-security-engineer",
+          "skill": "it-roles-security-operations-and-defensive-security",
+          "tool_tier": "execute",
+          "operator_agent": "role-engineer",
+          "does": "Assess platform, integration, transaction and data integrity, interface identity, privacy and access security.",
+          "hands_over": "platform, transaction integrity and access security findings",
+          "gate": "Outcomes bind exact evidence revisions and attributable observations for each criterion. Missing, unsupported or contradictory evidence remains indeterminate; raw transactions and configuration stay within approved custody",
+          "handoff_content_contract": {
+            "id": "handoff/fraud-monitoring-platform-security-assessment:4",
+            "version": "1.0.0",
+            "basis": "JAI-authored exact handoff information; complements the source gate and role obligations without granting authority.",
+            "units": [
+              {
+                "id": "handoff/fraud-monitoring-platform-security-assessment:4.fraud_platform_security_findings",
+                "semantic_field": "handoff_fraud_platform_security_findings",
+                "required_fields": [
+                  "plan_ref",
+                  "baseline_ref",
+                  "evidence_refs",
+                  "criterion_outcomes",
+                  "transaction_integrity",
+                  "interface_security",
+                  "identity_access",
+                  "data_protection",
+                  "monitoring",
+                  "vulnerability_management",
+                  "coverage",
+                  "limitations"
+                ],
+                "acceptance_criterion": "For platform, transaction integrity and access security findings, supply the actual versioned fraud platform security findings record, including plan_ref, baseline_ref, evidence_refs, criterion_outcomes, transaction_integrity, interface_security, identity_access, data_protection, monitoring, vulnerability_management, coverage, limitations. Independently assess the evidence against this exact criterion: Outcomes bind exact evidence revisions and attributable observations for each criterion. Missing, unsupported or contradictory evidence remains indeterminate; raw transactions and configuration stay within approved custody. Do not substitute a related policy, plan or claimed execution for the required work product and observations. Apply the applicable evidence and limitation requirements in it-role-workflows/references/fraud-monitoring-assessment-method.md and the shared technical-security-evidence-assessment.md lifecycle. For banking scope, record applicability using banking-ict-assessment-applicability.md."
+              },
+              {
+                "id": "handoff/fraud-monitoring-platform-security-assessment:4.workflow_context",
+                "semantic_field": "workflow_context",
+                "required_fields": [
+                  "context_ref",
+                  "route",
+                  "input_refs",
+                  "route_evidence"
+                ],
+                "acceptance_criterion": "Reference the already-reviewed versioned intake context and selected mechanism variant; identify actual input versions and current continue/rework/stop/exit disposition with evidence. Do not reconstruct unchanged intake or historical decisions. Recheck only mutable prerequisites governing this action; a context reference cannot grant approval."
+              }
+            ],
+            "subject": "platform, transaction integrity and access security findings",
+            "workflow_profile_hash": "eec5753182ae4d4acfefbf47fa7f1f1083bde5b97f4f08385b011800da9016d4"
+          },
+          "variant_bindings": {
+            "supplied-evidence": {
+              "contract_ids": [],
+              "producer_role": "application-security-engineer",
+              "receiving_role": "security-engineer",
+              "acceptance_criterion": "Outcomes bind exact evidence revisions and attributable observations for each criterion. Missing, unsupported or contradictory evidence remains indeterminate; raw transactions and configuration stay within approved custody",
+              "handoff_content_contract": {
+                "id": "handoff/fraud-monitoring-platform-security-assessment:4",
+                "version": "1.0.0",
+                "basis": "JAI-authored exact handoff information; complements the source gate and role obligations without granting authority.",
+                "units": [
+                  {
+                    "id": "handoff/fraud-monitoring-platform-security-assessment:4.fraud_platform_security_findings",
+                    "semantic_field": "handoff_fraud_platform_security_findings",
+                    "required_fields": [
+                      "plan_ref",
+                      "baseline_ref",
+                      "evidence_refs",
+                      "criterion_outcomes",
+                      "transaction_integrity",
+                      "interface_security",
+                      "identity_access",
+                      "data_protection",
+                      "monitoring",
+                      "vulnerability_management",
+                      "coverage",
+                      "limitations"
+                    ],
+                    "acceptance_criterion": "For platform, transaction integrity and access security findings, supply the actual versioned fraud platform security findings record, including plan_ref, baseline_ref, evidence_refs, criterion_outcomes, transaction_integrity, interface_security, identity_access, data_protection, monitoring, vulnerability_management, coverage, limitations. Independently assess the evidence against this exact criterion: Outcomes bind exact evidence revisions and attributable observations for each criterion. Missing, unsupported or contradictory evidence remains indeterminate; raw transactions and configuration stay within approved custody. Do not substitute a related policy, plan or claimed execution for the required work product and observations. Apply the applicable evidence and limitation requirements in it-role-workflows/references/fraud-monitoring-assessment-method.md and the shared technical-security-evidence-assessment.md lifecycle. For banking scope, record applicability using banking-ict-assessment-applicability.md."
+                  },
+                  {
+                    "id": "handoff/fraud-monitoring-platform-security-assessment:4.workflow_context",
+                    "semantic_field": "workflow_context",
+                    "required_fields": [
+                      "context_ref",
+                      "route",
+                      "input_refs",
+                      "route_evidence"
+                    ],
+                    "acceptance_criterion": "Reference the already-reviewed versioned intake context and selected mechanism variant; identify actual input versions and current continue/rework/stop/exit disposition with evidence. Do not reconstruct unchanged intake or historical decisions. Recheck only mutable prerequisites governing this action; a context reference cannot grant approval."
+                  }
+                ],
+                "subject": "platform, transaction integrity and access security findings",
+                "workflow_profile_hash": "eec5753182ae4d4acfefbf47fa7f1f1083bde5b97f4f08385b011800da9016d4"
+              },
+              "next_step": 5
+            }
+          }
+        },
+        {
+          "step": 5,
+          "role": "Security Engineer",
+          "slug": "security-engineer",
+          "skill": "it-roles-security-operations-and-defensive-security",
+          "tool_tier": "execute",
+          "operator_agent": "role-engineer",
+          "does": "Assess decision integrity, privileged rule and threshold changes, applicable model governance, audit and operational resilience.",
+          "hands_over": "decision integrity, privileged control and operational resilience findings",
+          "gate": "Evidence supports actual privilege, approval, decision, audit and failure/recovery behavior claims. Unknown model applicability, undocumented fail behavior or untested resilience leaves affected conclusions pending",
+          "handoff_content_contract": {
+            "id": "handoff/fraud-monitoring-platform-security-assessment:5",
+            "version": "1.0.0",
+            "basis": "JAI-authored exact handoff information; complements the source gate and role obligations without granting authority.",
+            "units": [
+              {
+                "id": "handoff/fraud-monitoring-platform-security-assessment:5.fraud_decision_resilience_findings",
+                "semantic_field": "handoff_fraud_decision_resilience_findings",
+                "required_fields": [
+                  "plan_ref",
+                  "evidence_refs",
+                  "criterion_outcomes",
+                  "rule_threshold_governance",
+                  "decision_integrity",
+                  "model_applicability",
+                  "case_access",
+                  "audit_integrity",
+                  "recovery",
+                  "availability",
+                  "fail_behavior",
+                  "supplier_responsibilities",
+                  "coverage",
+                  "limitations"
+                ],
+                "acceptance_criterion": "For decision integrity, privileged control and operational resilience findings, supply the actual versioned fraud decision resilience findings record, including plan_ref, evidence_refs, criterion_outcomes, rule_threshold_governance, decision_integrity, model_applicability, case_access, audit_integrity, recovery, availability, fail_behavior, supplier_responsibilities, coverage, limitations. Independently assess the evidence against this exact criterion: Evidence supports actual privilege, approval, decision, audit and failure/recovery behavior claims. Unknown model applicability, undocumented fail behavior or untested resilience leaves affected conclusions pending. Do not substitute a related policy, plan or claimed execution for the required work product and observations. Apply the applicable evidence and limitation requirements in it-role-workflows/references/fraud-monitoring-assessment-method.md and the shared technical-security-evidence-assessment.md lifecycle. For banking scope, record applicability using banking-ict-assessment-applicability.md."
+              },
+              {
+                "id": "handoff/fraud-monitoring-platform-security-assessment:5.workflow_context",
+                "semantic_field": "workflow_context",
+                "required_fields": [
+                  "context_ref",
+                  "route",
+                  "input_refs",
+                  "route_evidence"
+                ],
+                "acceptance_criterion": "Reference the already-reviewed versioned intake context and selected mechanism variant; identify actual input versions and current continue/rework/stop/exit disposition with evidence. Do not reconstruct unchanged intake or historical decisions. Recheck only mutable prerequisites governing this action; a context reference cannot grant approval."
+              }
+            ],
+            "subject": "decision integrity, privileged control and operational resilience findings",
+            "workflow_profile_hash": "eec5753182ae4d4acfefbf47fa7f1f1083bde5b97f4f08385b011800da9016d4"
+          },
+          "variant_bindings": {
+            "supplied-evidence": {
+              "contract_ids": [],
+              "producer_role": "security-engineer",
+              "receiving_role": "it-risk-manager",
+              "acceptance_criterion": "Evidence supports actual privilege, approval, decision, audit and failure/recovery behavior claims. Unknown model applicability, undocumented fail behavior or untested resilience leaves affected conclusions pending",
+              "handoff_content_contract": {
+                "id": "handoff/fraud-monitoring-platform-security-assessment:5",
+                "version": "1.0.0",
+                "basis": "JAI-authored exact handoff information; complements the source gate and role obligations without granting authority.",
+                "units": [
+                  {
+                    "id": "handoff/fraud-monitoring-platform-security-assessment:5.fraud_decision_resilience_findings",
+                    "semantic_field": "handoff_fraud_decision_resilience_findings",
+                    "required_fields": [
+                      "plan_ref",
+                      "evidence_refs",
+                      "criterion_outcomes",
+                      "rule_threshold_governance",
+                      "decision_integrity",
+                      "model_applicability",
+                      "case_access",
+                      "audit_integrity",
+                      "recovery",
+                      "availability",
+                      "fail_behavior",
+                      "supplier_responsibilities",
+                      "coverage",
+                      "limitations"
+                    ],
+                    "acceptance_criterion": "For decision integrity, privileged control and operational resilience findings, supply the actual versioned fraud decision resilience findings record, including plan_ref, evidence_refs, criterion_outcomes, rule_threshold_governance, decision_integrity, model_applicability, case_access, audit_integrity, recovery, availability, fail_behavior, supplier_responsibilities, coverage, limitations. Independently assess the evidence against this exact criterion: Evidence supports actual privilege, approval, decision, audit and failure/recovery behavior claims. Unknown model applicability, undocumented fail behavior or untested resilience leaves affected conclusions pending. Do not substitute a related policy, plan or claimed execution for the required work product and observations. Apply the applicable evidence and limitation requirements in it-role-workflows/references/fraud-monitoring-assessment-method.md and the shared technical-security-evidence-assessment.md lifecycle. For banking scope, record applicability using banking-ict-assessment-applicability.md."
+                  },
+                  {
+                    "id": "handoff/fraud-monitoring-platform-security-assessment:5.workflow_context",
+                    "semantic_field": "workflow_context",
+                    "required_fields": [
+                      "context_ref",
+                      "route",
+                      "input_refs",
+                      "route_evidence"
+                    ],
+                    "acceptance_criterion": "Reference the already-reviewed versioned intake context and selected mechanism variant; identify actual input versions and current continue/rework/stop/exit disposition with evidence. Do not reconstruct unchanged intake or historical decisions. Recheck only mutable prerequisites governing this action; a context reference cannot grant approval."
+                  }
+                ],
+                "subject": "decision integrity, privileged control and operational resilience findings",
+                "workflow_profile_hash": "eec5753182ae4d4acfefbf47fa7f1f1083bde5b97f4f08385b011800da9016d4"
+              },
+              "next_step": 6
+            }
+          }
+        },
+        {
+          "step": 6,
+          "role": "IT Risk Manager",
+          "slug": "it-risk-manager",
+          "skill": "it-roles-governance-risk-compliance-audit-and-privacy",
+          "tool_tier": "advise",
+          "operator_agent": "role-advisor",
+          "does": "Consolidate findings, supported business impact, exceptions and remediation priorities into bounded reports.",
+          "hands_over": "technical and executive assessment reports and exception register",
+          "gate": "Reports identify exact evidence and method revisions, coverage and limitations, accountable actions and unresolved mandatory questions. Regulatory and policy applicability are recorded separately and commercial detection effectiveness is excluded",
+          "handoff_content_contract": {
+            "id": "handoff/fraud-monitoring-platform-security-assessment:6",
+            "version": "1.0.0",
+            "basis": "JAI-authored exact handoff information; complements the source gate and role obligations without granting authority.",
+            "units": [
+              {
+                "id": "handoff/fraud-monitoring-platform-security-assessment:6.technical_assessment_report",
+                "semantic_field": "handoff_technical_assessment_report",
+                "required_fields": [
+                  "report_ref",
+                  "plan_ref",
+                  "scope_ref",
+                  "evidence_refs",
+                  "attribution",
+                  "criterion_outcomes",
+                  "coverage",
+                  "limitations",
+                  "assessed_impact",
+                  "technical_report_ref",
+                  "executive_report_ref",
+                  "exception_register_ref",
+                  "prioritized_remediation_refs",
+                  "assessment_participants"
+                ],
+                "acceptance_criterion": "For technical and executive assessment reports and exception register, supply the actual versioned technical assessment report record, including report_ref, plan_ref, scope_ref, evidence_refs, attribution, criterion_outcomes, coverage, limitations, assessed_impact, technical_report_ref, executive_report_ref, exception_register_ref, prioritized_remediation_refs, assessment_participants. Independently assess the evidence against this exact criterion: Reports identify exact evidence and method revisions, coverage and limitations, accountable actions and unresolved mandatory questions. Regulatory and policy applicability are recorded separately and commercial detection effectiveness is excluded. Do not substitute a related policy, plan or claimed execution for the required work product and observations. Apply the applicable evidence and limitation requirements in it-role-workflows/references/fraud-monitoring-assessment-method.md and the shared technical-security-evidence-assessment.md lifecycle. For banking scope, record applicability using banking-ict-assessment-applicability.md."
+              },
+              {
+                "id": "handoff/fraud-monitoring-platform-security-assessment:6.workflow_context",
+                "semantic_field": "workflow_context",
+                "required_fields": [
+                  "context_ref",
+                  "route",
+                  "input_refs",
+                  "route_evidence"
+                ],
+                "acceptance_criterion": "Reference the already-reviewed versioned intake context and selected mechanism variant; identify actual input versions and current continue/rework/stop/exit disposition with evidence. Do not reconstruct unchanged intake or historical decisions. Recheck only mutable prerequisites governing this action; a context reference cannot grant approval."
+              }
+            ],
+            "subject": "technical and executive assessment reports and exception register",
+            "workflow_profile_hash": "eec5753182ae4d4acfefbf47fa7f1f1083bde5b97f4f08385b011800da9016d4"
+          },
+          "variant_bindings": {
+            "supplied-evidence": {
+              "contract_ids": [],
+              "producer_role": "it-risk-manager",
+              "receiving_role": "internal-it-auditor",
+              "acceptance_criterion": "Reports identify exact evidence and method revisions, coverage and limitations, accountable actions and unresolved mandatory questions. Regulatory and policy applicability are recorded separately and commercial detection effectiveness is excluded",
+              "handoff_content_contract": {
+                "id": "handoff/fraud-monitoring-platform-security-assessment:6",
+                "version": "1.0.0",
+                "basis": "JAI-authored exact handoff information; complements the source gate and role obligations without granting authority.",
+                "units": [
+                  {
+                    "id": "handoff/fraud-monitoring-platform-security-assessment:6.technical_assessment_report",
+                    "semantic_field": "handoff_technical_assessment_report",
+                    "required_fields": [
+                      "report_ref",
+                      "plan_ref",
+                      "scope_ref",
+                      "evidence_refs",
+                      "attribution",
+                      "criterion_outcomes",
+                      "coverage",
+                      "limitations",
+                      "assessed_impact",
+                      "technical_report_ref",
+                      "executive_report_ref",
+                      "exception_register_ref",
+                      "prioritized_remediation_refs",
+                      "assessment_participants"
+                    ],
+                    "acceptance_criterion": "For technical and executive assessment reports and exception register, supply the actual versioned technical assessment report record, including report_ref, plan_ref, scope_ref, evidence_refs, attribution, criterion_outcomes, coverage, limitations, assessed_impact, technical_report_ref, executive_report_ref, exception_register_ref, prioritized_remediation_refs, assessment_participants. Independently assess the evidence against this exact criterion: Reports identify exact evidence and method revisions, coverage and limitations, accountable actions and unresolved mandatory questions. Regulatory and policy applicability are recorded separately and commercial detection effectiveness is excluded. Do not substitute a related policy, plan or claimed execution for the required work product and observations. Apply the applicable evidence and limitation requirements in it-role-workflows/references/fraud-monitoring-assessment-method.md and the shared technical-security-evidence-assessment.md lifecycle. For banking scope, record applicability using banking-ict-assessment-applicability.md."
+                  },
+                  {
+                    "id": "handoff/fraud-monitoring-platform-security-assessment:6.workflow_context",
+                    "semantic_field": "workflow_context",
+                    "required_fields": [
+                      "context_ref",
+                      "route",
+                      "input_refs",
+                      "route_evidence"
+                    ],
+                    "acceptance_criterion": "Reference the already-reviewed versioned intake context and selected mechanism variant; identify actual input versions and current continue/rework/stop/exit disposition with evidence. Do not reconstruct unchanged intake or historical decisions. Recheck only mutable prerequisites governing this action; a context reference cannot grant approval."
+                  }
+                ],
+                "subject": "technical and executive assessment reports and exception register",
+                "workflow_profile_hash": "eec5753182ae4d4acfefbf47fa7f1f1083bde5b97f4f08385b011800da9016d4"
+              },
+              "next_step": 7
+            }
+          }
+        },
+        {
+          "step": 7,
+          "role": "Internal IT Auditor",
+          "slug": "internal-it-auditor",
+          "skill": "it-roles-governance-risk-compliance-audit-and-privacy",
+          "tool_tier": "advise",
+          "operator_agent": "role-advisor",
+          "does": "Independently review exact deployment baseline, criterion applicability, evidence, findings and assessment conclusions.",
+          "hands_over": "independent technical assessment review",
+          "gate": "Reviewer independence from assessment authors and control operators is evidenced; review binds exact report/criterion/evidence revisions, findings and verdict. Failed or unsupported review blocks assessment use",
+          "handoff_content_contract": {
+            "id": "handoff/fraud-monitoring-platform-security-assessment:7",
+            "version": "1.0.0",
+            "basis": "JAI-authored exact handoff information; complements the source gate and role obligations without granting authority.",
+            "units": [
+              {
+                "id": "handoff/fraud-monitoring-platform-security-assessment:7.technical_assessment_independent_review",
+                "semantic_field": "handoff_technical_assessment_independent_review",
+                "required_fields": [
+                  "review_ref",
+                  "report_ref",
+                  "reviewer",
+                  "independence",
+                  "assessment_participants",
+                  "criteria_refs",
+                  "evidence_refs",
+                  "findings",
+                  "verdict"
+                ],
+                "acceptance_criterion": "For independent technical assessment review, supply the actual versioned technical assessment independent review record, including review_ref, report_ref, reviewer, independence, assessment_participants, criteria_refs, evidence_refs, findings, verdict. Independently assess the evidence against this exact criterion: Reviewer independence from assessment authors and control operators is evidenced; review binds exact report/criterion/evidence revisions, findings and verdict. Failed or unsupported review blocks assessment use. Do not substitute a related policy, plan or claimed execution for the required work product and observations. Apply the applicable evidence and limitation requirements in it-role-workflows/references/fraud-monitoring-assessment-method.md and the shared technical-security-evidence-assessment.md lifecycle. For banking scope, record applicability using banking-ict-assessment-applicability.md."
+              },
+              {
+                "id": "handoff/fraud-monitoring-platform-security-assessment:7.workflow_context",
+                "semantic_field": "workflow_context",
+                "required_fields": [
+                  "context_ref",
+                  "route",
+                  "input_refs",
+                  "route_evidence"
+                ],
+                "acceptance_criterion": "Reference the already-reviewed versioned intake context and selected mechanism variant; identify actual input versions and current continue/rework/stop/exit disposition with evidence. Do not reconstruct unchanged intake or historical decisions. Recheck only mutable prerequisites governing this action; a context reference cannot grant approval."
+              }
+            ],
+            "subject": "independent technical assessment review",
+            "workflow_profile_hash": "eec5753182ae4d4acfefbf47fa7f1f1083bde5b97f4f08385b011800da9016d4"
+          },
+          "variant_bindings": {
+            "supplied-evidence": {
+              "contract_ids": [],
+              "producer_role": "internal-it-auditor",
+              "receiving_role": "control-owner",
+              "acceptance_criterion": "Reviewer independence from assessment authors and control operators is evidenced; review binds exact report/criterion/evidence revisions, findings and verdict. Failed or unsupported review blocks assessment use",
+              "handoff_content_contract": {
+                "id": "handoff/fraud-monitoring-platform-security-assessment:7",
+                "version": "1.0.0",
+                "basis": "JAI-authored exact handoff information; complements the source gate and role obligations without granting authority.",
+                "units": [
+                  {
+                    "id": "handoff/fraud-monitoring-platform-security-assessment:7.technical_assessment_independent_review",
+                    "semantic_field": "handoff_technical_assessment_independent_review",
+                    "required_fields": [
+                      "review_ref",
+                      "report_ref",
+                      "reviewer",
+                      "independence",
+                      "assessment_participants",
+                      "criteria_refs",
+                      "evidence_refs",
+                      "findings",
+                      "verdict"
+                    ],
+                    "acceptance_criterion": "For independent technical assessment review, supply the actual versioned technical assessment independent review record, including review_ref, report_ref, reviewer, independence, assessment_participants, criteria_refs, evidence_refs, findings, verdict. Independently assess the evidence against this exact criterion: Reviewer independence from assessment authors and control operators is evidenced; review binds exact report/criterion/evidence revisions, findings and verdict. Failed or unsupported review blocks assessment use. Do not substitute a related policy, plan or claimed execution for the required work product and observations. Apply the applicable evidence and limitation requirements in it-role-workflows/references/fraud-monitoring-assessment-method.md and the shared technical-security-evidence-assessment.md lifecycle. For banking scope, record applicability using banking-ict-assessment-applicability.md."
+                  },
+                  {
+                    "id": "handoff/fraud-monitoring-platform-security-assessment:7.workflow_context",
+                    "semantic_field": "workflow_context",
+                    "required_fields": [
+                      "context_ref",
+                      "route",
+                      "input_refs",
+                      "route_evidence"
+                    ],
+                    "acceptance_criterion": "Reference the already-reviewed versioned intake context and selected mechanism variant; identify actual input versions and current continue/rework/stop/exit disposition with evidence. Do not reconstruct unchanged intake or historical decisions. Recheck only mutable prerequisites governing this action; a context reference cannot grant approval."
+                  }
+                ],
+                "subject": "independent technical assessment review",
+                "workflow_profile_hash": "eec5753182ae4d4acfefbf47fa7f1f1083bde5b97f4f08385b011800da9016d4"
+              },
+              "next_step": 8
+            }
+          }
+        },
+        {
+          "step": 8,
+          "role": "Control Owner",
+          "slug": "control-owner",
+          "skill": "it-roles-governance-risk-compliance-audit-and-privacy",
+          "tool_tier": "author",
+          "operator_agent": "role-author",
+          "does": "Transfer the reviewed platform cybersecurity assessment and owned remediation actions to the accountable platform owner.",
+          "hands_over": "assessment response record",
+          "gate": "Response binds the exact independently reviewed report and intended use. Required named human authority disposition and current scoped referral permission are recorded; each referral has acknowledgment or held transfer. Unmet mandatory criteria hold intended use and treatment is referred separately",
+          "handoff_content_contract": {
+            "id": "handoff/fraud-monitoring-platform-security-assessment:8",
+            "version": "1.0.0",
+            "basis": "JAI-authored exact handoff information; complements the source gate and role obligations without granting authority.",
+            "units": [
+              {
+                "id": "handoff/fraud-monitoring-platform-security-assessment:8.technical_assessment_response",
+                "semantic_field": "handoff_technical_assessment_response",
+                "required_fields": [
+                  "report_ref",
+                  "intended_use",
+                  "finding_dispositions",
+                  "accountable_receivers",
+                  "authority_applicability",
+                  "referral_outcomes",
+                  "review_ref"
+                ],
+                "acceptance_criterion": "For assessment response record, supply the actual versioned technical assessment response record, including report_ref, intended_use, finding_dispositions, accountable_receivers, authority_applicability, referral_outcomes, review_ref. Independently assess the evidence against this exact criterion: Response binds the exact independently reviewed report and intended use. Required named human authority disposition and current scoped referral permission are recorded; each referral has acknowledgment or held transfer. Unmet mandatory criteria hold intended use and treatment is referred separately. Do not substitute a related policy, plan or claimed execution for the required work product and observations. Apply the applicable evidence and limitation requirements in it-role-workflows/references/fraud-monitoring-assessment-method.md and the shared technical-security-evidence-assessment.md lifecycle. For banking scope, record applicability using banking-ict-assessment-applicability.md."
+              },
+              {
+                "id": "handoff/fraud-monitoring-platform-security-assessment:8.workflow_context",
+                "semantic_field": "workflow_context",
+                "required_fields": [
+                  "context_ref",
+                  "route",
+                  "input_refs",
+                  "route_evidence"
+                ],
+                "acceptance_criterion": "Reference the already-reviewed versioned intake context and selected mechanism variant; identify actual input versions and current continue/rework/stop/exit disposition with evidence. Do not reconstruct unchanged intake or historical decisions. Recheck only mutable prerequisites governing this action; a context reference cannot grant approval."
+              }
+            ],
+            "subject": "assessment response record",
+            "workflow_profile_hash": "eec5753182ae4d4acfefbf47fa7f1f1083bde5b97f4f08385b011800da9016d4"
+          },
+          "variant_bindings": {
+            "supplied-evidence": {
+              "contract_ids": [],
+              "producer_role": "control-owner",
+              "receiving_role": "engagement:named-authority",
+              "acceptance_criterion": "Response binds the exact independently reviewed report and intended use. Required named human authority disposition and current scoped referral permission are recorded; each referral has acknowledgment or held transfer. Unmet mandatory criteria hold intended use and treatment is referred separately",
+              "handoff_content_contract": {
+                "id": "handoff/fraud-monitoring-platform-security-assessment:8",
+                "version": "1.0.0",
+                "basis": "JAI-authored exact handoff information; complements the source gate and role obligations without granting authority.",
+                "units": [
+                  {
+                    "id": "handoff/fraud-monitoring-platform-security-assessment:8.technical_assessment_response",
+                    "semantic_field": "handoff_technical_assessment_response",
+                    "required_fields": [
+                      "report_ref",
+                      "intended_use",
+                      "finding_dispositions",
+                      "accountable_receivers",
+                      "authority_applicability",
+                      "referral_outcomes",
+                      "review_ref"
+                    ],
+                    "acceptance_criterion": "For assessment response record, supply the actual versioned technical assessment response record, including report_ref, intended_use, finding_dispositions, accountable_receivers, authority_applicability, referral_outcomes, review_ref. Independently assess the evidence against this exact criterion: Response binds the exact independently reviewed report and intended use. Required named human authority disposition and current scoped referral permission are recorded; each referral has acknowledgment or held transfer. Unmet mandatory criteria hold intended use and treatment is referred separately. Do not substitute a related policy, plan or claimed execution for the required work product and observations. Apply the applicable evidence and limitation requirements in it-role-workflows/references/fraud-monitoring-assessment-method.md and the shared technical-security-evidence-assessment.md lifecycle. For banking scope, record applicability using banking-ict-assessment-applicability.md."
+                  },
+                  {
+                    "id": "handoff/fraud-monitoring-platform-security-assessment:8.workflow_context",
+                    "semantic_field": "workflow_context",
+                    "required_fields": [
+                      "context_ref",
+                      "route",
+                      "input_refs",
+                      "route_evidence"
+                    ],
+                    "acceptance_criterion": "Reference the already-reviewed versioned intake context and selected mechanism variant; identify actual input versions and current continue/rework/stop/exit disposition with evidence. Do not reconstruct unchanged intake or historical decisions. Recheck only mutable prerequisites governing this action; a context reference cannot grant approval."
+                  }
+                ],
+                "subject": "assessment response record",
+                "workflow_profile_hash": "eec5753182ae4d4acfefbf47fa7f1f1083bde5b97f4f08385b011800da9016d4"
+              },
+              "next_step": null
+            }
+          }
+        }
+      ],
+      "operating_profile": {
+        "id": "workflow-profile/fraud-monitoring-platform-security-assessment",
+        "version": "1.0.0",
+        "basis": "JAI-authored professional intake and route practice; independent professional qualification remains separate.",
+        "entry_inputs": [
+          "Exact platform scope, intended cybersecurity use, accountable duties and evidence authority",
+          "Product/version, modules, deployment, interfaces and data-flow inventory; record unknowns",
+          "Applicable policy and criterion sources, identity/decision governance, audit and resilience evidence with custody limits"
+        ],
+        "variants": [
+          {
+            "id": "supplied-evidence",
+            "mechanisms": "Evaluate authorized supplied platform and governance records offline with applicable product and shared-interface methods and independent review",
+            "evidence": "Scope, deployment/interface baseline, assessment plan, transaction and decision control findings, resilience findings, reviewed report and exact response"
+          }
+        ],
+        "routes": [
+          {
+            "id": "continue",
+            "trigger": "The current handoff criteria and applicable prerequisites are satisfied.",
+            "action": "Continue to the registered receiving duty with exact output and evidence references."
+          },
+          {
+            "id": "rework",
+            "trigger": "A current criterion fails or required information changes.",
+            "action": "Return missing, contradictory or unsupported deployment, interface, decision or resilience evidence to accountable owners and reassess affected criteria."
+          },
+          {
+            "id": "stop",
+            "trigger": "An applicable authority, legal, safety or mandatory-control boundary forbids the effect.",
+            "action": "Hold use on mandatory indeterminate criteria, failed independent review or missing exact authority. Decline live collection or commercial fraud detection effectiveness assessment."
+          },
+          {
+            "id": "exit",
+            "trigger": "The bounded outcome is accepted or the entitled owner rejects, cancels or defers the scope.",
+            "action": "Record usable, limited, deferred or cancelled disposition against the reviewed report and intended use; refer findings with permission and acknowledgment."
+          }
+        ],
+        "context_policy": "Select intake and mechanism variant once per actual context version. Carry the reviewed record by versioned evidence reference. Reuse unchanged evidence; recheck mutable prerequisites only at the action they govern. A new context version requires its own relevant review, not reconstruction of historical work.",
+        "scope_assessment": "Select supplied-evidence for cybersecurity of a financial crime or fraud monitoring platform. Product profile and method applicability depend on attributable deployment facts; refer questions of commercial fraud detection effectiveness separately.",
+        "paths": [
+          {
+            "id": "supplied-evidence",
+            "variant": "supplied-evidence",
+            "mechanism": "supplied-evidence",
+            "steps": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "terminal_step": 8
+          }
+        ]
+      },
+      "applicability": {
+        "selection_rule": "Use the actual bounded request, current environment and decision rights to select one applicable mechanism variant. Unknown applicability remains pending; the routing record grants no authority.",
+        "invariant_outcomes": [
+          "An independently reviewed deployment and interface baseline, transaction integrity, privileged decision-logic and resilience findings, prioritized technical and executive assessment reports and accountable disposition.",
+          "Retain source-version traceability, accountable receiving duties and every applicable existing gate."
+        ],
+        "variants": [
+          {
+            "context": "supplied-evidence",
+            "mechanisms": "Evaluate authorized supplied platform and governance records offline with applicable product and shared-interface methods and independent review",
+            "evidence": "Scope, deployment/interface baseline, assessment plan, transaction and decision control findings, resilience findings, reviewed report and exact response"
+          }
+        ],
+        "disposition_rule": "Return missing, contradictory or unsupported deployment, interface, decision or resilience evidence to accountable owners and reassess affected criteria. Hold use on mandatory indeterminate criteria, failed independent review or missing exact authority. Decline live collection or commercial fraud detection effectiveness assessment. Record usable, limited, deferred or cancelled disposition against the reviewed report and intended use; refer findings with permission and acknowledgment. Mechanism selection is not a waiver of security, legal or acceptance obligations."
       }
     }
   ]

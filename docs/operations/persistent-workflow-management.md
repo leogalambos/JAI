@@ -16,7 +16,7 @@ using a receipt signed by the protected native operator.
 ## Choose the connection
 
 ChatGPT Work uses the unbound persistent-workflow distribution and the
-private OpenAI connection described below. The 26.12.5 development implementation enables Claude and other compatible
+private OpenAI connection described below. JAI 26.12.5 enables Claude and other compatible
 clients to use the same persistent workflow service through a separately approved local standard input/output
 (stdio) connection on Linux or authenticated remote MCP endpoint. Choose
 stdio where a compatible client can launch the server on the same host, and

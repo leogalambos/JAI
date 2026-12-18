@@ -240,7 +240,7 @@ Keep the actual provider route and its availability distinct when
 reporting a blocked run.
 
 Direct OpenAI and Anthropic application programming interface (API) execution
-are explicitly enabled development carriers of the same chat-connected governed
+are explicitly enabled carriers of the same chat-connected governed
 service. They use the managed host's protected API credentials, authorized
 API project or workspace and model. Neither route requires a native client
 process or native client sign-in. See [API configuration and qualification](governed-dispatch.md#direct-openai-api-worker-prerequisites).

@@ -217,6 +217,50 @@ def _selection_pages(files, index, command_map):
     return {path: text.encode("utf-8") for path, text in pages.items()}
 
 
+def _assessment_pages(snapshot, index, files):
+    """Project selected assessment guidance from unchanged canonical resources.
+
+    Args:
+        snapshot: Validated canonical resource inventory.
+        index: The Complete or module-scoped navigation index.
+        files: Original navigation and constraint pages to augment.
+    Returns:
+        Updated Markdown pages and the original source bytes of selected references.
+        Referrals outside the selected workflows remain handoffs to another scope.
+    """
+    workflows = index["entries"]["workflow"]
+    pages, originals = {}, {}
+    for identifier, names in inventory.ASSESSMENT_REFERENCES.items():
+        if identifier not in workflows:
+            continue
+        row = workflows[identifier]
+        for name in names:
+            path = "assessments/" + name
+            source = snapshot["resources"][inventory.ASSESSMENT_REFERENCE_ROOT + name]
+            originals[path] = source["content"].encode("utf-8")
+            pages[path] = originals[path]
+        for path in {row["navigation"], *(step["constraints"] for step in row["steps"])}:
+            links = ["\n## Applicable assessment references\n",
+                     "Use these packaged references for the selected assessment and authorized supplied evidence. "
+                     "Commands describe a separate authorized native operator environment. "
+                     "Lite supplies advisory guidance and cannot execute local analyses, validate permissions, "
+                     "perform independent review, or grant authority. External citations identify sources.\n"]
+            links.extend("- " + _link(path, "assessments/" + name, name) for name in names)
+            pages[path] = files[path] + ("\n".join(links) + "\n").encode("utf-8")
+
+    shared = "assessments/technical-security-evidence-assessment.md"
+    if shared in pages:
+        text = pages[shared].decode("utf-8")
+        for target, label in (("dast-control-assurance", "DAST control assurance"),
+                              ("vulnerability-to-remediation", "vulnerability to remediation")):
+            link = f"[{label}]({target}.md)"
+            replacement = (_link(shared, workflows[target]["navigation"], label) if target in workflows else
+                           f"{label} (refer to its owning workflow outside this module)")
+            text = text.replace(link, replacement)
+        pages[shared] = text.encode("utf-8")
+    return pages, originals
+
+
 def _record_sources(snapshot, record):
     paths = {source["path"] for source in record["sources"]}
     ref = record["reference"]
@@ -266,6 +310,10 @@ def _origins(snapshot, index):
         canonical = row["canonical"]
         ref = _record_ref(canonical)
         paths = _record_sources(snapshot, canonical)
+        for name in inventory.ASSESSMENT_REFERENCES.get(identifier, ()):
+            source = inventory.ASSESSMENT_REFERENCE_ROOT + name
+            paths.add(source)
+            origins["assessments/" + name] = (source, {source}, None)
         all_sources = paths.copy()
         for step in row["steps"]:
             targets = [step["target"], *(endpoint for endpoints in step["variant_targets"].values()
@@ -342,6 +390,9 @@ def _projection(root):
     command_map = tuple(sorted((key, design["A"]["support"])
                                for key, design in index["commands"]["work"].items()))
     projected.update(_selection_pages(before, index, command_map))
+    assessment_pages, assessment_originals = _assessment_pages(snapshot, index, projected)
+    projected.update(assessment_pages)
+    before.update(assessment_originals)
     index["profiles"] = {"A": index["profiles"]["A"]}
     index["commands"] = {"work": {key: {"A": profiles["A"]}
                                    for key, profiles in index["commands"]["work"].items()}}

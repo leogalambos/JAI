@@ -1,0 +1,1013 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ai-it-house.local/schema/contracts/network-segmentation-evidence-v1.schema.json",
+  "title": "Supplied network segmentation evidence v1",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schema": {
+      "const": "jai.network-segmentation-evidence/v1"
+    },
+    "assessment_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "scope_ref": {
+      "type": "string",
+      "minLength": 1
+    },
+    "as_of": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "matrix_revision": {
+      "type": "string",
+      "minLength": 1
+    },
+    "networks": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/network"
+      },
+      "minItems": 0
+    },
+    "address_objects": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/address_object"
+      },
+      "minItems": 0
+    },
+    "zones": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/zone"
+      },
+      "minItems": 0
+    },
+    "stages": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/stage"
+      },
+      "minItems": 0
+    },
+    "approved_assignments": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/assignment"
+      },
+      "minItems": 0
+    },
+    "candidate_assignments": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/candidate_assignment"
+      },
+      "minItems": 0
+    },
+    "enforcement_points": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/enforcement_point"
+      },
+      "minItems": 0
+    },
+    "policies": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/policy"
+      },
+      "minItems": 0
+    },
+    "rules": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/rule"
+      },
+      "minItems": 0
+    },
+    "communication_requirements": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/requirement"
+      },
+      "minItems": 0
+    },
+    "observed_traffic": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/traffic"
+      },
+      "minItems": 0
+    },
+    "paths": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/path"
+      },
+      "minItems": 0
+    },
+    "matrix_coverage": {
+      "enum": [
+        "complete",
+        "partial",
+        "unknown"
+      ]
+    },
+    "cross_stage_policy": {
+      "enum": [
+        "explicit-exception-required",
+        "unknown"
+      ]
+    }
+  },
+  "required": [
+    "schema",
+    "assessment_id",
+    "scope_ref",
+    "as_of",
+    "matrix_revision",
+    "networks",
+    "address_objects",
+    "zones",
+    "stages",
+    "approved_assignments",
+    "candidate_assignments",
+    "enforcement_points",
+    "policies",
+    "rules",
+    "communication_requirements",
+    "observed_traffic",
+    "paths",
+    "matrix_coverage",
+    "cross_stage_policy"
+  ],
+  "$defs": {
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "revision": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "locator": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "ref",
+        "revision",
+        "sha256",
+        "locator"
+      ]
+    },
+    "network": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "cidr": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source": {
+          "$ref": "#/$defs/provenance"
+        }
+      },
+      "required": [
+        "id",
+        "cidr",
+        "source"
+      ]
+    },
+    "address_object": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "cidrs": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1
+        },
+        "source": {
+          "$ref": "#/$defs/provenance"
+        }
+      },
+      "required": [
+        "id",
+        "cidrs",
+        "source"
+      ]
+    },
+    "zone": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source": {
+          "$ref": "#/$defs/provenance"
+        }
+      },
+      "required": [
+        "id",
+        "source"
+      ]
+    },
+    "stage": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source": {
+          "$ref": "#/$defs/provenance"
+        }
+      },
+      "required": [
+        "id",
+        "source"
+      ]
+    },
+    "assignment": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "network": {
+          "type": "string",
+          "minLength": 1
+        },
+        "zone": {
+          "type": "string",
+          "minLength": 1
+        },
+        "stage": {
+          "type": "string",
+          "minLength": 1
+        },
+        "approval_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source": {
+          "$ref": "#/$defs/provenance"
+        }
+      },
+      "required": [
+        "id",
+        "network",
+        "zone",
+        "stage",
+        "approval_ref",
+        "source"
+      ]
+    },
+    "candidate_assignment": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "network": {
+          "type": "string",
+          "minLength": 1
+        },
+        "zone": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "stage": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "status": {
+          "enum": [
+            "proposed",
+            "unresolved"
+          ]
+        },
+        "source": {
+          "$ref": "#/$defs/provenance"
+        }
+      },
+      "required": [
+        "id",
+        "network",
+        "zone",
+        "stage",
+        "status",
+        "source"
+      ]
+    },
+    "control": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "criterion": {
+          "enum": [
+            "management-access",
+            "anti-spoofing",
+            "periodic-review",
+            "logging-coverage"
+          ]
+        },
+        "observation": {
+          "enum": [
+            "conforming",
+            "deviation",
+            "indeterminate"
+          ]
+        },
+        "source": {
+          "$ref": "#/$defs/provenance"
+        }
+      },
+      "required": [
+        "criterion",
+        "observation",
+        "source"
+      ]
+    },
+    "enforcement_point": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "vendor": {
+          "enum": [
+            "check-point",
+            "azure-firewall",
+            "palo-alto-ngfw",
+            "normalized"
+          ]
+        },
+        "platform": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source": {
+          "$ref": "#/$defs/provenance"
+        },
+        "control_observations": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/control"
+          },
+          "minItems": 0
+        }
+      },
+      "required": [
+        "id",
+        "vendor",
+        "platform",
+        "source",
+        "control_observations"
+      ]
+    },
+    "policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "vendor": {
+          "enum": [
+            "check-point",
+            "azure-firewall",
+            "palo-alto-ngfw",
+            "normalized"
+          ]
+        },
+        "original_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "enforcement_point": {
+          "type": "string",
+          "minLength": 1
+        },
+        "scope": {
+          "type": "string",
+          "minLength": 1
+        },
+        "hierarchy": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1
+        },
+        "semantics": {
+          "enum": [
+            "ordered-first-match-ip-service/v1",
+            "unsupported"
+          ]
+        },
+        "coverage": {
+          "enum": [
+            "complete",
+            "partial"
+          ]
+        },
+        "default_action": {
+          "enum": [
+            "allow",
+            "deny",
+            "unknown"
+          ]
+        },
+        "nat_status": {
+          "enum": [
+            "not-applicable",
+            "known",
+            "unknown"
+          ]
+        },
+        "limitations": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 0
+        },
+        "source": {
+          "$ref": "#/$defs/provenance"
+        },
+        "semantic_review_ref": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "address_families": {
+          "type": "array",
+          "items": {
+            "enum": [
+              4,
+              6
+            ]
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "id",
+        "vendor",
+        "original_id",
+        "enforcement_point",
+        "scope",
+        "hierarchy",
+        "semantics",
+        "coverage",
+        "default_action",
+        "nat_status",
+        "limitations",
+        "source",
+        "semantic_review_ref"
+      ]
+    },
+    "service": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "protocol": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 255
+            },
+            {
+              "const": "any"
+            }
+          ]
+        },
+        "port_start": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 65535
+        },
+        "port_end": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 65535
+        }
+      },
+      "required": [
+        "protocol",
+        "port_start",
+        "port_end"
+      ]
+    },
+    "hit_observation": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "start": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "end": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "reset_status": {
+          "enum": [
+            "none",
+            "reset",
+            "unknown"
+          ]
+        },
+        "rule_unchanged": {
+          "enum": [
+            "yes",
+            "no",
+            "unknown"
+          ]
+        },
+        "logging_coverage": {
+          "enum": [
+            "complete",
+            "partial",
+            "unknown"
+          ]
+        },
+        "source": {
+          "$ref": "#/$defs/provenance"
+        }
+      },
+      "required": [
+        "count",
+        "start",
+        "end",
+        "reset_status",
+        "rule_unchanged",
+        "logging_coverage",
+        "source"
+      ]
+    },
+    "rule": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "vendor": {
+          "enum": [
+            "check-point",
+            "azure-firewall",
+            "palo-alto-ngfw",
+            "normalized"
+          ]
+        },
+        "policy": {
+          "type": "string",
+          "minLength": 1
+        },
+        "original_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "original_policy_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "enforcement_point": {
+          "type": "string",
+          "minLength": 1
+        },
+        "scope": {
+          "type": "string",
+          "minLength": 1
+        },
+        "order": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "priority": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "minItems": 0
+        },
+        "hierarchy": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1
+        },
+        "source_selectors": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 0
+        },
+        "destination_selectors": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 0
+        },
+        "source_zones": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 0
+        },
+        "destination_zones": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 0
+        },
+        "services": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/service"
+          },
+          "minItems": 0
+        },
+        "action": {
+          "enum": [
+            "allow",
+            "deny",
+            "unknown"
+          ]
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "logging": {
+          "enum": [
+            "enabled",
+            "disabled",
+            "unknown"
+          ]
+        },
+        "nat_refs": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 0
+        },
+        "approval_ref": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "exception_ref": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "expires_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "hit_observation": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/hit_observation"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "unsupported_features": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 0
+        },
+        "source": {
+          "$ref": "#/$defs/provenance"
+        }
+      },
+      "required": [
+        "id",
+        "vendor",
+        "policy",
+        "original_id",
+        "original_policy_id",
+        "enforcement_point",
+        "scope",
+        "order",
+        "priority",
+        "hierarchy",
+        "source_selectors",
+        "destination_selectors",
+        "source_zones",
+        "destination_zones",
+        "services",
+        "action",
+        "enabled",
+        "logging",
+        "nat_refs",
+        "approval_ref",
+        "exception_ref",
+        "expires_at",
+        "hit_observation",
+        "unsupported_features",
+        "source"
+      ]
+    },
+    "requirement": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_zone": {
+          "type": "string",
+          "minLength": 1
+        },
+        "destination_zone": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_stage": {
+          "type": "string",
+          "minLength": 1
+        },
+        "destination_stage": {
+          "type": "string",
+          "minLength": 1
+        },
+        "services": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/service"
+          },
+          "minItems": 1
+        },
+        "decision": {
+          "enum": [
+            "allow",
+            "deny"
+          ]
+        },
+        "approval_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "exception_ref": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "source": {
+          "$ref": "#/$defs/provenance"
+        }
+      },
+      "required": [
+        "id",
+        "source_zone",
+        "destination_zone",
+        "source_stage",
+        "destination_stage",
+        "services",
+        "decision",
+        "approval_ref",
+        "exception_ref",
+        "source"
+      ]
+    },
+    "traffic": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_network": {
+          "type": "string",
+          "minLength": 1
+        },
+        "destination_network": {
+          "type": "string",
+          "minLength": 1
+        },
+        "service": {
+          "$ref": "#/$defs/service"
+        },
+        "start": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "end": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "enforcement_point": {
+          "type": "string",
+          "minLength": 1
+        },
+        "action": {
+          "enum": [
+            "allow",
+            "deny",
+            "unknown"
+          ]
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "source": {
+          "$ref": "#/$defs/provenance"
+        }
+      },
+      "required": [
+        "id",
+        "source_network",
+        "destination_network",
+        "service",
+        "start",
+        "end",
+        "enforcement_point",
+        "action",
+        "count",
+        "source"
+      ]
+    },
+    "path": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_network": {
+          "type": "string",
+          "minLength": 1
+        },
+        "destination_network": {
+          "type": "string",
+          "minLength": 1
+        },
+        "enforcement_points": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 0
+        },
+        "route_refs": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 0
+        },
+        "nat_refs": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 0
+        },
+        "endpoint_refs": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 0
+        },
+        "cloud_control_refs": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 0
+        },
+        "coverage": {
+          "enum": [
+            "complete",
+            "partial",
+            "unknown"
+          ]
+        },
+        "source": {
+          "$ref": "#/$defs/provenance"
+        }
+      },
+      "required": [
+        "id",
+        "source_network",
+        "destination_network",
+        "enforcement_points",
+        "route_refs",
+        "nat_refs",
+        "endpoint_refs",
+        "cloud_control_refs",
+        "coverage",
+        "source"
+      ]
+    }
+  }
+}

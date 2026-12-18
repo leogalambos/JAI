@@ -157,11 +157,21 @@ def expand_homepage(markdown: str, repository: str) -> str:
     return markdown.replace(REPOSITORY_TOKEN, repository)
 
 
+def _source_inventory_tools():
+    original = sys.path[:]
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / '.ai/runtime/tools'))
+    try:
+        import generate_docs
+        return generate_docs
+    finally:
+        sys.path[:] = original
+
+
 def render_release_inventory(root: Path) -> str:
-    """Render release counts and agent IDs from the generated canonical manifest.
+    """Render current source counts and agent IDs, or a manifest-only inventory.
 
     Args:
-        root: Checkout root containing VERSION and the runtime release manifest.
+        root: Checkout root containing VERSION and canonical inventories, or a manifest-only archive.
 
     Returns:
         Markdown tables of registered inventory counts and exact agent identifiers.
@@ -170,19 +180,30 @@ def render_release_inventory(root: Path) -> str:
         ValueError: Manifest identity, counts or enumerated membership is invalid.
         OSError: Authoritative release files cannot be read.
     """
-    manifest = json.loads((root / ".ai/runtime/_meta/release-manifest.json").read_text(encoding="utf-8"))
+    if (root / '.ai/runtime/roles.json').is_file():
+        manifest = _source_inventory_tools().inventory(root)
+    else:
+        manifest = json.loads((root / ".ai/runtime/_meta/release-manifest.json").read_text(encoding="utf-8"))
     if not isinstance(manifest, dict) or manifest.get("release") != (root / "VERSION").read_text(encoding="utf-8").strip():
         raise ValueError("Inventory manifest does not match authoritative VERSION")
     labels = {
-        "roles": "Role definitions", "agents": "Agent procedures",
-        "skills": "Shared skills", "workflows": "Enterprise workflow chains",
+        "roles": "Unique professional roles", "agents": "Agent procedures",
+        "skills": "Canonical source skills", "workflows": "Enterprise workflow chains",
         "artifact_types": "Artifact types", "schemas": "Registered schemas",
         "renderers": "Renderer entries",
-        "provider_adapters": "Provider adapters",
+        "provider_adapters": "Native provider adapters",
     }
     counts = manifest.get("counts")
+    additional = {'base_roles': 'Base roles', 'role_specializations': 'Specialized roles',
+                  'role_categories': 'Role categories', 'workflow_paths': 'Operating paths',
+                  'workflow_handoffs': 'Registered handoffs'}
+    if isinstance(counts, dict):
+        labels.update({key: label for key, label in additional.items() if key in counts})
     if not isinstance(counts, dict) or any(type(counts.get(key)) is not int or counts[key] < 0 for key in labels):
         raise ValueError("Inventory requires non-negative integer counts")
+    if {'base_roles', 'role_specializations'} <= counts.keys():
+        if counts['base_roles'] + counts['role_specializations'] != counts['roles']:
+            raise ValueError('Role inventory breakdown differs from unique role count')
     for key in ("agents", "skills", "renderers", "provider_adapters"):
         values = manifest.get(key)
         if not isinstance(values, list) or any(not isinstance(value, str) or not value for value in values):
@@ -199,28 +220,9 @@ def render_release_inventory(root: Path) -> str:
 
 
 def _role_inventory(root, *, packaged=False):
-    manifest = {}
-    projection = root / '.ai/setup/role-projection.json'
-    if packaged and projection.is_file():
-        registry = json.loads(projection.read_text(encoding='utf-8'))['runtime']['roles.json']
-    elif not packaged and (root / '.ai/role-library').is_dir():
-        sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-        try:
-            from tools.compose_role_library import compose
-            composition = compose(root)
-        finally:
-            sys.path.pop(0)
-        registry, manifest = composition.registry, composition.manifest['roles']
-    else:
-        registry = json.loads((root / '.ai/runtime/roles.json').read_text(encoding='utf-8'))
-    roles = registry.get("roles")
-    if (not isinstance(roles, list) or registry.get("count") != len(roles)
-            or any(not isinstance(role, dict) or not isinstance(role.get("slug"), str)
-                   or not isinstance(role.get("skill"), str)
-                   or not role["skill"].startswith("it-roles-") for role in roles)
-            or len({role["slug"] for role in roles}) != len(roles)):
-        raise ValueError("Invalid canonical role coverage")
-    return registry, manifest
+    # A source checkout composes its roles even when an older packaged
+    # projection is present. Packaged-only roots use their distributed records.
+    return _source_inventory_tools().role_inventory(root)
 
 
 def render_role_coverage(root: Path, *, packaged: bool = False) -> str:
@@ -228,7 +230,7 @@ def render_role_coverage(root: Path, *, packaged: bool = False) -> str:
 
     Args:
         root: Checkout containing the maintained role library or runtime registry.
-        packaged: Use the distributed runtime registry.
+        packaged: Retained display option; source composition or distributed records select the inventory.
     Returns:
         Plain English role and domain counts.
     Raises:
@@ -364,14 +366,12 @@ def render_workflow_coverage(root: Path, *, handoffs=False, paths=False) -> str:
                    or not row['key'].strip() for row in workflows)
             or len({row['key'] for row in workflows}) != len(workflows)):
         raise ValueError('Invalid canonical workflow coverage')
-    if paths:
-        count = sum(len(row['operating_profile']['paths']) for row in workflows)
-        return f"{count} operating {'path' if count == 1 else 'paths'}"
-    if handoffs:
-        steps = [row.get('steps') for row in workflows]
-        if any(not isinstance(items, list) for items in steps):
-            raise ValueError('Invalid canonical workflow handoff coverage')
-        count = sum(map(len, steps))
+    if paths or handoffs:
+        counts = _source_inventory_tools().workflow_inventory(root / '.ai/runtime')
+        if paths:
+            count = counts['workflow_paths']
+            return f"{count} operating {'path' if count == 1 else 'paths'}"
+        count = counts['workflow_handoffs']
         return f"{count} registered {'handoff' if count == 1 else 'handoffs'}"
     return f"{len(workflows)} enterprise workflow {'chain' if len(workflows) == 1 else 'chains'}"
 
@@ -411,13 +411,16 @@ def render_schema_count(root: Path) -> str:
     """Return the registered schema count for the authoritative current release.
 
     Args:
-        root: Checkout containing VERSION and the generated release manifest.
+        root: Checkout containing the canonical schema registry, or a manifest-only archive.
     Returns:
         Non-negative schema count as decimal text for Markdown substitution.
     Raises:
         ValueError: Manifest identity or schema count is invalid.
         OSError: Authoritative release files cannot be read.
     """
+    registry = root / '.ai/runtime/schema/schema-registry.json'
+    if registry.is_file():
+        return str(_source_inventory_tools().schema_count(root / '.ai/runtime'))
     manifest = json.loads((root / '.ai/runtime/_meta/release-manifest.json').read_text(encoding='utf-8'))
     if not isinstance(manifest, dict) or manifest.get('release') != (root / 'VERSION').read_text(encoding='utf-8').strip():
         raise ValueError('Schema manifest does not match authoritative VERSION')
@@ -425,6 +428,35 @@ def render_schema_count(root: Path) -> str:
     if not isinstance(counts, dict) or type(counts.get('schemas')) is not int or counts['schemas'] < 0:
         raise ValueError('Invalid registered schema count')
     return str(counts['schemas'])
+
+
+def _expand_catalogue_counts(markdown, root):
+    role_tokens = ('{{ JAI_ROLE_COUNT }}', '{{ JAI_ROLE_CATEGORY_COUNT }}', '{{ JAI_BASE_ROLE_COUNT }}')
+    if any(token in markdown for token in role_tokens):
+        registry, manifest = _role_inventory(root)
+        rows = registry['roles']
+        specialists = sum(bool(entry.get('professional_parent')) for entry in manifest.values())
+        values = (len(rows), len({row['skill'] for row in rows}), len(rows) - specialists)
+        for token, value in zip(role_tokens, values):
+            markdown = markdown.replace(token, str(value))
+    if '{{ JAI_SOURCE_SKILL_COUNT }}' in markdown:
+        count = len(_source_inventory_tools().source_skill_names(root / '.ai'))
+        markdown = markdown.replace('{{ JAI_SOURCE_SKILL_COUNT }}', str(count))
+    if '{{ JAI_ARTIFACT_COUNT }}' in markdown:
+        taxonomy = json.loads((root / '.ai/runtime/artifacts/schema/artifact-types.json').read_text(encoding='utf-8'))
+        markdown = markdown.replace('{{ JAI_ARTIFACT_COUNT }}', str(len(taxonomy['artifact_types'])))
+    if '{{ JAI_WORKFLOW_GROUP_COVERAGE }}' in markdown:
+        original = sys.path[:]
+        sys.path.insert(0, str(root))
+        try:
+            from tools.workflow_professional_definitions import workflow_discovery_groups
+            workflows = json.loads((root / '.ai/runtime/workflows.json').read_text(encoding='utf-8'))['workflows']
+            groups = workflow_discovery_groups(workflows)
+        finally:
+            sys.path[:] = original
+        count = f"{len(groups['Base workflows'])} base workflows and {len(groups['Specialist workflows'])} specialist workflows"
+        markdown = markdown.replace('{{ JAI_WORKFLOW_GROUP_COVERAGE }}', count)
+    return markdown
 
 
 def on_page_markdown(markdown, *, page, config, files):
@@ -443,6 +475,7 @@ def on_page_markdown(markdown, *, page, config, files):
         ValueError: Required homepage markup, navigation or release metadata is invalid.
     """
     root = Path(__file__).resolve().parents[1]
+    markdown = _expand_catalogue_counts(markdown, root)
     if RELEASE_INVENTORY_TOKEN in markdown:
         markdown = markdown.replace(RELEASE_INVENTORY_TOKEN, render_release_inventory(root))
     if "{{ JAI_ROLE_COVERAGE }}" in markdown:

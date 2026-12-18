@@ -2,21 +2,33 @@
 
 ## 26.12.5
 
-- Add local Model Context Protocol (MCP) access for compatible Linux clients.
-  A standard input/output connection supports read-only access and Persistent
-  Workflow Management through an independently approved local account, with
-  no network listener or OAuth registration. The local protocol, permission
-  boundary and persistent recovery are verified offline.
-- Support authenticated remote MCP connections from Claude using the shared
-  JAI service and standard Streamable HTTP. Prepare local or remote connection
-  configuration offline from the universal archive. Actual Claude client
-  activation and remote provider operations remain unobserved.
-  [Choose and configure an MCP connection](docs/getting-started/claude-mcp.md)
-- Preserve the existing ChatGPT Work private connection exports, Lite Complete,
-  both Modular formats, native Codex and Claude Code support, and Governed
-  Workflow Execution. The governed production package follows the canonical
-  release version. All public downloads continue to use source-bound automatic
-  publication, shared checksums and consolidated verification records.
+### Expanded AI platform compatibility
+
+- Use provider-neutral Model Context Protocol (MCP) connections for read-only access and Persistent Workflow Management. Compatible clients can start an approved local stdio server on Linux without a network listener or OAuth registration. Claude custom connectors can use authenticated remote Streamable HTTP. The existing private ChatGPT Work connection remains available. Local protocol and remote preparation are verified offline. Actual client-specific stdio activation, Claude activation, remote invocation and Enterprise tunnel interoperability remain unobserved. See [MCP connections](docs/getting-started/claude-mcp.md).
+
+### Governed execution and provider selection
+
+- Select among four execution carriers independently of the chat client: native Codex, native Claude Code, OpenAI Responses API and Anthropic Messages API. Shared host infrastructure issues scoped author and independent reviewer assignments, validates structured returns, controls resource access, bounds requests and usage, and preserves human authority. Codex remains the default with retained accepted native captures. The other three carriers are implemented and locally verified with offline fixtures. Actual provider execution, account compatibility and accepted live captures remain outstanding. API routes require separately authorized developer access and billing. Each concrete deployment requires independent admission. See [governed execution](docs/operations/governed-dispatch.md).
+
+### SABSA Draft
+
+- The universal source includes an optional advisory SABSA Draft preview with all 36 architecture cells, dependency-aware drafting, advisory review, issue resolution, portable unsigned checkpoints and evidence-only transition to a new governed engagement. Both plugin and standalone Agent Skills development archives can be generated offline. An optional local helper checks checkpoint structure and integrity when script and file access are available. Text-only hosts require explicit user review. Their local package checks are separate from host feasibility and production qualification, which remain pending. The separate preview archives are withheld from the public installation assets. Draft outputs remain incomplete and advisory. See [JAI SABSA Draft](docs/getting-started/jai-sabsa-draft.md).
+
+### Specialist security assessment capabilities
+
+- Add network security segmentation and fraud monitoring platform security assessment workflows, including a versioned Feedzai-specific evidence assessment profile. Network assessment supports deterministic local analysis of supplied policy and zone evidence, including reviewed Check Point, Azure Firewall Policy and normalized PAN-OS inputs. It reports supported policy findings, while end-to-end reachability, NAT and unsupported conditional semantics remain indeterminate. Fraud monitoring assesses supplied evidence about transaction integrity, access, decisions, audit and resilience. Banking ICT applicability guidance, technical methods, examples, output contracts and scoped handoffs support consistent assessments. Native local tooling and advisory Lite workflows have distinct assurance boundaries. Actual customer systems and deployments remain unverified. See [specialist workflows](docs/architecture/specialist-workflows.md).
+
+### Efficiency and structured data exchange
+
+- Use explicit structured LLM output contracts, deterministic host-owned identifier binding, bounded context discovery and selected retrieval of source guidance. The host supplies trusted assignment identifiers and validates professional outputs. Compact context and durable state reduce repeated material and support recovery. Offline payload and retrieval comparisons establish local behavior. Live provider token savings after the changes remain unmeasured.
+
+### Reliability, architecture and installation
+
+- Correct shared carrier, exceptional recovery, authorization and package/runtime boundaries. Preserve issued job bindings and accepted results during uncertain dispatch and recovery, enforce role separation, and retain native human authority signatures. Installer and offline export paths use the canonical source and shared infrastructure. Upgrade and removal preserve unrelated user-managed hook configuration. Provider and client selection remains explicit, without automatic metered API fallback.
+
+### Documentation and distribution improvements
+
+- Clarify provider subscription eligibility, API billing, installation and the capabilities and assurance limits of each deployment variant. Correct copyright and licence notices and synchronize generated catalogue statistics. JAI now covers 314 unique professional roles, 28 enterprise workflows, 95 operating paths and 256 registered handoffs. Lite Complete retains the full advisory library. Fifteen Lite Modular modules are available as ChatGPT plugins or standalone Agent Skills ZIPs. The release includes the Universal, Lite Complete, Modular, read-only, Persistent Workflow Management and Governed Workflow Execution distributions, with one shared checksum file, one Modular catalogue and consolidated verification records. See [deployment options](docs/getting-started/deployment-options.md) and [inventory](docs/reference/inventory.md).
 
 ## 26.12.4
 

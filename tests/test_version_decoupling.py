@@ -73,6 +73,112 @@ class VersionDecoupling(unittest.TestCase):
                 with self.assertRaises(SystemExit) as result: g.main()
                 self.assertEqual(result.exception.code, 0)
 
+    def test_current_inventory_counts_effective_roles_and_unique_source_definitions(self):
+        g = module('.ai/runtime/tools/generate_docs.py', 'catalogue_statistics_test_generator')
+        from tools.compose_role_library import compose
+        composition = compose(ROOT)
+        roles = composition.registry['roles']
+        workflows = g.load(ROOT/'.ai/runtime/workflows.json')['workflows']
+        accepted = g.load(ROOT/'.ai/runtime/content/workflow-acceptance.json')['bindings']
+        expected_handoffs = {f"{workflow['key']}:{step['step']}" for workflow in workflows for step in workflow['steps']}
+        counts = g.inventory(ROOT)['counts']
+        self.assertEqual(counts['roles'], len({role['slug'] for role in roles}))
+        self.assertEqual(counts['base_roles'] + counts['role_specializations'], counts['roles'])
+        self.assertEqual(counts['base_roles'], len(g.load(ROOT/'.ai/runtime/roles.json')['roles']))
+        self.assertEqual(counts['role_categories'], len({row['skill'] for row in roles}))
+        self.assertEqual(counts['skills'], len({entry.parent.name for entry in (ROOT/'.ai/skills').glob('*/SKILL.md')}))
+        self.assertEqual(counts['workflows'], len({workflow['key'] for workflow in workflows}))
+        self.assertEqual(counts['workflow_paths'], len({(workflow['key'], path['id']) for workflow in workflows
+                                                        for path in workflow['operating_profile']['paths']}))
+        self.assertEqual(expected_handoffs, {binding['handoff_id'] for binding in accepted})
+        self.assertEqual(counts['workflow_handoffs'], len(expected_handoffs))
+        self.assertEqual(counts['schemas'], len({row['name'] for row in g.load(ROOT/'.ai/runtime/schema/schema-registry.json')['schemas']}))
+        self.assertEqual(g.run(ROOT, check=True), 0)
+
+    def test_installed_inventory_retains_canonical_counts_and_provenance(self):
+        import shutil
+        g = module('.ai/runtime/tools/generate_docs.py', 'installed_catalogue_statistics_generator')
+        from tools.compose_role_library import compose
+        composition = compose(ROOT)
+        source = ROOT / '.ai/runtime'
+        with tempfile.TemporaryDirectory() as directory:
+            runtime = Path(directory)
+            for name in ('VERSION', 'RELEASE-SCOPE.json'):
+                shutil.copy2(ROOT / name, runtime / name)
+            for name in ('README.md', 'workflows.json', 'content/workflow-acceptance.json',
+                         'artifacts/schema/artifact-types.json', 'schema/schema-registry.json',
+                         'schema/release-scope.schema.json', '_meta/release-manifest.json'):
+                target = runtime / name
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(source / name, target)
+            for entry in list((ROOT / '.ai/agents').glob('*.md')) + list((ROOT / '.ai/skills').glob('*/SKILL.md')):
+                target = runtime / entry.relative_to(ROOT / '.ai')
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(entry, target)
+            (runtime / 'roles.json').write_text(json.dumps(composition.registry))
+            (runtime / 'role-composition.json').write_text(json.dumps(composition.manifest))
+            (runtime / 'install-state.json').write_text(json.dumps({'providers': ['codex']}))
+            self.assertEqual(g.inventory(runtime), g.inventory(ROOT))
+            self.assertEqual(g.run(runtime, check=True), 0)
+
+    def test_catalogue_counts_follow_new_identities_and_reject_duplicates(self):
+        g = module('.ai/runtime/tools/generate_docs.py', 'catalogue_statistics_fixture_generator')
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            runtime = root / '.ai/runtime'
+            runtime.mkdir(parents=True)
+            base = {'slug': 'base', 'skill': 'it-roles-example'}
+            specialist = {'slug': 'specialist', 'skill': 'it-roles-example'}
+            (runtime/'roles.json').write_text(json.dumps({'count': 1, 'roles': [base]}))
+            projection_path = root/'.ai/setup/role-projection.json'
+            projection_path.parent.mkdir()
+            projection = {'runtime': {'roles.json': {'count': 2, 'roles': [base, specialist]},
+                                     'role-composition.json': {'roles': {'base': {}, 'specialist': {'professional_parent': 'base'}}}}}
+            projection_path.write_text(json.dumps(projection))
+            roles, manifest = g.role_inventory(root)
+            self.assertEqual(len(roles['roles']), 2)
+            self.assertEqual(sum(bool(row.get('professional_parent')) for row in manifest.values()), 1)
+            projection['runtime']['roles.json']['roles'].append(specialist)
+            projection['runtime']['roles.json']['count'] = 3
+            projection_path.write_text(json.dumps(projection))
+            with self.assertRaises(ValueError):
+                g.role_inventory(root)
+            workflow = {'key': 'first', 'steps': [{'step': 1}], 'operating_profile': {'paths': [{'id': 'standard'}]}}
+            workflow_path = runtime/'workflows.json'
+            workflow_path.write_text(json.dumps({'count': 1, 'workflows': [workflow]}))
+            self.assertEqual(g.workflow_inventory(runtime), {'workflows': 1, 'workflow_paths': 1, 'workflow_handoffs': 1})
+            workflow['operating_profile']['paths'].append({'id': 'alternative'})
+            workflow_path.write_text(json.dumps({'count': 1, 'workflows': [workflow]}))
+            self.assertEqual(g.workflow_inventory(runtime)['workflow_paths'], 2)
+            workflow['operating_profile']['paths'].append({'id': 'alternative'})
+            workflow_path.write_text(json.dumps({'count': 1, 'workflows': [workflow]}))
+            with self.assertRaises(ValueError):
+                g.workflow_inventory(runtime)
+            workflow['operating_profile']['paths'].pop()
+            workflow_path.write_text(json.dumps({'count': 1, 'workflows': [workflow]}))
+            acceptance = runtime/'content/workflow-acceptance.json'
+            acceptance.parent.mkdir()
+            acceptance.write_text(json.dumps({'workflow_count': 1, 'handoff_count': 1,
+                                               'bindings': [{'handoff_id': 'wrong:1'}]}))
+            with self.assertRaises(ValueError):
+                g.workflow_inventory(runtime)
+            for parent, name in ((root/'.ai/skills', 'source-skill'), (root/'.codex/skills', 'agent-copy')):
+                path = parent/name/'SKILL.md'
+                path.parent.mkdir(parents=True)
+                path.write_text(f'---\nname: {name}\n---\n')
+            self.assertEqual(g.source_skill_names(root/'.ai'), ['source-skill'])
+            (root/'.ai/skills/source-skill/SKILL.md').write_text('---\nname: copied-identity\n---\n')
+            with self.assertRaises(ValueError):
+                g.source_skill_names(root/'.ai')
+            registry = runtime/'schema/schema-registry.json'
+            registry.parent.mkdir()
+            for names in ([], ['first'], ['first', 'second']):
+                registry.write_text(json.dumps({'schemas': [{'name': name} for name in names]}))
+                self.assertEqual(g.schema_count(runtime), len(names))
+            registry.write_text(json.dumps({'schemas': [{'name': 'first'}, {'name': 'first'}]}))
+            with self.assertRaises(ValueError):
+                g.schema_count(runtime)
+
     def test_canonical_renderer_compatibility_matches_cli_first_readiness(self):
         with patch.object(sys, 'path', [str(ROOT / '.ai/runtime/tools'), *sys.path]):
             generator = module('.ai/runtime/tools/generate_docs.py', 'renderer_compatibility_generator')

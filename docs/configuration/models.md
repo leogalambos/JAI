@@ -91,7 +91,7 @@ These should be part of any controlled enterprise upgrade.
 ## Direct OpenAI API model routing
 
 The managed governed service can explicitly select a direct OpenAI application
-programming interface (API) execution carrier in the development implementation.
+programming interface (API) execution carrier in JAI 26.12.5.
 Native Codex remains the default. API execution has its own provider key in the
 model registry, selected independently of the Model Context Protocol (MCP)
 client and its authentication. Configure the API model through the existing
@@ -180,7 +180,7 @@ profile without an explicit effort setting. The Messages adapter disables
 extended thinking and leaves effort unset for this structured worker route.
 The exact model, API workspace
 and limits require separate admission. API access and model compatibility remain
-unobserved in the development implementation.
+unobserved in JAI 26.12.5.
 
 [Anthropic model catalogue](https://platform.claude.com/docs/en/about-claude/models/overview)
 · [Structured outputs](https://platform.claude.com/docs/en/build-with-claude/structured-outputs)

@@ -5,7 +5,8 @@ Choose a chain by its starting situation and required result. Every entry lists 
 For invocation, see the [workflow selection guide](../using/workflows.md) and [usage modes](../using/usage-modes.md). For individual professions, see the [role catalogue](roles.md). Buyer-side sourcing is distinct from the supplier-side [commercial profile](../capabilities/commercial-delivery.md).
 
 The catalogue includes **{{ JAI_WORKFLOW_COVERAGE }}**, **{{ JAI_WORKFLOW_PATH_COVERAGE }}**
-and **{{ JAI_WORKFLOW_HANDOFF_COVERAGE }}**. Stage inventories below list
+and **{{ JAI_WORKFLOW_HANDOFF_COVERAGE }}**. It contains {{ JAI_WORKFLOW_GROUP_COVERAGE }}.
+Stage inventories below list
 registered stage IDs. The linked workflow's applicability table gives the
 execution order for each path, including variant-specific stages.
 
@@ -49,6 +50,8 @@ See the standalone demonstrations for [inherited codebase takeover](../demonstra
 | --- | --- | --- |
 | [Technical security evidence assessment](../workflow-library/technical-security-evidence-assessment.md) | A bounded request calls for examining supplied technical evidence against identified security criteria. | An evidence-bound assessment report, a disposition and accountable referrals where applicable. |
 | [DAST integration and control assurance for containerised delivery](../workflow-library/dast-control-assurance.md) | An existing containerised CI/CD pipeline needs a DAST control introduced, qualified, reassessed or evaluated for release. | An implemented and qualified DAST integration with operational takeover, or a bounded qualification, release evidence or continuous assurance decision. |
+| [Network security segmentation assessment](../workflow-library/network-security-segmentation-assessment.md) | An owner requests an assessment of security-zone and stage separation, approved communications and firewall rules, such as Check Point, Azure Firewall or Palo Alto NGFW policies. | An independently reviewed zoning and network baseline, normalized evidence, communication comparison, enforcement coverage and prioritized technical and executive assessment reports with accountable disposition. |
+| [Fraud monitoring platform security assessment](../workflow-library/fraud-monitoring-platform-security-assessment.md) | An owner requests cybersecurity assessment of a financial crime or fraud monitoring platform, such as Feedzai, including transaction interfaces, privileged decisions or operational resilience. | An independently reviewed deployment and interface baseline, transaction integrity, privileged decision-logic and resilience findings, prioritized technical and executive assessment reports and accountable disposition. |
 
 
 ## Idea to production
@@ -1108,4 +1111,78 @@ See the standalone demonstrations for [inherited codebase takeover](../demonstra
    **Output specifications:** [handoff/dast-control-assurance:19](output-contracts/workflow-dast-control-assurance.md#output-handoff-dast-control-assurance-19); [dast-control-assurance:19](output-contracts/workflow-dast-control-assurance.md#output-dast-control-assurance-19)
 
 [Roles, activities and acceptance gates for this chain](../workflow-library/dast-control-assurance.md#workflow-steps-and-gates).
+
+## Network security segmentation assessment
+
+**Workflow key:** `network-security-segmentation-assessment`.
+
+**Start when:** An owner requests an assessment of security-zone and stage separation, approved communications and firewall rules, such as Check Point, Azure Firewall or Palo Alto NGFW policies.
+
+**Expected result:** An independently reviewed zoning and network baseline, normalized evidence, communication comparison, enforcement coverage and prioritized technical and executive assessment reports with accountable disposition.
+
+**Concrete stage outputs and receiving conditions:**
+
+1. **Solution Architect:** assessment scope record.
+   **Receiving condition:** Exact subjects, accountable duties, client-approved zoning/stage guidelines, communication matrix revisions, evidence custody and exact authorized handling scope are identified; disputed or missing policy remains explicit. Scope permits only supplied offline evidence
+   **Output specifications:** [handoff/network-security-segmentation-assessment:1](output-contracts/workflow-network-security-segmentation-assessment.md#output-handoff-network-security-segmentation-assessment-1); [network-security-segmentation-assessment:1](output-contracts/workflow-network-security-segmentation-assessment.md#output-network-security-segmentation-assessment-1)
+2. **Network Architect:** approved zoning and stage baseline, network and enforcement inventory, unmapped network register and assessment plan.
+   **Receiving condition:** Inventory separates approved assignments from proposed or unresolved assignments. Plan identifies exact policy and method revisions, coverage, required evidence and independent review requirements
+   **Output specifications:** [handoff/network-security-segmentation-assessment:2](output-contracts/workflow-network-security-segmentation-assessment.md#output-handoff-network-security-segmentation-assessment-2); [network-security-segmentation-assessment:2](output-contracts/workflow-network-security-segmentation-assessment.md#output-network-security-segmentation-assessment-2)
+3. **Firewall and Perimeter Engineer:** normalized configuration evidence.
+   **Receiving condition:** Source identity and policy hierarchy/order are attributable. Unsupported objects, actions and features remain unresolved; raw evidence stays within approved custody and only authorized projections leave the host
+   **Output specifications:** [handoff/network-security-segmentation-assessment:3](output-contracts/workflow-network-security-segmentation-assessment.md#output-handoff-network-security-segmentation-assessment-3); [network-security-segmentation-assessment:3](output-contracts/workflow-network-security-segmentation-assessment.md#output-network-security-segmentation-assessment-3)
+4. **Security Engineer:** communication comparison and segmentation enforcement coverage findings.
+   **Receiving condition:** Approved, configured and observed evidence remain separate. Missing zone assignments remain unresolved; unsupported policy semantics, absent routes/NAT or other enforcement evidence block definitive effective-policy or reachability claims
+   **Output specifications:** [handoff/network-security-segmentation-assessment:4](output-contracts/workflow-network-security-segmentation-assessment.md#output-handoff-network-security-segmentation-assessment-4); [network-security-segmentation-assessment:4](output-contracts/workflow-network-security-segmentation-assessment.md#output-network-security-segmentation-assessment-4)
+5. **Security Architect:** firewall rule quality, management-plane, logging, anti-spoofing and governance findings.
+   **Receiving condition:** Deterministic findings are separated from professional interpretation. Rule approval, review, management access, logging and anti-spoofing gaps remain indeterminate with accountable evidence requests
+   **Output specifications:** [handoff/network-security-segmentation-assessment:5](output-contracts/workflow-network-security-segmentation-assessment.md#output-handoff-network-security-segmentation-assessment-5); [network-security-segmentation-assessment:5](output-contracts/workflow-network-security-segmentation-assessment.md#output-network-security-segmentation-assessment-5)
+6. **IT Risk Manager:** technical and executive assessment reports and exception register.
+   **Receiving condition:** Reports bind assessed scope, criteria, evidence, technical findings, limitations and supported impact. All unresolved mandatory claims and proposed dispositions remain visible; exception and remediation decisions remain with entitled owners
+   **Output specifications:** [handoff/network-security-segmentation-assessment:6](output-contracts/workflow-network-security-segmentation-assessment.md#output-handoff-network-security-segmentation-assessment-6); [network-security-segmentation-assessment:6](output-contracts/workflow-network-security-segmentation-assessment.md#output-network-security-segmentation-assessment-6)
+7. **Internal IT Auditor:** independent technical assessment review.
+   **Receiving condition:** Review identifies actual reviewer and evidence of independence from assessment authors and control operators, exact report/evidence revisions, criterion-specific findings, coverage and verdict. Failed or unsupported review blocks assessment use
+   **Output specifications:** [handoff/network-security-segmentation-assessment:7](output-contracts/workflow-network-security-segmentation-assessment.md#output-handoff-network-security-segmentation-assessment-7); [network-security-segmentation-assessment:7](output-contracts/workflow-network-security-segmentation-assessment.md#output-network-security-segmentation-assessment-7)
+8. **Control Owner:** assessment response record.
+   **Receiving condition:** Response binds the exact independently reviewed report and intended use. Required named human authority disposition and current scoped referral permission are recorded; each referral has acknowledgment or held transfer. Unmet mandatory criteria hold intended use and treatment is referred separately
+   **Output specifications:** [handoff/network-security-segmentation-assessment:8](output-contracts/workflow-network-security-segmentation-assessment.md#output-handoff-network-security-segmentation-assessment-8); [network-security-segmentation-assessment:8](output-contracts/workflow-network-security-segmentation-assessment.md#output-network-security-segmentation-assessment-8)
+
+[Roles, activities and acceptance gates for this chain](../workflow-library/network-security-segmentation-assessment.md#workflow-steps-and-gates).
+
+## Fraud monitoring platform security assessment
+
+**Workflow key:** `fraud-monitoring-platform-security-assessment`.
+
+**Start when:** An owner requests cybersecurity assessment of a financial crime or fraud monitoring platform, such as Feedzai, including transaction interfaces, privileged decisions or operational resilience.
+
+**Expected result:** An independently reviewed deployment and interface baseline, transaction integrity, privileged decision-logic and resilience findings, prioritized technical and executive assessment reports and accountable disposition.
+
+**Concrete stage outputs and receiving conditions:**
+
+1. **Solution Architect:** assessment scope record.
+   **Receiving condition:** Scope identifies exact subjects, accountable duties, policy/criterion sources, evidence custody, exact authorized handling scope and supplied evidence. Fraud detection effectiveness is outside the cybersecurity scope unless independently requested
+   **Output specifications:** [handoff/fraud-monitoring-platform-security-assessment:1](output-contracts/workflow-fraud-monitoring-platform-security-assessment.md#output-handoff-fraud-monitoring-platform-security-assessment-1); [fraud-monitoring-platform-security-assessment:1](output-contracts/workflow-fraud-monitoring-platform-security-assessment.md#output-fraud-monitoring-platform-security-assessment-1)
+2. **Application Architect:** deployment and interface baseline.
+   **Receiving condition:** Product/version and modules, deployment model, interfaces and data flow revisions are attributable. Unknown or contradictory inventory facts are explicit and assigned to accountable owners; product assumptions cannot resolve applicability
+   **Output specifications:** [handoff/fraud-monitoring-platform-security-assessment:2](output-contracts/workflow-fraud-monitoring-platform-security-assessment.md#output-handoff-fraud-monitoring-platform-security-assessment-2); [fraud-monitoring-platform-security-assessment:2](output-contracts/workflow-fraud-monitoring-platform-security-assessment.md#output-fraud-monitoring-platform-security-assessment-2)
+3. **Security Architect:** assessment plan.
+   **Receiving condition:** Plan traces each criterion to its versioned source, applicability and evidence requirements, method and independence requirements. Product and shared-interface methods require supported deployment facts; missing prerequisites remain pending
+   **Output specifications:** [handoff/fraud-monitoring-platform-security-assessment:3](output-contracts/workflow-fraud-monitoring-platform-security-assessment.md#output-handoff-fraud-monitoring-platform-security-assessment-3); [fraud-monitoring-platform-security-assessment:3](output-contracts/workflow-fraud-monitoring-platform-security-assessment.md#output-fraud-monitoring-platform-security-assessment-3)
+4. **Application Security Engineer:** platform, transaction integrity and access security findings.
+   **Receiving condition:** Outcomes bind exact evidence revisions and attributable observations for each criterion. Missing, unsupported or contradictory evidence remains indeterminate; raw transactions and configuration stay within approved custody
+   **Output specifications:** [handoff/fraud-monitoring-platform-security-assessment:4](output-contracts/workflow-fraud-monitoring-platform-security-assessment.md#output-handoff-fraud-monitoring-platform-security-assessment-4); [fraud-monitoring-platform-security-assessment:4](output-contracts/workflow-fraud-monitoring-platform-security-assessment.md#output-fraud-monitoring-platform-security-assessment-4)
+5. **Security Engineer:** decision integrity, privileged control and operational resilience findings.
+   **Receiving condition:** Evidence supports actual privilege, approval, decision, audit and failure/recovery behavior claims. Unknown model applicability, undocumented fail behavior or untested resilience leaves affected conclusions pending
+   **Output specifications:** [handoff/fraud-monitoring-platform-security-assessment:5](output-contracts/workflow-fraud-monitoring-platform-security-assessment.md#output-handoff-fraud-monitoring-platform-security-assessment-5); [fraud-monitoring-platform-security-assessment:5](output-contracts/workflow-fraud-monitoring-platform-security-assessment.md#output-fraud-monitoring-platform-security-assessment-5)
+6. **IT Risk Manager:** technical and executive assessment reports and exception register.
+   **Receiving condition:** Reports identify exact evidence and method revisions, coverage and limitations, accountable actions and unresolved mandatory questions. Regulatory and policy applicability are recorded separately and commercial detection effectiveness is excluded
+   **Output specifications:** [handoff/fraud-monitoring-platform-security-assessment:6](output-contracts/workflow-fraud-monitoring-platform-security-assessment.md#output-handoff-fraud-monitoring-platform-security-assessment-6); [fraud-monitoring-platform-security-assessment:6](output-contracts/workflow-fraud-monitoring-platform-security-assessment.md#output-fraud-monitoring-platform-security-assessment-6)
+7. **Internal IT Auditor:** independent technical assessment review.
+   **Receiving condition:** Reviewer independence from assessment authors and control operators is evidenced; review binds exact report/criterion/evidence revisions, findings and verdict. Failed or unsupported review blocks assessment use
+   **Output specifications:** [handoff/fraud-monitoring-platform-security-assessment:7](output-contracts/workflow-fraud-monitoring-platform-security-assessment.md#output-handoff-fraud-monitoring-platform-security-assessment-7); [fraud-monitoring-platform-security-assessment:7](output-contracts/workflow-fraud-monitoring-platform-security-assessment.md#output-fraud-monitoring-platform-security-assessment-7)
+8. **Control Owner:** assessment response record.
+   **Receiving condition:** Response binds the exact independently reviewed report and intended use. Required named human authority disposition and current scoped referral permission are recorded; each referral has acknowledgment or held transfer. Unmet mandatory criteria hold intended use and treatment is referred separately
+   **Output specifications:** [handoff/fraud-monitoring-platform-security-assessment:8](output-contracts/workflow-fraud-monitoring-platform-security-assessment.md#output-handoff-fraud-monitoring-platform-security-assessment-8); [fraud-monitoring-platform-security-assessment:8](output-contracts/workflow-fraud-monitoring-platform-security-assessment.md#output-fraud-monitoring-platform-security-assessment-8)
+
+[Roles, activities and acceptance gates for this chain](../workflow-library/fraud-monitoring-platform-security-assessment.md#workflow-steps-and-gates).
 <!-- JAI:OUTPUT-CONTRACTS:END -->

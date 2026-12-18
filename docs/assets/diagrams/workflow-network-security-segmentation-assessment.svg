@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="ai-inline-diagram-svg" viewBox="0 0 996 848" role="img" aria-labelledby="workflow-network-security-segmentation-assessment-title workflow-network-security-segmentation-assessment-description">
+<!-- SPDX-License-Identifier: BSD-4-Clause; Copyright (c) 2026 Leo Galambos and the Egothor team; https://www.egothor.org -->
+<title id="workflow-network-security-segmentation-assessment-title">Network security segmentation assessment</title>
+<desc id="workflow-network-security-segmentation-assessment-description">An independently reviewed zoning and network baseline, normalized evidence, communication comparison, enforcement coverage and prioritized technical and executive assessment reports with accountable disposition. Arrows follow the numbered stages. The table below supplies handoffs and acceptance gates.</desc>
+<defs><marker id="workflow-network-security-segmentation-assessment-arrow" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto"><path d="M0,0 L10,4 L0,8 z" fill="#147eaa"/></marker></defs>
+<rect width="100%" height="100%" rx="16" fill="#f6fafc" stroke="#cbdde8"/>
+<text x="30" y="38" font-family="Arial,Helvetica,sans-serif" font-size="23" fill="#102d43" font-weight="700" text-anchor="start">Network security segmentation assessment</text>
+<path d="M318,206 L346,206" fill="none" stroke="#147eaa" stroke-width="3" marker-end="url(#workflow-network-security-segmentation-assessment-arrow)"/>
+<path d="M642,206 L670,206" fill="none" stroke="#147eaa" stroke-width="3" marker-end="url(#workflow-network-security-segmentation-assessment-arrow)"/>
+<path d="M822,312 L822,360" fill="none" stroke="#147eaa" stroke-width="3" marker-end="url(#workflow-network-security-segmentation-assessment-arrow)"/>
+<path d="M678,464 L650,464" fill="none" stroke="#147eaa" stroke-width="3" marker-end="url(#workflow-network-security-segmentation-assessment-arrow)"/>
+<path d="M354,464 L326,464" fill="none" stroke="#147eaa" stroke-width="3" marker-end="url(#workflow-network-security-segmentation-assessment-arrow)"/>
+<path d="M174,558 L174,606" fill="none" stroke="#147eaa" stroke-width="3" marker-end="url(#workflow-network-security-segmentation-assessment-arrow)"/>
+<path d="M318,698 L346,698" fill="none" stroke="#147eaa" stroke-width="3" marker-end="url(#workflow-network-security-segmentation-assessment-arrow)"/>
+<g data-step="1"><rect x="30" y="100" width="288" height="212" rx="12" fill="#145776"/>
+<text x="46" y="129" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="700" text-anchor="start">1. Solution Architect</text>
+<text x="46" y="166" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="400" text-anchor="start">Establish segmentation</text>
+<text x="46" y="190" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="400" text-anchor="start">assessment scope, authority,</text>
+<text x="46" y="214" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="400" text-anchor="start">intended use and client policy</text>
+<text x="46" y="238" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="400" text-anchor="start">baseline.</text>
+</g>
+<g data-step="2"><rect x="354" y="100" width="288" height="212" rx="12" fill="#145776"/>
+<text x="370" y="129" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="700" text-anchor="start">2. Network Architect</text>
+<text x="370" y="166" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="400" text-anchor="start">Inventory networks, stages,</text>
+<text x="370" y="190" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="400" text-anchor="start">zones, enforcement points and</text>
+<text x="370" y="214" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="400" text-anchor="start">communication paths; specify</text>
+<text x="370" y="238" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="400" text-anchor="start">criteria and the evidence</text>
+<text x="370" y="262" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="400" text-anchor="start">plan.</text>
+</g>
+<g data-step="3"><rect x="678" y="100" width="288" height="212" rx="12" fill="#145776"/>
+<text x="694" y="129" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="700" text-anchor="start">3. Firewall and Perimeter</text>
+<text x="694" y="153" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="700" text-anchor="start">Engineer</text>
+<text x="694" y="190" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="400" text-anchor="start">Acquire supplied configuration</text>
+<text x="694" y="214" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="400" text-anchor="start">evidence within current</text>
+<text x="694" y="238" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="400" text-anchor="start">approval and normalize locally</text>
+<text x="694" y="262" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="400" text-anchor="start">using applicable documented</text>
+<text x="694" y="286" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="400" text-anchor="start">adapters.</text>
+</g>
+<g data-step="4"><rect x="678" y="370" width="288" height="188" rx="12" fill="#145776"/>
+<text x="694" y="399" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="700" text-anchor="start">4. Security Engineer</text>
+<text x="694" y="436" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="400" text-anchor="start">Evaluate approved, configured</text>
+<text x="694" y="460" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="400" text-anchor="start">and observed communications,</text>
+<text x="694" y="484" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="400" text-anchor="start">stage separation and available</text>
+<text x="694" y="508" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="400" text-anchor="start">path evidence.</text>
+</g>
+<g data-step="5"><rect x="354" y="370" width="288" height="188" rx="12" fill="#145776"/>
+<text x="370" y="399" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="700" text-anchor="start">5. Security Architect</text>
+<text x="370" y="436" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="400" text-anchor="start">Assess rule quality,</text>
+<text x="370" y="460" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="400" text-anchor="start">enforcement coverage and</text>
+<text x="370" y="484" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="400" text-anchor="start">governance controls using</text>
+<text x="370" y="508" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="400" text-anchor="start">normalized findings and exact</text>
+<text x="370" y="532" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="400" text-anchor="start">criterion evidence.</text>
+</g>
+<g data-step="6"><rect x="30" y="370" width="288" height="188" rx="12" fill="#145776"/>
+<text x="46" y="399" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="700" text-anchor="start">6. IT Risk Manager</text>
+<text x="46" y="436" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="400" text-anchor="start">Consolidate technical</text>
+<text x="46" y="460" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="400" text-anchor="start">conclusions, business risks,</text>
+<text x="46" y="484" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="400" text-anchor="start">approval and exception</text>
+<text x="46" y="508" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="400" text-anchor="start">evidence and prioritized</text>
+<text x="46" y="532" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="400" text-anchor="start">remediation recommendations.</text>
+</g>
+<g data-step="7"><rect x="30" y="616" width="288" height="164" rx="12" fill="#145776"/>
+<text x="46" y="645" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="700" text-anchor="start">7. Internal IT Auditor</text>
+<text x="46" y="682" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="400" text-anchor="start">Independently review exact</text>
+<text x="46" y="706" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="400" text-anchor="start">baseline, methods, normalized</text>
+<text x="46" y="730" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="400" text-anchor="start">evidence, findings, risk</text>
+<text x="46" y="754" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="400" text-anchor="start">interpretation and reports.</text>
+</g>
+<g data-step="8"><rect x="354" y="616" width="288" height="164" rx="12" fill="#145776"/>
+<text x="370" y="645" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="700" text-anchor="start">8. Control Owner</text>
+<text x="370" y="682" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="400" text-anchor="start">Transfer reviewed segmentation</text>
+<text x="370" y="706" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="400" text-anchor="start">assessment and owned actions</text>
+<text x="370" y="730" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="400" text-anchor="start">to accountable receiving</text>
+<text x="370" y="754" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="400" text-anchor="start">duties.</text>
+</g>
+</svg>

@@ -122,6 +122,13 @@ def dependency_closure(root):
 
     Actual mandatory-module imports and installed regressions are also required
     at distribution acceptance; static closure alone is not product acceptance.
+
+    Args:
+        root: Repository root containing the distribution sources.
+    Returns:
+        True when shipped sources have no references to retired modules.
+    Raises:
+        ValueError: A shipped Python file imports a retired module.
     """
     import ast
     root=Path(root);problems=[];retired={Path(name).stem for name in HARDENED_MODULES}
@@ -142,8 +149,8 @@ def check_ready(root):
         root: Reviewed source checkout; no archived result grants readiness.
     Returns:
         Authoritative product version after identity, documentation and source
-        dependency checks. Comprehensive tests remain a separate local operator
-        prerequisite before publication.
+        dependency checks. Applicable retained verification and any necessary
+        regression checks remain separate qualification inputs.
     Raises:
         ValueError: Required public sources, synchronized identity or contracts
             are missing or invalid. No package output is created here.
@@ -347,8 +354,9 @@ def build(root, dist):
         dist: Local output directory, excluded from archive traversal.
     Returns:
         Archive and checksum paths. Git source identity is read when available.
-        No signing or publication is performed. Comprehensive local regressions are an operator prerequisite;
-        the release workflow separately enforces its bounded source checks.
+        No signing or publication is performed. Applicable retained evidence
+        and affected regressions support qualification; the release workflow
+        separately enforces its bounded source checks.
     Raises:
         OSError, ValueError: Source checks, archive construction or exclusive
             output creation fails. Existing output files are never overwritten.

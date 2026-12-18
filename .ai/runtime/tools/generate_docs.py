@@ -8,6 +8,7 @@ import argparse, json, re, sys, textwrap
 from schema_resolver import release_scope
 from pathlib import Path
 from guide_alias import GUIDE_SOURCE, guide_bytes
+from provider_projection import split_frontmatter
 
 START='<!-- GENERATED-INVENTORY:START -->'
 END='<!-- GENERATED-INVENTORY:END -->'
@@ -32,6 +33,121 @@ def root_from(root: Path):
         return root, root, root
     raise SystemExit('package/runtime root not found')
 
+def _registry_rows(registry, field, identity, *, has_count=True):
+    if not isinstance(registry, dict) or not isinstance(registry.get(field), list):
+        raise ValueError(f'Invalid canonical {field} inventory')
+    rows = registry[field]
+    if (has_count and (type(registry.get('count')) is not int or registry['count'] != len(rows))
+            or any(not isinstance(row, dict) or not isinstance(row.get(identity), str)
+                   or not row[identity].strip() for row in rows)
+            or len({row[identity] for row in rows}) != len(rows)):
+        raise ValueError(f'Invalid canonical {field} identities or count')
+    return rows
+
+
+def role_inventory(root: Path):
+    """Resolve effective roles from the maintained composition or packaged runtime.
+
+    Args:
+        root: Source checkout, package, or installed runtime root.
+    Returns:
+        Effective role registry and its role composition records, when present.
+    Raises:
+        ValueError: Canonical role identities, composition or domain metadata are invalid.
+        OSError: A required role source cannot be read.
+    """
+    package, runtime, _ = root_from(root)
+    registry = load(runtime / 'roles.json')
+    manifest = None
+    if (package / '.ai/role-library').is_dir() and (package / 'tools/compose_role_library.py').is_file():
+        original = sys.path[:]
+        sys.path.insert(0, str(package))
+        try:
+            from tools.compose_role_library import compose
+            composition = compose(package)
+        finally:
+            sys.path[:] = original
+        registry, manifest = composition.registry, composition.manifest['roles']
+    elif (package / '.ai/setup/role-projection.json').is_file():
+        projection = load(package / '.ai/setup/role-projection.json')['runtime']
+        registry = projection['roles.json']
+        manifest = projection['role-composition.json']['roles']
+    elif (runtime / 'role-composition.json').is_file():
+        manifest = load(runtime / 'role-composition.json')['roles']
+    rows = _registry_rows(registry, 'roles', 'slug')
+    if (any(not isinstance(row.get('skill'), str) or not row['skill'].startswith('it-roles-') for row in rows)
+            or (manifest is not None and set(manifest) != {row['slug'] for row in rows})):
+        raise ValueError('Invalid canonical role coverage')
+    return registry, manifest or {}
+
+
+def workflow_inventory(runtime: Path):
+    """Count registered workflow identities, operating paths and unique handoffs.
+
+    Args:
+        runtime: Directory containing the authoritative workflow and acceptance inventories.
+    Returns:
+        Workflow, operating-path and handoff counts with validated identities.
+    Raises:
+        ValueError: Duplicate or inconsistent workflow, path, step or binding identities.
+        OSError: Required canonical workflow source cannot be read.
+    """
+    workflows = _registry_rows(load(runtime / 'workflows.json'), 'workflows', 'key')
+    paths, handoffs = 0, set()
+    for workflow in workflows:
+        steps = workflow['steps']
+        if (not isinstance(steps, list) or any(not isinstance(step, dict) or type(step.get('step')) is not int for step in steps)
+                or [step['step'] for step in steps] != list(range(1, len(steps) + 1))):
+            raise ValueError(f"Invalid workflow step order: {workflow['key']}")
+        handoffs.update(f"{workflow['key']}:{step['step']}" for step in steps)
+        variants = _registry_rows({'paths': workflow['operating_profile']['paths']}, 'paths', 'id', has_count=False)
+        paths += len(variants)
+    acceptance_path = runtime / 'content/workflow-acceptance.json'
+    if acceptance_path.is_file():
+        acceptance = load(acceptance_path)
+        bindings = _registry_rows(acceptance, 'bindings', 'handoff_id', has_count=False)
+        if ({binding['handoff_id'] for binding in bindings} != handoffs
+                or type(acceptance.get('handoff_count')) is not int or acceptance['handoff_count'] != len(handoffs)
+                or type(acceptance.get('workflow_count')) is not int or acceptance['workflow_count'] != len(workflows)):
+            raise ValueError('Workflow and acceptance inventory identities differ')
+    return {'workflows': len(workflows), 'workflow_paths': paths, 'workflow_handoffs': len(handoffs)}
+
+
+def schema_count(runtime: Path) -> int:
+    """Count unique registered schema identities in the canonical runtime directory.
+
+    Args:
+        runtime: Directory containing schema/schema-registry.json.
+    Returns:
+        The number of registered schema names.
+    Raises:
+        ValueError: Schema identities are malformed or duplicated.
+        OSError: The registry cannot be read.
+    """
+    return len(_registry_rows(load(runtime / 'schema/schema-registry.json'), 'schemas', 'name', has_count=False))
+
+
+def source_skill_names(surface: Path):
+    """Return unique canonical source skill IDs from matching SKILL.md entries.
+
+    Args:
+        surface: Source or installed common surface containing the skills directory.
+    Returns:
+        Sorted source skill identities; agent and command projections are excluded.
+    Raises:
+        ValueError: A skill entry has an identity different from its source directory.
+        OSError: A skill entry cannot be read.
+    """
+    result = []
+    for entry in sorted((surface / 'skills').glob('*/SKILL.md')):
+        name = entry.parent.name
+        metadata, _ = split_frontmatter(entry.read_text(encoding='utf-8'))
+        if metadata.get('name') != name:
+            raise ValueError(f'Inconsistent canonical skill identity: {name}')
+        result.append(name)
+    return result
+
+
 def inventory(root: Path):
     """Derive the canonical release inventory and compatibility claims.
 
@@ -45,25 +161,34 @@ def inventory(root: Path):
         SystemExit: The root does not identify a supported package/runtime layout.
     """
     package,rt,surface=root_from(root)
-    roles=load(rt/'roles.json'); workflows=load(rt/'workflows.json'); taxonomy=load(rt/'artifacts/schema/artifact-types.json'); schemas=load(rt/'schema/schema-registry.json')
+    role_registry, composition = role_inventory(root)
+    roles = role_registry['roles']
+    specialists = sum(bool(entry.get('professional_parent')) for entry in composition.values())
+    workflow_counts = workflow_inventory(rt)
+    taxonomy=load(rt/'artifacts/schema/artifact-types.json'); registered_schemas=schema_count(rt)
     agents=sorted(p.stem for p in (surface/'agents').glob('*.md'))
-    skills=sorted(p.parent.name for p in (surface/'skills').glob('*/SKILL.md'))
+    skills=source_skill_names(surface)
     adapter_dir=surface/'adapters'
     if adapter_dir.is_dir():
         adapters=sorted(p.name for p in adapter_dir.iterdir() if p.is_dir())
-    elif (rt/'install-state.json').is_file():
-        adapters=sorted(load(rt/'install-state.json').get('providers',[]))
     elif (rt/'_meta/release-manifest.json').is_file():
         adapters=sorted(load(rt/'_meta/release-manifest.json').get('provider_adapters',[]))
+    elif (rt/'install-state.json').is_file():
+        adapters=sorted(load(rt/'install-state.json').get('providers',[]))
     else:
         adapters=[]
     renderers=sorted({str(v.get('renderer')) for v in taxonomy.get('artifact_types',{}).values() if v.get('renderer')})
     version=(package/'VERSION').read_text().strip()
+    # Record canonical provenance consistently in source and installed projections.
+    composition_source = 'role-library/roles/' if composition else None
     return {
       'manifest_version':'1.0.0','release':version,
       'release_scope':release_scope(package),
-      'counts':{'roles':len(roles.get('roles',[])),'agents':len(agents),'skills':len(skills),'workflows':len(workflows.get('workflows',[])),'artifact_types':len(taxonomy.get('artifact_types',{})),'schemas':len(schemas.get('schemas',[])),'renderers':len(renderers),'provider_adapters':len(adapters)},
-      'roles_source':'runtime/roles.json','workflows_source':'runtime/workflows.json','artifact_taxonomy_source':'runtime/artifacts/schema/artifact-types.json','schema_registry_source':'runtime/schema/schema-registry.json',
+      'counts':{'roles':len(roles), 'base_roles':len(roles)-specialists, 'role_specializations':specialists,
+                'role_categories':len({row['skill'] for row in roles}), 'agents':len(agents), 'skills':len(skills),
+                **workflow_counts, 'artifact_types':len(taxonomy.get('artifact_types',{})), 'schemas':registered_schemas,
+                'renderers':len(renderers), 'provider_adapters':len(adapters)},
+      'roles_source':'runtime/roles.json','role_composition_source':composition_source,'workflows_source':'runtime/workflows.json','artifact_taxonomy_source':'runtime/artifacts/schema/artifact-types.json','schema_registry_source':'runtime/schema/schema-registry.json',
       'agents':agents,'skills':skills,'provider_adapters':adapters,'renderers':renderers,
       'compatibility':[
         {'component': 'Claude Code', 'minimum': 'provider-supported', 'supported': 'Native role and workflow projections; effective isolation depends on the host sandbox.'},
@@ -86,8 +211,13 @@ def inventory(root: Path):
 def md_block(inv):
     """Render the canonical inventory as a bounded generated Markdown block."""
     c=inv['counts']
+    labels = {'roles': 'Unique professional roles', 'base_roles': 'Base roles',
+              'role_specializations': 'Specialized roles', 'role_categories': 'Role categories',
+              'skills': 'Source skills', 'workflows': 'Enterprise workflows',
+              'workflow_paths': 'Operating paths', 'workflow_handoffs': 'Registered handoffs',
+              'schemas': 'Registered schemas', 'provider_adapters': 'Native provider adapters'}
     count_lines='\n'.join(
-        f"- {k.replace('_',' ').title()}: **{v}**"
+        f"- {labels.get(k, k.replace('_',' ').title())}: **{v}**"
         for k,v in c.items()
     )
     compat_lines=[]
@@ -104,7 +234,9 @@ def md_block(inv):
 
 This block is generated from canonical package sources by
 `.ai/runtime/tools/generate_docs.py`. Manual count edits are not
-authoritative.
+authoritative. Counts describe the effective role catalogue and its base and
+specialist composition, along with unique source skill and workflow identities.
+Base and specialized role counts partition the unique professional role total.
 
 Supported scope: **{inv['release_scope']['scope']}**.
 

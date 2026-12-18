@@ -1,6 +1,27 @@
 {
   "version": 1,
   "modules": {
+    "tests/test_network_segmentation.py": {
+      "category": "integration",
+      "tags": [
+        "security"
+      ],
+      "rationale": "Synthetic symbolic rule analysis, evidence schema, adapter semantics, coverage and offline scale."
+    },
+    "tests/test_fraud_monitoring_assessment.py": {
+      "category": "integration",
+      "tags": [
+        "security"
+      ],
+      "rationale": "Synthetic fraud platform criteria, product applicability, evidence traceability and pending outcomes."
+    },
+    "tests/test_specialized_assessment_projection.py": {
+      "category": "integration",
+      "tags": [
+        "security"
+      ],
+      "rationale": "Specialist workflow discovery, provider projection, advisory Lite dependency closure and archive capacity."
+    },
     "tests/test_sabsa_draft_state.py": {
       "category": "contract",
       "rationale": "Portable checkpoint structure, draft transitions, evidence and assurance boundaries."
@@ -1937,6 +1958,7 @@
         "tests/test_web_inventory.py",
         "tests/test_web_lite_package.py",
         "tests/test_web_lite_modular.py",
+        "tests/test_specialized_assessment_projection.py",
         "tests/test_work_references.py"
       ],
       "reason": "Work Lite transforms catalogue output and consumes the canonical inventory, assurance profile, archive and Work reference contracts."
@@ -1950,6 +1972,7 @@
       "tests": [
         "tests/test_web_lite_modular.py",
         "tests/test_lite_modular_activation.py",
+        "tests/test_specialized_assessment_projection.py",
         "tests/test_standalone_skill.py",
         "tests/test_installer_lite_modular.py"
       ],
@@ -2217,6 +2240,88 @@
         "tests/test_docs_contract.py"
       ],
       "reason": "Deployment comparison and guide depend on canonical assurance ceilings and documentation navigation."
+    },
+    {
+      "paths": [
+        ".ai/runtime/tools/network_segmentation.py",
+        ".ai/runtime/tools/network_policy_adapters.py",
+        ".ai/runtime/schema/contracts/network-segmentation-*.schema.json",
+        ".ai/skills/it-role-workflows/references/network-segmentation-methods.md",
+        "tests/fixtures/network-segmentation/**"
+      ],
+      "tests": [
+        "tests/test_network_segmentation.py",
+        "tests/test_schema_check.py",
+        "tests/test_specialized_assessment_projection.py"
+      ],
+      "reason": "The local network analysis, canonical evidence and adapter contracts determine specialist findings and native installation."
+    },
+    {
+      "paths": [
+        ".ai/runtime/tools/fraud_monitoring_assessment.py",
+        ".ai/runtime/schema/contracts/fraud-monitoring-assessment-*.schema.json",
+        ".ai/skills/it-role-workflows/references/feedzai-assessment-profile.v1.json",
+        ".ai/skills/it-role-workflows/references/fraud-monitoring-assessment-method.md",
+        ".ai/skills/it-role-workflows/references/technical-security-evidence-methods.v1.json"
+      ],
+      "tests": [
+        "tests/test_fraud_monitoring_assessment.py",
+        "tests/test_schema_check.py",
+        "tests/test_specialized_assessment_projection.py",
+        "tests/test_technical_security_evidence.py"
+      ],
+      "reason": "Product-independent criterion evaluation and Feedzai profile use the existing method registry and exact evidence revision contract."
+    },
+    {
+      "paths": [
+        "tools/workflow_professional_definitions.py",
+        "tools/generate_content_workflows.py",
+        ".ai/runtime/workflows.json",
+        ".ai/runtime/content/workflow-acceptance.json",
+        ".ai/setup/web/lite-modular-policy.json",
+        ".ai/skills/it-role-workflows/references/banking-ict-assessment-applicability.md",
+        ".ai/skills/it-role-workflows/references/network-security-segmentation-assessment.md",
+        ".ai/skills/it-role-workflows/references/fraud-monitoring-platform-security-assessment.md"
+      ],
+      "tests": [
+        "tests/test_specialized_assessment_projection.py",
+        "tests/test_generate_content_workflows.py",
+        "tests/test_output_contract_docs.py",
+        "tests/test_lite_modular_activation.py"
+      ],
+      "reason": "Specialist registry, acceptance, discovery and advisory modular ownership determine the native and portable handoffs."
+    },
+    {
+      "paths": [
+        "docs/architecture/extending-catalogue.md",
+        "docs/examples/how-to-use-JAI/network-segmentation-assessment.md",
+        "docs/examples/how-to-use-JAI/fraud-monitoring-platform-assessment.md",
+        "docs/reference/feedzai-assessment-profile.md",
+        ".ai/skills/it-role-workflows/references/feedzai-assessment-profile.md",
+        "docs/using/workflows.md"
+      ],
+      "tests": [
+        "tests/test_generate_content_workflows.py",
+        "tests/test_docs_contract.py",
+        "tests/test_documentation_navigation.py",
+        "tests/test_specialized_assessment_projection.py"
+      ],
+      "reason": "Canonical method and product profile documentation, shared operator guidance, deployment selection and worked cases feed public and installed discovery."
+    },
+    {
+      "paths": [
+        ".ai/runtime/tools/generate_docs.py",
+        "hooks/jai_repository_links.py",
+        "hooks/deployment_comparison.py",
+        "scripts/render_lite_modular_catalogue.py"
+      ],
+      "tests": [
+        "tests/test_version_decoupling.py",
+        "tests/test_documentation_navigation.py",
+        "tests/test_deployment_comparison.py",
+        "tests/test_render_lite_modular_catalogue.py"
+      ],
+      "reason": "Public statistics must derive unique canonical role, skill, workflow, schema, deployment and module identities across Markdown and rendered documentation."
     }
   ]
 }
