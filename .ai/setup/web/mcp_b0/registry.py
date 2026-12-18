@@ -213,6 +213,36 @@ _DATA = {
 }
 
 
+def governed_tool_contracts() -> dict:
+    """Return the versioned unbound native candidate's closed MCP contracts.
+
+    The contracts describe server-enrolled job references and purpose-bound
+    receipt relay. They confer no deployment admission or listener capability.
+    """
+    descriptions = {
+        "jai_dispatch": "Run an authorized, already enrolled native assignment.",
+        "jai_job_status": "Read the authorized native job projection.",
+        "jai_cancel_job": "Cancel the exact authorized native job.",
+    }
+    job = _closed({"job_id": _ID, "state": _TEXT, "reconciliation_required": _BOOL,
+                   "capture_sha256": {"anyOf": [_DIGEST, {"type": "null"}]}})
+    tools = {}
+    for name, description in descriptions.items():
+        payload = _closed({"job_id": _ID, "revision": _DIGEST})
+        input_schema = {"$schema": _DRAFT, **_portable_patterns(_closed({
+            "api_version": {"const": API_VERSION}, "engagement_id": _ID, "payload": payload,
+        }))}
+        response = _inline(_DAEMON["response"], _DAEMON)
+        response["allOf"][0]["then"]["properties"].update(
+            data=job, assurance_profile={"const": "B1"})
+        tools[name] = {"name": name, "description": description, "inputSchema": input_schema,
+                       "outputSchema": {"$schema": _DRAFT, **_portable_patterns(response)},
+                       "annotations": {"readOnlyHint": name == "jai_job_status", "destructiveHint": False,
+                                       "idempotentHint": True, "openWorldHint": False}}
+    tools["jai_submit_receipt"] = tool_matrix()["operations"]["jai_submit_receipt"]["tool"]
+    return tools
+
+
 def tool_matrix() -> dict:
     """Return a fresh JSON-ready inventory with per-profile availability and MCP schemas."""
     result = {}

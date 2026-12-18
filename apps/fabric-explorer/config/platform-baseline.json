@@ -27,7 +27,7 @@
         "libgbm",
         "X11/Wayland desktop libraries"
       ],
-      "signing": "Detached Ed25519 release-manifest signature; do not imply OS code-signature support",
+      "signing": "Source-bound release manifest and verified digests",
       "qualificationStatus": "not-run",
       "artifactStatus": "not-built",
       "nativeDependencies": "Bundled target-native Electron runtime and compiled TypeScript application; no Python or external OpenSSL runtime. Native execution qualification remains separate.",
@@ -57,7 +57,7 @@
         "libgbm",
         "X11/Wayland desktop libraries"
       ],
-      "signing": "Detached Ed25519 release-manifest signature",
+      "signing": "Source-bound release manifest and verified digests",
       "qualificationStatus": "not-run",
       "artifactStatus": "not-built",
       "nativeDependencies": "Bundled target-native Electron runtime and compiled TypeScript application; no Python or external OpenSSL runtime. Native execution qualification remains separate.",
@@ -82,7 +82,7 @@
         "Supported Windows desktop and GPU driver",
         "Selected-file read-only handles and captured identity checks; native Windows qualification remains deferred"
       ],
-      "signing": "Authenticode and RFC 3161 timestamp, plus signed release manifest",
+      "signing": "Authenticode and RFC 3161 timestamp, plus source-bound release manifest and verified digests",
       "qualificationStatus": "not-run",
       "artifactStatus": "not-built",
       "nativeDependencies": "Bundled target-native Electron runtime and compiled TypeScript application; no Python or external OpenSSL runtime. Native execution qualification remains separate.",
@@ -106,7 +106,7 @@
       "requirements": [
         "Metal-capable supported GPU"
       ],
-      "signing": "Developer ID Application nested signing, hardened runtime, notarization and stapling, plus signed release manifest",
+      "signing": "Developer ID Application nested signing, hardened runtime, notarization and stapling, plus source-bound release manifest and verified digests",
       "qualificationStatus": "not-run",
       "artifactStatus": "not-built",
       "nativeDependencies": "Bundled target-native Electron runtime and compiled TypeScript application; no Python or external OpenSSL runtime. Native execution qualification remains separate.",
@@ -130,7 +130,7 @@
       "requirements": [
         "Metal-capable supported GPU"
       ],
-      "signing": "Developer ID Application nested signing, hardened runtime, notarization and stapling, plus signed release manifest",
+      "signing": "Developer ID Application nested signing, hardened runtime, notarization and stapling, plus source-bound release manifest and verified digests",
       "qualificationStatus": "not-run",
       "artifactStatus": "not-built",
       "nativeDependencies": "Bundled target-native Electron runtime and compiled TypeScript application; no Python or external OpenSSL runtime. Native execution qualification remains separate.",
@@ -273,23 +273,27 @@
     "availabilityOwner": "Release engineer; unavailable jobs block affected target qualification, never silently skip it."
   },
   "releaseTrust": {
-    "manifestSchema": "jai.fabric-explorer.asset/1",
+    "manifestSchema": "jai.fabric-explorer.asset/2",
+    "historicalManifestSchema": "jai.fabric-explorer.asset/1",
     "manifestFields": [
       "productVersion",
       "target",
       "asset",
       "inventory",
       "sourceRevision",
+      "releaseTag",
+      "repository",
       "notices",
       "sbom",
       "runtime",
       "signatureKeyId",
       "status"
     ],
-    "signature": "Ed25519 detached signature over exact UTF-8 manifest bytes; external release signer, pinned distributor public key.",
-    "keyBootstrap": "Public distributor key ships through the reviewed source/release channel; never trust a replacement key from an asset or input project.",
-    "missingSignature": "Reject release installation; unsigned local test assets must remain visibly development-only.",
-    "credentialStatus": "No signing credentials provisioned or inspected by this baseline; release remains blocked until external operator supplies trusted signing."
+    "sourceBoundPublication": "Reviewed signed source commit and release tag, clean source, exact archive and manifest digests, native target qualification.",
+    "digestBootstrap": "The reviewed distribution channel supplies the fixed archive and manifest SHA-256 digests in the installation script. The installer requires the exact trusted manifest digest.",
+    "historicalSignature": "Historical asset/1 releases continue to require their original Ed25519 signature and pinned distributor public key.",
+    "development": "Development assets retain asset/1 development status and require explicit development permission.",
+    "nativeQualification": "Publication eligibility remains conditional on independently established native platform qualification and applicable operating-system signing and notarization."
   },
   "unsupportedTargets": [
     "Windows ARM64",

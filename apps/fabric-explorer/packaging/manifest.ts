@@ -22,9 +22,11 @@ export interface Inventory {format:'jai.fabric-explorer.inventory/1';
   productVersion:string;
   target:Target;
   entries:InventoryEntry[]}
-/** Detached signed asset metadata; keys are supplied by the reviewed bootstrap. */
+/** Versioned asset metadata authenticated by the reviewed bootstrap. */
 export interface AssetManifest {
-  format:'jai.fabric-explorer.asset/1';
+  format:'jai.fabric-explorer.asset/1'|'jai.fabric-explorer.asset/2';
+  releaseTag?:string;
+  repository?:string;
   status:'development'|'release';
   product:'jai-fabric-explorer';
   productVersion:string;
@@ -91,15 +93,17 @@ function decode(bytes:Uint8Array,limit:number):unknown {
   return JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));
 }
 /**
- * Parse a closed manifest schema without altering the signed byte representation.
+ * Parse a closed manifest schema without altering the original byte representation.
  * @param bytes Original bounded UTF-8 manifest bytes.
  * @returns A closed manifest parsed from the original bytes; parsing does not authenticate it.
  * @throws {Error} If input, trust, ownership or filesystem invariants fail.
  */
 export function parseManifest(bytes:Uint8Array):AssetManifest {
   const v=object(decode(bytes,65536));
-  keys(v,['format','status','product','productVersion','target','sourceRevision','signatureKeyId','notices','runtime','asset','inventory','sbom']);
-  requireValue(v.format==='jai.fabric-explorer.asset/1' && (v.status==='release'||v.status==='development') && v.product==='jai-fabric-explorer' && targets.has(v.target as string));
+  const sourceBound=v.format==='jai.fabric-explorer.asset/2';
+  const fields=['format','status','product','productVersion','target','sourceRevision','signatureKeyId','notices','runtime','asset','inventory','sbom'];
+  keys(v,sourceBound?[...fields,'releaseTag','repository']:fields);
+  requireValue((sourceBound||v.format==='jai.fabric-explorer.asset/1') && (v.status==='release'||v.status==='development') && v.product==='jai-fabric-explorer' && targets.has(v.target as string));
   version(v.productVersion);
   const source=object(v.sourceRevision);
   keys(source,['commit','dirty','closureSha256']);
@@ -107,7 +111,10 @@ export function parseManifest(bytes:Uint8Array):AssetManifest {
   digest(source.closureSha256);
   requireValue(v.signatureKeyId===null||typeof v.signatureKeyId==='string');
   if(v.signatureKeyId!==null)digest(v.signatureKeyId);
-  if(v.status==='release')requireValue(v.signatureKeyId!==null);
+  if(sourceBound) {
+    requireValue(v.status==='release'&&source.dirty===false&&v.signatureKeyId===null);
+    requireValue(v.repository==='leogalambos/JAI'&&typeof v.releaseTag==='string'&&/^release@[0-9]{2}\.(0[1-9]|1[0-2])\.[0-9]+$/.test(v.releaseTag));
+  } else if(v.status==='release')requireValue(v.signatureKeyId!==null);
   const notices=object(v.notices);
   keys(notices,['fileName','sha256']);
   requireValue(notices.fileName==='notices/third-party.txt');
@@ -139,7 +146,7 @@ export function parseManifest(bytes:Uint8Array):AssetManifest {
  */
 export function encodeManifest(value:AssetManifest):Buffer {
   const v=value;
-  const ordered={format:v.format,status:v.status,product:v.product,productVersion:v.productVersion,target:v.target,sourceRevision:{commit:v.sourceRevision.commit,dirty:v.sourceRevision.dirty,closureSha256:v.sourceRevision.closureSha256},signatureKeyId:v.signatureKeyId,notices:{fileName:v.notices.fileName,sha256:v.notices.sha256},runtime:{name:v.runtime.name,version:v.runtime.version,archiveSha256:v.runtime.archiveSha256},asset:{fileName:v.asset.fileName,byteLength:v.asset.byteLength,sha256:v.asset.sha256},inventory:{fileName:v.inventory.fileName,byteLength:v.inventory.byteLength,sha256:v.inventory.sha256},sbom:{fileName:v.sbom.fileName,sha256:v.sbom.sha256}};
+  const ordered={format:v.format,...(v.format==='jai.fabric-explorer.asset/2'?{releaseTag:v.releaseTag,repository:v.repository}:{}),status:v.status,product:v.product,productVersion:v.productVersion,target:v.target,sourceRevision:{commit:v.sourceRevision.commit,dirty:v.sourceRevision.dirty,closureSha256:v.sourceRevision.closureSha256},signatureKeyId:v.signatureKeyId,notices:{fileName:v.notices.fileName,sha256:v.notices.sha256},runtime:{name:v.runtime.name,version:v.runtime.version,archiveSha256:v.runtime.archiveSha256},asset:{fileName:v.asset.fileName,byteLength:v.asset.byteLength,sha256:v.asset.sha256},inventory:{fileName:v.inventory.fileName,byteLength:v.inventory.byteLength,sha256:v.inventory.sha256},sbom:{fileName:v.sbom.fileName,sha256:v.sbom.sha256}};
   const bytes=Buffer.from(JSON.stringify(ordered,null,2)+'\n');
   parseManifest(bytes);
   return bytes;
@@ -178,16 +185,22 @@ export function parseInventory(bytes:Uint8Array):Inventory {
   return v as unknown as Inventory;
 }
 /**
- * Verify the original bytes; unsigned development needs both explicit conditions.
- * @param bytes Exact signed manifest bytes.
- * @param signature Detached Ed25519 signature, or null for explicit development.
- * @param publicKey Reviewed distributor SPKI PEM, never asset-selected.
+ * Verify the original bytes through the reviewed channel or historical signature contract.
+ * @param bytes Exact original manifest bytes.
+ * @param signature Historical detached Ed25519 signature, or null.
+ * @param publicKey Historical reviewed distributor SPKI PEM, never asset-selected.
  * @param allowDevelopment Explicit opt-in; also requires development metadata.
+ * @param trustedManifestSha256 Exact digest supplied by the reviewed source-bound bootstrap.
  * @returns The authenticated manifest, or an explicitly permitted unsigned development manifest.
  * @throws {Error} If input, trust, ownership or filesystem invariants fail.
  */
-export function verifyManifest(bytes:Uint8Array,signature:Uint8Array|null,publicKey:string|null,allowDevelopment:boolean):AssetManifest {
+export function verifyManifest(bytes:Uint8Array,signature:Uint8Array|null,publicKey:string|null,allowDevelopment:boolean,trustedManifestSha256?:string):AssetManifest {
   const manifest=parseManifest(bytes);
+  if(manifest.format==='jai.fabric-explorer.asset/2') {
+    digest(trustedManifestSha256);
+    requireValue(signature===null&&publicKey===null&&sha256(bytes)===trustedManifestSha256);
+    return manifest;
+  }
   if(signature===null) {requireValue(allowDevelopment&&manifest.status==='development'&&manifest.signatureKeyId===null);
   return manifest;
   }

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: BSD-4-Clause
 # Copyright (c) 2026 Leo Galambos and the Egothor team
-"""Serve persistent draft workflows using an explicit protected operator configuration."""
+"""Serve persistent and governed workflows using protected operator configuration."""
 
 import argparse
 from hashlib import file_digest, sha256
@@ -15,6 +15,7 @@ import re
 import sqlite3
 import stat
 import sys
+from threading import local
 import time
 from urllib.parse import urlsplit
 
@@ -29,13 +30,13 @@ from daemon.native import NativeBinding, NativeBridge
 from daemon.store import LocalState
 import ir
 from mcp_binding import _CONNECTION, read_workflow_binding
-from mcp_package import _RUNTIME_DEPENDENCIES, _WORKFLOW_RUNTIME_INPUTS
+from mcp_package import _GOVERNED_RUNTIME_INPUTS, _RUNTIME_DEPENDENCIES, _WORKFLOW_RUNTIME_INPUTS
 from read_only_operator import ROOT, _runtime
 from routing.route import Catalogue
 
 from mcp_b0.http import create_app
 from mcp_b0.read_probe import _discard_forwarding_on_verified_hop, _path, _private_bytes, _server, _transport
-from mcp_b0.registry import tool_matrix
+from mcp_b0.registry import API_VERSION, MAX_RESPONSE_BYTES, governed_tool_contracts, tool_matrix
 from mcp_b0.service import ToolService
 
 _PROFILE = "B0"
@@ -51,6 +52,9 @@ _DIGEST = re.compile(r"[0-9a-f]{64}")
 _AVAILABLE = {"support": "supported", "configuration": "configured", "availability": "available"}
 _FIXTURE_MARKER = ".workflow-qualification"
 _WORKFLOW_RESOURCE_PATH = "/jai/workflows/mcp"
+_GOVERNED_RESOURCE_PATH = "/jai/governed/mcp"
+_GOVERNED_PURPOSES = ("delivery-change", "delivery-accept", "delivery-release")
+_GOVERNED_OPERATIONS = frozenset(governed_tool_contracts())
 # Required Linux dependency closure of the admitted SDK, validation, and build tools.
 _PRODUCT_DISTRIBUTIONS = (
     "annotated-types", "anyio", "attrs", "cffi", "click", "cryptography", "h11", "httpcore2", "httpx2", "idna",
@@ -119,12 +123,14 @@ def _distribution_files(name, item):
     return files
 
 
-def product_runtime_manifest():
-    """Return exact serving-code, dependency and native verifier pins for the unbound product."""
+def product_runtime_manifest(*, profile="B0"):
+    """Return exact serving-code, dependency and native verifier pins for the selected profile."""
     from operator_actions import openssl_executable
 
     web = ROOT / ".ai/setup/web"
-    files = set(_WORKFLOW_RUNTIME_INPUTS)
+    if profile not in ("B0", "B1"):
+        raise ValueError("invalid workflow runtime profile")
+    files = set(_GOVERNED_RUNTIME_INPUTS if profile == "B1" else _WORKFLOW_RUNTIME_INPUTS)
     files.update((web / name).relative_to(ROOT).as_posix() for name in (
         "adapters/chatgpt.py", "packaging_archive.py", "package.schema.json", "inventory.py",
     ))
@@ -149,9 +155,9 @@ def product_runtime_manifest():
             "native_verifier_sha256": _sha_file(Path(openssl_executable()))}
 
 
-def product_runtime_digest():
-    """Return the digest of the installed product's canonical runtime manifest."""
-    return sha256(ir.encode(product_runtime_manifest())).hexdigest()
+def product_runtime_digest(*, profile="B0"):
+    """Return the digest of the installed product's canonical runtime manifest for profile."""
+    return sha256(ir.encode(product_runtime_manifest(profile=profile))).hexdigest()
 
 
 def product_tool_schema_digest():
@@ -175,7 +181,7 @@ def _scope(document, boundary, runtime_digest):
     return scope | {"deployment_authentication": boundary, "runtime": runtime_digest}
 
 
-def _native(document, fixture_root):
+def _native(document, fixture_root, *, profile="B0"):
     enrollment = document["native"]
     if enrollment is None:
         return None, None
@@ -187,17 +193,27 @@ def _native(document, fixture_root):
     records = enrollment["bindings"]
     if type(records) is not list or not 1 <= len(records) <= 64:
         raise ValueError("invalid native binding count")
-    grants = []
+    grants, bindings = [], []
     principal = document["enrollment"]
     for row in records:
-        if (type(row) is not dict or set(row) != {"engagement", "native_id", "ledger", "scope", "trust_sha256"}
+        fields = {"engagement", "native_id", "ledger", "scope", "trust_sha256"}
+        if profile == "B1":
+            fields.add("session_sha256")
+        if (type(row) is not dict or set(row) != fields
                 or type(row["engagement"]) is not str or re.fullmatch(r"[a-f0-9]{32}", row["engagement"]) is None
-                or type(row["trust_sha256"]) is not str or _DIGEST.fullmatch(row["trust_sha256"]) is None):
+                ):
             raise ValueError("invalid native binding")
         binding = NativeBinding(principal["tenant"], principal["subject"], row["engagement"],
                                 row["native_id"], row["ledger"], row["scope"])
-        grants.append(ReceiptGrant(binding, _PURPOSE, row["trust_sha256"]))
-    bridge = NativeBridge(root, tuple(grant.binding for grant in grants))
+        pins = row["trust_sha256"] if profile == "B1" else {_PURPOSE: row["trust_sha256"]}
+        purposes = set(_GOVERNED_PURPOSES) if profile == "B1" else {_PURPOSE}
+        if (type(pins) is not dict or set(pins) != purposes
+                or any(type(pin) is not str or _DIGEST.fullmatch(pin) is None for pin in pins.values())
+                or len(set(pins.values())) != len(purposes)):
+            raise ValueError("invalid purpose-separated native enrollment")
+        bindings.append(binding)
+        grants.extend(ReceiptGrant(binding, purpose, pin) for purpose, pin in pins.items())
+    bridge = NativeBridge(root, tuple(bindings))
     return bridge, ReceiptRelay(bridge, tuple(grants))
 
 
@@ -249,18 +265,24 @@ def _pinned_bytes(path, limit, files):
     return raw
 
 
-def _binding(path, document, scope, product, runtime, now, files):
-    raw, registered, capability = read_workflow_binding(path, lambda member, limit: _pinned_bytes(member, limit, files))
-    expected_sources = {name: runtime["source_files"][name] for name in _WORKFLOW_RUNTIME_INPUTS}
+def _binding(path, document, scope, product, runtime, now, files, *, distribution_scope=None):
+    profile = "B1" if distribution_scope is not None else "B0"
+    raw, registered, capability = read_workflow_binding(path, lambda member, limit: _pinned_bytes(member, limit, files),
+                                                       profile=profile)
+    paths = _GOVERNED_RUNTIME_INPUTS if profile == "B1" else _WORKFLOW_RUNTIME_INPUTS
+    expected_sources = {name: runtime["source_files"][name] for name in paths}
+    tools_digest = (sha256(ir.encode(governed_tool_contracts())).hexdigest()
+                    if profile == "B1" else product_tool_schema_digest())
     requirements = capability["external_runtime"]
     if (requirements["source_files"] != expected_sources
             or requirements["admitted_direct_versions"] != _RUNTIME_DEPENDENCIES
-            or sha256(ir.encode(capability["tools"])).hexdigest() != product_tool_schema_digest()):
+            or sha256(ir.encode(capability["tools"])).hexdigest() != tools_digest):
         raise ValueError("the bound artifact differs from the qualified product")
     tunnel, enrollment = document["tunnel"], document["enrollment"]
     expected = {
-        "schema_version": "jai-chatgpt-mcp-registration/2", "host": "chatgpt", "surface": "work",
-        "profile": _PROFILE, "product_sha256": product, "runtime_sha256": sha256(ir.encode(runtime)).hexdigest(),
+        "schema_version": "jai-chatgpt-mcp-registration/3" if profile == "B1" else "jai-chatgpt-mcp-registration/2",
+        "host": "chatgpt", "surface": "work",
+        "profile": profile, "product_sha256": product, "runtime_sha256": sha256(ir.encode(runtime)).hexdigest(),
         "source_sha256": scope["source"], "policy_sha256": scope["policy"], "catalogue_sha256": scope["artifact"],
         "workspace_sha256": sha256(scope["workspace"].encode()).hexdigest(),
         "owner_sha256": sha256(enrollment["subject"].encode()).hexdigest(),
@@ -268,6 +290,9 @@ def _binding(path, document, scope, product, runtime, now, files):
         "access_evidence_sha256": tunnel["access_boundary_sha256"],
         "connection_id": tunnel["connection_id"], "tunnel_id": document["tunnel_id"],
     }
+    if distribution_scope is not None:
+        expected.update(artifact_sha256=distribution_scope["artifact_sha256"],
+                        binding_contract_sha256=distribution_scope["binding_contract_sha256"])
     start, end = registered["observed_at"], registered["expires_at"]
     if (any(registered.get(key) != value for key, value in expected.items())
             or (registered.get("host_version") or "unobserved") != scope["host_version"]
@@ -278,13 +303,316 @@ def _binding(path, document, scope, product, runtime, now, files):
     return sha256(raw).hexdigest()
 
 
+def _governed_qualification(records, runtime, scope, *, now, listener_until):
+    """Join the typed product, trusted execution and exact released distribution chain."""
+    from scoped_qualification import validate_completion, validate_scope
+    from release_readiness import _offline_completion
+
+    names = ("mcp-host-support", "native-carrier", "trusted-admission",
+             "mcp-production", "installer-verification", "release-qualification")
+    if type(records) is not dict or set(records) != set(names) | {"release-evidence"}:
+        raise ValueError("complete governed qualification chain required")
+    pins = {}
+    for name in names:
+        record = records[name]
+        if record["task_id"] != name or record["scope"]["profile"] != "B1":
+            raise ValueError("invalid governed qualification identity")
+        pins[name] = (_offline_completion(record) if name == "release-qualification"
+                      else validate_completion(record))
+    product = records[names[0]]["scope"]
+    source_files = {name: runtime["source_files"][name] for name in _GOVERNED_RUNTIME_INPUTS}
+    external = {"entry_point": "workflow_listener", "mcp_api": API_VERSION,
+                "admitted_direct_versions": _RUNTIME_DEPENDENCIES, "max_tool_response_bytes": MAX_RESPONSE_BYTES,
+                "source_files": source_files}
+    ingress = {name: digest for name, digest in source_files.items()
+               if "/authentication/" in name or name.endswith("/mcp_b0/ingress.py")}
+    expected = {"source_sha256": scope["source"], "policy_sha256": scope["policy"],
+                "runtime_sha256": ir._sha(ir.encode(external)),
+                "dependency_sha256": ir._sha(ir.encode(_RUNTIME_DEPENDENCIES)),
+                "tool_schema_sha256": ir._sha(ir.encode(governed_tool_contracts())),
+                "ingress_sha256": ir._sha(ir.encode(ingress))}
+    if any(product[key] != value for key, value in expected.items()):
+        raise ValueError("qualified governed product differs from installed serving runtime")
+    distribution_scope = records["mcp-production"]["scope"]
+    trusted = records["trusted-admission"]["witnesses"]
+    distributed = records["mcp-production"]["witnesses"]
+    if (any(records[name]["scope"] != product for name in names[1:3])
+            or any(records[name]["scope"] != distribution_scope for name in names[4:])
+            or distribution_scope["product_scope_sha256"] != validate_scope(product)
+            or trusted["native_carrier"] != pins["native-carrier"]
+            or trusted["native_authority"] != records["mcp-host-support"]["witnesses"]["native_authority"]
+            or any(distributed[key] != trusted[key] for key in ("native_authority", "mcp_transport"))
+            or distributed["product"] != pins["mcp-host-support"]
+            or records["installer-verification"]["witnesses"]["distribution"] != pins["mcp-production"]
+            or records["release-qualification"]["installer_sha256"] != pins["installer-verification"]):
+        raise ValueError("governed qualification chain does not join the exact product and distribution")
+    evidence = records["release-evidence"]
+    if (type(evidence) is not dict or evidence.keys() != {
+            "schema_version", "scope", "verified_at", "expires_at", "predecessors", "criteria"}
+            or evidence["schema_version"] != "jai-web-distribution-release-evidence/2"
+            or evidence["scope"] != distribution_scope
+            or ir._sha(ir.encode(evidence)) != records["release-qualification"]["qualification_evidence_sha256"]
+            or evidence["predecessors"] != {name: pins[name] for name in names[:-1]}
+            or type(evidence["verified_at"]) is not int or type(evidence["expires_at"]) is not int
+            or not evidence["verified_at"] <= now < listener_until <= evidence["expires_at"]
+            or type(evidence["criteria"]) is not dict or set(evidence["criteria"]) != set("ABCDEFGH")
+            or any(type(pin) is not str or _DIGEST.fullmatch(pin) is None for pin in evidence["criteria"].values())
+            or evidence["criteria"]["C"] != pins["mcp-production"]
+            or evidence["criteria"]["D"] != pins["native-carrier"]
+            or evidence["criteria"]["E"] != trusted["authority_parity"]):
+        raise ValueError("exact current governed release gate evidence required")
+    return pins["mcp-host-support"], distribution_scope
+
+
+def _build_governed(config_path, config_raw, document, *, clock, admission_scope, job_action=None):
+    """Configure the existing protected listener for one separately admitted native profile."""
+    from carrier.codex import CodexLaunchContext
+    from carrier.native_execution import NativeExecution
+    from carrier.native_jobs import NativeJobs
+    from carrier.native_limits import NativeExecutionLimits
+    from daemon.jobs import MAX_LEASE_SECONDS, JobError
+    from governed_layered import LayeredSession
+
+    fields = _FIELDS | {"tunnel", "tunnel_id", "binding_path", "qualification", "carrier"}
+    if (set(document) != fields or document["fixture_manifest"] is not None or document["evidence"]
+            or document["native"] is None or not _identifier(document["tunnel_id"])):
+        raise ValueError("exact governed production configuration required")
+    deployment = Deployment.from_json(ir.encode(document["deployment"]))
+    now, until = clock(), document["listener_until"]
+    if (deployment.auth_mode != PRIVATE_TUNNEL or urlsplit(deployment.resource).path != _GOVERNED_RESOURCE_PATH
+            or type(until) is not int or not now < until <= now + 86_400
+            or not _CONNECTION.fullmatch(document["tunnel"]["connection_id"])
+            or any(document["scope"].get(key) in _PLAN_UNKNOWN for key in ("plan", "workspace"))
+            or not _DIGEST.fullmatch(document["scope"]["carrier"])):
+        raise ValueError("dedicated private governed deployment required")
+    settings = document["carrier"]
+    paths = ("binary", "home", "codex_home", "workspace")
+    pins = ("binary_sha256", "interface_version", "account_sha256")
+    ceilings = ("max_tokens", "max_reworks", "max_concurrent", "max_turn_seconds")
+    if (type(settings) is not dict or set(settings) != set(paths + pins + ceilings) | {"limits"}
+            or any(type(settings[key]) is not int or settings[key] < (0 if key == "max_reworks" else 1)
+                   for key in ceilings)
+            or settings["max_turn_seconds"] > MAX_LEASE_SECONDS or settings["max_concurrent"] > 64):
+        raise ValueError("finite operator-selected native execution controls required")
+    limits = NativeExecutionLimits(**settings["limits"])
+    launch_context = CodexLaunchContext(**{key: _path(settings, key) for key in paths},
+                                        **{key: settings[key] for key in pins})
+
+    files = []
+    if _pinned_bytes(config_path, 262_144, files) != config_raw:
+        raise ValueError("governed configuration changed during startup")
+    monitored = [_path(document, key) for key in ("tls_certificate", "tls_key")]
+    monitored.append(_path(document["tunnel"], "client_certificate"))
+    files.extend((path, file_stamp(path)) for path in monitored)
+    auth, protocol, boundary, tls, certificate = _transport(
+        document | {"probe_until": until}, deployment, None, clock=clock,
+        approved_edge=False, profile="B1", operations=_GOVERNED_OPERATIONS)
+    runtime = product_runtime_manifest(profile="B1")
+    runtime_pin = ir._sha(ir.encode(runtime))
+    instance_pin = ir._sha(ir.encode({"product_runtime_sha256": runtime_pin,
+                                     "native_enrollment": document["native"], "carrier": settings}))
+    scope = document["scope"]
+    if ((scope.get("host"), scope.get("surface")) != ("chatgpt", "work")
+            or scope.get("runtime") not in (None, instance_pin)
+            or scope.get("deployment_authentication") not in (None, boundary)):
+        raise ValueError("governed instance scope differs from the serving boundary")
+    scope = scope | {"runtime": instance_pin, "deployment_authentication": boundary}
+    qualification_raw = _pinned_bytes(_path(document, "qualification"), 131_072, files)
+    records = ir._decode(qualification_raw)
+    product, distribution_scope = _governed_qualification(records, runtime, scope,
+                                                          now=now, listener_until=until)
+    qualification_pin = ir._sha(qualification_raw)
+    if scope["fixture"] != records["mcp-host-support"]["witnesses"]["local_delta"]:
+        raise ValueError("governed assurance scope must identify the accepted local product evidence")
+    native_root = _path(document["native"], "root")
+    for row in document["native"]["bindings"]:
+        native_id = row["native_id"]
+        if (not _identifier(native_id) or "/" in native_id or "\\" in native_id
+                or not _DIGEST.fullmatch(row["session_sha256"])):
+            raise ValueError("invalid native session pin")
+        locator = native_root / (native_id + ".session.json")
+        stamp = file_stamp(locator)
+        info = locator.lstat()
+        if (not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o022
+                or _sha_file(locator) != row["session_sha256"] or file_stamp(locator) != stamp):
+            raise ValueError("enrolled native session locator differs")
+        files.append((locator, stamp))
+    if admission_scope and document["binding_path"] is None:
+        return None, {"product_sha256": product, "runtime_sha256": runtime_pin,
+                      "deployment_authentication": boundary, "qualification_sha256": qualification_pin}
+    binding_pin = _binding(_path(document, "binding_path"), document, scope, product, runtime, now, files,
+                           distribution_scope=distribution_scope)
+    target = deployment_digest(scope, config_sha256=ir._sha(ir.encode([ir._sha(config_raw), qualification_pin])),
+                               product_sha256=product, binding_sha256=binding_pin)
+    access = document["tunnel"]["access_boundary_sha256"]
+    if admission_scope:
+        return None, {"deployment_sha256": target, "product_sha256": product, "access_boundary_sha256": access,
+                      "service_uid": os.geteuid(), "deployment_authentication": boundary,
+                      "runtime_sha256": runtime_pin, "qualification_sha256": qualification_pin}
+
+    directory = _path(document, "ir_directory")
+    catalogue_path = _path(document, "catalogue_directory")
+    ir_path, manifest_path = directory / "canonical-ir.json", directory / "ir-manifest.json"
+    monitored = (ir_path, manifest_path, catalogue_path / "manifest.json", catalogue_path / "index.json")
+    files.extend((path, file_stamp(path)) for path in monitored)
+    raw, manifest = ir_path.read_bytes(), manifest_path.read_bytes()
+    catalogue = Catalogue(catalogue_path, scope["artifact"])
+    inventory = ir.load(raw, manifest)
+    if (catalogue.manifest["source_sha256"], catalogue.manifest["ir_sha256"], catalogue.manifest["policy_sha256"],
+            inventory["package"]["source_sha256"], inventory["sources"][".ai/runtime/policy.json"]["sha256"]) != (
+            scope["source"], ir._sha(raw), scope["policy"], scope["source"], scope["policy"]):
+        raise ValueError("governed inventory lineage differs")
+    from operator_actions import openssl_executable
+
+    verifier = Path(openssl_executable())
+    if _sha_file(verifier) != runtime["native_verifier_sha256"]:
+        raise ValueError("installed native verifier changed")
+    files.extend((path, file_stamp(path)) for path in (verifier, launch_context.binary))
+    # Validate executable provenance and isolated local paths without opening
+    # an App Server process or touching the authenticated provider account.
+    launch_context.peer()
+    native, relay = _native(document, None, profile="B1")
+    purpose_pins = {}
+    for (_, purpose), pin in relay._grants.items():
+        if purpose_pins.setdefault(purpose, pin) != pin:
+            raise ValueError("conflicting keyring pins for the same native purpose")
+    for purpose, pin in purpose_pins.items():
+        trust_path = native._operator.trust_path(purpose)
+        stamp = file_stamp(trust_path)
+        relay._pin(purpose, pin)
+        if file_stamp(trust_path) != stamp:
+            raise ValueError("enrolled authority trust changed during startup")
+        files.append((trust_path, stamp))
+    admission = admit(scope, target, product, access, files=tuple(files),
+                      now=now, listener_until=until, profile="B1", qualification_sha256=qualification_pin)
+    auth = _AdmittedTransport(auth, admission, clock)
+    state_directory = _path(document, "state_directory")
+    if (state_directory / _FIXTURE_MARKER).exists():
+        raise ValueError("fixture state cannot serve production jobs")
+    state = LocalState(state_directory, governed_jobs=True)
+    jobs = NativeJobs(state, max_concurrent=settings["max_concurrent"], clock=clock)
+    operator = document["enrollment"]
+    allowed = _GOVERNED_OPERATIONS | {"apply_authority", "accept", "release"}
+    capabilities = PROFILE_REQUIREMENTS["B1"].union(*(OPERATIONS[name].capabilities for name in allowed))
+    assurance = {"schema_version": "jai-web-context/1", "scope": scope, "disposition": "active",
+                 "design_profiles": ["B1"], "configured_profiles": ["B1"], "actor": None,
+                 "policy": {"allowed": False, "guard": "not-required", "digest": scope["policy"]},
+                 "carrier": {"kind": "native", "configuration": "configured", "assignment": None},
+                 "capability_state": dict.fromkeys(capabilities, _AVAILABLE), "evidence": [],
+                 "native_request_sha256": None, "authority": None, "endorsements": [], "budget": None,
+                 "draft_enabled": False, "api_enabled": False}
+    validate("context", assurance)
+    session_cache = local()
+
+    def session_for(binding):
+        enrollment = native.binding(binding.tenant, binding.caller, binding.engagement)
+        if enrollment is None or binding.project != enrollment.native_id:
+            raise JobError("NOT_FOUND")
+        return open_session(enrollment)
+
+    def open_session(enrollment):
+        # Reuse a verified warm journal in each bounded service worker. Mutable
+        # native broker run objects remain local while SQLite and Fabric locks
+        # coordinate all service workers.
+        if not hasattr(session_cache, "sessions"):
+            session_cache.sessions = {}
+        session = session_cache.sessions.get(enrollment.engagement)
+        if session is None:
+            locator = native._root / (enrollment.native_id + ".session.json")
+            session = LayeredSession.open(locator)
+            if (session.store.path != native._root / enrollment.relative_ledger
+                    or session.store.engagement != enrollment.native_id
+                    or not session.single_member):
+                raise ValueError("native session differs from its enrolled journal")
+            session.enable_worker_content()
+            session_cache.sessions[enrollment.engagement] = session
+        return session
+
+    def permitted(operation, binding):
+        enrollment = native.binding(binding.tenant, binding.caller, binding.engagement)
+        return (enrollment is not None and binding.project == enrollment.native_id and operation in _GOVERNED_OPERATIONS
+                and admission.current(clock()))
+
+    def request_for(binding, operation, launch_pin):
+        return {"schema_version": "jai-web-request/1", "id": binding.job, "mode": "live",
+                "profile": "B1", "operation": operation, "purpose": OPERATIONS[operation].purpose,
+                "tenant": binding.tenant, "engagement": binding.engagement, "object": binding.object,
+                "revision": binding.revision, "payload_sha256": launch_pin, "origin": "ordinary",
+                "carrier": "native", "command": None, "opt_in": True}
+
+    def facts(assignment, authorized):
+        return assurance | {"carrier": assurance["carrier"] | {"assignment": assignment},
+                            "policy": assurance["policy"] | {"allowed": authorized}}
+
+    def assurance_for(binding, request):
+        return facts(binding.object, permitted(request["operation"], binding)) | {
+            "actor": {key: request[key] for key in ("tenant", "engagement", "object", "revision")} | {
+                "subject": binding.caller, "kind": "operator", "authenticated": True,
+                "operations": sorted(_GOVERNED_OPERATIONS),
+                "scopes": sorted({OPERATIONS[name].scope for name in _GOVERNED_OPERATIONS})}}
+
+    execution = NativeExecution(jobs, inventory=inventory, launch_context=launch_context, session_for=session_for,
+                                max_tokens=settings["max_tokens"], max_reworks=settings["max_reworks"],
+                                authorize_job=permitted, request_for=request_for, assurance_for=assurance_for,
+                                clock=clock, limits=limits, workflow_admission=admission)
+
+    def context(principal, target):
+        if target.engagement == "catalog":
+            return facts(None, target.operation in _GOVERNED_OPERATIONS)
+        enrollment = native.binding(principal.tenant, principal.subject, target.engagement)
+        if enrollment is None or target.operation not in allowed:
+            return facts(None, False)
+        if target.operation in {"jai_dispatch", "jai_job_status", "jai_cancel_job"}:
+            try:
+                job = jobs.enrolled(principal.tenant, principal.subject, target.engagement, target.object_id)
+            except JobError:
+                return facts(None, False)
+            return facts(job.binding.object, job.binding.revision == target.revision)
+        return facts(None, True)
+
+    if job_action is not None:
+        operation, engagement, identifier, deadline = job_action
+        enrollment = native.binding(operator["tenant"], operator["subject"], engagement)
+        if enrollment is None:
+            raise ValueError("unknown enrolled engagement")
+        if operation == "enroll":
+            if deadline > min(until, clock() + settings["max_turn_seconds"]):
+                raise ValueError("job deadline exceeds current deployment allowance")
+            job = execution.enroll(open_session(enrollment), identifier, tenant=enrollment.tenant,
+                                   caller=enrollment.subject, engagement=engagement,
+                                   project=enrollment.native_id, deadline=deadline)
+        else:
+            job = jobs.enrolled(enrollment.tenant, enrollment.subject, engagement, identifier)
+            job = execution.reconcile(job.binding)
+        return None, {"job_id": job.binding.job, "revision": job.binding.revision,
+                      "state": job.envelope["state"], "reconciliation_required": job.envelope["reconcile_required"]}
+
+    service = ToolService(state, raw, manifest, catalogue=catalogue, source_sha256=scope["source"],
+                          authenticator=auth, profile_for=lambda _principal: "B1", assurance_context=context,
+                          native=native, receipt_relay=relay, clock=clock,
+                          governed_execution=execution, governed_admission=admission)
+    app = create_app(deployment, auth, service)
+    if document["tunnel"].get("discard_x_forwarded"):
+        app = _discard_forwarding_on_verified_hop(app, auth.transport_proof())
+    listener = _server(app, deployment, protocol, tls, certificate)
+    listener.config.loop = "asyncio"
+    return listener, scope
+
+
 def _build(config_path, secret_path, *, clock, approved_edge, qualification_fixture=False,
-           admission_scope=False):
+           admission_scope=False, job_action=None):
     files = []
     config_raw = _private_bytes(config_path, 262_144)
     document = json.loads(config_raw, object_pairs_hook=_pairs, parse_constant=_invalid_constant)
     if type(document) is not dict or not _FIELDS <= document.keys() or type(document["scope"]) is not dict:
         raise ValueError("invalid workflow configuration")
+    if document["schema_version"] == "jai-web-governed-workflow/1":
+        if secret_path is not None or approved_edge or qualification_fixture:
+            raise ValueError("governed activation requires the separately admitted private transport")
+        return _build_governed(config_path, config_raw, document, clock=clock,
+                               admission_scope=admission_scope, job_action=job_action)
+    if job_action is not None:
+        raise ValueError("native job commands require the governed profile")
     deployment = Deployment.from_json(ir.encode(document["deployment"]))
     private = deployment.auth_mode == PRIVATE_TUNNEL
     fields = _FIELDS | ({"tunnel"} if private else {"secret_until", "idp_ca"})
@@ -442,20 +770,42 @@ def main(argv: list[str] | None = None, *, clock=lambda: int(time.time())) -> in
         Zero on successful local checks or serving, or two on startup refusal.
     """
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=("doctor", "serve", "admission-scope"))
+    parser.add_argument("command", choices=("doctor", "serve", "admission-scope", "runtime-manifest",
+                                             "enroll", "reconcile"))
     parser.add_argument("--config", type=Path, required=True)
     parser.add_argument("--introspection-secret-file", type=Path)
     parser.add_argument("--approved-edge", action="store_true")
     parser.add_argument("--qualification-fixture", action="store_true")
+    parser.add_argument("--engagement-id")
+    parser.add_argument("--invocation")
+    parser.add_argument("--job-id")
+    parser.add_argument("--deadline", type=int)
     args = parser.parse_args(argv)
+    job_action = None
+    if args.command == "enroll":
+        if not args.engagement_id or not args.invocation or args.deadline is None or args.job_id is not None:
+            parser.error("enroll requires engagement, invocation and original deadline")
+        job_action = ("enroll", args.engagement_id, args.invocation, args.deadline)
+    elif args.command == "reconcile":
+        if not args.engagement_id or not args.job_id or args.invocation is not None or args.deadline is not None:
+            parser.error("reconcile requires engagement and job ID")
+        job_action = ("reconcile", args.engagement_id, args.job_id, None)
+    elif any(value is not None for value in (args.engagement_id, args.invocation, args.job_id, args.deadline)):
+        parser.error("job arguments require enroll or reconcile")
     try:
+        if args.command == "runtime-manifest":
+            document = ir._decode(_private_bytes(args.config.absolute(), 262_144))
+            profiles = {"jai-web-persistent-workflow/2": "B0", "jai-web-governed-workflow/1": "B1"}
+            profile = profiles[document["schema_version"]]
+            print(ir.encode(product_runtime_manifest(profile=profile)).decode().rstrip(), flush=True)
+            return 0
         listener, scope = _build(args.config.absolute(), args.introspection_secret_file, clock=clock,
                                  approved_edge=args.approved_edge, qualification_fixture=args.qualification_fixture,
-                                 admission_scope=args.command == "admission-scope")
+                                 admission_scope=args.command == "admission-scope", job_action=job_action)
     except (ImportError, OSError, ValueError, TypeError, KeyError, RecursionError, sqlite3.Error):
         print("PERSISTENT_WORKFLOW_STARTUP_REFUSED", flush=True)
         return 2
-    if args.command == "admission-scope":
+    if args.command == "admission-scope" or job_action is not None:
         print(ir.encode(scope).decode().rstrip(), flush=True)
         return 0
     if args.command == "doctor":

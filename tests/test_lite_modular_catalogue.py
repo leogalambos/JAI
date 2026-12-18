@@ -38,8 +38,9 @@ def test_on_page_markdown_renders_exact_release_pair(catalogue_pair, tmp_path, m
     exports = _catalogue_files(work, standalone)
     if prebuilt:
         monkeypatch.setenv("JAI_LITE_MODULAR_RELEASE_DIR", str(tmp_path))
-        for name, raw in exports.items():
-            (tmp_path / name).write_bytes(raw)
+        (tmp_path / f"jai-lite-modular-{release}.modules.md").write_text(
+            render_catalogue(work, standalone), encoding="utf-8"
+        )
     else:
         monkeypatch.delenv("JAI_LITE_MODULAR_RELEASE_DIR", raising=False)
     invocations = []
@@ -67,12 +68,11 @@ def test_on_page_markdown_rejects_marker_drift():
 
 
 def test_on_page_markdown_rejects_stale_release_catalogue(catalogue_pair, tmp_path, monkeypatch):
-    work, standalone = catalogue_pair
-    (tmp_path / "VERSION").write_text(work["release"] + "\n", encoding="utf-8")
+    release = catalogue_pair[0]["release"]
+    (tmp_path / "VERSION").write_text(release + "\n", encoding="utf-8")
     monkeypatch.setattr(hook, "_ROOT", tmp_path)
     monkeypatch.setenv("JAI_LITE_MODULAR_RELEASE_DIR", str(tmp_path))
-    standalone["release"] = "26.12.2"
-    for name, raw in _catalogue_files(work, standalone).items():
-        (tmp_path / name).write_bytes(raw)
-    with pytest.raises(ValueError, match="differ from the manual's release"):
+    (tmp_path / f"jai-lite-modular-{release}.modules.md").write_text("# JAI Lite Modular 26.12.2\n",
+                                                                    encoding="utf-8")
+    with pytest.raises(ValueError, match="differs from the manual's release"):
         _render()

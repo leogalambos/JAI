@@ -9,11 +9,13 @@
     "properties": {
       "host": {"const": "chatgpt"},
       "surface": {"const": "work"},
-      "status": {"const": "PRODUCTION_CANDIDATE"},
       "provider_manifest": {"type": "object"},
-      "command_map": {"const": {}},
-      "required_tools": {"minItems": 1}
-    }
+      "command_map": {"const": {}}
+    },
+    "if": {"properties": {"profile": {"const": "B1"}, "status": {"const": "PREVIEW"}}},
+    "then": {"properties": {"status": {"const": "PREVIEW"}, "required_tools": {"const": []},
+                              "assurance_ceiling": {"const": []}}},
+    "else": {"properties": {"status": {"const": "PRODUCTION_CANDIDATE"}, "required_tools": {"minItems": 1}}}
   },
   "required": [
     "schema_version", "status", "qualification", "generator_version", "release",
@@ -37,7 +39,7 @@
     "ir_schema": {"$ref": "#/$defs/textOrNull"},
     "host": {"$ref": "#/$defs/text"},
     "surface": {"$ref": "#/$defs/text"},
-    "profile": {"enum": ["A", "B-read", "B0"]},
+    "profile": {"enum": ["A", "B-read", "B0", "B1"]},
     "format": {"$ref": "#/$defs/text"},
     "assurance_ceiling": {"$ref": "#/$defs/textSet"},
     "capability_test_ref": {"type": "null"},

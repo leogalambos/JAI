@@ -11,15 +11,20 @@ operating-system desktop libraries remain prerequisites. Building and inspecting
 a target package does not establish native support: Windows and macOS native
 qualification remains deferred.
 
-Obtain the archive, detached asset manifest, signature and generated installation
-script from the reviewed distributor channel. Keep these files together. The
-installation script embeds the exact archive and manifest hashes and the fixed
-trusted distributor public key. A key supplied by a source project or an arbitrary
-download is not trusted. Release installation rejects missing or invalid
-signatures. Installation metadata is read through bounded regular-file handles: the
-manifest is at most 64 KiB, the detached Ed25519 signature is exactly 64 bytes,
-and the fixed public-key file is at most 16 KiB. An unsigned development package requires both development metadata
-and an explicit development option; it is not a release artifact.
+Obtain the archive, asset manifest and generated installation script together
+from the reviewed release channel. The script embeds the exact archive and
+manifest SHA-256 digests and verifies both before extraction or execution.
+Current release metadata binds the package to the clean source revision and
+release tag. The manifest also identifies its runtime, inventory, SBOM and
+notices. Use the published checksums to verify the downloaded installation
+files. The reviewed channel establishes trust in the installation script and
+its fixed digests.
+
+Historical version 1 release manifests retain their original detached Ed25519
+signature and trusted distributor public key requirements. The manifest is
+limited to 64 KiB, the historical signature to exactly 64 bytes, and the
+historical public-key file to 16 KiB. Development packages retain development
+metadata and require explicit development permission.
 
 ## Preview and install
 
@@ -31,8 +36,7 @@ state. A missing local asset fails without changing the current installation.
 No installation operation downloads dependencies or compiles software.
 
 For an explicitly labeled unsigned development package, add
-`--allow-development` on Linux/macOS or `-AllowDevelopment` on Windows. Do not use
-this option to represent the package as a signed release.
+`--allow-development` on Linux/macOS or `-AllowDevelopment` on Windows. Use this option only for local development packages.
 
 The default binary locations are:
 
@@ -80,5 +84,5 @@ claim/staging data. Never remove unrelated directories or alter source journals.
 The active pointer is never deleted before replacement; a completed pointer
 publication selects a complete version even if later reporting is interrupted.
 
-Release signing and any operating-system signing/notarization are distributor
-operations. Local unsigned functional tests do not establish those assurances.
+Native release qualification and applicable operating-system signing and
+notarization remain separate prerequisites for the target.

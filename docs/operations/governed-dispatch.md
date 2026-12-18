@@ -1,5 +1,199 @@
 # Governed process dispatch
 
+## JAI Governed Workflow Execution
+
+The chat-connected capability is designed to give an authorized operator a
+way to request, monitor and resume governed specialist work through Model
+Context Protocol (MCP), the connection between chat and the JAI service.
+It is a separate deployment that requires explicit selection and authorization.
+The [deployment overview](../getting-started/deployment-options.md) compares it
+with chat advice, read-only access and persistent draft management.
+
+### Host and worker boundaries
+
+The JAI backend and native Codex worker processes operate on a host the
+operator manages. The backend keeps the workflow history and checks the
+operator's identity and permissions for each request. OpenAI runs the model.
+The necessary worker inputs enter that service, and information returned
+to chat enters the conversation.
+
+The native workflow issues distinct author and reviewer assignments. Each
+worker receives the inputs authorized for its assignment in a fresh working
+context.
+The reviewer reads the candidate and supporting evidence without permission
+to modify them. The native runtime ties the structured result to the issued
+assignment using digests, which are fingerprints of the exact context and
+invocation bytes. An ordinary chat message remains draft material. The
+recorded execution intent and current job state are designed to let the
+backend reconcile interrupted or cancelled work without starting it twice
+or admitting the same result twice.
+
+Workflow gates control when the next assignment can begin. For Sherwood
+Applied Business Security Architecture (SABSA), each layer must satisfy its
+required handoff before dependent work can proceed. When the workflow
+requires an escalation decision, work waits for a verified, purpose-bound
+human signature. The protected native signing workflow lets the authorized
+person inspect the exact request and decide whether to approve or deny it.
+Acceptance and publication each require their own decision. [Human authority and signing](human-authority.md)
+
+### Subscription and usage
+
+The initial deployment uses an existing Codex sign-in through an eligible
+ChatGPT subscription. Configure the authorized account and workspace, the
+Codex executable and the model the workers will use. JAI keeps the
+authorized provider, execution route, sign-in method and model throughout
+the workflow. The optional metered application programming interface (API)
+route requires separate configuration and is disabled by default.
+
+Using JAI may consume provider usage allowances or incur charges. The user
+or administrator manages the provider subscription, credits, automatic
+replenishment, billing settings and spending limits, and monitors actual
+expenses. Native launch checks the authenticated account and workspace
+and uses available service status to identify an operational block.
+[OpenAI Codex plan usage](https://help.openai.com/en/articles/11369540-using-codex-with-your-chatgpt-plan)
+· [OpenAI credits and usage](https://help.openai.com/en/articles/12642688-chatgpt-rate-card-for-plus-pro-and-business)
+· [OpenAI chat and API billing](https://help.openai.com/en/articles/9039756-managing-billing-for-chatgpt-and-the-api-platform).
+
+### Execution limits and recovery
+
+The host sets finite limits for elapsed execution time, workflow steps,
+attempts, rework and concurrent work within an engagement. Workers operate
+under those limits for their issued assignments. Where the execution route reports token
+usage, the host can use those observations as an operational ceiling.
+Provider reports can arrive after a turn has used more tokens than the
+ceiling. Operational limits do not guarantee a specific financial cost.
+
+When the provider rate-limits work, reports exhausted usage or becomes
+unavailable, JAI keeps the saved workflow state and accepted results.
+Retain the original job, its workflow state and its recorded execution
+intent. Reconcile any interrupted invocation before resuming the same job
+under its current authorization and remaining execution limits. A resumed
+job continues from the verified state when the provider is available.
+[Deployment and recovery](gen2-deployment-recovery.md#restart-and-recovery).
+
+### Managed service and job enrollment
+
+The Linux workflow listener supports the dedicated governed endpoint
+`/jai/governed/mcp`. Its configuration uses
+`jai-web-governed-workflow/1` and the established private single-user
+connection with pinned mutual TLS. The administrator must verify the exact
+product and distribution qualification records, connection binding, eligible
+workspace, operator identity and current access controls.
+
+The protected configuration identifies the native journal and session
+locator for each enrolled engagement, including the locator's SHA-256
+digest and the three distinct public authority keyring digests. It identifies
+the installed Codex executable and its digest, interface version,
+authorized account digest, isolated working directories and the finite
+job, token, attempt and rework limits. Credentials remain with the existing
+authenticated native installation. The deployment admission is separate
+from the unbound distribution and expires at its approved deadline.
+
+The accepted isolated native author and reviewer captures used Codex App
+Server 0.177.4 on Fedora Linux x86-64. The managed listener requires the
+configured executable, its exact initialized interface and structured output
+support to match the admitted runtime. A different Codex build or runtime
+requires verification of the affected compatibility boundary. Use the
+matching JAI runtime dependencies, including MCP SDK 2.3.0, installed from
+`.ai/setup/web/requirements-read-only.txt`.
+
+Use the existing listener with the matching installed Python environment
+and an operator-owned configuration file. From the matching checkout,
+`PYTHONPATH=.ai/setup/web:.ai/runtime/tools` makes the runtime modules
+available to the listener.
+
+Use the common [listener configuration reference](persistent-workflow-management.md#local-listener-configuration-reference)
+for the deployment, enrollment, private tunnel, canonical inventory,
+catalogue, TLS, listener window and protected state paths. Use a separate
+state directory and the governed resource path. The governed configuration
+has the following additional requirements.
+
+| Setting | Content |
+| --- | --- |
+| `qualification` | Absolute private path to the exact verified qualification bundle, including the current release-gate evidence. |
+| `binding_path` | Private `binding.json` generated by the common binding utility. Use null for the initial scope preflight. |
+| `scope` | Actual eligible workspace and plan, source and policy pins, catalogue pin, local qualification evidence digest, and the configured native carrier capability digest. |
+| `native` | Protected journal root and enrolled bindings. Each binding identifies the native session and ledger, service engagement, use scope, `session_sha256` and a `trust_sha256` map for `delivery-change`, `delivery-accept` and `delivery-release`. |
+| `carrier` | Absolute `binary`, `home`, `codex_home` and `workspace` paths, `binary_sha256`, `interface_version`, `account_sha256`, `max_tokens`, `max_reworks`, service `max_concurrent`, `max_turn_seconds` and `limits` for `max_invocations`, `max_attempts` and per-engagement concurrency. |
+
+Use an empty `evidence` list and null `fixture_manifest` for managed
+operation. The service runs under an unprivileged user. The existing
+authenticated native route and separate protected signer remain under
+operator management.
+
+- Use the listener's `runtime-manifest --config PATH` command to export
+  the exact installed runtime manifest into a private file. The common
+  binding utility's `--product governed-workflow-execution` option selects
+  this product. Supply the verified registration and deployment-scope
+  records, their digests, and the exact runtime manifest as described in
+  the common configuration reference.
+- `python3 .ai/setup/web/workflow_listener.py admission-scope --config PATH`
+  computes the exact scope for the administrator's review. Before connection
+  binding, it provides the product and runtime pins needed by the binding
+  utility.
+- After verifying the binding and the deployment scope, the machine
+  administrator records the explicit approval in
+  `/etc/jai/governed-workflow-admission.json`. The current qualification,
+  configuration, binding, enrolled session and access boundary must match.
+  The approval uses `jai-web-governed-admission/2` and the reported
+  `deployment_sha256`, `product_sha256`, `qualification_sha256`,
+  `access_boundary_sha256` and `service_uid` fields, with decision
+  `APPROVE` and an applicable `approved_from` and `approved_until` UTC
+  window. Keep write access with the administrator.
+- `python3 .ai/setup/web/workflow_listener.py doctor --config PATH` checks
+  the admitted service configuration. The `serve` command starts the
+  protected listener.
+- The native workflow controller issues assignments and invocations using
+  its existing lifecycle. On the host, use `enroll --config PATH
+  --engagement-id ID --invocation INVOCATION --deadline UTC_SECONDS` with
+  the listener. It returns the opaque job identifier and revision for an
+  actual issued invocation. The enrolled operator may dispatch, inspect or
+  cancel that exact job from the authorized connection.
+- Use `reconcile --config PATH --engagement-id ID --job-id ID` with the
+  listener after an interruption. Reconciliation observes the original
+  attempt and releases capacity only after a verified disposition. It
+  does not send another model turn.
+
+The same native workflow continues to enforce dependencies and hold
+escalated work until the applicable human decision. The service relays
+public lifecycle, acceptance and release receipts through the existing
+native verifier and writer. The protected signer and approval decisions
+remain with their authorized human operators.
+
+### Context efficiency
+
+Scoped author and reviewer turns receive a bounded assignment-specific
+resource containing exact local criteria, the mandate, applicable profile
+constraints, selected professional references and relevant material.
+Small text is supplied directly and larger or binary inputs keep their
+original resource handles. Professional instruction bytes, broker read
+rights, independent reviewer restrictions and the complete canonical result
+contract are preserved. Previously prepared work retains its original
+immutable presentation.
+
+Offline comparisons of a minimal author/reviewer handoff and a
+multi-input workflow measured two planned resource reads per work turn
+where the previous presentation required between 14 and 23. The exact
+professional knowledge and output schema remained available. These are
+measured offline context and retrieval differences. The provider's
+cumulative token savings depend on actual execution and caching and have
+not yet been measured for the optimized presentation.
+
+### Qualification status
+
+| Status | Scope |
+| --- | --- |
+| Implemented | The managed Linux listener verifies the exact qualification and separately approved deployment, enrolls durable jobs for native issued assignments and resolves dispatch, status, cancellation and reconciliation. |
+| Locally verified | Tests exercise governed startup, durable job controls, ownership, result projection, deployment expiry and revocation, the optimized context and distinct lifecycle, acceptance and release authorization callbacks using offline fixtures. Existing native signature and lifecycle evidence covers the unchanged native mechanisms. |
+| Actually observed and accepted | An isolated Codex author and an independent read-only reviewer completed a native handoff. The native validator accepted both results. Private read-only chat access has separate live transport evidence for its documented operator configuration. |
+| Compositionally accepted | The 26.12.4 Linux release candidate combines the accepted native captures, compatible transport and authority evidence, locally verified governed service and exact reproducible unbound package and binding mechanism. Software distribution publication is bound to the reviewed source commit and release tag. |
+| Deployment-specific | Remote governed discovery, invocation and attachment have not been observed on an authorized customer deployment. Product and distribution qualification may use applicable verified component evidence. Operation requires separate authorization for the exact deployment. |
+
+Use the [native installation guide](../getting-started/install.md) for governed
+work today. The local-process adapter below serves a separate host use case.
+
+## Linux local-process adapter
+
 The local-process adapter supports a Linux host route, `json-process/1`, around
 an existing journal-format-9 Store. It is distinct from the native Claude Code
 and Codex parent interface described in [governed SABSA](../using/layered-engagement.md).
@@ -142,5 +336,6 @@ cancellation. Filesystem creation and ledger commitment are not one atomic
 transaction, and such artifacts grant no current applicability or permission.
 
 Native Codex/Claude execution, external services, unmeasurable token/cost limits,
-automatic scheduling and the replacement release gate remain unsupported. There is
-no weaker fallback when the required native boundary is unavailable.
+automatic scheduling and the replacement release gate remain outside this
+local-process adapter's scope. It requires the configured native boundary
+before launch.

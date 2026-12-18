@@ -27,6 +27,8 @@ LITE_EXPORT_PATH = Path('exports/chatgpt-lite')
 MODULAR_EXPORT_PATH = Path('exports/jai-lite-modular')
 B_READ_EXPORT_PATH = Path('exports/chatgpt-mcp-b-read')
 WORKFLOW_EXPORT_PATH = Path('exports/chatgpt-persistent-workflow-management')
+GOVERNED_PREVIEW_EXPORT_PATH = Path('exports/jai-governed-workflow-execution-preview')
+GOVERNED_EXPORT_PATH = Path('exports/jai-governed-workflow-execution')
 MARKERS={
  "claude":("<!-- BEGIN ai-it-house:claude -->","<!-- END ai-it-house:claude -->"),
  "codex":("<!-- BEGIN ai-it-house:codex -->","<!-- END ai-it-house:codex -->"),
@@ -509,12 +511,12 @@ def _build_lite_export(pkg):
     return version, files
 
 
-def _build_mcp_export(pkg, *, profile):
+def _build_mcp_export(pkg, *, profile, governed_candidate=False):
     """Return the release version and managed files for the selected MCP package."""
     from mcp_package import _filename, _sidecars, package_plan
     from packaging_archive import build
 
-    plan, adapter, options = package_plan(pkg, profile=profile)
+    plan, adapter, options = package_plan(pkg, profile=profile, governed_candidate=governed_candidate)
     package = build(plan, adapter, **options)
     name = _filename(adapter)
     return adapter.version, {name: package.archive, **_sidecars(package, adapter)}
@@ -657,16 +659,26 @@ def _export_lite_modular(pkg, destination, *, dry_run, modules, target, policy_p
     return result
 
 
-def _export_chatgpt_mcp(pkg, destination, *, dry_run, profile, label, slug, guide, default_house=None):
+def _export_chatgpt_mcp(pkg, destination, *, dry_run, profile, label, slug, guide, default_house=None,
+                        governed_candidate=False):
     """Build or preview an unbound Work MCP distribution on a POSIX filesystem."""
+    if profile == 'B1' and sys.platform != 'linux':
+        print(f'{label} export requires Linux. On Windows, use WSL.', file=sys.stderr)
+        return 1
     if os.name != 'posix':
         print(f'{label} export requires a POSIX filesystem. On Windows, use WSL.', file=sys.stderr)
         return 1
     result = _export_packages(pkg, destination, dry_run=dry_run, default_house=default_house,
-                              profile=label, slug=slug, build=partial(_build_mcp_export, profile=profile),
-                              verify_staged=True)
+                              profile=label, slug=slug, build=partial(_build_mcp_export, profile=profile,
+                                  **({'governed_candidate': True} if governed_candidate else {})),
+                              verify_staged=True, host=None if profile == 'B1' else 'ChatGPT Work')
     if result == 0:
-        print(f'The ZIP is unbound. See the JAI {guide} deployment guide for setup and binding.')
+        if governed_candidate:
+            print('The unbound candidate cannot activate a deployment. Separate deployment admission is required.')
+        elif profile == 'B1':
+            print('The offline preview cannot be bound or activated.')
+        else:
+            print(f'The ZIP is unbound. See the JAI {guide} deployment guide for setup and binding.')
     return result
 
 
@@ -711,6 +723,17 @@ def main():
                    help='export an unbound persistent workflow management package to a fresh directory '
                         '(default: AI_IT_HOUSE/exports/chatgpt-persistent-workflow-management). '
                         'Supports --dry-run.')
+    g.add_argument('--export-jai-governed-workflow-execution-preview',
+                   nargs='?', default=argparse.SUPPRESS, type=Path, metavar='DIRECTORY',
+                   help='export a Linux offline preview with governed execution sources and no runtime tools. '
+                        'Supports --dry-run.')
+    g.add_argument('--export-jai-governed-workflow-execution',
+                   nargs='?', default=argparse.SUPPRESS, type=Path, metavar='DIRECTORY',
+                   help='export the unbound Linux governed workflow execution candidate. Supports --dry-run.')
+    modular_prefix = '--export-jai-'
+    g.add_argument(*(modular_prefix[:end] for end in range(len('--export-j'), len(modular_prefix) + 1)),
+                   dest='export_jai_lite_modular', nargs='?', default=argparse.SUPPRESS, type=Path,
+                   help=argparse.SUPPRESS)
     # Keep the prefixes that uniquely selected the earlier read-only option.
     read_export_prefix = '--export-chatgpt-mcp-'
     g.add_argument('--export-chatgpt-mcp-b-read',
@@ -744,6 +767,14 @@ def main():
          WORKFLOW_EXPORT_PATH, partial(_export_chatgpt_mcp, profile='B0', label='Persistent Workflow Management',
                                        slug='chatgpt-persistent-workflow-management',
                                        guide='persistent workflow management')),
+        ('export_jai_governed_workflow_execution_preview', '--export-jai-governed-workflow-execution-preview',
+         GOVERNED_PREVIEW_EXPORT_PATH, partial(_export_chatgpt_mcp, profile='B1',
+                                               label='JAI Governed Workflow Execution offline preview',
+                                               slug='jai-governed-workflow-execution-preview', guide=None)),
+        ('export_jai_governed_workflow_execution', '--export-jai-governed-workflow-execution',
+         GOVERNED_EXPORT_PATH, partial(_export_chatgpt_mcp, profile='B1', governed_candidate=True,
+                                      label='JAI Governed Workflow Execution candidate',
+                                      slug='jai-governed-workflow-execution', guide=None)),
     )
     for selection, flag, default_path, export in exports:
         if not hasattr(a, selection):

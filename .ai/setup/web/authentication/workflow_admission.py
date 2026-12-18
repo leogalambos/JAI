@@ -14,6 +14,7 @@ from authentication.config import PRIVATE_TUNNEL
 from scoped_qualification import validate_completion
 
 _APPROVAL = Path("/etc/jai/workflow-admission.json")
+_GOVERNED_APPROVAL = Path("/etc/jai/governed-workflow-admission.json")
 _ADMIN_UID = 0
 
 
@@ -25,14 +26,15 @@ def _check_owner(info, *, directory):
         raise ValueError("administrative approval path is not protected")
 
 
-def _admin_bytes():
+def _admin_bytes(path=None):
+    path = _APPROVAL if path is None else path
     with ExitStack() as stack:
         directory = None
-        for component in ("/", *_APPROVAL.parts[1:-1]):
+        for component in ("/", *path.parts[1:-1]):
             directory = os.open(component, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=directory)
             stack.callback(os.close, directory)
             _check_owner(os.fstat(directory), directory=True)
-        fd = os.open(_APPROVAL.name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=directory)
+        fd = os.open(path.name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=directory)
         with os.fdopen(fd, "rb") as stream:
             _check_owner(os.fstat(stream.fileno()), directory=False)
             raw = stream.read(4097)
@@ -66,6 +68,8 @@ class WorkflowAdmission:
     approved_from: int
     approved_until: int
     files: tuple
+    profile: str = "B0"
+    qualification_sha256: str | None = None
 
     def covers(self, scope, now):
         """Check the exact assurance scope and exclusive trusted approval window."""
@@ -76,7 +80,8 @@ class WorkflowAdmission:
         if not self.approved_from <= now < self.approved_until:
             return False
         try:
-            return (sha256(_admin_bytes()).hexdigest() == self.approval_sha256
+            raw = _admin_bytes(_GOVERNED_APPROVAL) if self.profile == "B1" else _admin_bytes()
+            return (sha256(raw).hexdigest() == self.approval_sha256
                     and all(_stamp(path) == stamp for path, stamp in self.files))
         except (OSError, ValueError):
             return False
@@ -103,18 +108,40 @@ def deployment_digest(scope, *, config_sha256, product_sha256, binding_sha256):
                  "binding_sha256": binding_sha256})
 
 
-def admit(scope, target_sha256, product_sha256, access_sha256, *, files, now, listener_until):
+def admit(scope, target_sha256, product_sha256, access_sha256, *, files, now, listener_until, profile="B0",
+          qualification_sha256=None):
     """Load machine-admin approval for the exact target or raise on missing or invalid admission.
 
     Root provisioning is the human authority boundary. The attestation digest
     identifies the administrator's verified instance access/ingress evidence.
     Its underlying evidence and provider identifiers stay in operator custody.
+
+    Args:
+        scope: Exact assurance scope supplied by trusted listener bootstrap.
+        target_sha256: Digest of the verified deployment configuration and binding.
+        product_sha256: Digest of the applicable verified product qualification.
+        access_sha256: Digest of the administrator's verified access boundary.
+        files: Canonical files and their verified startup stamps.
+        now: Trusted integral UTC time.
+        listener_until: Exclusive end of the listener's approved operation.
+        profile: Exact persistent or governed admission profile.
+        qualification_sha256: Verified governed release qualification chain pin.
     """
-    raw = _admin_bytes()
+    if profile not in ("B0", "B1"):
+        raise ValueError("unknown deployment approval profile")
+    if qualification_sha256 is not None and (profile != "B1" or not isinstance(qualification_sha256, str)
+            or len(qualification_sha256) != 64 or any(c not in "0123456789abcdef" for c in qualification_sha256)):
+        raise ValueError("invalid governed qualification pin")
+    governed = profile == "B1"
+    raw = _admin_bytes(_GOVERNED_APPROVAL) if governed else _admin_bytes()
     record = ir._decode(raw)
-    expected = {"schema_version": "jai-web-workflow-admission/1", "deployment_sha256": target_sha256,
+    version = ("jai-web-governed-admission/2" if qualification_sha256 is not None
+               else "jai-web-governed-admission/1" if governed else "jai-web-workflow-admission/1")
+    expected = {"schema_version": version, "deployment_sha256": target_sha256,
                 "product_sha256": product_sha256, "access_boundary_sha256": access_sha256,
                 "service_uid": os.geteuid(), "decision": "APPROVE"}
+    if qualification_sha256 is not None:
+        expected["qualification_sha256"] = qualification_sha256
     if type(record) is not dict:
         raise ValueError("invalid administrative approval")
     start, end = record.get("approved_from"), record.get("approved_until")
@@ -123,7 +150,8 @@ def admit(scope, target_sha256, product_sha256, access_sha256, *, files, now, li
             or type(record["service_uid"]) is not int or type(start) is not int or type(end) is not int
             or not 0 <= start <= now < listener_until <= end <= start + 86_400):
         raise ValueError("administrative approval is stale or scoped to a different deployment")
-    admitted = WorkflowAdmission(_sha(scope), sha256(raw).hexdigest(), start, end, files)
+    admitted = WorkflowAdmission(_sha(scope), sha256(raw).hexdigest(), start, end, files, profile,
+                                 qualification_sha256)
     if not admitted.current(now):
         raise ValueError("workflow deployment approval or inputs changed during startup")
     return admitted

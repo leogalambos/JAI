@@ -25,19 +25,33 @@ def _sha(data):
     return sha256(data).hexdigest()
 
 
-def export_fixture(directory, version, target, modules, *, revision=REVISION):
+def lite_zip_fixture(name, source_digest, ir_digest, payload=None):
+    """Return a synthetic deterministic Lite ZIP with the real catalogue identity fields."""
+    from scripts.prepare_release import _canonical_json
+    from scripts.prepare_lite_modular_release import _verification_archive
+    prefix = 'skills/' + name + '/references/catalogue/'
+    index = _canonical_json({'schema_version': 'jai-web-route-index/1', 'source_sha256': source_digest,
+                             'ir_sha256': ir_digest})
+    manifest = _canonical_json({'schema_version': 'jai-web-route-manifest/1', 'source_sha256': source_digest,
+                                'ir_sha256': ir_digest, 'files': {'index.json': {'bytes': len(index), 'sha256': _sha(index)}}})
+    return _verification_archive({prefix + 'index.json': index, prefix + 'manifest.json': manifest,
+                                  'skills/' + name + '/SKILL.md': payload or name.encode()})
+
+
+def export_fixture(directory, version, target, modules, *, revision=REVISION, source_state="clean",
+                   ir_digest="b" * 64, canonical_lite=False):
     """Write a small synthetic complete family with the installer export filenames and digests."""
     suffix, host, surface, package_format = release._FORMATS[target]
     stem = f"jai-lite-modular-{version}{suffix}"
     provenance = {
-        "source_revision": revision, "source_state": "clean",
-        "source_digest": "a" * 64, "ir_sha256": "b" * 64,
+        "source_revision": revision, "source_state": source_state,
+        "source_digest": "a" * 64, "ir_sha256": ir_digest,
     }
     catalogue = {
         "schema_version": "jai-lite-modular-catalogue/1", "target": target,
         "qualification": "unqualified", "complete_family": True, "release": version,
-        "source": {"release": version, "state": "clean", "revision": revision, "source_sha256": "a" * 64},
-        "ir_sha256": "b" * 64, "policy_sha256": "c" * 64,
+        "source": {"release": version, "state": source_state, "revision": revision, "source_sha256": "a" * 64},
+        "ir_sha256": ir_digest, "policy_sha256": "c" * 64,
         "policy": {"max_members": 90, "warn_members": 80},
         "coverage": {"role": {"expected": 1, "covered": 1, "copies": len(modules), "duplicated": {}}},
         "areas": {"architecture": "Architecture, Data, AI & Innovation"}, "modules": [],
@@ -45,7 +59,8 @@ def export_fixture(directory, version, target, modules, *, revision=REVISION):
     outputs = {}
     for module in modules:
         name = f"jai-lite-modular-{module}-{version}{suffix}"
-        zip_bytes = f"{name} synthetic ZIP".encode()
+        zip_bytes = (lite_zip_fixture(name, "a" * 64, ir_digest) if canonical_lite
+                     else f"{name} synthetic ZIP".encode())
         sidecar = _json({"release": version, "host": host, "surface": surface, "format": package_format}
                         | provenance)
         outputs.update({
@@ -86,24 +101,32 @@ def prepared(tmp_path):
 
 
 def test_assemble_and_verify_preserve_exact_payloads_and_bind_provenance(prepared):
-    """Expose both formats, exact verification files and a complete public index."""
+    """Expose both formats and preserve the original verification records together."""
     work, skills, public, version = prepared
     preserved = public / f"jai-chatgpt-lite-{version}.zip"
     preserved.write_bytes(b"Complete fixture")
     names = release.assemble(work, skills, public, version, source_revision=REVISION)
     assert names == release.verify(public, version, source_revision=REVISION)
     assert set(names) == {path.name for path in public.iterdir()} - {preserved.name}
+    verification = f"jai-lite-modular-{version}.verification.zip"
+    records = release._read_verification((public / verification).read_bytes())
     for path in [*work.iterdir(), *skills.iterdir()]:
-        assert (public / path.name).read_bytes() == path.read_bytes()
-    record = json.loads((public / f"jai-lite-modular-{version}.release-manifest.json").read_bytes())
+        if path.suffix == ".zip":
+            assert (public / path.name).read_bytes() == path.read_bytes()
+        else:
+            assert path.name not in names and records[path.name] == path.read_bytes()
+    manifest = f"jai-lite-modular-{version}.release-manifest.json"
+    record = json.loads(records[manifest])
     assert record["provenance"]["source_revision"] == REVISION
-    assert {row["name"] for row in record["artifacts"]} == set(names) - {
-        f"jai-lite-modular-{version}.release-manifest.json",
-    }
+    assert {row["name"] for row in record["artifacts"]} == (set(names) - {verification}) | (records.keys() - {manifest})
     page = (public / f"jai-lite-modular-{version}.modules.md").read_text()
     for formats in record["modules"].values():
         assert all(archive in page for archive in formats.values())
     assert preserved.read_bytes() == b"Complete fixture"
+    other = public.parent / "repeat"
+    other.mkdir()
+    assert release.assemble(work, skills, other, version) == names
+    assert (other / verification).read_bytes() == (public / verification).read_bytes()
     with pytest.raises(ValueError, match="already exist"):
         release.assemble(work, skills, public, version)
 
@@ -128,15 +151,22 @@ def test_verify_rejects_missing_tampered_or_extra_assets_and_wrong_revision(prep
     with pytest.raises(ValueError, match="selected clean source revision"):
         release.verify(public, version, source_revision="b" * 40)
 
-    envelope = public / next(name for name in names if name.endswith(".envelope.json"))
-    original = envelope.read_bytes()
-    envelope.unlink()
+    verification = public / f"jai-lite-modular-{version}.verification.zip"
+    original = verification.read_bytes()
+    verification.unlink()
     with pytest.raises(ValueError, match="expected regular release asset"):
         release.verify(public, version)
-    envelope.write_bytes(_json({"artifact_digest": "other", "manifest_sha256": "other"}))
+    records = release._read_verification(original)
+    envelope = next(name for name in records if name.endswith(".envelope.json"))
+    verification.write_bytes(release._verification_archive(records | {
+        envelope: _json({"artifact_digest": "other", "manifest_sha256": "other"}),
+    }))
     with pytest.raises(ValueError, match="do not agree"):
         release.verify(public, version)
-    envelope.write_bytes(original)
+    verification.write_bytes(release._verification_archive(records | {"../unexpected.json": b"{}"}))
+    with pytest.raises(ValueError, match="invalid Modular verification archive members"):
+        release.verify(public, version)
+    verification.write_bytes(original)
 
     extra = public / f"jai-lite-modular-unlisted-{version}.zip"
     extra.write_bytes(b"Unlisted asset")

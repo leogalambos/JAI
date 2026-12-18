@@ -335,6 +335,19 @@ class NativeSession:
         return {'invocation_id': invocation, 'state': physical['state'],
                 'provider': physical['provider'], 'handle': physical.get('handle'), 'members': members}
 
+    def enable_worker_content(self):
+        """Opt this trusted singleton host into content-only author and reviewer preparation.
+
+        Already prepared invocations retain their immutable projections. Only
+        the scoped Codex carrier may dispatch newly prepared content contracts.
+
+        Raises:
+            ValueError: The session is not enrolled for singleton work.
+        """
+        if not getattr(self, 'single_member', False):
+            raise ValueError('Worker content requires a singleton session')
+        self._worker_content_enabled = True
+
     @telemetry.physical_boundary('context_prepare')
     def prepare(self, invocation):
         """Durably pin the complete immutable presentation before exposing a call intent.
@@ -551,10 +564,20 @@ class NativeSession:
                 and not (physical['state'] == 'cancelled' and 'started_at_ms' in physical)):
             raise dispatch.DispatchError('P_CONTEXT', 'Completion requires the actual bound running call')
         value, unattributable = None, None
+        schemas, view = {}, {}
+        structured_capture = capture.get('structured_output') == provider.STRUCTURED_OUTPUT
+        if structured_capture or (physical['provider'] == 'codex' and physical['phase'] == 'work'
+                                  and physical['responsibility'] in {'author', 'reviewer'}):
+            manifest = lc.loads(self.store._blob(physical['manifest_blob_id']))
+            view = lc.loads(self.store._blob(manifest['prompt_blob_id']))
+            if structured_capture:
+                schemas = provider.member_output_schemas(view, self.store._blob)
+        worker_projection = view.get('return', {}).get('worker_projection')
         try:
             def reject_constant(value):
                 raise ValueError('Nonfinite semantic JSON is not permitted')
             value = json.loads(raw, object_pairs_hook=content_spec._pairs, parse_constant=reject_constant)
+            value = provider.bind_worker_content(value, physical, capture, view, schemas)
             if not wire.validator('semantic-return.schema.json', 'attribution').is_valid(value):
                 raise ValueError('An attributable semantic member envelope is required')
             keys = [item['member'] for item in value['results']]
@@ -564,11 +587,6 @@ class NativeSession:
         except (ValueError, TypeError, UnicodeError) as error:
             unattributable = str(error)
         codec = governed_semantic.capture_codec(value if not unattributable else None)
-        schemas = {}
-        if capture.get('structured_output') == provider.STRUCTURED_OUTPUT:
-            manifest = lc.loads(self.store._blob(physical['manifest_blob_id']))
-            view = lc.loads(self.store._blob(manifest['prompt_blob_id']))
-            schemas = provider.member_output_schemas(view, self.store._blob)
         codex_projection = (bool(schemas) and physical['provider'] == 'codex'
                             and capture.get('structured_projection') == 'codex-strict/1')
         encoded = []
@@ -576,6 +594,8 @@ class NativeSession:
             entry = {'member_key': member['member_key'], 'return_blob_id': None, 'error': None}
             try:
                 semantic_value = value
+                if unattributable and worker_projection:
+                    raise ValueError(unattributable)
                 if schemas:
                     semantic_value = provider.validate_member_output(
                         None if unattributable else value, member['member_key'],

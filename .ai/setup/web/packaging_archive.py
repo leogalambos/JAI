@@ -311,7 +311,9 @@ def _check_target(spec, surface, profile, matrix):
     _condition(surface not in spec.deferred_surfaces, "DEFERRED_SURFACE", "the requested surface is deferred")
     _condition((surface, profile) in spec.targets and profile in matrix["profiles"], "UNSUPPORTED_PROFILE",
                "the adapter has no preview for the exact surface/profile pair")
-    _condition(profile in {"A", "B-read", "B0"}, "UNSUPPORTED_PROFILE", "unsupported archive profile")
+    _condition(profile in {"A", "B-read", "B0", "B1"}, "UNSUPPORTED_PROFILE", "unsupported archive profile")
+    _condition(profile != "B1" or (spec.host, surface) == ("chatgpt", "work"), "UNSUPPORTED_PROFILE",
+               "the governed archive is an offline ChatGPT Work preview")
     _condition(profile == "A" or spec.manifest_path is not None, "INVALID_LAYOUT",
                "a connected package requires its provider manifest")
 
@@ -461,7 +463,7 @@ def build(plan: FilePlan, adapter: Adapter, *, surface: str, profile: str,
         plan: Selected files, their exact lineage and the required remote tools.
         adapter: Provider layout and validation for the exact target.
         surface: Host surface identifier.
-        profile: Profile A, B-read or B0.
+        profile: The exact archive profile, including a governed candidate or preview.
         limits: Member count, uncompressed size and optional wire size limits.
         inventory: Exact canonical inventory and envelope bytes, required for MCP packages.
     Returns:
@@ -499,7 +501,8 @@ def _build(plan, adapter, surface, profile, limits, snapshot, matrix, digest):
     command_map = _command_map(plan, snapshot)
     ceiling = matrix["profiles"][profile]["operations"]
     tools = plan.required_tools
-    if profile in {"B-read", "B0"}:
+    governed_candidate = profile == "B1" and bool(getattr(adapter, "required_tools", ()))
+    if profile in {"B-read", "B0"} or governed_candidate:
         _condition(snapshot is not None and not command_map and type(tools) is tuple and tools
                    and all(isinstance(tool, str) and tool in ceiling for tool in tools)
                    and tuple(sorted(set(tools))) == tools
@@ -508,6 +511,11 @@ def _build(plan, adapter, surface, profile, limits, snapshot, matrix, digest):
                    f"{profile} requires canonical inventory and an exact "
                    f"{'read ' if profile == 'B-read' else 'workflow '}tool list")
         ceiling = list(tools)
+    elif profile == "B1":
+        _condition(snapshot is not None and not command_map and tools == ()
+                   and getattr(adapter, "required_tools", None) == (), "INVALID_PLAN",
+                   "the governed preview requires canonical inventory and no runtime tools")
+        ceiling = []
     else:
         _condition(tools == (), "INVALID_PLAN", "profile A cannot require MCP tools")
     members, files = _collect(plan, adapter, limits, snapshot)
@@ -519,8 +527,9 @@ def _build(plan, adapter, surface, profile, limits, snapshot, matrix, digest):
     source = package.get("source_sha256", fixture)
     metadata = {
         "schema_version": "web-distribution/1",
-        "status": "PREVIEW" if profile == "A" else "PRODUCTION_CANDIDATE", "qualification": "UNQUALIFIED",
-        "generator_version": _VERSION, "release": package.get("release"),
+        "status": "PREVIEW" if profile == "A" or (profile == "B1" and not governed_candidate)
+                  else "PRODUCTION_CANDIDATE", "qualification": "UNQUALIFIED",
+        "generator_version": _VERSION, "release": adapter.version if governed_candidate else package.get("release"),
         "source_revision": package.get("revision"), "source_state": package.get("state"),
         "source_digest": source,
         "ir_sha256": digest,

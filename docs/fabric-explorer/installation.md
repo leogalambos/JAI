@@ -49,7 +49,7 @@ constraints; the qualification toolchain recorded in the dependency baseline
 is a reproducibility reference, not an exact-version installation requirement.
 The local source-build output is an unsigned development package, so the
 explicit `--allow-development` option is required. Building it does not create
-a signed release or establish native qualification for another platform.
+a qualified release or establish native qualification for another platform.
 
 ### Install an existing local package
 
@@ -76,7 +76,8 @@ when managing an unsigned development package.
 
 Use a reviewed, prebuilt archive for the operating system and architecture of
 the machine that will run it. Keep the supplied archive, matching manifest and
-installation script together, plus the matching signature for a signed release.
+installation script together from the reviewed release channel. For historical
+version 1 releases, retain the matching signature as well.
 The supplied prebuilt-package installer verifies its local inputs and does not
 compile software or download dependencies. This is distinct from the clone
 entrypoint's explicit `--build` mode described above.
@@ -89,8 +90,9 @@ entrypoint's explicit `--build` mode described above.
 
 These are separate packaging targets, not a claim that every target has completed
 native qualification or has a released download available. Unsigned development
-packages must remain explicitly identified as development packages. Distributor
-signing and any OS signing or notarization are separate release conditions.
+packages must remain explicitly identified as development packages. Native
+qualification and applicable OS signing or notarization are separate release
+conditions.
 
 The package supplies the viewer and its Electron runtime. It requires the
 operating system's desktop libraries, but no end-user Python, Node.js, npm or
@@ -108,8 +110,7 @@ compiler. Do not disable the runtime sandbox to make a launch succeed.
 
 For an explicitly labelled unsigned development package, add
 `--allow-development` on Linux/macOS or `-AllowDevelopment` on Windows to the
-installation and management commands. That option does not turn the package
-into a signed release.
+installation and management commands. That option permits installation of local development packages.
 
 | Platform | Default installation root | Launcher |
 | --- | --- | --- |

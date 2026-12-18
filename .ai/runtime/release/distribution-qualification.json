@@ -1,0 +1,154 @@
+{
+  "distributions": {
+    "governed-workflow-execution": {
+      "artifact_sha256": {
+        "jai-governed-workflow-execution-26.12.4.zip": "0045cc54e2518456c3684ccfbee8356867d720cd464695a8b2591a2a240a50fc"
+      },
+      "gates": {
+        "A": "PASS",
+        "B": "PASS",
+        "C": "COMPOSITIONAL",
+        "D": "PASS",
+        "E": "PASS",
+        "F": "PASS",
+        "G": "PASS",
+        "H": "PASS"
+      },
+      "lineage": "Accepted actual isolated Codex author and independent reviewer, verified local managed integration and purpose-separated human authority, accepted context optimization and compositional distribution qualification, current publication-policy delta and exact reproducible unbound archive. Individual deployment remains unverified.",
+      "status": "PASS"
+    },
+    "lite-complete": {
+      "artifact_sha256": {
+        "jai-chatgpt-lite-26.12.4.zip": "1c6fdf8f0da68319d95381deddfe27de6f79a95b17c04cefe42f7fce0087f513"
+      },
+      "component_sha256": {
+        "jai-chatgpt-lite-26.12.4.zip": "9ac1c896302846296ab146777064ab5ece0d67f7b56bbbbf01be1c9da009a022"
+      },
+      "gates": {
+        "A": "PASS",
+        "B": "PASS",
+        "C": "COMPOSITIONAL",
+        "G": "PASS",
+        "H": "PASS"
+      },
+      "lineage": "Prior accepted ChatGPT Work advisory capability, verified canonical professional content equivalence, current installer and exact package verification. Current distribution qualification is compositional; host import of this exact archive remains unobserved.",
+      "status": "PASS"
+    },
+    "lite-modular": {
+      "artifact_sha256": {
+        "jai-lite-modular-architecture-26.12.4-skill.zip": "519cb71274a46a0d020c5469b7f5497ed84056d100bfff809faa8e2573048407",
+        "jai-lite-modular-architecture-26.12.4.zip": "3997d4a234eee801b7a16c326325930f0b2c8efda81608af150e2253bcc360d5",
+        "jai-lite-modular-cyber-assurance-26.12.4-skill.zip": "0316b7e399c1eb1bf8f562a7ac56f252b249d2f6c0888aba47d76652542b229e",
+        "jai-lite-modular-cyber-assurance-26.12.4.zip": "60c54f4712e99aaaf670309c02d3e4cc782b8f4380a0d9993b5023746f03293c",
+        "jai-lite-modular-cyber-defense-26.12.4-skill.zip": "87cf02d9acbc8dfb0b09fd954d75ab97567d33d7a30380757cfa7c2dbbb1471e",
+        "jai-lite-modular-cyber-defense-26.12.4.zip": "2ee3ebf08f14520dcc87a7b5f1c389e248b17448114414898bbe8d050bc68bab",
+        "jai-lite-modular-data-ai-innovation-26.12.4-skill.zip": "e4977c28aec43b36ccd0debe1a76fe4188afb15a6bde24637be5540ec9dd10bc",
+        "jai-lite-modular-data-ai-innovation-26.12.4.zip": "6a6a7167d94de7c1a6e3fbce4b4fc780ccfd1a65efe968679011533729e8de52",
+        "jai-lite-modular-infrastructure-26.12.4-skill.zip": "ceb4352e900ca8d43a40e8e4d6bd44c38f79964147963fc3863beeb11dfc4282",
+        "jai-lite-modular-infrastructure-26.12.4.zip": "15893bb5f79b8a31cf6e3adae93ec89b330f5a2641edede739daf85f24b73e6a",
+        "jai-lite-modular-leadership-26.12.4-skill.zip": "5b53885f651b80e84940c3ed9609f07065739e9a15a3687aad824d391201bd4b",
+        "jai-lite-modular-leadership-26.12.4.zip": "ae25cad0697d3dd2821b0c06be97758759a15506002c73485ddf05ac62a45453",
+        "jai-lite-modular-product-design-26.12.4-skill.zip": "c5d64e3838bc121b7751ede0a017b61dc413aa22c546048a00fa1d71285e1dd1",
+        "jai-lite-modular-product-design-26.12.4.zip": "7067dfe87817441ce7a9b79748799a295117e2ddee3c6ca4b6e82eb485a9d45f",
+        "jai-lite-modular-release-cutover-26.12.4-skill.zip": "d60f95d74bbf3f4442b08e553ae16bc2b63a6f593001eb4e1e34b6e3b4e62cf0",
+        "jai-lite-modular-release-cutover-26.12.4.zip": "37ba1d1f885bc5f8d009c5bf6ef3dfdbe3fad2dc31fd43dbdb30ceb162fa4825",
+        "jai-lite-modular-risk-compliance-26.12.4-skill.zip": "f023b3b2adf683bd3648229c6ce3e0b68a3bfba9ccb02c12fbf08129fdcd374c",
+        "jai-lite-modular-risk-compliance-26.12.4.zip": "b5849d49f5d1de0414ae5471acd05b9142f4a646c1de603f7b9867c06ca2432e",
+        "jai-lite-modular-security-architecture-26.12.4-skill.zip": "975d1f848f2892bc35eeb4ff2b165f3c324dff3289dc2b04efdba28826fc2538",
+        "jai-lite-modular-security-architecture-26.12.4.zip": "0cab3658b04969cd3031e3312984dc484b2e269c72159a9a24a5a65396655a1f",
+        "jai-lite-modular-service-design-26.12.4-skill.zip": "9ed638e03eec0d8b4daa02e796ad4a83378e3e03eedbcf829c6ada8d5ca98bea",
+        "jai-lite-modular-service-design-26.12.4.zip": "9487257e339fcf50e609881fa21a0a2f590c9231bbbc39cd0717d2f9fc363fbd",
+        "jai-lite-modular-service-operations-26.12.4-skill.zip": "88bbaa638678d38d30a94262124128d037838213261cb5d4c9a1a91dcffca5f6",
+        "jai-lite-modular-service-operations-26.12.4.zip": "7fe67d48e6cbf7bedb1e602f9744a1f78c2830c2b9e58dd7aae143362b854100",
+        "jai-lite-modular-software-quality-26.12.4-skill.zip": "514478ca6ff12697cb636f5ae3800982cf3b6634e4f509ede14983425ca9fd5f",
+        "jai-lite-modular-software-quality-26.12.4.zip": "68cdf8556a8ff82fbe6232015d3d382ffe311c28d744ed7549c18e807c36fe7d",
+        "jai-lite-modular-sourcing-26.12.4-skill.zip": "fc0ac6f0e1f763b9f091f52786f8b3e611899b7c8fa1b320d8839b23812bf6f2",
+        "jai-lite-modular-sourcing-26.12.4.zip": "27229688aa859a491c6846dc978c65973dffd320054ed04737c2de16a6e7432d"
+      },
+      "component_sha256": {
+        "jai-lite-modular-architecture-26.12.4-skill.zip": "8943df8d89f834e4dd7a9332d63c0bfc91d842e319f3514935e9e16ba772ff42",
+        "jai-lite-modular-architecture-26.12.4.zip": "be7d35474fb1bf977089232287af218a55fb1f3459dd219929b3068e8c8fc6e6",
+        "jai-lite-modular-cyber-assurance-26.12.4-skill.zip": "b5130ce7c31a016f230e951ebe7dc8269dc3be5e8b26b92ea07eb799279ba626",
+        "jai-lite-modular-cyber-assurance-26.12.4.zip": "bfea0e69e546ba0db084869a10692a64eb9820ec63473701fc7f8250a3e9bf62",
+        "jai-lite-modular-cyber-defense-26.12.4-skill.zip": "eca5f1a62297341f9aaa694ab9a48f7fb34c700136ffac610aa10fdb79cdb6e8",
+        "jai-lite-modular-cyber-defense-26.12.4.zip": "bb6c06654f0a10ab481f88a2b4be67a21d60e0a643bc5cf7a8ffca6b61e53afb",
+        "jai-lite-modular-data-ai-innovation-26.12.4-skill.zip": "f1047a7d35f17793c95f052d4ac769039a19388958d34466d27f1bd681f7725d",
+        "jai-lite-modular-data-ai-innovation-26.12.4.zip": "20a75f30d6129b9897f53ec4debc3daadd3b3792791b97d9abf6283da7b047e0",
+        "jai-lite-modular-infrastructure-26.12.4-skill.zip": "5dc3b27c2511531a53d1a35cbb5fe5bcd99ca9aacf155ddec68d28462722d9b8",
+        "jai-lite-modular-infrastructure-26.12.4.zip": "c4ffa40bc035eecce390220c2f5b127dff5a5bb0a88c3bb1dc63e62af4220719",
+        "jai-lite-modular-leadership-26.12.4-skill.zip": "0d5ee476104d38c33aad2c1519fad41623db2fdd2d3d0a852c37769735a5fedf",
+        "jai-lite-modular-leadership-26.12.4.zip": "efd52a5fe4d69a8d892d06d463ac36928c41be270284f3daa8656c5a88908762",
+        "jai-lite-modular-product-design-26.12.4-skill.zip": "1a39334c36a99dcc8f86fd5fcf68a6c9c83184c88c1d62e6ad790bc7b633fe6c",
+        "jai-lite-modular-product-design-26.12.4.zip": "7f004fc2fae84e460664b8b8ab288bb00564d17426fe9147d73734394707e40e",
+        "jai-lite-modular-release-cutover-26.12.4-skill.zip": "1efb11bf05d5ed7845de3205a604aec5125f5b26142d8d3c71c3cfedc61e2035",
+        "jai-lite-modular-release-cutover-26.12.4.zip": "62e44226864e4bd7fe4f498a05ac6422f71654a22222df289cf64694d3cfdf23",
+        "jai-lite-modular-risk-compliance-26.12.4-skill.zip": "fd11a578a967e2d4efbaab71ba09dbf03bbf0c2554f723fc85b8be56ef99a7c8",
+        "jai-lite-modular-risk-compliance-26.12.4.zip": "beb931bab7c50b2c7c345e3fdba620d6ca70e5b8c819b407f8b5c98811a805b4",
+        "jai-lite-modular-security-architecture-26.12.4-skill.zip": "81cd39bd74cfb0f3ae840b733da2f9c5e673dc5effbaf17c16fe51bb86c18c95",
+        "jai-lite-modular-security-architecture-26.12.4.zip": "b66148754e0937c3ce84506db9f224b81efe1b339f554ef3ba777493a06f2644",
+        "jai-lite-modular-service-design-26.12.4-skill.zip": "3854f29f550bef0c69fc4deccd2a444642b8efe58cf95faf8b5477c3532162c2",
+        "jai-lite-modular-service-design-26.12.4.zip": "298bb0966d95cdbe6f17ba94a75f72b932efa64bfa835ff2e593f75af0a283d6",
+        "jai-lite-modular-service-operations-26.12.4-skill.zip": "5685d1a62f11ead001a2d90b411b03e7895ac34805732916a0f55067c0e60778",
+        "jai-lite-modular-service-operations-26.12.4.zip": "1635fd1547fdaedb17224316f6cdc5f3c66823d04ca5b62190af73bef48f3f2d",
+        "jai-lite-modular-software-quality-26.12.4-skill.zip": "78825e5f3acf28c320abdac1be811381a621f07be59cfd2be0965423d9e955e7",
+        "jai-lite-modular-software-quality-26.12.4.zip": "7a641ca3cd51ad01826eea8526c57e537ad51209aeb4a8809aabff8abcb6c1e4",
+        "jai-lite-modular-sourcing-26.12.4-skill.zip": "ec2ffea40ec489720fa2210919e4ec8a55145b14cf4b8e9131584b8e58222348",
+        "jai-lite-modular-sourcing-26.12.4.zip": "1b315e240fee8b2cec74dd0080492146dd0db72471e17b9290dd97f17e3fd568"
+      },
+      "gates": {
+        "archive-integrity": "PASS",
+        "canonical-coverage": "PASS",
+        "offline-layout": "PASS"
+      },
+      "lineage": "Previously verified offline module layouts and unchanged professional records; current complete module coverage, both import layouts, exact archives and catalogue verification. Live import and activation remain unverified.",
+      "status": "PASS"
+    },
+    "persistent-workflow-management": {
+      "artifact_sha256": {
+        "jai-persistent-workflow-management-26.12.4.zip": "761c04a51da53af1a66639ba06d7c7806c98acc8889e16ecebe55e3a6486f947"
+      },
+      "gates": {
+        "A": "PASS",
+        "B": "PASS",
+        "C": "COMPOSITIONAL",
+        "D": "PASS",
+        "E": "PASS",
+        "F": "PASS",
+        "G": "PASS",
+        "H": "PASS"
+      },
+      "lineage": "Prior accepted compositional product and distribution qualification, original read-only transport witness and native lifecycle authority evidence, current persistence and permission delta coverage, exact reproducible unbound archive. Individual deployment remains unverified.",
+      "status": "PASS"
+    },
+    "read-only": {
+      "artifact_sha256": {
+        "jai-chatgpt-mcp-26.12.4.zip": "e8aec770dffeab7f7fb8077b8ea9836d19097ab50344f9477c170b9ff5617cb2"
+      },
+      "gates": {
+        "A": "PASS",
+        "B": "PASS",
+        "C": "COMPOSITIONAL",
+        "D": "PASS",
+        "F": "PASS",
+        "G": "PASS",
+        "H": "PASS"
+      },
+      "lineage": "Prior accepted private single-operator read-only transport and compositional distribution qualification, verified component equivalence, current runtime boundary and installer regressions, and exact reproducible archive. Current deployment remains unverified.",
+      "status": "PASS"
+    },
+    "universal": {
+      "artifact_sha256": {},
+      "gates": {
+        "archive-integrity": "PASS",
+        "local-offline-tests": "PASS",
+        "public-documentation": "PASS",
+        "source-contracts": "PASS"
+      },
+      "lineage": "Retained native and common source verification, current source contracts, version and installer regression coverage, documentation build and deterministic archive verification. The signed tagged build rebinds the source archive identity.",
+      "status": "PASS"
+    }
+  },
+  "release": "26.12.4",
+  "reviewed_source_sha256": "d273702bc203cf03e414984698bcc0ed2591f222e3fd4e013af2693b56baaf1e",
+  "schema_version": "jai-distribution-qualification/1"
+}

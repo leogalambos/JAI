@@ -5,9 +5,12 @@
 
 import argparse
 from hashlib import sha256
+from io import BytesIO
 import json
 from pathlib import Path
 import re
+from tempfile import TemporaryDirectory
+from zipfile import BadZipFile, ZIP_STORED, ZipFile, ZipInfo
 
 if __package__:
     from .prepare_lite_release import _REVISION, _SHA256, _asset, _json_bytes, _write_release_metadata
@@ -20,6 +23,7 @@ else:
 _PREFIX = "jai-lite-modular-"
 _RELEASE = re.compile(r"[0-9]{2}\.(?:0[1-9]|1[0-2])\.[0-9]+")
 _MODULE = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
+_RECORD = re.compile(r"jai-lite-modular-[a-z0-9.-]+\.(?:json|md|sha256)")
 _FORMATS = {
     "chatgpt-work": ("", "chatgpt", "work", "agent-plugins/1.0.0"),
     "standalone-skill": ("-skill", "agent-skills", "standalone", "agent-skills/1"),
@@ -42,7 +46,7 @@ def _asset_set(directory):
     return {path.name for path in directory.iterdir()}
 
 
-def _source(catalogue, release, revision):
+def _source(catalogue, release, revision, source_state):
     source = catalogue["source"]
     if (source["release"] != release or source["state"] not in {"clean", "dirty"}
             or not _REVISION.fullmatch(str(source["revision"]))
@@ -50,8 +54,8 @@ def _source(catalogue, release, revision):
                 source["source_sha256"], catalogue["ir_sha256"], catalogue["policy_sha256"]
             ))):
         raise ValueError("expected canonical checkout provenance in the modular catalogue")
-    if revision is not None and (source["revision"], source["state"]) != (revision, "clean"):
-        raise ValueError("the modular release must come from the selected clean source revision")
+    if revision is not None and (source["revision"], source["state"]) != (revision, source_state):
+        raise ValueError(f"the modular release must come from the selected {source_state} source revision")
     return {
         "source_revision": source["revision"], "source_state": source["state"],
         "source_digest": source["source_sha256"], "ir_sha256": catalogue["ir_sha256"],
@@ -59,10 +63,11 @@ def _source(catalogue, release, revision):
     }
 
 
-def _package(directory, row, archive, target, release, provenance):
+def _package(directory, archives, row, archive, target, release, provenance):
     stem = archive.removesuffix(".zip")
-    zip_path, manifest_path, envelope_path = (
-        _regular(directory / f"{stem}.{suffix}") for suffix in ("zip", "manifest.json", "envelope.json")
+    zip_path = _regular(archives / archive)
+    manifest_path, envelope_path = (
+        _regular(directory / f"{stem}.{suffix}") for suffix in ("manifest.json", "envelope.json")
     )
     files = [_asset(path) for path in (zip_path, manifest_path, envelope_path)]
     identity, envelope = _read(manifest_path), _read(envelope_path)
@@ -78,7 +83,7 @@ def _package(directory, row, archive, target, release, provenance):
     return files
 
 
-def _format(directory, target, release, revision, *, flat):
+def _format(directory, target, release, revision, *, archives=None, source_state="clean"):
     suffix = _FORMATS[target][0]
     stem = f"{_PREFIX}{release}{suffix}"
     catalogue_name = stem + ".catalogue.json"
@@ -89,7 +94,7 @@ def _format(directory, target, release, revision, *, flat):
         item["expected"] != item["covered"] for item in catalogue["coverage"].values()
     ):
         raise ValueError(f"expected a complete {target} catalogue for {release}")
-    provenance = _source(catalogue, release, revision)
+    provenance = _source(catalogue, release, revision, source_state)
 
     names = {catalogue_name, stem + ".catalogue.md", stem + ".sha256"}
     files = [_asset(_regular(directory / name)) for name in sorted(names - {stem + ".sha256"})]
@@ -101,11 +106,11 @@ def _format(directory, target, release, revision, *, flat):
         archive = f"{_PREFIX}{module_id}-{release}{suffix}.zip"
         if row["archive"] != archive or row["skill_name"] != _PREFIX + module_id:
             raise ValueError(f"unexpected archive name or skill identity for module {module_id}")
-        package = _package(directory, row, archive, target, release, provenance)
+        package = _package(directory, archives or directory, row, archive, target, release, provenance)
         names.update(item["name"] for item in package)
         files.extend(package)
         modules[module_id] = archive
-    if not flat and _asset_set(directory) != names:
+    if archives is None and _asset_set(directory) != names:
         raise ValueError(f"export files differ from the complete {target} catalogue")
     checksum = _regular(directory / (stem + ".sha256"))
     expected = "".join(f'{item["sha256"]}  {item["name"]}\n'
@@ -115,16 +120,16 @@ def _format(directory, target, release, revision, *, flat):
     return catalogue, provenance, modules, [*files, _asset(checksum)]
 
 
-def _prepare(work, standalone, release, source_revision, *, flat):
+def _prepare(work, standalone, release, source_revision, *, archives=None, source_state="clean"):
     if not _RELEASE.fullmatch(release):
         raise ValueError("expected the current versioned release")
     if source_revision is not None and not _REVISION.fullmatch(source_revision):
         raise ValueError("expected a full source revision")
     work_catalogue, source, work_modules, work_assets = _format(
-        work, "chatgpt-work", release, source_revision, flat=flat
+        work, "chatgpt-work", release, source_revision, archives=archives, source_state=source_state
     )
     skill_catalogue, skill_source, skill_modules, skill_assets = _format(
-        standalone, "standalone-skill", release, source_revision, flat=flat
+        standalone, "standalone-skill", release, source_revision, archives=archives, source_state=source_state
     )
     if source != skill_source or work_modules.keys() != skill_modules.keys():
         raise ValueError("the two formats must cover the same modules from one canonical source")
@@ -146,10 +151,37 @@ def _prepare(work, standalone, release, source_revision, *, flat):
                     for key in sorted(work_modules)},
         "artifacts": assets,
     }
+    if archives is not None:
+        inputs = {name: archives / name if name.endswith(".zip") else path for name, path in inputs.items()}
     return inputs, {page: markdown, f"{_PREFIX}{release}.release-manifest.json": _json_bytes(record)}
 
 
-def assemble(work: Path, standalone: Path, directory: Path, release: str, *, source_revision=None) -> list[str]:
+def _verification_archive(records):
+    buffer = BytesIO()
+    with ZipFile(buffer, "w") as archive:
+        for name, data in sorted(records.items()):
+            entry = ZipInfo(name)
+            entry.create_system = 3
+            entry.external_attr = 0o100644 << 16
+            archive.writestr(entry, data)
+    return buffer.getvalue()
+
+
+def _read_verification(raw):
+    with ZipFile(BytesIO(raw)) as archive:
+        entries = archive.infolist()
+        names = {entry.filename for entry in entries}
+        if len(entries) != len(names) or any(
+            not _RECORD.fullmatch(entry.filename) or entry.compress_type != ZIP_STORED
+            or entry.file_size != entry.compress_size or entry.file_size > len(raw)
+            for entry in entries
+        ):
+            raise ValueError("invalid Modular verification archive members")
+        return {entry.filename: archive.read(entry) for entry in entries}
+
+
+def assemble(work: Path, standalone: Path, directory: Path, release: str, *, source_revision=None,
+             source_state="clean") -> list[str]:
     """Copy two verified installer exports and their release records to one directory.
 
     Args:
@@ -157,7 +189,8 @@ def assemble(work: Path, standalone: Path, directory: Path, release: str, *, sou
         standalone: Complete standalone skill export directory.
         directory: Existing release output directory.
         release: Version expected in both exports.
-        source_revision: Full revision to require on clean tagged builds, if supplied.
+        source_revision: Full revision to require on the selected source, if supplied.
+        source_state: Clean for publication, dirty only for a local working-tree candidate.
     Returns:
         Sorted flat names of all modular release files.
     Raises:
@@ -165,37 +198,64 @@ def assemble(work: Path, standalone: Path, directory: Path, release: str, *, sou
     """
     if any(name.startswith(_PREFIX) for name in _asset_set(directory)):
         raise ValueError("modular release assets already exist in the output directory")
-    inputs, generated = _prepare(work, standalone, release, source_revision, flat=False)
+    inputs, generated = _prepare(work, standalone, release, source_revision, source_state=source_state)
     outputs = {name: path.read_bytes() for name, path in inputs.items()} | generated
     record = json.loads(generated[f"{_PREFIX}{release}.release-manifest.json"])
     for asset in record["artifacts"]:
         if sha256(outputs[asset["name"]]).hexdigest() != asset["sha256"]:
             raise ValueError(f'export changed during release assembly: {asset["name"]}')
-    _write_release_metadata(directory, outputs)
-    return sorted(outputs)
+    page = f"{_PREFIX}{release}.modules.md"
+    public = {name: data for name, data in outputs.items() if name.endswith(".zip") or name == page}
+    records = {name: data for name, data in outputs.items() if name not in public}
+    public[f"{_PREFIX}{release}.verification.zip"] = _verification_archive(records)
+    _write_release_metadata(directory, public)
+    return sorted(public)
 
 
-def verify(directory: Path, release: str, *, source_revision=None, release_checksums=False) -> list[str]:
+def verify(directory: Path, release: str, *, source_revision=None, release_checksums=False,
+           verification_records=None, source_state="clean") -> list[str]:
     """Return all verified flat modular asset names from a restored candidate.
 
     Args:
         directory: Restored candidate, which can contain other distribution families.
         release: Expected release version.
-        source_revision: Full revision to require on clean tagged builds, if supplied.
+        source_revision: Full revision to require on the selected source, if supplied.
+        source_state: Clean for publication, dirty only for a local working-tree candidate.
         release_checksums: Require every modular asset in the aggregate release checksum list.
+        verification_records: Optional records from the consolidated release verification archive.
     Returns:
         Sorted names of the exact modular publication set.
     Raises:
         ValueError, OSError: The modular set is absent, incomplete or differs from its records.
     """
     contents = {name for name in _asset_set(directory) if name.startswith(_PREFIX)}
-    inputs, generated = _prepare(directory, directory, release, source_revision, flat=True)
-    expected = inputs.keys() | generated.keys()
+    verification_name = f"{_PREFIX}{release}.verification.zip"
+    if verification_records is None:
+        raw = _regular(directory / verification_name).read_bytes()
+        records = _read_verification(raw)
+    else:
+        records = verification_records
+        raw = _verification_archive(records)
+        contents.discard(verification_name)
+        _read_verification(raw)
+    with TemporaryDirectory() as working:
+        staging = Path(working)
+        for name, data in records.items():
+            (staging / name).write_bytes(data)
+        inputs, generated = _prepare(staging, staging, release, source_revision, archives=directory, source_state=source_state)
+    page = f"{_PREFIX}{release}.modules.md"
+    manifest = f"{_PREFIX}{release}.release-manifest.json"
+    expected = {name for name in inputs if name.endswith(".zip")} | {page}
+    if verification_records is None:
+        expected.add(verification_name)
     if contents != expected:
         raise ValueError("candidate differs from the complete modular publication asset set")
-    for name, data in generated.items():
-        if _regular(directory / name).read_bytes() != data:
-            raise ValueError(f"invalid modular release verification file: {name}")
+    expected_records = (inputs.keys() - expected) | {manifest}
+    if (records.keys() != expected_records or records[manifest] != generated[manifest]
+            or raw != _verification_archive(records)):
+        raise ValueError(f"invalid modular release verification file: {verification_name}")
+    if _regular(directory / page).read_bytes() != generated[page]:
+        raise ValueError(f"invalid modular release catalogue: {page}")
     if release_checksums:
         checksum = _regular(directory / f"jai-release-{release}.sha256")
         names = [line.partition("  ")[2] for line in checksum.read_text(encoding="ascii").splitlines()]
@@ -226,15 +286,19 @@ def main(argv=None):
         action.add_argument("--directory", type=Path, required=True)
         action.add_argument("--release", required=True)
         action.add_argument("--source-revision")
+        action.add_argument("--local-candidate", action="store_true",
+                            help="validate the local dirty candidate without granting publication readiness")
     args = parser.parse_args(argv)
     try:
         if args.action == "assemble":
             names = assemble(args.work_dir, args.standalone_dir, args.directory, args.release,
-                             source_revision=args.source_revision)
+                             source_revision=args.source_revision,
+                             source_state="dirty" if args.local_candidate else "clean")
         else:
             names = verify(args.directory, args.release, source_revision=args.source_revision,
-                           release_checksums=args.release_checksums)
-    except (AttributeError, KeyError, OSError, TypeError, ValueError) as error:
+                           release_checksums=args.release_checksums,
+                           source_state="dirty" if args.local_candidate else "clean")
+    except (AttributeError, BadZipFile, KeyError, OSError, RuntimeError, TypeError, ValueError) as error:
         parser.exit(1, f"Modular release rejected: {error}\n")
     print(*names, sep="\n")
     return 0

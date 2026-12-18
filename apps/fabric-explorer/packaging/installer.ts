@@ -12,6 +12,7 @@ export interface InstallOptions {payloadRoot:string;
   manifestBytes:Uint8Array;
   signature:Uint8Array|null;
   publicKey:string|null;
+  trustedManifestSha256?:string;
   allowDevelopment:boolean;
   installRoot:string;
   preferencesRoot:string;
@@ -172,7 +173,7 @@ async function claim(root:string):Promise<()=>Promise<void>> {
  */
 export async function install(options:InstallOptions):Promise<InstallResult> {
   roots(options.installRoot,options.preferencesRoot);
-  const manifest=verifyManifest(options.manifestBytes,options.signature,options.publicKey,options.allowDevelopment);
+  const manifest=verifyManifest(options.manifestBytes,options.signature,options.publicKey,options.allowDevelopment,options.trustedManifestSha256);
   if(manifest.target!==options.platform+'-'+options.architecture)fail('Wrong package architecture');
   await inspectPayload(options.payloadRoot,manifest);await checkOwned(options.installRoot,true);
   const version=manifest.productVersion+'-'+manifest.asset.sha256.slice(0,16);const actions=['verify package','stage '+version,'atomically activate '+version];

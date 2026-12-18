@@ -4,6 +4,7 @@
 
 import base64
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 from dataclasses import replace
 from hashlib import sha256
 import json
@@ -14,15 +15,20 @@ from jsonschema import Draft202012Validator
 
 from governed_fixtures import GovernedHarness
 from test_web_authentication import _HEADER, _auth, _config, certificate, idp
+from test_web_codex_carrier import bound, inventory
 from test_web_daemon import NOW, _Host, _error, _request
 from test_web_inventory import _bundle
 from test_web_routing import bundle as routing_bundle, inputs as routing_inputs
 from routing.route import Catalogue
 from assurance.profiles import OPERATIONS
+from authentication import workflow_admission
 from authentication.ingress import Rejected
 from authentication.oauth import Principal
+from carrier.contracts import job_handle
 from daemon.native import NativeBinding, NativeBridge
+from daemon.service import AuthorizationTarget
 from daemon.store import LocalState
+from ir import load
 from mcp_b0.ingress import ToolIngress
 from mcp_b0.registry import API_VERSION, MAX_RESPONSE_BYTES, MAX_WORKFLOW_DISCOVERY_BYTES, tool_matrix
 from mcp_b0.service import ToolService
@@ -53,14 +59,15 @@ class _FixtureAuth:
         self.authenticate = lookup
 
 
-def _service(host, *, authenticator=None, state=None, fault=None, native=None, catalogue=None, receipt_relay=None):
+def _service(host, *, authenticator=None, state=None, fault=None, native=None, catalogue=None, receipt_relay=None,
+             **governed):
     raw, manifest, source, _ = host.bundle
     return ToolService(state or host.state, raw, manifest, source_sha256=source,
                        catalogue=catalogue or host.catalogue,
                        authenticator=authenticator or _FixtureAuth(host.callers.get),
                        profile_for=lambda principal: host.profiles.get(principal.client_id),
                        assurance_context=host.context, native=native, receipt_relay=receipt_relay,
-                       clock=lambda: host.now, fault=fault)
+                       clock=lambda: host.now, fault=fault, **governed)
 
 
 def _args(payload=None, *, engagement=None, key=None, revision=0):
@@ -82,6 +89,228 @@ def _listed(service, caller):
     assert response["status"] == "ok", response
     return {entry["name"]: entry for entry in response["data"]["tools"]}
 
+
+def test_governed_tools_require_current_separate_admission_and_exact_server_job(local, bound, tmp_path, monkeypatch):
+    """Exercise discovery, dispatch and denial with a scripted carrier and an enrolled daemon job."""
+    import os
+
+    import ir
+    from test_native_execution import _fixture
+
+    local.profiles.update({"fixture-client": "B1", "foreign": "B1"})
+    # The generic carrier fixture uses human-readable identifiers; the public
+    # MCP contract uses opaque server-issued references.
+    bound.launch.update(engagement="a" * 32, job="b" * 32)
+    original_request, original_resolve = bound.request, bound.resolve
+    monkeypatch.setattr(bound, "request", lambda operation: original_request(operation) |
+                        {"engagement": bound.launch["engagement"]})
+
+    def resolve(request):
+        issued = original_resolve(request)
+        issued.context["actor"]["engagement"] = request["engagement"]
+        return issued
+
+    monkeypatch.setattr(bound, "resolve", resolve)
+    binding, reopen = _fixture(bound, tmp_path, admit=lambda _operation, _job: True)
+    local.callers["owner"] = replace(local.callers["owner"], tenant=binding.tenant, subject=binding.caller)
+    local.callers["foreign"] = replace(local.callers["foreign"], tenant=binding.tenant)
+    local.carrier = {"kind": "native", "configuration": "configured",
+                     "assignment": bound.launch["assignment"]["version_id"]}
+    jobs, execution = reopen()
+    scope = local.context(local.operator, AuthorizationTarget(
+        "jai_dispatch", binding.engagement, binding.job, binding.revision, local.bundle[2],
+        local.catalogue.manifest["policy_sha256"]))["scope"]
+    record = {"schema_version": "jai-web-governed-admission/1", "deployment_sha256": "a" * 64,
+              "product_sha256": "b" * 64, "access_boundary_sha256": "c" * 64, "service_uid": os.geteuid(),
+              "decision": "APPROVE", "approved_from": local.now, "approved_until": local.now + 30}
+    approvals = {workflow_admission._GOVERNED_APPROVAL: ir.encode(record),
+                 workflow_admission._APPROVAL: ir.encode(record)}
+    monkeypatch.setattr(workflow_admission, "_admin_bytes",
+                        lambda path=workflow_admission._APPROVAL: approvals[path])
+    admission_args = (scope, record["deployment_sha256"], record["product_sha256"], record["access_boundary_sha256"])
+    # A governed approval must never qualify the independent persistent workflow mode.
+    with pytest.raises(ValueError, match="different deployment"):
+        workflow_admission.admit(*admission_args, files=(), now=local.now, listener_until=local.now + 30)
+    pinned = tmp_path / "pinned-runtime"
+    pinned.write_text("verified fixture")
+    files = ((pinned, workflow_admission.file_stamp(pinned)),)
+    admission = workflow_admission.admit(*admission_args, files=files, now=local.now,
+                                        listener_until=local.now + 30, profile="B1")
+    assert admission.covers(scope, local.now)
+    assert not admission.covers(scope, local.now + 30)
+    assert not admission.covers(scope | {"workspace": "different"}, local.now)
+    assert admission.current(local.now)
+    with pytest.raises(ValueError, match="different deployment"):
+        workflow_admission.admit(scope, "f" * 64, *admission_args[2:], files=(), now=local.now,
+                                 listener_until=local.now + 30, profile="B1")
+    with pytest.raises(ValueError, match="separate deployment"):
+        _service(local, governed_execution=execution, governed_admission=replace(admission, profile="B0"))
+
+    service = _service(local, governed_execution=execution, governed_admission=admission)
+    assert service.governed_configured
+    assert not _service(local).governed_configured
+    args = _args({"job_id": binding.job, "revision": binding.revision}, engagement=binding.engagement)
+    assert set(_listed(service, "owner")) == {"jai_dispatch", "jai_job_status", "jai_cancel_job"}
+    _error(_service(local).call_tool("owner", "jai_dispatch", args), "FORBIDDEN")
+    _error(service.call_tool("reader", "jai_dispatch", args), "FORBIDDEN")
+    _error(service.call_tool("owner", "jai_dispatch", args | {"payload": args["payload"] | {"max_tokens": 1}}),
+           "INVALID_INPUT")
+    _error(service.call_tool("owner", "jai_dispatch", args), "NOT_FOUND")
+    jobs.reserve(binding, expires_at=bound.launch["deadline"])
+    _error(service.call_tool("foreign", "jai_job_status", args), "NOT_FOUND")
+    _error(service.call_tool("owner", "jai_job_status", args | {"engagement_id": "c" * 32}), "NOT_FOUND")
+    local.policy_allowed = False
+    _error(service.call_tool("owner", "jai_dispatch", args), "FORBIDDEN")
+    assert not bound.peer.methods
+    local.policy_allowed = True
+    assert service.call_tool("owner", "jai_job_status", args)["data"]["capture_sha256"] is None
+    result = service.call_tool("owner", "jai_dispatch", args)
+    assert result["status"] == "ok", result
+    assert result["data"]["capture_sha256"] == jobs.get(binding).settlement["capture"]["result_sha256"]
+    assert service.call_tool("owner", "jai_cancel_job", args)["data"] == result["data"]
+    assert bound.peer.methods.count("turn/start") == 1
+
+    # The receipt relay owns signature verification and Fabric application.
+    # Exercise only its new deployment-admission and purpose policy callback,
+    # using synthetic verified-proof facts, without generating signatures.
+    from assurance.profiles import ENDORSEMENTS
+    base_context = local.context
+    grants = set()
+
+    def authority_context(principal, target):
+        context = base_context(principal, target)
+        if target.request_sha256:
+            context["endorsements"] = [
+                {"kind": kind, "outcome": "PASS", "request_sha256": target.request_sha256,
+                 "reference": "fixture-" + kind, "expires_at": local.now + 10}
+                for kind in sorted(grants)
+            ]
+        return context
+
+    local.context = authority_context
+    effects = []
+
+    class VerifiedRelayFixture:
+        purpose = "delivery-change"
+
+        def binding(self, tenant, caller, engagement):
+            return binding if (tenant, caller, engagement) == (
+                binding.tenant, binding.caller, binding.engagement) else None
+
+        def submit(self, enrollment, handle, head, receipt, authorize):
+            assert enrollment == binding
+            authorize(self.purpose, {"request_id": handle, "request_hash": "d" * 64}, receipt, False)
+            effects.append(self.purpose)
+            return {"status": "applied", "native_head": head}
+
+    relay = VerifiedRelayFixture()
+    authority_service = _service(local, governed_execution=execution, governed_admission=admission,
+                                 receipt_relay=relay)
+    receipt_args = _args({"handle": "00000000-0000-4000-8000-000000000001", "expected_head": "e" * 64,
+                          "receipt_json": json.dumps({"accepted": True, "expires_at": local.now + 10})},
+                         engagement=binding.engagement)
+    _error(authority_service.call_tool("foreign", "jai_submit_receipt", receipt_args), "NOT_FOUND")
+    local.profiles["fixture-client"] = "B0"
+    _error(authority_service.call_tool("owner", "jai_submit_receipt", receipt_args), "FORBIDDEN")
+    local.profiles["fixture-client"] = "B1"
+    for action, purpose in (("apply_authority", "delivery-change"), ("accept", "delivery-accept"),
+                            ("release", "delivery-release")):
+        relay.purpose = purpose
+        grants.clear()
+        if action != "apply_authority":
+            _error(authority_service.call_tool("owner", "jai_submit_receipt", receipt_args), "BLOCKED_AUTHORITY")
+        grants.update(ENDORSEMENTS.get(action, ()))
+        assert authority_service.call_tool("owner", "jai_submit_receipt", receipt_args)["status"] == "ok"
+    assert effects == ["delivery-change", "delivery-accept", "delivery-release"]
+    local.now += 30
+    assert not admission.current(local.now)
+    _error(service.call_tool("owner", "jai_dispatch", args), "FORBIDDEN")
+    local.now -= 30
+    approvals[workflow_admission._GOVERNED_APPROVAL] = ir.encode(record | {"decision": "REVOKE"})
+    assert not admission.current(local.now)
+    _error(service.call_tool("owner", "jai_job_status", args), "FORBIDDEN")
+    _error(authority_service.call_tool("owner", "jai_submit_receipt", receipt_args), "FORBIDDEN")
+    assert effects == ["delivery-change", "delivery-accept", "delivery-release"]
+    approvals[workflow_admission._GOVERNED_APPROVAL] = ir.encode(record)
+    assert admission.current(local.now)
+    pinned.write_text("changed fixture")
+    assert not admission.current(local.now)
+    _error(service.call_tool("owner", "jai_job_status", args), "FORBIDDEN")
+
+
+
+def test_governed_sdk_registers_only_private_profile_contract(local, monkeypatch):
+    """Verify the new SDK schema boundary without a listener or provider request."""
+    import ir
+
+    from authentication.config import Deployment, PRIVATE_TUNNEL
+    from authentication.tunnel import TunnelAuthenticator
+    from types import SimpleNamespace
+
+    lowlevel = pytest.importorskip("mcp.server.lowlevel")
+    service = SimpleNamespace(governed_configured=True)
+    from mcp_b0.http import create_app
+    from mcp_b0.registry import governed_tool_contracts
+
+    with pytest.raises(ValueError, match="private connection"):
+        create_app(_config(), _FixtureAuth(local.callers.get), service)
+    registered = {}
+    original_server = lowlevel.Server
+
+    def server(*args, **kwargs):
+        registered["input"] = kwargs["get_tool_input_schema"]
+        return original_server(*args, **kwargs)
+
+    monkeypatch.setattr(lowlevel, "Server", server)
+    private = Deployment.from_json(ir.encode({
+        "schema_version": "jai-web-deployment/1", "auth_mode": PRIVATE_TUNNEL, "exposure": "private-tunnel",
+        "resource": "https://localhost:18791/jai/governed/mcp", "port": 18791,
+    }))
+    tunnel = TunnelAuthenticator(local.callers["owner"], deadline=local.now + 30, clock=lambda: local.now)
+    create_app(private, tunnel, service)
+    assert registered["input"]("jai_dispatch") == governed_tool_contracts()["jai_dispatch"]["inputSchema"]
+    create_app(private, tunnel, SimpleNamespace(governed_configured=False))
+    assert registered["input"]("jai_dispatch") is None
+
+def test_workflow_admission_keeps_persistent_product_and_deployment_pins_separate():
+    """Cover the shared admission verifier's existing profile ceiling and target pin."""
+    from scoped_qualification import GOVERNED_LIMITATIONS, validate_completion
+
+    scope = {"source": "a" * 64, "policy": "b" * 64}
+    runtime, tools = "c" * 64, "d" * 64
+    product_scope = {"schema_version": "jai-web-qualification-scope/1", "kind": "PRODUCT",
+                     "profile": "B0", "host": "chatgpt", "surface": "work",
+                     "auth_mode": "private-tunnel-single-user", "source_sha256": scope["source"],
+                     "policy_sha256": scope["policy"], "runtime_sha256": runtime, "tool_schema_sha256": tools}
+    product = {"schema_version": "jai-web-scoped-completion/1", "dag_revision": 4,
+               "status": "PASS", "task_id": "mcp-host-support", "acceptance_route": "COMPOSITIONAL",
+               "scope": product_scope, "witnesses": dict.fromkeys((
+                   "read_host", "local_delta", "native_authority", "owner_decision", "compatibility"), "e" * 64),
+               "limitations": dict.fromkeys(("chatgpt_write_discovery", "chatgpt_write_invocation",
+                   "host_write_approval_interface", "remote_lifecycle_update", "exact_zip_import",
+                   "exact_zip_attachment"), "NOT_OBSERVED")}
+    product_pin = workflow_admission.verify_product(product, scope, runtime, tools)
+    assert product_pin == validate_completion(product)
+    governed = product | {
+        "schema_version": "jai-web-scoped-completion/2",
+        "scope": product_scope | {"schema_version": "jai-web-qualification-scope/2", "profile": "B1",
+            "platform": "linux", "dependency_sha256": "1" * 64, "ingress_sha256": "2" * 64,
+            "host_eligibility_sha256": "3" * 64},
+        "witnesses": product["witnesses"] | {"sdk_inspector": "4" * 64, "persistent_workflow_parity": "5" * 64},
+        "limitations": dict.fromkeys(GOVERNED_LIMITATIONS, "NOT_OBSERVED"),
+    }
+    validate_completion(governed)
+    with pytest.raises(ValueError, match="does not cover"):
+        workflow_admission.verify_product(governed, scope, runtime, tools)
+    with pytest.raises(ValueError, match="does not cover"):
+        workflow_admission.verify_product(product, scope, "f" * 64, tools)
+    pins = {"config_sha256": "1" * 64, "product_sha256": product_pin, "binding_sha256": "2" * 64}
+    target = workflow_admission.deployment_digest(scope, **pins)
+    assert len(target) == 64
+    assert workflow_admission.deployment_digest(dict(reversed(list(scope.items()))), **pins) == target
+    assert workflow_admission.deployment_digest(scope, **(pins | {"binding_sha256": "3" * 64})) != target
+    with pytest.raises(TypeError):
+        workflow_admission.deployment_digest({"invalid": object()}, **pins)
 
 def test_closed_discovery_matches_registry_and_current_grants(local):
     service = _service(local)
@@ -371,6 +600,77 @@ def test_native_status_comes_from_verified_fabric_without_tool_mutation(local, t
     _error(service.call_tool("owner", "jai_submit_result", _args(
         {"draft": "Native capture claim"}, engagement=engagement, key="native")), "UNSUPPORTED_CAPABILITY")
     assert harness.path.read_bytes() == before
+
+
+@pytest.mark.parametrize("provider_outage", [False, True])
+def test_local_governed_capture_reopens_through_mcp_native_view(local, tmp_path, monkeypatch, provider_outage):
+    from test_web_codex_carrier import Boundary
+
+    root = tmp_path / "governed"
+    root.mkdir(mode=0o700)
+    raw, manifest, _, _ = local.bundle
+    worker = Boundary(root, load(raw, manifest), monkeypatch, reviewer=True)
+    earlier = {key: item["capture_blob_id"] for key, item in worker.session.store.read().invocations.items()
+               if item["state"] == "returned"}
+    assert earlier
+    engagement = "a" * 32
+    journal = worker.session.store.path
+    binding = NativeBinding("tenant-a", "owner", engagement, worker.session.store.engagement,
+                            journal.name, "default")
+    bridge = NativeBridge(worker.ledger, (binding,))
+    service = _service(local, native=bridge)
+    fixture = _create(service, local.bundle[3])["data"]["engagement_id"]
+    result = service.call_tool("owner", "jai_submit_result", _args(
+        {"draft": "Disposable worker lease fixture"}, engagement=fixture, revision=1, key="submit"))
+    job = result["data"]["job"]["job_id"]
+    local.now = local.observed_at = worker.now
+    lease = local.service.execute("worker", _request(
+        "jai_resume", {"job_id": job, "action": "start"}, engagement=fixture, revision=2, key="start"))
+    worker.token = lease["data"]["job"]["lease_token"]
+    worker.launch["job"] = job
+
+    # This disposable bridge borrows the existing daemon lease mechanics. It
+    # never promotes the draft or uses an MCP request to authorize native work.
+    @contextmanager
+    def held(*, write):
+        with local.state.transaction(write=write) as db:
+            row = db.execute("SELECT state FROM job WHERE id = ? AND engagement = ?", (job, fixture)).fetchone()
+            yield replace(worker.lease(), state=json.loads(row["state"]))
+
+    def read_job():
+        with held(write=False) as current:
+            return current
+
+    def adapter():
+        return worker.make(read_job=read_job, hold_job=lambda: held(write=True))
+
+    worker.adapter = adapter()
+    args = _args(engagement=engagement)
+    before = service.call_tool("reader", "jai_get_status", args)["data"]["native_head"]
+    worker.launch, worker.prompt = worker.adapter.prepare_launch(
+        object_id=worker.launch["object"], deadline=worker.launch["deadline"])
+    worker.handle = job_handle(worker.launch)
+    if provider_outage:
+        worker.peer.status = "failed"
+        worker.peer.turn_error = "rateLimitExceeded"
+    capture = worker.start()
+    assert capture["outcome"] == ("failed" if provider_outage else "completed")
+    assert worker.session.status(worker.invocation)["state"] == ("cancelled" if provider_outage else "returned")
+
+    local.state = LocalState(tmp_path / "draft")
+    worker.session = type(worker.session).open(worker.session.locator)
+    worker.adapter = adapter()
+    service = _service(local, native=NativeBridge(worker.ledger, (binding,)))
+    head = worker.session.store.read().head
+    assert head != before
+    assert service.call_tool("reader", "jai_get_status", args)["data"]["native_head"] == head
+    assert worker.adapter.reconcile(worker.handle) == capture
+    assert worker.start() == capture
+    assert worker.peer.methods.count("turn/start") == 1
+    assert worker.session.store.read().head == head
+    assert {key: worker.session.store.read().invocations[key]["capture_blob_id"] for key in earlier} == earlier
+    assert "jai_dispatch" not in _listed(service, "owner")
+    _error(service.call_tool("owner", "jai_dispatch", args), "UNSUPPORTED_CAPABILITY")
 
 
 def test_https_oauth_checks_on_every_discovery_and_draft_call(local, idp, caplog):

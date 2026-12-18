@@ -24,6 +24,12 @@ test('actual Electron Node-mode compiled helper performs dry-run, upgrade, rollb
     function invoke(operation:string,flags:string[]=[]){const args=operation==='install'?[operation,root,preferences,payload,manifestFile,'-','-',...flags]:[operation,root,preferences,...flags];return spawnSync(electron,[helper,...args],{timeout:5000,encoding:'utf8',env:{...process.env,ELECTRON_RUN_AS_NODE:'1'}});}
     await prepare('1');let result=invoke('install',['--allow-development','--dry-run']);assert.equal(result.status,0,result.stderr);assert.equal(JSON.parse(result.stdout).dryRun,true);await assert.rejects(fs.stat(root),{code:'ENOENT'});
     result=invoke('install');assert.notEqual(result.status,0);await assert.rejects(fs.stat(root),{code:'ENOENT'});
+    const release=encodeManifest({...manifest,format:'jai.fabric-explorer.asset/2',status:'release',releaseTag:'release@26.12.4',repository:'leogalambos/JAI'});
+    await fs.writeFile(manifestFile,release);
+    result=invoke('install',['--dry-run']);assert.notEqual(result.status,0);
+    result=invoke('install',['--dry-run','--manifest-sha256='+'0'.repeat(64)]);assert.notEqual(result.status,0);
+    result=invoke('install',['--dry-run','--manifest-sha256='+sha256(release)]);assert.equal(result.status,0,result.stderr);
+    await prepare('1');
     result=invoke('install',['--allow-development']);assert.equal(result.status,0,result.stderr);const old=(await fs.readFile(join(root,'active'),'utf8')).split('\n')[0];await fs.mkdir(preferences);await fs.writeFile(join(preferences,'settings'),'retain');
     await prepare('2');result=invoke('install',['--allow-development']);assert.equal(result.status,0,result.stderr);assert.match(await fs.readFile(join(root,'active'),'utf8'),/^2-/);
     result=invoke('rollback',['--dry-run']);assert.equal(result.status,0,result.stderr);assert.equal(JSON.parse(result.stdout).dryRun,true);assert.match(await fs.readFile(join(root,'active'),'utf8'),/^2-/);

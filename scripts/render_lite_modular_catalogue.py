@@ -137,7 +137,8 @@ def render_catalogue(work: dict, standalone: dict, *, release_base: str | None =
     lines = [
         f"# JAI Lite Modular {version}", "",
         "Install the module that covers the professional guidance or workflow draft you need. "
-        "Install one or several modules from the same JAI release. Each workflow includes the roles "
+        "Install one or several modules from the same JAI release. For each module, choose one ZIP format "
+        "for your platform's import method. Each workflow includes the roles "
         "it uses from other areas. Supporting roles, policies and guards serve the owning workflow.", "",
         "## Choose a module", "",
         "| Professional scope | ChatGPT Work plugin | Standalone skill |",
@@ -146,13 +147,13 @@ def render_catalogue(work: dict, standalone: dict, *, release_base: str | None =
     for row in ordered:
         lines.append(f'| {_text(row["title"])} | {_download(row, base)} | '
                      f'{_download(standalone_rows[row["id"]], base)} |')
+    verification_prefix = "jai-lite-modular" if version == "26.12.3" else "jai-release"
     lines += [
         "", "## Install", "",
-        f"1. Check the selected ZIP against the [release checksums]({base}/jai-release-{version}.sha256). "
-        f"Use the [ChatGPT Work checksums]({base}/jai-lite-modular-{version}.sha256) or "
-        f"[standalone skill checksums]({base}/jai-lite-modular-{version}-skill.sha256) for the corresponding "
-        f"format. The [Modular release manifest]({base}/jai-lite-modular-{version}.release-manifest.json) "
-        "lists the full set of assets.",
+        f"1. Check the selected ZIP against the [release SHA-256 checksums]({base}/jai-release-{version}.sha256). "
+        f"The [optional verification archive]({base}/{verification_prefix}-{version}.verification.zip) "
+        "contains the package manifests, provenance records and detailed checksums for both formats. "
+        "You can install your module using just its own ZIP.",
         f"2. Follow the [ChatGPT Work plugin guide]({_INSTALL_GUIDE}#import-in-chatgpt-work) or "
         f"[Claude custom skill guide]({_INSTALL_GUIDE}#import-a-custom-skill-in-claude) for your download. "
         "For Microsoft 365 Copilot Chat, follow the repacking steps in the "

@@ -5,6 +5,7 @@
 from contextlib import contextmanager, nullcontext
 from dataclasses import replace
 from hashlib import sha256
+import json
 from pathlib import Path
 import sys
 import time
@@ -19,6 +20,7 @@ from carrier.contracts import CarrierError, document_digest, job_handle, protoco
 from carrier.service import IssuedLaunch
 from daemon.jobs import new_job, transition
 from inventory import compile_inventory
+import ir
 from test_governed_codex_carrier import AppServer, carrier as native
 from test_governed_native_batches import _finish_offered, _layer_session, _role_result, layered
 from test_web_assurance import _scenario, _sha
@@ -34,17 +36,31 @@ class SubscriptionPeer(AppServer):
 
     interface_version = "codex-fixture/1"
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.account_response = {
+            "account": {"type": "chatgpt", "email": None, "planType": "plus", "workspaceName": None},
+            "userId": "fixture-user", "requiresOpenaiAuth": True,
+            "workspaceRouting": {"chatgptAccountId": "fixture-account", "backendOrigin": "https://chatgpt.com",
+                                 "accountRoutingOverride": "NO_CONSTRAINT"},
+        }
+        self.account_reads = []
+        self.account_error = None
+        self.turn_error = None
+
     @contextmanager
-    def open(self):
+    def open(self, *, deadline=None):
         yield self
 
     def call(self, method, params, deadline, observe=None):
         if method == "account/read":
             assert params == {"refreshToken": False}
-            return {"account": {"type": self.account, "planType": "plus"},
-                    "requiresOpenaiAuth": True}
+            self.account_reads.append(method)
+            if self.account_error is not None:
+                raise self.account_error
+            return self.account_response
         if method == "account/rateLimits/read":
-            return {"ordinaryUsageAllowed": self.included, "accountId": "fixture-account"}
+            pytest.fail("Native admission and recovery must work without the allowance endpoint.")
         if method == "turn/interrupt":
             self.methods.append(method)
             assert params == {"threadId": self.thread, "turnId": self.turn}
@@ -60,6 +76,8 @@ class SubscriptionPeer(AppServer):
                             reasoningEffort=params.get("config", {}).get("model_reasoning_effort"),
                             serviceTier="default")
         if method == "turn/start":
+            if self.turn_error is not None:
+                self.history[0]["error"] = {"codexErrorInfo": self.turn_error}
             self.frames.insert(0, {"id": 101, "method": "item/tool/call", "params": {
                 "threadId": self.thread, "turnId": self.turn, "tool": native.TOOL,
                 "arguments": {"request": {"id": "test-effect", "operation": "propose"}},
@@ -82,21 +100,25 @@ class SubscriptionPeer(AppServer):
 class Boundary:
     """Hold an actual native singleton plus a controlled local daemon lease and assurance resolver."""
 
-    def __init__(self, base, inventory, monkeypatch, *, reviewer=False):
+    def __init__(self, base, inventory, monkeypatch, *, reviewer=False, worker_content=False):
         self.base = base
         self.inventory = inventory
         self.now = int(time.time())
         self.issued_at = self.now
         self.ledger = base / "journal"
         self.ledger.mkdir(mode=0o700)
-        if reviewer:
+        if reviewer or worker_content:
             self.session, _ = layered.LayeredSession.create(
-                self.ledger, "native-reviewer", b"Independently assess one synthetic backup-service answer.",
+                self.ledger, "native-singleton" if worker_content else "native-reviewer",
+                b"Describe and independently assess a synthetic backup service." if worker_content
+                else b"Independently assess one synthetic backup-service answer.",
                 "codex", "backup", single_member=True, entry_question="what")
-            for _ in range(5):
+            for _ in range(5 if reviewer else 3):
                 _finish_offered(self.session, self.session.next())
         else:
             self.session = _layer_session(self.ledger, single_member=True, aggregate_limit_ms=None)
+        if worker_content:
+            self.session.enable_worker_content()
         offered = self.session.next()
         self.invocation = offered["invocation_id"]
         self.prepared = offered["prepared"]
@@ -109,10 +131,8 @@ class Boundary:
         binary.chmod(0o700)
         self.context = CodexLaunchContext(binary, sha256(binary.read_bytes()).hexdigest(),
                                           SubscriptionPeer.interface_version, home, codex_home, workspace,
-                                          _sha("fixture-account"), "plus", True)
-        self.peer = SubscriptionPeer(workspace, self.prepared, malformed=reviewer)
-        self.peer.account = "chatgpt"
-        self.peer.included = True
+                                          _sha("fixture-account"))
+        self.peer = SubscriptionPeer(workspace, self.prepared, malformed=reviewer or worker_content)
         self.peer.before_frame = None
         self.peer.role_reads = ("software-engineer",)
         if reviewer:
@@ -194,8 +214,138 @@ def bound(tmp_path, inventory, monkeypatch):
     return Boundary(tmp_path, inventory, monkeypatch)
 
 
-def test_subscription_route_rejects_ambiguous_account_and_executable(bound, monkeypatch):
-    """Pin the exact client and require the included-only account observation."""
+@pytest.mark.parametrize("role, outcome", [
+    ("author", "admitted"), ("reviewer", "admitted"),
+    ("reviewer", "admitted-finding"),
+    ("author", "professional-block"), ("author", "foreign-member"), ("author", "wrong-start-schema"),
+    ("reviewer", "unknown-criterion"),
+])
+def test_scoped_worker_content_is_projected_and_replayed(tmp_path, inventory, monkeypatch, role, outcome):
+    boundary = Boundary(tmp_path, inventory, monkeypatch, reviewer=role == "reviewer", worker_content=True)
+    member_view, = boundary.prepared["model_view"]["members"]
+    essentials = member_view["resources"]["work_essentials"]
+    raw_essentials = boundary.session.store._blob(essentials["handle"].removeprefix("resource:"))
+    exact = json.loads(raw_essentials)
+    member = boundary.prepared["members"][0]
+    assignment = boundary.session.store.read().resolve(member["assignment"], "assignment")
+    assert exact["assignment_criteria"] == assignment["criteria"]
+    criteria = next(row for row in member["packet"]["manifest"] if row["ref"] == assignment["criteria"])
+    assert any(row["ref"] == criteria["ref"] and row["criteria"] == criteria["record"]["criteria"]
+               for row in exact["records"])
+    assert exact["selected_instructions"]
+    if role == "reviewer":
+        assert exact["assessment_basis"] == member["packet"]["assessment_basis"]
+        assert any(row["ref"] == exact["assessment_basis"]["subject"] for row in exact["records"])
+
+    def request_essentials():
+        boundary.peer.frames.insert(0, {"id": 102, "method": "item/tool/call", "params": {
+            "threadId": boundary.peer.thread, "turnId": boundary.peer.turn, "tool": native.TOOL,
+            "arguments": {"request": {"id": "essential-work", "operation": "read",
+                                       "handle": essentials["handle"]}}}})
+
+    boundary.peer.before_frame = request_essentials
+    if role == "author":
+        content = {"materials": [{"text": "Actual scoped answer."}], "display_summary": "Scoped answer.",
+                   "evidence": None, "limitations": None}
+    else:
+        content = {"verdict": "supported", "rationale": "The exact candidate meets its criterion.",
+                   "findings": None, "conditions": None}
+    if outcome == "professional-block":
+        content = {"blocked_on": "missing_input", "blocked_reason": "An independent source is unavailable."}
+    elif outcome == "foreign-member":
+        content["member"] = "member:foreign"
+    elif outcome == "wrong-start-schema":
+        bind = native._bind
+
+        def bind_wrong_schema(session, invocation, receipt):
+            bind(session, invocation, {**receipt, "output_schema_sha256": "0" * 64})
+
+        monkeypatch.setattr(native, "_bind", bind_wrong_schema)
+    elif outcome in {"admitted-finding", "unknown-criterion"}:
+        content["verdict"] = "rework_required"
+        content["findings"] = [{"criterion_id": "unit" if outcome == "admitted-finding" else "unissued",
+                                "observation": "The answer omits a requirement.",
+                                "display_summary": "Omitted requirement.", "materials": [{"text": "Required detail"}],
+                                "evidence": None, "limitations": None}]
+    raw = json.dumps({"work": content})
+    boundary.peer.raw = boundary.peer.final["text"] = raw
+    boundary.peer.prepare_roles = None
+    accepted = outcome in {"admitted", "admitted-finding"}
+    assert boundary.start()["outcome"] == ("completed" if accepted else "failed")
+    receipt = native.read_scoped_receipt(boundary.adapter._directory, boundary.invocation, boundary.handle)
+    replies = {item["id"]: item for item in boundary.peer.sent}
+    assert replies[102]["result"]["contentItems"][1]["text"].encode() == raw_essentials
+    assert receipt["raw"] == raw and receipt["capture"]["structured_projection"] == "codex-worker-content/1"
+    session = type(boundary.session).open(boundary.session.locator)
+    state = session.store.read()
+    status = session.status(boundary.invocation)
+    member, = status["members"]
+    run = state.resolve(member["context"], "context")["run_id"]
+    semantic = state.run_details[run]["semantic_capture"]
+    assert state.invocations[boundary.invocation]["raw_return_blob_id"] == native.lc.blob(raw.encode())
+    assert session.prepare(boundary.invocation)["worker_content_schema"] == boundary.prepared["worker_content_schema"]
+    if accepted:
+        assert member["state"] == "returned"
+        assert semantic["encoded_return_blob_id"] and semantic["error"] is None
+        if outcome == "admitted-finding":
+            encoded = json.loads(session.store._blob(semantic["encoded_return_blob_id"]))
+            finding, = [proposal for proposal in encoded["records"]
+                        if proposal["record"].get("product_kind") == "finding"]
+            assert finding["logical_id"].endswith(":finding:0")
+    else:
+        assert member["state"] == "quarantined" and semantic["encoded_return_blob_id"] is None
+        expected = {"professional-block": "owner-blocked",
+                    "wrong-start-schema": "differs from the original carrier start"}
+        assert expected.get(outcome, "worker-content-schema") in semantic["error"]
+
+
+def test_unbound_recovery_confirms_and_replays_the_exact_native_stop(bound):
+    with bound.adapter.unbound_recovery() as confirm:
+        proof = confirm()
+    _, physical = bound.session._invocation(bound.invocation)
+    assert physical["state"] == "cancelled"
+    assert proof == {
+        "invocation_sha256": bound.adapter.invocation_sha256(),
+        "capture_blob_id": physical["capture_blob_id"],
+        "reason": "permission-ended",
+    }
+    head = bound.session.store.read().head
+    with bound.adapter.unbound_recovery() as confirm:
+        assert confirm() == proof
+    assert bound.session.store.read().head == head
+    assert bound.peer.methods == []
+
+
+def test_unbound_recovery_does_not_replace_a_different_native_stop(bound):
+    bound.session.stop(bound.invocation, {"state": "not-dispatched", "reason": "deadline"})
+    head = bound.session.store.read().head
+    with bound.adapter.unbound_recovery() as confirm:
+        assert confirm() is None
+    assert bound.session.store.read().head == head
+    assert bound.peer.methods == []
+
+
+def test_unbound_recovery_declines_when_a_dispatch_intent_exists(bound):
+    native._save(bound.adapter._intent, {"possible": "native effect"})
+    head = bound.session.store.read().head
+    with bound.adapter.unbound_recovery() as confirm:
+        assert confirm() is None
+    assert bound.session.store.read().head == head
+    assert bound.session.status(bound.invocation)["state"] == "prepared"
+    assert bound.peer.methods == []
+
+
+def test_prepare_launch_binds_server_issued_context_and_current_job(bound):
+    launch, prompt = bound.adapter.prepare_launch(object_id=bound.launch["object"],
+                                                  deadline=bound.launch["deadline"])
+    assert launch == bound.launch
+    assert prompt == bound.prompt
+    assert bound.peer.account_reads == []
+    with pytest.raises(CarrierError, match="NATIVE_ALLOWANCE_EXHAUSTED"):
+        bound.adapter.prepare_launch(object_id=launch["object"], deadline=bound.now)
+
+
+def test_subscription_route_pins_executable_and_cleans_environment(bound, monkeypatch):
     monkeypatch.setenv("OPENAI_API_KEY", "synthetic-should-not-forward")
     args = []
     with monkeypatch.context() as patch:
@@ -204,16 +354,167 @@ def test_subscription_route_rejects_ambiguous_account_and_executable(bound, monk
     assert args[0][1]["env"]["CODEX_HOME"] == str(bound.context.codex_home)
     assert "OPENAI_API_KEY" not in args[0][1]["env"]
     assert 'forced_login_method="chatgpt"' in args[0][1]["config"]
+    assert 'model_provider="openai"' in args[0][1]["config"]
+    assert 'chatgpt_base_url="https://chatgpt.com/backend-api/"' in args[0][1]["config"]
     with pytest.raises(CarrierError, match="INVALID_NATIVE_LAUNCH_CONTEXT"):
         replace(bound.context, binary_sha256="0" * 64).peer()
     bound.context.verify_peer(bound.peer, 1)
-    bound.peer.included = False
-    with pytest.raises(CarrierError, match="ALLOWANCE_UNCONFIRMED"):
-        bound.context.verify_peer(bound.peer, 1)
-    bound.context.verify_peer(bound.peer, 1, recovery_only=True)
-    bound.peer.account = "apiKey"
+
+
+@pytest.mark.parametrize("plan", [None, "changed-plan"])
+def test_native_launch_uses_workspace_identity_without_billing_facts(bound, plan):
+    bound.peer.account_response["account"]["planType"] = plan
+    result = bound.start()
+    assert result["outcome"] == "completed"
+    assert bound.peer.account_reads == ["account/read"]
+    assert bound.peer.methods.count("turn/start") == 1
+
+
+@pytest.mark.parametrize("change", [
+    {"account": {"type": "apiKey"}},
+    {"requiresOpenaiAuth": False},
+    {"workspaceRouting": None, "userId": "fixture-account"},
+    {"workspaceRouting": {"chatgptAccountId": "foreign", "backendOrigin": "https://chatgpt.com"}},
+    {"workspaceRouting": {"chatgptAccountId": "fixture-account", "backendOrigin": "https://foreign.invalid"}},
+])
+def test_subscription_requires_matching_chatgpt_workspace_before_intent(bound, change):
+    bound.peer.account_response.update(change)
     with pytest.raises(CarrierError, match="SUBSCRIPTION_UNCONFIRMED"):
-        bound.context.verify_peer(bound.peer, 1)
+        bound.start()
+    assert bound.peer.account_reads == ["account/read"]
+    assert bound.adapter.status(bound.handle) is None
+    assert not bound.adapter._intent.exists()
+    assert "turn/start" not in bound.peer.methods
+
+
+def test_preflight_outage_leaves_no_intent_and_allows_explicit_restart(bound):
+    bound.peer.account_error = native.CarrierDeadline("fixture response deadline")
+    with pytest.raises(CarrierError, match="NATIVE_PROVIDER_UNAVAILABLE"):
+        bound.start()
+    assert bound.adapter.status(bound.handle) is None
+    assert not bound.adapter._intent.exists()
+    assert bound.peer.methods == []
+
+    bound.peer.account_error = None
+    assert bound.start()["outcome"] == "completed"
+    assert bound.peer.methods.count("turn/start") == 1
+
+
+def test_preflight_does_not_spend_an_expired_launch_permit(bound, monkeypatch):
+    call = bound.peer.call
+
+    def account_reply_at_cutoff(method, params, deadline, observe=None):
+        response = call(method, params, deadline, observe)
+        if method == "account/read":
+            bound.now = bound.launch["deadline"]
+        return response
+
+    monkeypatch.setattr(bound.peer, "call", account_reply_at_cutoff)
+    with pytest.raises(CarrierError, match="NATIVE_ALLOWANCE_EXHAUSTED"):
+        bound.start()
+    assert not bound.adapter._intent.exists()
+    assert bound.peer.methods == []
+
+
+def test_launch_requires_server_derived_attempt(bound):
+    bound.launch["attempt"] = 2
+    with pytest.raises(CarrierError, match="NATIVE_ATTEMPT_MISMATCH"):
+        bound.adapter.launch(job_handle(bound.launch), bound.launch, bound.prompt,
+                             permit_until=bound.now + 5)
+    assert not bound.adapter._intent.exists()
+    assert bound.peer.account_reads == []
+
+
+@pytest.mark.parametrize("reason", ["rateLimitExceeded", "usageLimitExceeded", "serverOverloaded", "badRequest"])
+def test_recorded_provider_failure_replays_without_redispatch(bound, reason):
+    bound.peer.status = "failed"
+    bound.peer.turn_error = reason
+    outcome = bound.start()
+    assert outcome["outcome"] == "failed"
+    assert outcome["failure"] == "unavailable"
+    assert bound.adapter.capture(bound.handle) is None
+    assert bound.make().reconcile(bound.handle) == outcome
+    assert bound.start() == outcome
+    assert bound.peer.methods.count("turn/start") == 1
+
+
+@pytest.mark.parametrize("method, error", [
+    ("thread/start", native.CarrierError("App Server disconnected")),
+    ("mcpServerStatus/list", native.RpcDenied("mcpServerStatus/list", {"code": -32603})),
+])
+def test_worker_preparation_failure_commits_exact_no_dispatch(bound, monkeypatch, method, error):
+    call = bound.peer.call
+
+    def unavailable(name, params, deadline, observe=None):
+        if name == method:
+            bound.peer.methods.append(name)
+            raise error
+        return call(name, params, deadline, observe)
+
+    monkeypatch.setattr(bound.peer, "call", unavailable)
+    with pytest.raises(CarrierError, match="NATIVE_PROVIDER_UNAVAILABLE"):
+        bound.start()
+    receipt = bound.adapter._native_receipt(bound.adapter._record(bound.handle))
+    assert receipt["stage"] == "not-dispatched"
+    assert receipt["capture"] == {"state": "not-dispatched", "reason": "provider-unavailable"}
+    assert "turn" not in receipt and "app_server_usage" not in receipt
+    status = bound.session.status(bound.invocation)
+    assert status["state"] == "cancelled" and status["handle"] is None
+    assert bound.adapter.capture(bound.handle) is None
+    for read in (lambda: bound.adapter.status(bound.handle),
+                 lambda: bound.make().reconcile(bound.handle), bound.start):
+        with pytest.raises(CarrierError, match="NATIVE_PROVIDER_UNAVAILABLE"):
+            read()
+    assert bound.peer.methods.count(method) == 1
+    assert bound.peer.account_reads == ["account/read"]
+    assert "turn/start" not in bound.peer.methods
+
+
+def test_reconcile_commits_preparation_stop_from_receipt_without_provider(bound, monkeypatch):
+    call = bound.peer.call
+
+    def unavailable(method, params, deadline, observe=None):
+        if method == "thread/start":
+            raise native.CarrierError("App Server disconnected")
+        return call(method, params, deadline, observe)
+
+    def crash(*args, **kwargs):
+        raise RuntimeError("interrupted before native stop")
+
+    monkeypatch.setattr(bound.peer, "call", unavailable)
+    with monkeypatch.context() as patch:
+        patch.setattr(bound.session, "stop", crash)
+        with pytest.raises(RuntimeError, match="interrupted before native stop"):
+            bound.start()
+    assert bound.adapter.status(bound.handle) is None
+    assert bound.session.status(bound.invocation)["state"] == "prepared"
+
+    def unreachable(*args, **kwargs):
+        pytest.fail("A durable no-dispatch receipt must be replayed locally.")
+
+    monkeypatch.setattr(CodexLaunchContext, "peer", unreachable)
+    with pytest.raises(CarrierError, match="NATIVE_PROVIDER_UNAVAILABLE"):
+        bound.make().reconcile(bound.handle)
+    assert bound.session.status(bound.invocation)["state"] == "cancelled"
+    resume = bound.session.next()
+    assert resume["status"] == "invoke"
+    assert resume["invocation_id"] != bound.invocation
+    renewed = bound.make(invocation=resume["invocation_id"])
+    launch, _ = renewed.prepare_launch(object_id=bound.launch["object"], deadline=bound.launch["deadline"])
+    assert launch["attempt"] == 2
+
+
+def test_legacy_intent_binding_replays_without_allowance_read(bound):
+    bound.context = replace(bound.context, plan_type="plus", included_only=True)
+    bound.adapter = bound.make()
+    expected = bound.start()
+    row = native._decode(bound.adapter._intent.read_bytes())
+    row.pop("intent_sha256")
+    row["host_sha256"] = bound.adapter._binding_pin(legacy=True)
+    native._save(bound.adapter._intent, row | {"intent_sha256": sha256(ir.encode(row)).hexdigest()})
+    assert bound.make().reconcile(bound.handle)["outcome"] == expected["outcome"]
+    assert bound.peer.account_reads == ["account/read"]
+    assert bound.peer.methods.count("turn/start") == 1
 
 
 def test_exact_scope_carrier_round_trip(bound):
@@ -287,8 +588,11 @@ def test_committed_intent_without_transport_never_relaunches(bound, monkeypatch)
         patch.setattr(bound.adapter, "_drive", crash)
         with pytest.raises(RuntimeError, match="controlled crash"):
             bound.start()
-    assert bound.start() is None
-    assert bound.make().reconcile(bound.handle) is None
+    alias = layered.LayeredSession.open(bound.session.locator, config=bound.session.workflow.dispatcher.config)
+    assert alias.locator != bound.session.locator
+    reopened = bound.make(session=alias)
+    assert reopened.launch(bound.handle, bound.launch, bound.prompt, permit_until=bound.now + 5) is None
+    assert reopened.reconcile(bound.handle) is None
     assert not bound.peer.methods
 
 

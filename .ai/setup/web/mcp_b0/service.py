@@ -16,7 +16,7 @@ from uuid import uuid4
 from jsonschema import Draft202012Validator
 
 from assurance.contracts import evaluate, request_digest
-from assurance.profiles import CEILINGS, OPERATIONS
+from assurance.profiles import CEILINGS, ENDORSEMENTS, OPERATIONS
 from authentication.config import _invalid_constant, _pairs
 from authentication.oauth import Authenticator, Principal as OAuthPrincipal
 from authentication.tunnel import TunnelAuthenticator
@@ -26,7 +26,7 @@ from daemon.store import LocalState
 import ir
 from routing.route import Catalogue, RouteError
 
-from .registry import MAX_RESPONSE_BYTES, MAX_WORKFLOW_DISCOVERY_BYTES, tool_matrix
+from .registry import MAX_RESPONSE_BYTES, MAX_WORKFLOW_DISCOVERY_BYTES, governed_tool_contracts, tool_matrix
 
 _MATRIX = tool_matrix()["operations"]
 _INPUTS = {name: Draft202012Validator(row["tool"]["inputSchema"])
@@ -35,6 +35,9 @@ _OUTPUTS = {name: Draft202012Validator(row["tool"]["outputSchema"])
             for name, row in _MATRIX.items() if "tool" in row}
 _MAX_ARGUMENT_BYTES = 365_000
 _RECEIPT_TOOL = "jai_submit_receipt"
+_JOB_TOOLS = {name: tool for name, tool in governed_tool_contracts().items() if name != _RECEIPT_TOOL}
+_JOB_INPUTS = {name: Draft202012Validator(tool["inputSchema"]) for name, tool in _JOB_TOOLS.items()}
+_JOB_OUTPUTS = {name: Draft202012Validator(tool["outputSchema"]) for name, tool in _JOB_TOOLS.items()}
 _AUTHORITY_EFFECTS = {op.authority: name for name, op in OPERATIONS.items() if op.authority}
 _BAD_ID_PART = re.compile(r"(?:^|[/:])\.\.?(?:$|[/:])")
 _MESSAGES = {
@@ -84,7 +87,7 @@ def _ok(profile, data, *next_actions):
                     next_actions=list(next_actions), correlation_id=uuid4().hex, error=None)
 
 
-def _arguments(name, args):
+def _arguments(name, args, inputs=_INPUTS):
     if (type(args) is not dict or len(args) > 5 or type(args.get("payload")) is not dict
             or len(args["payload"]) > 5):
         raise ValueError
@@ -105,7 +108,7 @@ def _arguments(name, args):
                     category(char).startswith("C") and not (
                         key in {"draft", "intent"} and char in "\n\t") for char in value)):
                 raise ValueError
-    if len(_encode(args)) > _MAX_ARGUMENT_BYTES or not _INPUTS[name].is_valid(args):
+    if len(_encode(args)) > _MAX_ARGUMENT_BYTES or not inputs[name].is_valid(args):
         raise ValueError
     for key in ("id", "after", "workflow_id", "variant"):
         if key in args["payload"] and _BAD_ID_PART.search(args["payload"][key]):
@@ -122,7 +125,8 @@ class ToolService:
                  native: NativeBridge | None = None, receipt_relay=None,
                  clock: Callable[[], int] = lambda: int(time.time()),
                  fault: Callable[[str], None] | None = None, read_probe_until: int | None = None,
-                 workflow_probe_until: int | None = None, workflow_admission=None):
+                 workflow_probe_until: int | None = None, workflow_admission=None,
+                 governed_execution=None, governed_admission=None):
         """Bind validated catalogue, authentication and the local daemon persistence boundary.
 
         Args:
@@ -143,11 +147,21 @@ class ToolService:
             read_probe_until: Exclusive deadline for trusted synthetic W00-M B-read fixture reads.
             workflow_probe_until: Exclusive deadline for an operator-enrolled disposable workflow fixture.
             workflow_admission: Optional verified in-process deployment admission from the managed listener.
+            governed_execution: Trusted daemon bridge for durably enrolled native jobs.
+            governed_admission: Separate machine-admin admission for this exact governed deployment.
         Raises:
             ValueError: Invalid inventory or projection lineage.
         """
         if read_probe_until is not None and (native is not None or receipt_relay is not None):
             raise ValueError("feasibility cannot use native bridges")
+        if governed_execution is not None or governed_admission is not None:
+            from authentication.workflow_admission import WorkflowAdmission
+            from carrier.native_execution import NativeExecution
+
+            if (type(governed_execution) is not NativeExecution
+                    or type(governed_admission) is not WorkflowAdmission or governed_admission.profile != "B1"
+                    or any(item is not None for item in (read_probe_until, workflow_probe_until, workflow_admission))):
+                raise ValueError("governed serving requires a separate deployment admission and native bridge")
         inventory = ir.load(inventory_bytes, manifest_bytes)
         self._source = source_sha256
         self._policy = inventory["sources"][".ai/runtime/policy.json"]["sha256"]
@@ -164,6 +178,8 @@ class ToolService:
         self._read_probe_until = read_probe_until
         self._workflow_probe_until = workflow_probe_until
         self._workflow_admission = workflow_admission
+        self._governed_execution = governed_execution
+        self._governed_admission = governed_admission
         self._daemon = Service(state, inventory_bytes, manifest_bytes, source_sha256=self._source,
                                authenticate=self._reauthenticate, assurance_context=self._context,
                                native=native, clock=clock, fault=fault, read_probe_until=read_probe_until,
@@ -194,7 +210,7 @@ class ToolService:
         target = AuthorizationTarget(name, "catalog", object_id, None, self._source, self._policy)
         return self._policy_decision(principal, profile, target, _digest(payload), now)
 
-    def _policy_decision(self, principal, profile, target, payload_digest, now, *, proof=None):
+    def _policy_decision(self, principal, profile, target, payload_digest, now, *, proof=None, endorsements=()):
         fields = {"tenant": principal.tenant, "engagement": target.engagement,
                   "object": target.object_id, "revision": _digest([target.engagement, target.revision])}
         request = {
@@ -210,6 +226,9 @@ class ToolService:
                 or (context["scope"].get("source"), context["scope"].get("policy"))
                 != (target.source_sha256, target.policy_sha256)):
             return False
+        if profile == "B1" and self._governed_admission is not None and not (
+                self._governed_admission.covers(context["scope"], now)):
+            return False
         actor = fields | {"subject": principal.subject, "kind": principal.kind, "authenticated": True,
                           "scopes": sorted(principal.scopes), "operations": sorted(principal.operations)}
         context = context | {"actor": actor, "native_request_sha256": None, "authority": None, "budget": None}
@@ -217,11 +236,20 @@ class ToolService:
             context["native_request_sha256"] = proof["native_request_sha256"]
             context["authority"] = {key: value for key, value in proof.items() if key != "id"} | {
                 "request_sha256": target.request_sha256, "policy_sha256": target.policy_sha256}
+            if endorsements:
+                context["endorsements"] = [
+                    {"kind": kind, "outcome": "PASS", "request_sha256": target.request_sha256,
+                     "reference": proof["native_request_sha256"], "expires_at": proof["expires_at"]}
+                    for kind in sorted(endorsements)
+                ]
         else:
             context["endorsements"] = []
+        admission = self._workflow_admission
+        if self._governed_admission is not None and self._governed_admission.qualification_sha256 is not None:
+            admission = self._governed_admission
         decision = evaluate(request, context, now=now, receipt_relay=proof is not None,
                             read_probe_until=self._read_probe_until, workflow_probe_until=self._workflow_probe_until,
-                            workflow_admission=self._workflow_admission)
+                            workflow_admission=admission)
         return decision["outcome"] == "allow"
 
     def _available(self, principal, profile):
@@ -229,6 +257,15 @@ class ToolService:
         return [name for name in _INPUTS if self._permitted(principal, profile, name)
                 and (self._receipt_relay is not None if name == _RECEIPT_TOOL else profile != "B1")
                 and self._decision(principal, profile, name, {}, now)]
+
+    def _governed_current(self, profile):
+        return (profile == "B1" and self._governed_admission is not None
+                and self._governed_admission.current(self._clock()))
+
+    @property
+    def governed_configured(self):
+        """Indicate whether the trusted bootstrap supplied a separate governed bridge."""
+        return self._governed_execution is not None
 
     def list_tools(self, authorization: object) -> Response:
         """Return discovery descriptors for one freshly authenticated caller.
@@ -241,10 +278,19 @@ class ToolService:
         principal, profile = self._caller(authorization)
         if principal is None:
             return _error("UNAUTHENTICATED", "SESSION_REQUIRED")
-        if profile not in ("B-read", "B0") and not (profile == "B1" and self._receipt_relay):
+        if self.governed_configured and profile != "B1":
+            return _error("FORBIDDEN", "PROFILE_UNAVAILABLE")
+        governed = self._governed_current(profile)
+        if profile not in ("B-read", "B0") and not (
+                governed or profile == "B1" and self._receipt_relay and self._governed_admission is None):
             return _error("FORBIDDEN", "PROFILE_UNAVAILABLE")
         try:
             tools = [_MATRIX[name]["tool"] for name in self._available(principal, profile)]
+            if governed:
+                tools.extend(tool for name, tool in _JOB_TOOLS.items()
+                             if self._permitted(principal, profile, name)
+                             and (self._governed_admission.qualification_sha256 is not None
+                                  or self._decision(principal, profile, name, {}, self._clock())))
             data = {"tools": deepcopy(tools)}
             result = _ok(profile, data)
             limit = MAX_WORKFLOW_DISCOVERY_BYTES if profile == "B0" else MAX_RESPONSE_BYTES
@@ -268,8 +314,12 @@ class ToolService:
         principal, profile = self._caller(authorization)
         if principal is None:
             return _error("UNAUTHENTICATED", "SESSION_REQUIRED")
+        if self.governed_configured and profile != "B1":
+            return _error("FORBIDDEN", "PROFILE_UNAVAILABLE")
+        if self.governed_configured and type(name) is str and name in _JOB_TOOLS:
+            return self._governed_job(authorization, principal, profile, name, arguments)
         if profile not in ("B-read", "B0") and not (profile == "B1" and name == _RECEIPT_TOOL
-                                                      and self._receipt_relay):
+                and self._receipt_relay and (self._governed_admission is None or self._governed_current(profile))):
             return _error("FORBIDDEN", "PROFILE_UNAVAILABLE")
         if type(name) is not str or len(name) > 128 or name not in _INPUTS:
             return _error("UNSUPPORTED_CAPABILITY", "TOOL_UNAVAILABLE", profile=profile)
@@ -288,6 +338,41 @@ class ToolService:
             return response
         except Exception:
             return _error("INTEGRITY_FAILURE", "SERVICE_UNAVAILABLE", profile=profile)
+
+    def _governed_job(self, authorization, principal, profile, name, arguments):
+        if not self._governed_current(profile) or not self._permitted(principal, profile, name):
+            return _error("FORBIDDEN", "TOOL_NOT_PERMITTED", profile=profile)
+        from carrier.contracts import CarrierError
+        from daemon.jobs import JobError
+
+        try:
+            _arguments(name, arguments, _JOB_INPUTS)
+        except (ValueError, TypeError, RecursionError):
+            return _error("INVALID_INPUT", "REQUEST_SCHEMA", profile=profile)
+        payload = arguments["payload"]
+        target = AuthorizationTarget(name, arguments["engagement_id"], payload["job_id"], payload["revision"],
+                                     self._source, self._policy)
+        try:
+            if not self._policy_decision(principal, profile, target, _digest(payload), self._clock()):
+                return _error("FORBIDDEN", "TOOL_NOT_PERMITTED", profile=profile)
+            current, current_profile = self._caller(authorization)
+            if current is None or _identity(current) != _identity(principal) or current_profile != profile:
+                return _error("UNAUTHENTICATED", "SESSION_CHANGED")
+            if not self._governed_current(profile):
+                return _error("FORBIDDEN", "DEPLOYMENT_ADMISSION_REQUIRED", profile=profile)
+            response = _ok(profile, self._governed_execution.invoke_enrolled(
+                _principal(current), name, target.engagement, payload))
+            if _JOB_OUTPUTS[name].is_valid(response) and len(_encode(response)) <= MAX_RESPONSE_BYTES:
+                return response
+        except JobError as error:
+            if error.code in _MESSAGES:
+                return _error(error.code, "NATIVE_JOB_UNAVAILABLE", profile=profile)
+        except CarrierError as error:
+            if error.code == "NATIVE_PROVIDER_UNAVAILABLE":
+                return _error("JOB_PENDING", "NATIVE_PROVIDER_UNAVAILABLE", profile=profile)
+        except Exception:
+            pass
+        return _error("INTEGRITY_FAILURE", "SERVICE_UNAVAILABLE", profile=profile)
 
     def _dispatch(self, authorization, principal, profile, name, arguments):
         payload = arguments["payload"]
@@ -355,7 +440,8 @@ class ToolService:
         def authorize(purpose, native_request, receipt, replay):
             current, current_profile = self._caller(authorization)
             if (current is None or _identity(current) != _identity(principal) or current_profile != profile
-                    or not self._permitted(current, profile, _RECEIPT_TOOL)):
+                    or not self._permitted(current, profile, _RECEIPT_TOOL)
+                    or self._governed_admission is not None and not self._governed_current(profile)):
                 raise NativeViewError("FORBIDDEN", "RECEIPT_TRANSPORT_GRANT_CHANGED")
             now = self._clock()
             if not self._policy_decision(current, profile, target, payload_digest, now):
@@ -372,8 +458,21 @@ class ToolService:
                 "verified_at": now, "expires_at": math.ceil(receipt["expires_at"]),
                 "receipt_sha256": _digest(receipt),
             }
+            endorsements = ()
+            if self._governed_admission is not None and self._governed_admission.qualification_sha256 is not None:
+                from authority.relay import ReceiptRelay
+
+                # The actual native binder has verified this precise signed
+                # request and checked the current applicable output closure,
+                # including prior acceptance for release. Its authorization
+                # callback is the only source of these effect-scoped facts.
+                if type(self._receipt_relay) is ReceiptRelay and effect in ENDORSEMENTS:
+                    intent = native_request.get("parameters", {}).get("intent", {})
+                    if intent.get("decision", {}).get("action") != effect:
+                        raise NativeViewError("BLOCKED_AUTHORITY", "NATIVE_EFFECT_POLICY_DENIED")
+                    endorsements = ENDORSEMENTS[effect]
             if not self._policy_decision(current, profile, replace(target, operation=effect),
-                                         payload_digest, now, proof=proof):
+                                         payload_digest, now, proof=proof, endorsements=endorsements):
                 raise NativeViewError("BLOCKED_AUTHORITY", "NATIVE_EFFECT_POLICY_DENIED")
             return True
 

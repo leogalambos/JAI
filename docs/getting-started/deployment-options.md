@@ -1,19 +1,20 @@
 # Choose your JAI setup
 
-Do you want help drafting a plan in an ordinary AI chat, or do you need a
-process that your team can resume, review and approve? JAI gives your AI
-professional guidance for technology and security work. A specialist role
-gives it guidance for a particular job. A workflow brings several jobs
-together in a defined order.
+Do you want help drafting a plan in an artificial intelligence (AI) chat,
+or do you need a process that your team can resume, review and approve?
+JAI gives your assistant professional guidance for technology and security
+work. A specialist role gives it guidance for a particular job. A workflow
+brings several jobs together in a defined order.
 
 Already set up? [Choose how to work](../using/usage-modes.md) to decide
 whether your task needs a specialist, a workflow or a governed process.
 
 For JAI **{{ JAI_VERSION }}**, use the matching universal archive for a
-local installation, or check the release assets for JAI Lite and JAI with
-read-only access. JAI Persistent Workflow Management is available as an
-offline export from the matching source on Linux x86-64. Its standalone
-publication requires separate approval. [JAI Releases](https://github.com/leogalambos/JAI/releases)
+local installation, or choose a download for JAI Lite, read-only access,
+Persistent Workflow Management or Governed Workflow Execution. The two
+workflow distributions can also be exported offline from the matching
+source on Linux x86-64. Connecting them to a live workspace requires
+approval of the actual deployment. [JAI Releases](https://github.com/leogalambos/JAI/releases)
 
 ## Find the right setup
 
@@ -24,6 +25,7 @@ publication requires separate approval. [JAI Releases](https://github.com/leogal
 | Do I need the AI to look up information in my own JAI instance? | Choose **JAI with read-only access** if an administrator can connect ChatGPT Work to your private JAI installation. [Check requirements and set up read-only access](chatgpt-mcp-read-only.md). |
 | Do I need work that can continue after I close the conversation? | Use **JAI for Codex or Claude Code** for native workflows, or evaluate **JAI Persistent Workflow Management** for connected drafts. [Set up persistent workflow management](../operations/persistent-workflow-management.md). |
 | Do I need someone else to review the work, a human to approve it, or a record I can audit? | Use **JAI for Codex or Claude Code** with the appropriate review and approval process. [Install JAI](install.md) and [set up human approval](../operations/human-authority.md). |
+| Can I request governed specialist work from chat? | **JAI Governed Workflow Execution** provides an unbound Linux distribution. An actual connection requires independent deployment admission. [Check setup and activation requirements](install.md#jai-governed-workflow-execution). |
 
 ## JAI Lite
 
@@ -142,8 +144,8 @@ JAI verified these operations locally, including recovery after a restart
 and application of a native signed lifecycle update. The qualification
 route combines those results with the previously live-tested private
 read-only connection in the eligible, single-operator ChatGPT Work context.
-The source checkout can export an unbound distribution on Linux x86-64
-without provider access. Activating the write connection requires a ChatGPT
+Use the unbound ZIP from the matching release, or export it from the
+source checkout on Linux x86-64 without provider access. Activating the write connection requires a ChatGPT
 Work workspace with the required permissions, a dedicated private tunnel
 and approval of the specific operator and local service. ChatGPT write
 discovery and calls, its approval interface for writes, remote lifecycle
@@ -151,6 +153,51 @@ updates, and live import and attachment of the exact distribution remain
 unobserved. Workspace eligibility for writes has not been verified by
 subscription tier.
 [Persistent workflow management](../operations/persistent-workflow-management.md).
+
+## JAI Governed Workflow Execution
+
+This deployment is designed to let an authorized operator request specialist
+work from chat. Chat advice helps you draft. Persistent Workflow Management
+keeps drafts and their history on your host so you can resume them.
+Governed execution issues assignments, checks the recorded results and
+routes work through independent review and formal human decisions.
+
+The initial deployment targets a private ChatGPT Work connection for one
+authorized operator. The operator's host runs the JAI backend and Codex
+worker processes and keeps the durable workflow record. The author and
+reviewer receive their own assignments and isolated working contexts. The
+reviewer receives the candidate and authorized evidence with read-only
+access. OpenAI runs the model and receives the necessary assignment inputs.
+A human with the proper authority decides whether to accept the result
+and, separately, whether to authorize publication.
+
+The initial route uses an existing Codex sign-in with an eligible ChatGPT
+subscription and access to the configured model in the authorized workspace.
+JAI uses configurable limits to bound work. If the provider interrupts a
+workflow, JAI can retain accepted results, reconcile the in-flight work and
+resume from the recorded state when the provider is available again.
+
+The local components include the ChatGPT Work service interface, durable job
+state and controls for running an individual Codex worker. The managed Linux
+listener verifies the approved deployment and matches authorized tool requests
+to durable server-issued job references. On Linux, you can
+download the unbound distribution from GitHub Releases or export it locally
+for packaging and connection verification. It carries the governed tool contracts and has no
+customer connections or credentials. The matching release checksum and verification archive provide distribution
+integrity and provenance. A separate engineering
+preview supports source inspection.
+[Export the unbound candidate](install.md#export-the-unbound-candidate).
+
+An actual isolated native Codex author and independent read-only reviewer
+have completed an accepted handoff. The private read-only connection has
+separate live evidence. The integrated managed service has been locally
+tested with an isolated connection fixture. Shared component evidence can
+support qualification of an unbound governed product and distribution.
+A specific deployment requires independent authorization for its exact
+connection, access boundary and runtime. The native setup remains usable
+independently.
+[Setup and activation](install.md#jai-governed-workflow-execution)
+· [Operator requirements and qualification status](../operations/governed-dispatch.md#jai-governed-workflow-execution).
 
 ### What independent review requires
 
@@ -170,40 +217,41 @@ controls require the supported setup above. Live governed execution has
 been validated with Codex. The Claude Code integration has local contract
 checks. Planned entries describe intent.
 
-| What matters to you | JAI Lite | JAI for Codex and Claude Code | JAI with read-only access | JAI Persistent Workflow Management | Governed execution from chat (planned) |
+| What matters to you | JAI Lite | JAI for Codex and Claude Code | JAI with read-only access | JAI Persistent Workflow Management | JAI Governed Workflow Execution |
 | --- | --- | --- | --- | --- | --- |
-| Setup and everyday use | Upload the Complete ZIP or the modules you need, then ask in chat. | Install tools locally, then use your provider session. | Administrator sets up a private Linux service and connection, then you ask in ChatGPT Work. | Export the unbound ZIP offline. An administrator configures and approves a separate listener and private state directory. | Intended chat access with additional execution and approval setup. |
-| Professional knowledge and roles | Consult packaged guidance and ask for specialist advice. | Use the installed role and knowledge library. | Look up role routing, workflows and deliverable requirements. | Look up catalogue and workflow guidance. | Planned specialist assignments. |
-| Predefined workflows | Follow steps with chat guidance. | Run supported workflows and record handoffs. | Read definitions and check status lookups with test data. | Start and resume drafts. | Planned execution and handoffs. |
-| Context selection and separation | Chat can pick relevant guidance. The conversation remains shared. | A supported workflow can give each worker selected inputs in its own session. | The service limits which records it returns. Chat retains its own context. | Recover the operator's own drafts. | Planned selection and separate worker contexts. |
-| Independent specialist execution | Chat drafts the work. | Dispatch distinct assignments through a supported native setup. | Reads only. | Draft management only. | Planned separate assignments. |
-| Read structured project information | Supply the relevant information yourself. | Read project files and recorded engagement state where authorised. | Check permitted status, evidence and artifact lookup with test data. | Read draft text and status. | Planned reads within each assignment's permissions. |
-| Save or change structured project information | Save drafts yourself or through the chat product. | Record and update workflow state locally. | Reads only. | Store drafts across restarts. | Planned controlled updates and recorded handoffs. |
-| Repeatable software checks and evidence tracking | Chat can suggest checks. | Runtime rules check inputs, results and evidence. | Check integrity of test records. The service writes no new evidence. | Validate draft bytes against their recorded catalogue basis. | Planned checks and evidence across the workflow. |
-| Independent review | Chat can help with a self-check. | Supported workflows separate the author and reviewer and record their work. | Inspect available review records in an approved test snapshot. | Independent execution and review are outside draft scope. | Planned separate review with recorded evidence. |
-| Formal human approval and signature verification | Human decisions happen outside Lite. | Configured tools verify signatures on authorised human decisions. | Inspect available approval records in an approved test snapshot. | Verify and relay a native signed lifecycle update for an enrolled engagement. | Planned scoped human approval and signature checks. |
-| Fully governed SABSA delivery | Advice and drafts. | Supported workflow with a configured execution, review and approval setup. | Look up existing evidence only. | Draft work only. | Planned, subject to independent qualification. |
+| Setup and everyday use | Upload the Complete ZIP or the modules you need, then ask in chat. | Install tools locally, then use your provider session. | Administrator sets up a private Linux service and connection, then you ask in ChatGPT Work. | Export the unbound ZIP offline. An administrator configures and approves a separate listener and private state directory. | Offline export and managed Linux startup verified locally. Chat activation requires independent admission of the actual deployment. |
+| Professional knowledge and roles | Consult packaged guidance and ask for specialist advice. | Use the installed role and knowledge library. | Look up role routing, workflows and deliverable requirements. | Look up catalogue and workflow guidance. | Native selected professional instructions for issued assignments. |
+| Predefined workflows | Follow steps with chat guidance. | Run supported workflows and record handoffs. | Read definitions and check status lookups with test data. | Start and resume drafts. | Native workflow issuance, durable job dispatch and verified handoff. |
+| Context selection and separation | Chat can pick relevant guidance. The conversation remains shared. | A supported workflow can give each worker selected inputs in its own session. | The service limits which records it returns. Chat retains its own context. | Recover the operator's own drafts. | Assignment-specific context and separate native worker sessions. |
+| Independent specialist execution | Chat drafts the work. | Dispatch distinct assignments through a supported native setup. | Reads only. | Draft management only. | Dispatch an already enrolled native assignment through its authorized job. |
+| Read structured project information | Supply the relevant information yourself. | Read project files and recorded engagement state where authorised. | Check permitted status, evidence and artifact lookup with test data. | Read draft text and status. | Native workers read exactly entitled inputs; the connection reads authorized job state. |
+| Save or change structured project information | Save drafts yourself or through the chat product. | Record and update workflow state locally. | Reads only. | Store drafts across restarts. | Governed native result admission and durable job projection. |
+| Repeatable software checks and evidence tracking | Chat can suggest checks. | Runtime rules check inputs, results and evidence. | Check integrity of test records. The service writes no new evidence. | Validate draft bytes against their recorded catalogue basis. | Native result and evidence validation with locally verified managed integration. |
+| Independent review | Chat can help with a self-check. | Supported workflows separate the author and reviewer and record their work. | Inspect available review records in an approved test snapshot. | Independent execution and review are outside draft scope. | Actual isolated native author and independent reviewer handoff accepted. |
+| Formal human approval and signature verification | Human decisions happen outside Lite. | Configured tools verify signatures on authorised human decisions. | Inspect available approval records in an approved test snapshot. | Verify and relay a native signed lifecycle update for an enrolled engagement. | Separate human lifecycle, acceptance and release receipt purposes. |
+| Fully governed SABSA delivery | Advice and drafts. | Supported workflow with a configured execution, review and approval setup. | Look up existing evidence only. | Draft work only. | Native dependency enforcement and locally verified governed job integration. Actual remote operation requires deployment admission. |
 
 ## Check access and costs before choosing
 
-A subscription gives you access under your provider's plan. An account or
-workspace setting can still restrict private uploads, local tools or
-connections. A developer account may be needed for separate permissions,
+Running JAI may consume AI provider usage allowances or incur charges. You
+or your administrator manage provider subscriptions, credits, billing
+settings and spending limits, and monitor actual expenses. JAI's
+configurable operational limits bound governed work and do not guarantee
+a specific financial cost.
+
+An account or workspace setting can restrict private uploads, local tools
+or connections. A developer account may be needed for separate permissions,
 such as managing the OpenAI tunnel. Usage through a developer application
 programming interface (API) can be billed separately from chat. The
-read-only JAI connection does not make model API calls itself. Your chat
-usage, any optional API usage and any server, storage or administrator time
-you provide have separate costs.
+read-only connection uses the developer platform to authenticate its
+tunnel and makes no model API calls. Budget separately for any server,
+storage or administrator time you provide.
 
 Provider requirements checked **16 December 2026**. For plan and permission
 details, see [JAI Lite Complete](chatgpt-lite.md), [JAI Lite Modular](jai-lite-modular.md)
-and the [read-only deployment guide](chatgpt-mcp-read-only.md). [OpenAI plans](https://chatgpt.com/pricing/)
+and the [read-only deployment guide](chatgpt-mcp-read-only.md).
+[OpenAI Codex plan usage](https://help.openai.com/en/articles/11369540-using-codex-with-your-chatgpt-plan)
+· [OpenAI credits and usage](https://help.openai.com/en/articles/12642688-chatgpt-rate-card-for-plus-pro-and-business)
 · [OpenAI chat and API billing](https://help.openai.com/en/articles/9039756-managing-billing-for-chatgpt-and-the-api-platform)
-· [Anthropic plans](https://claude.com/pricing/).
-
-## Planned governed execution from chat
-
-The planned connection would let you request specialist work from chat and
-follow it through separate execution, independent review and recorded human
-decisions. Use the [native installation](install.md) for governed execution
-today.
+· [Anthropic Claude Code costs and spend controls](https://code.claude.com/docs/en/costs)
+· [Anthropic Claude usage credits](https://support.claude.com/en/articles/12429409-manage-usage-credits-for-paid-claude-plans).

@@ -34,6 +34,27 @@ _RUNTIME_DEPENDENCIES = {
     "mcp": "2.3.0", "mcp-types": "2.3.0", "uvicorn": "0.57.0",
 }
 _WORKFLOW_NAME = "jai-persistent-workflow-management"
+_GOVERNED_PREVIEW_NAME = "jai-governed-workflow-execution-preview"
+_GOVERNED_PREVIEW_RELEASE = "26.12.4"
+_GOVERNED_NAME = "jai-governed-workflow-execution"
+_GOVERNED_SKILL = """---
+name: jai-governed-workflow-execution
+description: Request governed work on an enrolled JAI connection.
+---
+
+This package is unbound. Use a connection only after its exact deployment
+has been authorized. Use [the listed tools](references/capabilities.json)
+with server-issued job references. Inspect readiness and report denials or
+interruption to the operator. Resume through the original job.
+
+Independent review, human approval and release follow the enrolled native
+workflow. Job completion grants no approval or release authority.
+"""
+_GOVERNED_PREVIEW_SOURCES = tuple(_WEB + name for name in (
+    "carrier/codex.py", "carrier/contracts.py", "carrier/contract.schema.json",
+    "carrier/native_execution.py", "carrier/native_jobs.py", "carrier/native_limits.py",
+    "daemon/jobs.py", "daemon/native.py", "daemon/store.py",
+)) + (".ai/runtime/tools/governed_codex_carrier.py",)
 _WORKFLOW_BINDING = _WEB + "mcp_b0/workflow-binding-template.json"
 _WORKFLOW_TOOLS = frozenset({
     "jai_capabilities", "jai_route", "jai_get_contract", "jai_list_workflows", "jai_get_status", "jai_verify",
@@ -52,6 +73,14 @@ _WORKFLOW_RUNTIME_INPUTS = tuple(sorted({
     *(".ai/runtime/" + name for name in (
         "fabric/fabric.py", "tools/governed_delivery.py", "tools/lifecycle.py", "tools/lifecycle_projection.py",
         "tools/operator_actions.py", "tools/operator_keys.py", "tools/runtime_dependencies.py", "policy.json",
+    )),
+}))
+_GOVERNED_RUNTIME_INPUTS = tuple(sorted(set(_WORKFLOW_RUNTIME_INPUTS) | set(_GOVERNED_PREVIEW_SOURCES) | {
+    _WEB + "release_readiness.py",
+    *(_WEB + "carrier/" + name for name in ("__init__.py", "budget.py", "ledger.py", "service.py", "synthetic.py")),
+    *(".ai/runtime/tools/" + path for path in (
+        "governed_invocations.py", "governed_layered.py", "governed_native.py", "governed_native_provider.py",
+        "governed_semantic.py", "governed_structured_output.py",
     )),
 }))
 _SKILL = """---
@@ -96,33 +125,54 @@ perform formal acceptance or release, or capture governed worker output.
 The [connection binding template](references/connection-binding.json) is
 for the deployment operator to complete privately after registration.
 """
+_GOVERNED_PREVIEW_SKILL = """---
+name: jai-governed-workflow-execution-preview
+description: Inspect the offline packaging preview for JAI Governed Workflow Execution.
+---
+
+This engineering preview includes selected implementation sources and their
+[recorded digests](references/capabilities.json). The supplied files support
+local inspection and package verification. The preview has no connection,
+remote tools or runtime setup. Use a qualified release for deployment.
+"""
 
 
-def package_plan(root, *, profile="B-read"):
+def package_plan(root, *, profile="B-read", governed_candidate=False):
     """Project the canonical inventory and MCP registry into one Work distribution.
 
     Args:
         root: Trusted checkout or equivalent source tree matching the running tools.
-        profile: Selects the read-only or persistent workflow management product.
+        profile: Selects the read-only or persistent product, or the offline governed preview.
+        governed_candidate: Build the distinct unbound governed candidate for B1.
     Returns:
         File plan, ChatGPT adapter and common archive options.
     Raises:
         ValueError, OSError: Missing, incompatible or inconsistent source inputs.
     """
     root = Path(root)
-    if profile not in {"B-read", "B0"}:
+    if profile not in {"B-read", "B0", "B1"} or (governed_candidate and profile != "B1"):
         raise ValueError("unsupported MCP package profile")
     workflow = profile == "B0"
+    governed = profile == "B1" and not governed_candidate
     snapshot = inventory.compile_inventory(root)
     raw = ir.encode(snapshot)
     source = snapshot["package"]
     envelope = ir.encode({"schema_version": ir.MANIFEST_VERSION, "ir_sha256": ir._sha(raw),
                           "source_sha256": source["source_sha256"]})
-    runtime_paths = _WORKFLOW_RUNTIME_INPUTS if workflow else (
-        *_RUNTIME_INPUTS, *_SCHEMA_INPUTS, _WEB + "mcp_b0/registry.py", _WEB + "assurance/profiles.py",
-    )
-    inputs = {path: route._read(root, path, 1_048_576 if workflow else route.MAX_BYTES)
-              for path in sorted(set(_MODULES) | set(runtime_paths) | ({_WORKFLOW_BINDING} if workflow else set()))}
+    if governed_candidate:
+        runtime_paths = _GOVERNED_RUNTIME_INPUTS
+    elif governed:
+        runtime_paths = _GOVERNED_PREVIEW_SOURCES
+    elif workflow:
+        runtime_paths = _WORKFLOW_RUNTIME_INPUTS
+    else:
+        runtime_paths = (*_RUNTIME_INPUTS, *_SCHEMA_INPUTS, _WEB + "mcp_b0/registry.py",
+                         _WEB + "assurance/profiles.py")
+    input_paths = set(_MODULES) | set(_SCHEMA_INPUTS) | set(runtime_paths)
+    if workflow:
+        input_paths.add(_WORKFLOW_BINDING)
+    inputs = {path: route._read(root, path, route.MAX_BYTES if profile == "B-read" else 1_048_576)
+              for path in sorted(input_paths)}
     for path, module in _MODULES.items():
         if inputs[path] != Path(module).read_bytes():
             raise ValueError(f"source tree differs from the running package tool: {path}")
@@ -131,34 +181,72 @@ def package_plan(root, *, profile="B-read"):
             raise ValueError(f"source tree differs from the running MCP schema: {path}")
     matrix = registry.tool_matrix()
     operations = {key: row["scope"] for key, row in matrix["operations"].items()
-                  if row["profiles"][profile] == "offline-handler" and key in profiles.CEILINGS[profile]
+                  if not governed and row["profiles"][profile] == "offline-handler" and key in profiles.CEILINGS[profile]
                   and "tool" in row and (key in _WORKFLOW_TOOLS if workflow else row["effect"] == "read")}
-    if workflow:
-        if operations.keys() != _WORKFLOW_TOOLS:
-            raise ValueError("the persistent workflow package requires the exact listener tool surface")
-    elif len(operations) != 7:
+    if workflow and operations.keys() != _WORKFLOW_TOOLS:
+        raise ValueError("the persistent workflow package requires the exact listener tool surface")
+    if profile == "B-read" and len(operations) != 7:
         raise ValueError("the B-read package requires the seven authorized runtime tools")
     policy_path = ".ai/runtime/policy.json"
     source_digests = {path: ir._sha(content) for path, content in inputs.items()}
     policy_digest = snapshot["sources"][policy_path]["sha256"]
-    if workflow and any(source_digests[path] != snapshot["sources"][path]["sha256"]
-                        for path in inputs.keys() & snapshot["sources"].keys()):
+    if (workflow or governed or governed_candidate) and any(source_digests[path] != snapshot["sources"][path]["sha256"]
+                                     for path in inputs.keys() & snapshot["sources"].keys()):
         raise ValueError("runtime sources differ from the canonical inventory")
     source_digests[policy_path] = policy_digest
     capabilities = {
-        "schema_version": "jai-chatgpt-mcp-capabilities/2" if workflow else "jai-chatgpt-mcp-capabilities/1",
         "profile": profile, "host": "chatgpt", "surface": "work",
-        "source_sha256": source["source_sha256"], "release": source["release"],
-        "policy_sha256": source_digests[policy_path],
+        "source_sha256": source["source_sha256"], "policy_sha256": policy_digest,
         "operations": operations, "qualification": "UNQUALIFIED", "connection": "unbound",
-        "external_runtime": {
-            "entry_point": "workflow_listener" if workflow else "mcp_b0.read_probe", "mcp_api": matrix["api_version"],
-            "admitted_direct_versions": _RUNTIME_DEPENDENCIES,
-            "max_tool_response_bytes": registry.MAX_RESPONSE_BYTES,
-            "source_files": {path: source_digests[path] for path in sorted(runtime_paths)},
-        },
     }
-    if workflow:
+    if not governed:
+        capabilities.update(
+            schema_version="jai-chatgpt-mcp-capabilities/2" if workflow else "jai-chatgpt-mcp-capabilities/1",
+            release=source["release"],
+            external_runtime={
+                "entry_point": "workflow_listener" if workflow else "mcp_b0.read_probe", "mcp_api": matrix["api_version"],
+                "admitted_direct_versions": _RUNTIME_DEPENDENCIES,
+                "max_tool_response_bytes": registry.MAX_RESPONSE_BYTES,
+                "source_files": {path: source_digests[path] for path in sorted(runtime_paths)},
+            },
+        )
+    source_members = {}
+    kwargs = {}
+    version = source["release"]
+    if governed_candidate:
+        tools = registry.governed_tool_contracts()
+        operations = {key: profiles.OPERATIONS[key].scope for key in tools}
+        template = ir.encode({
+            "schema_version": "jai-governed-connection-binding-template/1", "profile": "B1",
+            "auth_mode": "private-tunnel-single-user", "deployment_admission": "required",
+            "tool_schema_sha256": ir._sha(ir.encode(tools)), "source_sha256": source["source_sha256"],
+            "policy_sha256": policy_digest,
+        })
+        capabilities.update(
+            schema_version="jai-chatgpt-mcp-capabilities/3", release=_GOVERNED_PREVIEW_RELEASE,
+            source_release=source["release"],
+            operations=operations, tools=tools, binding_contract_sha256=ir._sha(template),
+            integration={"authentication": "private-tunnel-single-user", "deployment_admission": "required"},
+        )
+        capabilities["external_runtime"]["entry_point"] = "workflow_listener"
+        adapter_type = chatgpt.ChatGPTGovernedAdapter
+        name, skill = _GOVERNED_NAME, _GOVERNED_SKILL
+        description = "Request approved native work through an independently admitted JAI connection."
+        omissions = ("live-connection", "deployment-admission", "authority-signing")
+        kwargs = {"binding_template": template}
+        version = _GOVERNED_PREVIEW_RELEASE
+    elif governed:
+        capabilities.update(schema_version="jai-chatgpt-governed-preview/1", target_release=_GOVERNED_PREVIEW_RELEASE,
+                            source_release=source["release"],
+                            source_files={path: source_digests[path] for path in runtime_paths})
+        source_members = {"source/" + path.removeprefix(".ai/"): inputs[path] for path in runtime_paths}
+        kwargs = {"source_members": source_members}
+        adapter_type = chatgpt.ChatGPTGovernedPreviewAdapter
+        name, skill = _GOVERNED_PREVIEW_NAME, _GOVERNED_PREVIEW_SKILL
+        description = "Inspect the offline engineering preview for JAI Governed Workflow Execution."
+        omissions = ("connection-binding", "deployment", "governed-execution", "native-worker-capture")
+        version = _GOVERNED_PREVIEW_RELEASE
+    elif workflow:
         capabilities.update(
             tools={key: matrix["operations"][key]["tool"] for key in operations},
             authority={"purpose": "delivery-change", "operation": "jai_submit_receipt",
@@ -169,22 +257,28 @@ def package_plan(root, *, profile="B-read"):
         name, skill = _WORKFLOW_NAME, _WORKFLOW_SKILL
         description = "Manage persistent JAI drafts and relay authorized native lifecycle updates."
         omissions = ("authority-signing", "formal-acceptance", "governed-worker-capture", "governed-execution")
+        kwargs = {"binding_template": inputs[_WORKFLOW_BINDING]}
     else:
         adapter_type = chatgpt.ChatGPTMCPAdapter
         name, skill = "jai-chatgpt-mcp", _SKILL
         description = "Read authorized JAI workflow, contract and engagement evidence."
         omissions = ("mutation", "receipt-relay", "native-dispatch", "governed-execution")
     capability = ir.encode(capabilities)
-    kwargs = {"binding_template": inputs[_WORKFLOW_BINDING]} if workflow else {}
-    adapter = adapter_type(name, source["release"], description, capabilities=capability, **kwargs)
+    adapter = adapter_type(name, version, description, capabilities=capability, **kwargs)
     notice = snapshot["resources"]["LICENSE"]["content"].encode("utf-8")
     notice_digest = ir._sha(notice)
     files = [archive.LogicalFile("LICENSE", notice, notice_digest, "LICENSE", notice_digest, "BSD-4-Clause")]
-    projected = {adapter.skill_path + "/SKILL.md": skill.encode(), **adapter._references()}
+    projected = {adapter.skill_path + "/SKILL.md": skill.encode(),
+                 **{path: data for path, data in adapter._references().items() if path not in source_members}}
     for path, content in projected.items():
         files.append(archive.LogicalFile(path, content, ir._sha(content), _WEB + "mcp_package.py",
                                          ir._sha(ir.encode(source_digests)), "BSD-4-Clause",
                                          projection=archive.ProjectionOrigin(None, None, tuple(sorted(source_digests)))))
+    for path, content in source_members.items():
+        source_path = ".ai/" + path.removeprefix("source/")
+        digest = source_digests[source_path]
+        files.append(archive.LogicalFile(path, content, digest, source_path, digest, "BSD-4-Clause",
+                                         projection=archive.ProjectionOrigin(None, None, (source_path,))))
     plan = archive.FilePlan(
         tuple(files), omissions=omissions,
         projection_inputs=tuple((path, data) for path, data in inputs.items() if path not in snapshot["sources"]),
@@ -204,7 +298,7 @@ def _sidecars(result, adapter):
         "version": adapter.version, "hashes": [{"alg": "SHA-256", "content": result.sha256}],
         "licenses": [{"license": {"id": "BSD-4-Clause"}}],
     }
-    workflow = adapter.name == _WORKFLOW_NAME
+    workflow = adapter.name in {_WORKFLOW_NAME, _GOVERNED_NAME}
     daemon = "jai-workflow-listener" if workflow else "jai-b-read-daemon"
     external = [
         {"type": "application", "name": adapter.display_name if workflow else "JAI read-only service", "bom-ref": daemon,
@@ -233,6 +327,8 @@ def _sidecars(result, adapter):
     if workflow:
         runtime_libraries.append("jai-native-verifier")
         sbom["dependencies"].append({"ref": "jai-native-verifier", "dependsOn": ["openssl"]})
+    if adapter.name == _GOVERNED_PREVIEW_NAME:
+        sbom.update(components=[], dependencies=[{"ref": adapter.name, "dependsOn": []}])
     files = {"manifest.json": result.manifest, "envelope.json": result.envelope, "sbom.cdx.json": ir.encode(sbom)}
     checksums = {name: result.sha256, **{path: ir._sha(data) for path, data in files.items()}}
     files["SHA256SUMS"] = "".join(f"{digest}  {path}\n" for path, digest in sorted(checksums.items())).encode("ascii")
@@ -261,7 +357,9 @@ def main(argv=None):
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, required=True)
-    parser.add_argument("--product", choices=("read-only", "persistent-workflow-management"), default="read-only")
+    products = {"read-only": "B-read", "persistent-workflow-management": "B0",
+                "governed-workflow-execution-preview": "B1", "governed-workflow-execution": "B1"}
+    parser.add_argument("--product", choices=products, default="read-only")
     actions = parser.add_subparsers(dest="action", required=True)
     for name in ("build", "verify", "bind", "verify-binding"):
         action = actions.add_parser(name)
@@ -274,9 +372,12 @@ def main(argv=None):
             action.add_argument("--deployment-scope-sha256", required=True)
             action.add_argument("--runtime-manifest", type=Path, required=True)
     args = parser.parse_args(argv)
+    profile = products[args.product]
+    governed_candidate = args.product == "governed-workflow-execution"
+    if profile == "B1" and not governed_candidate and args.action in {"bind", "verify-binding"}:
+        parser.error("The offline governed workflow execution preview cannot be bound or activated.")
     try:
-        profile = "B0" if args.product == "persistent-workflow-management" else "B-read"
-        plan, adapter, options = package_plan(args.root, profile=profile)
+        plan, adapter, options = package_plan(args.root, profile=profile, governed_candidate=governed_candidate)
         if args.action == "build":
             args.distribution.mkdir()
             result = archive.publish(plan, adapter, args.distribution / _filename(adapter),

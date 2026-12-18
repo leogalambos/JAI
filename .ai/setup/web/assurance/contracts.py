@@ -357,7 +357,9 @@ def _live_checks(request, context, operation, now, receipt_relay, probe_reason):
     if profile == "B1":
         carrier = context["carrier"]
         if (scope["carrier"] is None or carrier["kind"] == "none" or carrier["configuration"] != "configured"
-                or (action in _NATIVE_FIRST and carrier["assignment"] is None)):
+                or (action in _NATIVE_FIRST and carrier["assignment"] is None
+                    and not (receipt_relay and probe_reason == "DEPLOYMENT_ADMITTED"
+                             and action in {"accept", "release"}))):
             return "blocked", "CARRIER_NOT_READY", ("native-delegation",), (), ()
         if request["carrier"] != carrier["kind"]:
             return "deny", "CARRIER_MISMATCH", (), (), ()
@@ -407,6 +409,10 @@ def _live_checks(request, context, operation, now, receipt_relay, probe_reason):
 _WORKFLOW_PROBE_OPERATIONS = frozenset({
     "jai_capabilities", "jai_route", "jai_get_contract", "jai_list_workflows", "jai_get_status", "jai_verify",
     "jai_create_engagement", "jai_get_draft", "jai_submit_result", "jai_resume", "jai_submit_receipt", "apply_authority",
+})
+_GOVERNED_ADMITTED_OPERATIONS = frozenset({
+    "jai_dispatch", "jai_job_status", "jai_cancel_job", "jai_submit_receipt",
+    "apply_authority", "accept", "release",
 })
 
 
@@ -474,10 +480,17 @@ def evaluate(request, context, *, now, commands=None, receipt_relay=False, read_
     if workflow_admission is not None:
         from authentication.workflow_admission import WorkflowAdmission
 
-        if (type(workflow_admission) is not WorkflowAdmission or read_probe or workflow_probe
-                or profile != "B0" or action not in _WORKFLOW_PROBE_OPERATIONS
+        governed = (type(workflow_admission) is WorkflowAdmission and workflow_admission.profile == "B1"
+                    and workflow_admission.qualification_sha256 is not None)
+        admitted_operations = _GOVERNED_ADMITTED_OPERATIONS if governed else _WORKFLOW_PROBE_OPERATIONS
+        expected_profile = "B1" if governed else "B0"
+        if (type(workflow_admission) is not WorkflowAdmission or workflow_admission.profile != expected_profile
+                or read_probe or workflow_probe or profile != expected_profile or action not in admitted_operations
                 or request["mode"] != "live" or request["origin"] != "ordinary"
-                or command is not None or (action == "apply_authority") != receipt_relay
+                or command is not None or bool(operation.authority) != receipt_relay
+                or governed and (context["carrier"]["kind"] != "native"
+                                 or (context["scope"]["host"], context["scope"]["surface"]) != ("chatgpt", "work")
+                                 or not workflow_admission.current(now))
                 or not workflow_admission.covers(context["scope"], now)):
             return decide("deny", "DEPLOYMENT_ADMISSION_REQUIRED")
     if receipt_relay and (not operation.authority or request["mode"] != "live" or command is not None):

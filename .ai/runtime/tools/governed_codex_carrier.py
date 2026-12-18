@@ -180,8 +180,12 @@ class Stdio:
         self.receive_wait_ns = 0
 
     @contextmanager
-    def open(self):
-        """Start stdio and close only this owned process at exit."""
+    def open(self, *, deadline=None):
+        """Start stdio and close only this owned process at exit.
+
+        Args:
+            deadline: Optional absolute monotonic cutoff for both handshake frames.
+        """
         restrictions = [flag for feature in DISABLED_FEATURES for flag in ('--disable', feature)]
         overrides = [flag for setting in self._config for flag in ('-c', setting)]
         self.process = subprocess.Popen(
@@ -190,10 +194,13 @@ class Stdio:
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=self._stderr, env=self._env)
         try:
             os.set_blocking(self.process.stdin.fileno(), False)
+            startup = time.monotonic() + 30
+            if deadline is not None:
+                startup = min(startup, deadline)
             initialization = self.call('initialize', {'clientInfo': {'name': 'jai_layered', 'version': '1'},
-                                     'capabilities': {'experimentalApi': True}}, time.monotonic() + 30)
+                                     'capabilities': {'experimentalApi': True}}, startup)
             self.interface_version = initialization.get('userAgent') or Path(self.binary).name
-            self.send({'method': 'initialized'}, time.monotonic() + 30)
+            self.send({'method': 'initialized'}, time.monotonic() + 30 if deadline is None else startup)
             yield self
         finally:
             self.process.terminate()
@@ -365,7 +372,8 @@ def read_scoped_receipt(directory, invocation, binding):
     if receipt['stage'] == 'not-dispatched':
         capture = receipt.get('capture')
         if (not isinstance(capture, dict) or capture.get('state') != 'not-dispatched'
-                or capture.get('reason') not in {'deadline', 'permission-ended'} or 'turn' in receipt):
+                or capture.get('reason') not in {'deadline', 'permission-ended', 'provider-unavailable'}
+                or 'turn' in receipt):
             raise InvocationError('Invalid scoped local pre-dispatch observation')
         return receipt
     if not isinstance(receipt.get('thread'), str) or not receipt['thread']:
@@ -432,7 +440,8 @@ def _tool(*, scoped=False, selection=False):
                             'required': ['request'], 'additionalProperties': False}}
 
 
-def worker_thread(rpc, deadline, model=None, *, observe=None, scoped=False, effort=None, selection=False):
+def worker_thread(rpc, deadline, model=None, *, observe=None, scoped=False, effort=None, selection=False,
+                  worker_content=False):
     """Open a worker and require host acknowledgments before sending task text.
 
     Args:
@@ -443,6 +452,7 @@ def worker_thread(rpc, deadline, model=None, *, observe=None, scoped=False, effo
         scoped: Require the explicit OpenAI subscription worker settings and attestations.
         effort: Explicit native reasoning effort for a scoped worker.
         selection: Expose the additional read-only role selection operations for the issued phase.
+        worker_content: Use content-only final instructions for a pinned scoped work contract.
 
     Returns:
         The acknowledged thread-start response after checking the MCP inventory.
@@ -456,7 +466,7 @@ def worker_thread(rpc, deadline, model=None, *, observe=None, scoped=False, effo
                   'The host binds the sole member; omit member_key from tool calls. '
                   'For reads use request={id: a unique nonempty string, operation: read, handle: the exact handle}. '
                   'Use the handle from the resource descriptor, not its label, path or index. '
-                  'When selection_context is present, read that handle first. It includes the exact local mandate, '
+                  + ('When selection_context is present, read that handle first. It includes the exact local mandate, '
                   'model availability and handles for exact business inputs. Request only the material needed. '
                   'If the summary does not include the needed text, read the exact input index, then read '
                   'the relevant material entry using its resource.handle before selecting. '
@@ -476,10 +486,16 @@ def worker_thread(rpc, deadline, model=None, *, observe=None, scoped=False, effo
                   'slugs in specialties and copy selection_receipt when the member contract requires it. '
                   'If you change specialties, prepare the revised list before answering. '
                   'If preparation is rejected, use the feedback to find exact matches before finishing. '
-                  'For the semantic envelope copy the exact member value from the sole prepared member. '
-                  'When the enforced schema offers json_text, encode the exact arbitrary material as JSON text. '
-                  'A finding names one assigned criterion_id. Split distinct criteria into separate findings. '
-                  'Return the complete semantic envelope as the final message.')}
+                    if selection or not worker_content else
+                     'Use work_essentials when present, then read the exact selected professional instructions '
+                     'and any necessary additional evidence. The host already selected the roles and model. ')
+                  + ('' if worker_content else
+                     'For the semantic envelope copy the exact member value from the sole prepared member. ')
+                  + 'When the enforced schema offers json_text, encode the exact arbitrary material as JSON text. '
+                    'A finding names one assigned criterion_id. Split distinct criteria into separate findings. '
+                  + ('Return the issued work content only. The host supplies the member and semantic envelope.'
+                     if worker_content else
+                     'Return the complete semantic envelope as the final message.'))}
     if model:
         params['model'] = model
     if scoped:
@@ -628,6 +644,8 @@ def _bind(session, invocation, receipt):
         capture = {'transport': 'codex-app-server', 'thread_id': receipt['thread'], 'turn_id': receipt['turn']}
         if 'output_schema_sha256' in receipt:
             capture['output_schema_sha256'] = receipt['output_schema_sha256']
+        if receipt.get('structured_projection') == structured.WORKER_CONTENT:
+            capture['structured_projection'] = structured.WORKER_CONTENT
         if 'role_selection' in receipt:
             capture['role_selection'] = receipt['role_selection']
         session.start(invocation, 'codex', _handle(receipt), capture)
@@ -653,7 +671,9 @@ def _finish(session, invocation, receipt, path, items, usage, *, control=None):
         'item_id': final['id'], 'app_server_usage': usage})
     if 'output_schema_sha256' in receipt:
         receipt['capture']['structured_output'] = 'jai.semantic-return/1'
-        receipt['capture']['structured_projection'] = 'codex-strict/1'
+        receipt['capture']['structured_projection'] = receipt.get('structured_projection', 'codex-strict/1')
+        if receipt.get('structured_projection') == structured.WORKER_CONTENT:
+            receipt['capture']['output_schema_sha256'] = receipt['output_schema_sha256']
     if 'selection_preparation' in receipt:
         receipt['capture']['selection_preparation'] = receipt['selection_preparation']
     _save(path, receipt)
@@ -1507,6 +1527,9 @@ def carry(session, invocation, rpc, directory, *, route=None, announce=None, may
     prepared = session.prepare(invocation) if _prepared is None else _prepared
     if prepared['invocation_id'] != invocation:
         raise InvocationError('Scheduler presentation differs from the issued invocation')
+    worker_schema = prepared.get('worker_content_schema')
+    if worker_schema is not None and control is None:
+        raise InvocationError('Worker content requires the scoped Codex carrier')
     args = prepared['invocation']['arguments']
     prompt = args['message']
     prompt_id = hashlib.sha256(b'jai.lifecycle.blob.v2\0' + prompt.encode('utf-8')).hexdigest()
@@ -1536,6 +1559,12 @@ def carry(session, invocation, rpc, directory, *, route=None, announce=None, may
         raise InvocationError('Existing carrier receipt does not match prepared invocation')
     if control is not None and receipt and receipt['stage'] == 'not-dispatched':
         return _replay_no_dispatch(session, invocation, receipt)
+    if receipt is not None and (
+        receipt.get('structured_projection') != (structured.WORKER_CONTENT if worker_schema is not None else None)
+        or (worker_schema is not None
+            and receipt.get('output_schema_sha256') != hashlib.sha256(lc.canonical(worker_schema)).hexdigest())
+    ):
+        raise InvocationError('Existing carrier receipt differs from the pinned worker projection')
     if receipt and receipt['stage'] == 'stopped':
         return _replay_stop(session, invocation, receipt)
     if receipt and receipt['stage'] == 'terminal':
@@ -1569,7 +1598,7 @@ def carry(session, invocation, rpc, directory, *, route=None, announce=None, may
     if status['state'] != 'prepared':
         raise InvocationError('Dispatch without a matching prepared receipt is uncertain')
     try:
-        output_schema = structured.project_codex_schema(prepared['output_schema'])
+        output_schema = worker_schema if worker_schema is not None else structured.project_codex_schema(prepared['output_schema'])
     except ValueError as error:
         raise StructuredCapabilityError({
             'interface': 'turn/start.outputSchema', 'version': getattr(rpc, 'interface_version', 'unknown'),
@@ -1585,11 +1614,11 @@ def carry(session, invocation, rpc, directory, *, route=None, announce=None, may
     deadline = time.monotonic() + remaining
     if control is not None:
         deadline = min(deadline, cutoff)
+        scope_receipt = {'invocation': invocation, 'prompt_id': prompt_id, 'scope_binding': binding,
+                         'app_server_version': getattr(rpc, 'interface_version', 'unknown')}
         reason = _scope_reason(control, deadline)
         if reason is not None:
-            receipt = {'invocation': invocation, 'prompt_id': prompt_id, 'scope_binding': binding}
-            receipt['app_server_version'] = getattr(rpc, 'interface_version', 'unknown')
-            return _record_no_dispatch(session, invocation, path, receipt, reason)
+            return _record_no_dispatch(session, invocation, path, scope_receipt, reason)
     if may_dispatch is not None and not may_dispatch():
         session.stop(invocation, {'state': 'not-dispatched', 'reason': 'Work slice paused before turn start.'})
         return {'status': 'slice-undispatched'}
@@ -1602,12 +1631,22 @@ def carry(session, invocation, rpc, directory, *, route=None, announce=None, may
                 rpc.deny(frame, deadline)
         run, _ = session._member(invocation, status['members'][0]['member_key'], running=False)
         _role_choices(run.execution)
-        thread = worker_thread(rpc, deadline, args.get('model'),
-                               observe=observe if route else None, scoped=control is not None,
-                               effort=args.get('reasoning_effort') if control is not None else None,
-                               selection=control is not None and run.execution['phase'] == 'selection')
+        try:
+            thread = worker_thread(rpc, deadline, args.get('model'),
+                                   observe=observe if route else None, scoped=control is not None,
+                                   effort=args.get('reasoning_effort') if control is not None else None,
+                                   selection=control is not None and run.execution['phase'] == 'selection',
+                                   **({'worker_content': True} if worker_schema is not None else {}))
+        except (CarrierError, ConnectionError) as error:
+            if control is None or (isinstance(error, InvocationError) and not isinstance(error, RpcDenied)):
+                raise
+            # Only worker preparation RPCs ran. No model turn or task text was sent.
+            reason = 'deadline' if time.monotonic() >= deadline else 'provider-unavailable'
+            return _record_no_dispatch(session, invocation, path, scope_receipt, reason)
         receipt = {'invocation': invocation, 'prompt_id': prompt_id, 'thread': thread['thread']['id'], 'stage': 'staged'}
         receipt['output_schema_sha256'] = hashlib.sha256(lc.canonical(output_schema)).hexdigest()
+        if worker_schema is not None:
+            receipt['structured_projection'] = structured.WORKER_CONTENT
         receipt['app_server_model'] = args.get('model') or 'inherit'
         if control is not None:
             receipt.update(scope_binding=binding, observed_model=thread['model'],

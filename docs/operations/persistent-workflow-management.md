@@ -15,12 +15,12 @@ using a receipt signed by the protected native operator.
 
 ## Build and export the distribution
 
-JAI **{{ JAI_VERSION }}** can build the unbound Persistent Workflow Management
-ZIP from the matching source checkout. Offline export is verified on Linux
-x86-64. For 26.12.3, the standalone ZIP is intended for the same GitHub Release
-as the other JAI downloads. The owner adds it to the draft release after
-qualifying the exact clean-build ZIP, verifying the detached Ed25519 release
-manifest signature, and authorizing the artifact, manifest and destination.
+Download the Persistent Workflow Management ZIP from the matching GitHub
+release and verify its SHA-256 with the shared release checksum file. The
+shared verification archive provides its source provenance, manifest and
+software inventory. Offline export from the matching source checkout is
+verified on Linux x86-64.
+
 Export the ZIP and its checksum, manifest,
 provenance envelope and software bill of materials (SBOM) with the common
 installer.

@@ -5,7 +5,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 import json
 from pathlib import PurePosixPath
 import re
@@ -318,3 +318,38 @@ class ChatGPTWorkflowAdapter(ChatGPTMCPAdapter):
 
     def _references(self):
         return super()._references() | {self.binding_path: self.binding_template}
+
+
+@dataclass(frozen=True)
+class ChatGPTGovernedAdapter(ChatGPTWorkflowAdapter):
+    """Describe an unbound governed candidate with a separate binding contract."""
+
+    spec: ClassVar[AdapterSpec] = replace(ChatGPTWorkflowAdapter.spec, targets=(("work", "B1"),))
+    skill_path: ClassVar[str] = "skills/jai-governed-workflow-execution"
+    capability_path: ClassVar[str] = skill_path + "/references/capabilities.json"
+    binding_path: ClassVar[str] = skill_path + "/references/connection-binding.json"
+    product_label: ClassVar[str] = "governed workflow execution"
+    display_name: ClassVar[str] = "JAI Governed Workflow Execution"
+
+
+@dataclass(frozen=True)
+class ChatGPTGovernedPreviewAdapter(ChatGPTMCPAdapter):
+    """Describe the offline governed archive with exact sources and no connected tools."""
+
+    spec: ClassVar[AdapterSpec] = AdapterSpec(
+        host="chatgpt",
+        format="agent-plugins/1.0.0",
+        manifest_path="plugin.json",
+        roots=("skills", "LICENSE", "source"),
+        targets=(("work", "B1"),),
+        deferred_surfaces=("chat",),
+    )
+    skill_path: ClassVar[str] = "skills/jai-governed-workflow-execution-preview"
+    capability_path: ClassVar[str] = skill_path + "/references/capabilities.json"
+    source_members: Mapping[str, bytes] = field(kw_only=True)
+    product_label: ClassVar[str] = "governed workflow execution preview"
+    display_name: ClassVar[str] = "JAI Governed Workflow Execution Preview"
+    interface_capabilities: ClassVar[tuple[str, ...]] = ()
+
+    def _references(self):
+        return super()._references() | dict(self.source_members)

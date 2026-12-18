@@ -40,6 +40,20 @@ _SCHEMA = (
 )
 _APPLICATION = 0x4A414957
 _VERSION = 1
+_GOVERNED_VERSION = 2
+_GOVERNED_SCHEMA = _SCHEMA + (
+    """CREATE TABLE governed_capacity (
+        singleton INTEGER PRIMARY KEY CHECK (singleton = 1),
+        max_concurrent INTEGER NOT NULL CHECK (max_concurrent > 0)
+    ) STRICT""",
+    """CREATE TABLE governed_job (
+        id TEXT PRIMARY KEY, invocation_sha256 TEXT NOT NULL UNIQUE,
+        binding TEXT NOT NULL, envelope TEXT NOT NULL,
+        lease_token TEXT NOT NULL, lease_expires INTEGER NOT NULL,
+        launch TEXT, settlement TEXT
+    ) STRICT""",
+    """CREATE INDEX governed_job_pending ON governed_job(id) WHERE settlement IS NULL""",
+)
 _MAX_BACKUP = 64 * 1024 * 1024
 
 
@@ -60,12 +74,13 @@ def _objects(connection):
     ).fetchall()
 
 
-def _verify(connection):
-    for pragma, expected in (("application_id", _APPLICATION), ("user_version", _VERSION)):
+def _verify(connection, *, governed_jobs):
+    version = _GOVERNED_VERSION if governed_jobs else _VERSION
+    for pragma, expected in (("application_id", _APPLICATION), ("user_version", version)):
         if connection.execute(f"PRAGMA {pragma}").fetchone()[0] != expected:
             raise ValueError("incompatible state format")
     with closing(sqlite3.connect(":memory:")) as reference:
-        for statement in _SCHEMA:
+        for statement in _GOVERNED_SCHEMA if governed_jobs else _SCHEMA:
             reference.execute(statement)
         expected = [tuple(row) for row in _objects(reference)]
     if [tuple(row) for row in _objects(connection)] != expected:
@@ -76,20 +91,25 @@ def _verify(connection):
 
 
 class LocalState:
-    """Open or initialize a v1 local database in an explicitly private directory.
+    """Open or initialize a local database in an explicitly private directory.
 
     The state directory and its parents must stay under trusted operator control.
     Request identities are SQLite keys and never become filesystem paths.
     """
 
-    def __init__(self, root: Path):
+    def __init__(self, root: Path, *, governed_jobs: bool = False):
         """Bind an owned directory, creating the database or verifying its schema.
 
         Args:
             root: Explicit directory on a local filesystem with SQLite locking.
+            governed_jobs: Select the v2 schema for a separate, explicitly
+                configured governed service. Existing draft stores use v1.
         Raises:
             ValueError, OSError, sqlite3.Error: The root or database failed admission.
         """
+        if type(governed_jobs) is not bool:
+            raise ValueError("governed job mode must be explicit")
+        self._governed_jobs = governed_jobs
         self._file = _private_directory(root) / "daemon.sqlite3"
         descriptor = os.open(self._file, os.O_RDONLY | os.O_CREAT | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600)
         try:
@@ -103,11 +123,16 @@ class LocalState:
             if db.execute("PRAGMA user_version").fetchone()[0] == 0 and not _objects(db):
                 if db.execute("PRAGMA application_id").fetchone()[0] != 0:
                     raise ValueError("foreign state database")
-                for statement in _SCHEMA:
+                for statement in _GOVERNED_SCHEMA if governed_jobs else _SCHEMA:
                     db.execute(statement)
                 db.execute(f"PRAGMA application_id = {_APPLICATION}")
-                db.execute(f"PRAGMA user_version = {_VERSION}")
-            _verify(db)
+                version = _GOVERNED_VERSION if governed_jobs else _VERSION
+                db.execute(f"PRAGMA user_version = {version}")
+            _verify(db, governed_jobs=governed_jobs)
+
+    def supports_governed_jobs(self) -> bool:
+        """Return whether the operator selected the governed job schema."""
+        return self._governed_jobs
 
     @contextmanager
     def transaction(self, *, write: bool):
@@ -148,19 +173,20 @@ class LocalState:
             return db.serialize()
 
     @classmethod
-    def restore(cls, root: Path, raw: bytes, expected_sha256: str):
+    def restore(cls, root: Path, raw: bytes, expected_sha256: str, *, governed_jobs: bool = False):
         """Restore an operator-pinned backup into a fresh state location.
 
         Args:
             root: Owned private directory with no existing daemon database.
             raw: Exact SQLite bytes from a retained local snapshot.
             expected_sha256: Digest from a separately trusted backup manifest.
+            governed_jobs: Select the governed schema for an exact v2 backup.
         Returns:
             Open LocalState for the restored copy.
         Raises:
             ValueError, OSError, sqlite3.Error: Invalid digest, version, database or destination.
         """
-        if (type(raw) is not bytes or not 0 < len(raw) <= _MAX_BACKUP
+        if (type(governed_jobs) is not bool or type(raw) is not bytes or not 0 < len(raw) <= _MAX_BACKUP
                 or type(expected_sha256) is not str or not expected_sha256.isascii()
                 or not hmac.compare_digest(hashlib.sha256(raw).hexdigest(), expected_sha256)):
             raise ValueError("backup digest or size mismatch")
@@ -168,7 +194,7 @@ class LocalState:
             candidate.execute("PRAGMA trusted_schema = OFF")
             candidate.execute("PRAGMA query_only = ON")
             candidate.deserialize(raw)
-            _verify(candidate)
+            _verify(candidate, governed_jobs=governed_jobs)
         directory = _private_directory(root)
         with NamedTemporaryFile(dir=directory, prefix=".restore-") as staged:
             staged.write(raw)
@@ -181,4 +207,4 @@ class LocalState:
                 os.fsync(fd)
             finally:
                 os.close(fd)
-        return cls(directory)
+        return cls(directory, governed_jobs=governed_jobs)

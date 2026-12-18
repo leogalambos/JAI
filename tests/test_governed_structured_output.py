@@ -65,3 +65,26 @@ def test_normalize_rejects_invalid_json_material(malformed):
     with pytest.raises(CodexMaterialError) as rejection:
         normalize_codex_return({'materials': [{'json_text': malformed}]}, schema)
     assert rejection.value.path == '/materials/0/json_text'
+
+
+def test_worker_content_schema_removes_transport_fields_and_represents_empty_lists():
+    from governed_structured_output import worker_content_schema
+
+    role = {'type': 'object', 'additionalProperties': False, 'properties': {
+        'member': {'const': 'member:0'}, 'kind': {'const': 'author'},
+        'logical_id': {'type': 'string'}, 'materials': {'type': 'array', 'minItems': 1},
+        'display_summary': {'type': 'string'}, 'evidence': {'type': 'array'},
+        'limitations': {'type': 'array'},
+    }}
+    role['required'] = sorted(role['properties'])
+    canonical = {'properties': {'results': {'items': {'anyOf': [role]}}}}
+    validator = Draft202012Validator(worker_content_schema(canonical, 'author'))
+    content = {'materials': ['Actual work'], 'display_summary': 'Work', 'evidence': None, 'limitations': None}
+    assert validator.is_valid({'work': content})
+    assert validator.is_valid({'work': {'blocked_on': 'missing_input', 'blocked_reason': 'Source unavailable.'}})
+    assert not validator.is_valid({'work': {'blocked_on': 'schema_error', 'blocked_reason': 'Schema unavailable.'}})
+    for field in ('member', 'logical_id', 'kind', 'return_format_blocked'):
+        assert not validator.is_valid({'work': {**content, field: 'invented'}})
+    with pytest.raises(ValueError, match='author or reviewer'):
+        worker_content_schema(canonical, 'setter')
+    assert set(role['properties']) >= {'member', 'logical_id', 'kind'}

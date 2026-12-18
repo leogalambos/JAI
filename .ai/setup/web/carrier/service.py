@@ -25,6 +25,7 @@ class IssuedLaunch:
 
     launch_sha256: str
     context: dict
+    workflow_admission: object = None
 
 
 def _validate_operation(request, operation):

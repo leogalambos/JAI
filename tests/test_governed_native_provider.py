@@ -481,3 +481,68 @@ def test_selected_canonical_operator_tiers_preserve_advice_inspection_and_mixed_
     assert engineer_config['local_execution']['shell_available'] is False
     assert 'Write' not in tools and 'Edit' not in tools and 'Bash' not in tools
     assert operations == ['propose', 'read']
+
+
+def test_bind_worker_content_rejects_mismatched_projection_and_lost_metadata(tmp_path):
+    from test_governed_native_batches import _finish_offered, layered
+    from governed_native_provider import bind_worker_content
+    from governed_structured_output import WORKER_CONTENT
+    import hashlib
+
+    session, _ = layered.LayeredSession.create(
+        tmp_path, 'worker-content', b'Describe a synthetic backup service.', 'codex', 'backup',
+        single_member=True, entry_question='what')
+    for _ in range(3):
+        _finish_offered(session, session.next())
+    session.enable_worker_content()
+    offered = session.next()
+    prepared = offered['prepared']
+    invocation = session.store.read().invocations[offered['invocation_id']]
+    schemas = provider.member_output_schemas(prepared['model_view'], session.store._blob)
+    wire_schema = prepared['worker_content_schema']
+    member, = prepared['model_view']['members']
+    procedure_id = member['resources']['procedure']['handle'].removeprefix('resource:')
+    procedure = provider.lc.loads(session.store._blob(procedure_id))
+    assert 'semantic_contract' not in procedure and 'worker content schema' in procedure['mechanics']
+    assert all('semantic envelope' not in rule and 'return_format_blocked' not in rule
+               for rule in member['mandatory'])
+    capture = {'structured_projection': WORKER_CONTENT, 'structured_output': provider.STRUCTURED_OUTPUT,
+               'output_schema_sha256': hashlib.sha256(provider.lc.canonical(wire_schema)).hexdigest()}
+    value = {'work': {'materials': [{'text': 'Actual scoped result.'}], 'display_summary': 'Complete',
+                      'evidence': None, 'limitations': None}}
+
+    bound = bind_worker_content(value, invocation, capture, prepared['model_view'], schemas)
+    result, = bound['results']
+    assert result['member'] == 'member:0' and result['kind'] == 'author'
+    assert result['evidence'] == result['limitations'] == []
+    assert result['logical_id'] and 'logical_id' not in value['work']
+    with pytest.raises(ValueError, match='projection-mismatch'):
+        bind_worker_content(value, invocation, {}, prepared['model_view'], schemas)
+    with pytest.raises(ValueError, match='worker-content-schema'):
+        bind_worker_content({'work': {**value['work'], 'member': 'foreign'}}, invocation, capture,
+                            prepared['model_view'], schemas)
+
+
+def test_essential_work_preserves_exact_small_material_and_defers_large_or_binary():
+    """Keep the original broker entitlement and bound when compacting work context."""
+    from types import SimpleNamespace
+
+    blobs = {'small': b'Exact professional facts.', 'binary': b'\xff\x00', 'large': b'x' * 60_000}
+    store = Mock()
+    store._blob.side_effect = blobs.__getitem__
+    resources = {name: {'blob_id': name, 'byte_length': len(raw)} for name, raw in blobs.items()}
+    descriptor = lambda name: {'handle': name, 'byte_length': len(blobs[name])}
+    packet = {'manifest': [], 'assessment_basis': None}
+    assignment = {'criteria': {'version_id': 'criterion'}, 'inherited': [],
+                  'routing': {'policy': {'version_id': 'policy'}}}
+    material = [{'resource': descriptor(name)} for name in blobs]
+    arguments = (store, packet, assignment, resources, {'software-engineer': descriptor('small')},
+                 descriptor('small'), material, descriptor('small'), {}, descriptor('small'), descriptor('small'))
+    result = provider._essential_work(*arguments, SimpleNamespace(packet_limit=128_000))
+    assert result['mandate']['text'].encode() == blobs['small']
+    assert result['material'][0]['resource']['text'].encode() == blobs['small']
+    assert result['material'][1]['resource'] == descriptor('binary')
+    assert result['material'][2]['resource'] == descriptor('large')
+    assert result['selected_instructions'] == [{'slug': 'software-engineer', **descriptor('small')}]
+    assert all(call.args != ('large',) for call in store._blob.call_args_list)
+    assert provider._essential_work(*arguments, SimpleNamespace(packet_limit=256)) is None

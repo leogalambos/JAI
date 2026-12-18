@@ -204,9 +204,23 @@
       "tags": ["security"],
       "rationale": "Exercise scoped Codex carrier admission and recovery over native protocol fixtures and the real Fabric Store."
     },
+    "tests/test_native_execution.py": {
+      "category": "integration",
+      "tags": ["security"],
+      "rationale": "Compose host authorization, durable daemon lease, exact native launch and recovery over a scripted peer."
+    },
+    "tests/test_native_limits.py": {
+      "category": "unit",
+      "rationale": "Checks dispatch ceilings on the verified invocation-state projection."
+    },
     "tests/test_web_daemon.py": {
       "category": "integration",
       "rationale": "Authorized v1 daemon requests over real SQLite transactions, process crashes, and retained storage."
+    },
+    "tests/test_web_native_jobs.py": {
+      "category": "integration",
+      "tags": ["security"],
+      "rationale": "Host-only governed job reservation, shared capacity, durable fencing and exact projection use the existing SQLite daemon store."
     },
     "tests/test_web_daemon_material.py": {
       "category": "unit",
@@ -926,6 +940,11 @@
     }
   },
   "isolated_dependency_nodes": {
+    "tests/test_mcp_package.py::test_governed_preview_carries_exact_source_without_production_operations": "Only the governed preview archive test consumes exact source of the native Codex carrier.",
+    "tests/test_installer_mcp_b_read.py::test_governed_preview_option_preserves_existing_modular_prefixes": "This installer option regression checks the shared uninstaller prefix selection through its fixture module.",
+    "tests/test_web_mcp_b0.py::test_local_governed_capture_reopens_through_mcp_native_view": "Exercises native capture projection through the existing read path.",
+    "tests/test_web_mcp_b0.py::test_governed_tools_require_current_separate_admission_and_exact_server_job": "Exercises the enrolled native execution boundary, including the separate governed permissions and authority callback.",
+    "tests/test_workflow_listener.py::test_governed_listener_admits_exact_release_enrolls_and_dispatches": "Exercises the managed startup, scoped qualification chain, native enrollment and dispatch integration with a scripted carrier.",
     "tests/test_installer.py::InstallerProjectionTests::test_codex_sabsa_launcher_and_runtime_are_installed_together": "The exact carrier byte comparison occurs inside one test body. Consumers of the installer test module's helpers do not consume this assertion.",
     "tests/test_governed_session.py::test_structured_native_repair_is_targeted_and_bounded_across_resume": "The carrier supplies the receipt for this recovery test. Other consumers of the governed session tests use shared fixtures and runtime entry points.",
     "tests/test_governed_session.py::test_rejected_lower_layer_returns_are_routed_to_adjacent_owner": "The carrier supplies receipt evidence for this exact adjacent-owner path.",
@@ -1303,6 +1322,8 @@
         ".github/workflows/release-lite.yml",
         "scripts/prepare_lite_release.py",
         "scripts/prepare_lite_modular_release.py",
+        "scripts/prepare_release.py",
+        ".ai/runtime/release/distribution-qualification.json",
         "scripts/assemble_read_only_download.py"
       ],
       "tests": [
@@ -1311,7 +1332,7 @@
         "tests/test_prepare_lite_modular_release.py",
         "tests/test_release_workflow.py"
       ],
-      "reason": "Tag-driven releases wrap exact exports and keep unsigned persistent workflow candidates separate from published assets."
+      "reason": "Tag-driven releases bind all intended qualified exports to the reviewed source and consolidated verification records before public publication."
     },
     {
       "paths": [
@@ -1388,6 +1409,23 @@
         "tests/test_workflow_listener.py"
       ],
       "reason": "The MCP callback contracts depend on canonical selection, scoped deployment admission, assurance policy and durable daemon state."
+    },
+    {
+      "paths": [
+        ".ai/setup/web/carrier/native_jobs.py",
+        ".ai/setup/web/carrier/native_execution.py",
+        ".ai/setup/web/daemon/store.py",
+        ".ai/setup/web/daemon/jobs.py",
+        "tests/test_web_native_jobs.py"
+      ],
+      "tests": [
+        "tests/test_web_native_jobs.py",
+        "tests/test_native_execution.py",
+        "tests/test_web_daemon.py",
+        "tests/test_web_mcp_b0.py",
+        "tests/test_workflow_listener.py"
+      ],
+      "reason": "The private governed job adapter uses explicit LocalState schema selection and existing daemon job lease transitions."
     },
     {
       "paths": [
@@ -1587,6 +1625,18 @@
     },
     {
       "paths": [
+        ".ai/setup/web/carrier/native_limits.py",
+        ".ai/setup/web/carrier/codex.py"
+      ],
+      "tests": [
+        "tests/test_native_limits.py",
+        "tests/test_web_codex_carrier.py",
+        "tests/test_web_mcp_b0.py"
+      ],
+      "reason": "The local native launch uses durable attempt, step and concurrency limits and projects admitted results through the existing daemon."
+    },
+    {
+      "paths": [
         ".ai/setup/web/**",
         "tests/fixtures/web-inventory/**"
       ],
@@ -1658,7 +1708,21 @@
         "tests/test_read_probe.py",
         "tests/test_web_release_readiness.py"
       ],
-      "reason": "Both MCP distributions project exact canonical and runtime inputs. Binding joins a verified private host observation with the package and deployed dependencies."
+      "reason": "MCP distributions and the governed preview project exact canonical and runtime inputs. Supported production binding joins a verified private host observation with the package and deployed dependencies."
+    },
+    {
+      "paths": [
+        ".ai/setup/web/carrier/contracts.py",
+        ".ai/setup/web/carrier/contract.schema.json",
+        ".ai/setup/web/carrier/native_execution.py",
+        ".ai/setup/web/carrier/native_jobs.py",
+        ".ai/setup/web/carrier/native_limits.py",
+        ".ai/setup/web/carrier/codex.py"
+      ],
+      "tests": [
+        "tests/test_mcp_package.py"
+      ],
+      "reason": "The governed offline preview verifies these exact carrier source files."
     },
     {
       "paths": [

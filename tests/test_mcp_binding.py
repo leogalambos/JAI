@@ -7,7 +7,7 @@ from zipfile import ZipFile
 
 import pytest
 
-from test_mcp_package import package, plan, ir, workflow_package
+from test_mcp_package import ROOT, package, plan, ir, workflow_package
 import mcp_binding
 
 
@@ -78,9 +78,9 @@ def test_private_mapping_matches_observation_without_changing_original(package, 
 
 
 @pytest.mark.parametrize(("field", "replacement", "match"), [
-    ("profile", "B0", "ChatGPT Work B-read"),
-    ("surface", "chat", "ChatGPT Work B-read"),
-    ("host", "claude", "ChatGPT Work B-read"),
+    ("profile", "B0", "registration does not apply to the selected ChatGPT Work product"),
+    ("surface", "chat", "registration does not apply to the selected ChatGPT Work product"),
+    ("host", "claude", "registration does not apply to the selected ChatGPT Work product"),
     ("connection_id", "tunnel_123", "malformed registration ID"),
     ("artifact_sha256", "0" * 64, "approved deployment scope"),
     ("source_sha256", "0" * 64, "approved deployment scope"),
@@ -209,3 +209,39 @@ def test_workflow_binding_rejects_read_only_registration(workflow_package, regis
     with pytest.raises(ValueError, match="observation fields"):
         mcp_binding.prepare(workflow_package, path, _write(path, observed), deployment_scope=scope,
                             scope_sha256=scope_sha, runtime_manifest=runtime, now=_NOW)
+
+
+def test_governed_binding_matches_candidate_and_preserves_deployment_gate(registration, tmp_path):
+    import mcp_package
+    import packaging_archive
+
+    plan, adapter, options = mcp_package.package_plan(ROOT, profile="B1", governed_candidate=True)
+    package = packaging_archive.build(plan, adapter, **options)
+    observed, path, runtime, scope, _ = registration
+    with ZipFile(BytesIO(package.archive)) as packed:
+        capability = ir._decode(packed.read(adapter.capability_path))
+    requirements = capability["external_runtime"]
+    runtime_sha = _write(runtime, {
+        "source_files": requirements["source_files"], "distributions": requirements["admitted_direct_versions"],
+    })
+    observed.update(schema_version="jai-chatgpt-mcp-registration/3", profile="B1", plan="fixture-plan",
+                    tunnel_id="fixture-governed-tunnel", product_sha256="6" * 64, artifact_sha256=package.sha256,
+                    source_sha256=capability["source_sha256"], policy_sha256=capability["policy_sha256"],
+                    runtime_sha256=runtime_sha, binding_contract_sha256=capability["binding_contract_sha256"])
+    approved = {key: value for key, value in observed.items() if key not in {"acquisition", "observed_at", "expires_at"}}
+    approved.update(schema_version="jai-chatgpt-mcp-deployment-scope/3", approved_from=_NOW, approved_until=_NOW + 60)
+    verified_scope = _write(scope, approved)
+    files = mcp_binding.prepare(package, path, _write(path, observed), deployment_scope=scope,
+                                scope_sha256=verified_scope, runtime_manifest=runtime, now=_NOW)
+    destination = tmp_path / "governed"
+    mcp_binding.write_private(destination, files)
+    raw, registered, _ = mcp_binding.read_workflow_binding(destination / "binding.json", mcp_binding._private_bytes,
+                                                          profile="B1")
+    assert registered == observed and ir._decode(raw)["qualification"] == "UNQUALIFIED"
+    with pytest.raises(ValueError, match="invalid workflow binding"):
+        mcp_binding.read_workflow_binding(destination / "binding.json", mcp_binding._private_bytes)
+    drift = observed | {"binding_contract_sha256": "0" * 64}
+    shifted = approved | {"binding_contract_sha256": "0" * 64}
+    with pytest.raises(ValueError, match="binding contract"):
+        mcp_binding.prepare(package, path, _write(path, drift), deployment_scope=scope,
+                            scope_sha256=_write(scope, shifted), runtime_manifest=runtime, now=_NOW)

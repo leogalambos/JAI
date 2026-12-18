@@ -1,5 +1,24 @@
 # Changelog
 
+## 26.12.4
+
+- Add an unbound Governed Workflow Execution distribution for a private
+  ChatGPT Work connection to a managed Linux host running Codex. The local
+  service supports durable jobs, isolated author and independent reviewer
+  execution, bounded worker operation and separate human decisions for
+  lifecycle updates, acceptance and work-product release. Actual deployment
+  admission is separate. [Governed execution](docs/operations/governed-dispatch.md)
+- Reduce the context and resource retrieval needed for scoped native author
+  and reviewer assignments. Offline comparisons measure fewer planned
+  resource reads; provider token savings after the change remain unmeasured.
+- Include Persistent Workflow Management and Governed Workflow Execution in
+  the normal tag-driven software release. Verify downloads using one shared
+  SHA-256 file and a consolidated verification ZIP with package manifests,
+  provenance and software inventories. Source commits and release tags bind
+  the release. Governed human decisions retain their signature requirements.
+- Preserve the universal native integrations, Lite Complete, both Lite
+  Modular formats and read-only access. [Deployment options](docs/getting-started/deployment-options.md)
+
 ## 26.12.3
 
 - Add JAI Lite Modular for selective installation by professional scope.

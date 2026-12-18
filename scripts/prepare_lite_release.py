@@ -212,7 +212,7 @@ def _assemble(directory, qualified_zip_sha256, qualification_scope_sha256):
     return release_manifest
 
 
-def _verify(manifest_path, source_revision):
+def _verify(manifest_path, source_revision, *, source_state="clean"):
     suffix = ".release-manifest.json"
     stem = manifest_path.name.removesuffix(suffix)
     match = _ARCHIVE.fullmatch(stem + ".zip")
@@ -224,8 +224,8 @@ def _verify(manifest_path, source_revision):
     if source_revision is not None:
         provenance = manifest["provenance"]
         if (not _REVISION.fullmatch(source_revision) or provenance["baseline_revision"] != source_revision
-                or provenance["source_state"] != "clean"):
-            raise ValueError("the candidate must come from the selected clean source revision")
+                or provenance["source_state"] != source_state):
+            raise ValueError(f"the candidate must come from the selected {source_state} source revision")
     names = {f"{stem}.{suffix}" for suffix in (
         "zip", "manifest.json", "envelope.json", "sha256", "release-notes.md", "spdx.json"
     )}

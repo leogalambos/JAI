@@ -10,7 +10,7 @@ import stat
 from time import time
 from zipfile import ZipFile
 
-from adapters.chatgpt import ChatGPTMCPAdapter, ChatGPTWorkflowAdapter
+from adapters.chatgpt import ChatGPTGovernedAdapter, ChatGPTMCPAdapter, ChatGPTWorkflowAdapter
 from assurance.contracts import validate
 from authentication.config import PRIVATE_TUNNEL
 from authentication.oauth import _identifier
@@ -34,27 +34,29 @@ _SCOPE = _SCOPE_JOIN | {"schema_version", "approved_from", "approved_until"}
 _OBSERVATION = _SCOPE_JOIN | {
     "schema_version", "connection_id", "acquisition", "observed_at", "expires_at",
 }
-_WORKFLOW_PINS = _PINS | {"product_sha256"}
 _WORKFLOW_FIELDS = {"product_sha256", "tunnel_id"}
+_GOVERNED_FIELDS = _WORKFLOW_FIELDS | {"binding_contract_sha256"}
 _BINDING_PINS = {"observation_sha256", "scope_sha256", "manifest_sha256", "envelope_sha256"}
+_PRODUCTS = {"B-read": (1, ChatGPTMCPAdapter, set()), "B0": (2, ChatGPTWorkflowAdapter, _WORKFLOW_FIELDS),
+             "B1": (3, ChatGPTGovernedAdapter, _GOVERNED_FIELDS)}
 
 
 def _is_digest(value):
     return isinstance(value, str) and _DIGEST.fullmatch(value) is not None
 
 
-def _validate_registration(observed, *, workflow):
-    revision = 2 if workflow else 1
-    fields = _OBSERVATION | _WORKFLOW_FIELDS if workflow else _OBSERVATION
-    target = _TARGET | {"profile": "B0"} if workflow else _TARGET
-    pins = _WORKFLOW_PINS if workflow else _PINS
+def _validate_registration(observed, *, profile):
+    revision, _, private_fields = _PRODUCTS[profile]
+    workflow = profile != "B-read"
+    fields = _OBSERVATION | private_fields
+    target = _TARGET | {"profile": profile}
+    pins = _PINS | (private_fields - {"tunnel_id"})
     if type(observed) is not dict or observed.keys() != fields:
         raise ValueError("invalid registration observation fields")
     if (observed["schema_version"] != f"jai-chatgpt-mcp-registration/{revision}"
             or observed["acquisition"] != "chatgpt-registered-mcp-browser-url"
             or any(observed[key] != value for key, value in target.items())):
-        label = "persistent workflow management" if workflow else "B-read"
-        raise ValueError(f"registration does not apply to ChatGPT Work {label}")
+        raise ValueError("registration does not apply to the selected ChatGPT Work product")
     if (not isinstance(observed["connection_id"], str) or not _CONNECTION.fullmatch(observed["connection_id"])
             or (workflow and (not _identifier(observed["tunnel_id"]) or observed["plan"] is None))
             or any(not _is_digest(observed[key]) for key in pins)
@@ -85,23 +87,16 @@ def prepare(package, observation, observation_sha256, *, deployment_scope, scope
     """
     manifest = ir._decode(package.manifest)
     profile = manifest.get("profile")
-    if profile == "B0":
-        target = _TARGET | {"profile": "B0"}
-        revision = 2
-        adapter = ChatGPTWorkflowAdapter
-        join = _SCOPE_JOIN | _WORKFLOW_FIELDS | {"connection_id"}
-    elif profile == "B-read":
-        target = _TARGET
-        revision = 1
-        adapter = ChatGPTMCPAdapter
-        join = _SCOPE_JOIN
-    else:
+    if profile not in _PRODUCTS:
         raise ValueError("unsupported MCP product")
+    revision, adapter, private_fields = _PRODUCTS[profile]
+    target = _TARGET | {"profile": profile}
+    join = _SCOPE_JOIN | private_fields | ({"connection_id"} if private_fields else set())
     raw = _private_bytes(observation, 16_384)
     if ir._sha(raw) != observation_sha256:
         raise ValueError("registration observation differs from its trusted digest")
     observed = ir._decode(raw)
-    _validate_registration(observed, workflow=profile == "B0")
+    _validate_registration(observed, profile=profile)
     now = int(time()) if now is None else now
     start, end = observed["observed_at"], observed["expires_at"]
     if any(type(value) is not int for value in (start, end, now)) or not 0 <= start <= now < end <= start + 86400:
@@ -130,7 +125,10 @@ def prepare(package, observation, observation_sha256, *, deployment_scope, scope
     with ZipFile(BytesIO(package.archive)) as z:
         files = {f"plugin/{name}": z.read(name) for name in z.namelist()}
     capability = ir._decode(files["plugin/" + adapter.capability_path])
-    runtime_bytes = _private_bytes(runtime_manifest, 1_048_576 if profile == "B0" else 65_536)
+    if profile == "B1" and (observed["binding_contract_sha256"] != capability.get("binding_contract_sha256")
+                            or ir._sha(files["plugin/" + adapter.binding_path]) != observed["binding_contract_sha256"]):
+        raise ValueError("registration has a different governed binding contract")
+    runtime_bytes = _private_bytes(runtime_manifest, 1_048_576 if private_fields else 65_536)
     if ir._sha(runtime_bytes) != observed["runtime_sha256"] or observed["policy_sha256"] != capability["policy_sha256"]:
         raise ValueError("registration has a different runtime or policy")
     runtime = ir._decode(runtime_bytes)
@@ -207,18 +205,22 @@ def _verify_layout(directory, files):
             raise ValueError("unexpected private binding directory members")
 
 
-def read_workflow_binding(path, read):
+def read_workflow_binding(path, read, *, profile="B0"):
     """Verify a local workflow binding and reconstruct the exact registered unbound artifact.
 
     Args:
         path: Absolute path to the owner-private binding.json output.
         read: Trusted bounded private reader called with a path and byte limit.
+        profile: Exact persistent or governed workflow profile to verify.
     Returns:
         The binding bytes, registration observation and packaged capability reference.
     Raises:
         ValueError, OSError: An input, local mapping or registered artifact pin differs.
     """
-    fixed = {"schema_version": "jai-chatgpt-mcp-binding/2", "qualification": "UNQUALIFIED"}
+    if profile not in {"B0", "B1"}:
+        raise ValueError("unsupported workflow binding profile")
+    revision, adapter_type, _ = _PRODUCTS[profile]
+    fixed = {"schema_version": f"jai-chatgpt-mcp-binding/{revision}", "qualification": "UNQUALIFIED"}
     raw = read(path, 32_768)
     binding = ir._decode(raw)
     if (path.name != "binding.json" or type(binding) is not dict
@@ -227,8 +229,7 @@ def read_workflow_binding(path, read):
             or any(not _is_digest(binding[key]) for key in _BINDING_PINS)):
         raise ValueError("invalid workflow binding record")
     observed = binding["registration"]
-    _validate_registration(observed, workflow=True)
-    adapter_type = ChatGPTWorkflowAdapter
+    _validate_registration(observed, profile=profile)
     product = adapter_type.skill_path.rsplit("/", 1)[-1]
     paths = {".app.json", "plugin.json", "LICENSE", adapter_type.skill_path + "/SKILL.md",
              adapter_type.capability_path, adapter_type.binding_path}
@@ -245,7 +246,7 @@ def read_workflow_binding(path, read):
         raise ValueError("bound workflow plugin points to a different connection")
     capability = ir._decode(members[adapter_type.capability_path])
     provider = ir._decode(members["plugin.json"])
-    identity = {"schema_version": "jai-chatgpt-mcp-capabilities/2", "profile": "B0", "host": "chatgpt",
+    identity = {"schema_version": f"jai-chatgpt-mcp-capabilities/{revision}", "profile": profile, "host": "chatgpt",
                 "surface": "work", "connection": "unbound", "source_sha256": observed["source_sha256"],
                 "policy_sha256": observed["policy_sha256"]}
     if (type(capability) is not dict or type(provider) is not dict
@@ -253,6 +254,9 @@ def read_workflow_binding(path, read):
             or type(capability.get("tools")) is not dict or type(capability.get("operations")) is not dict
             or capability["tools"].keys() != capability["operations"].keys()):
         raise ValueError("bound plugin lacks the matching workflow capability reference")
+    if profile == "B1" and (capability.get("binding_contract_sha256") != observed["binding_contract_sha256"]
+                            or ir._sha(members[adapter_type.binding_path]) != observed["binding_contract_sha256"]):
+        raise ValueError("bound plugin has a different governed binding contract")
     adapter = adapter_type(product, capability.get("release"), provider.get("description"),
                            capabilities=members[adapter_type.capability_path],
                            binding_template=members[adapter_type.binding_path])

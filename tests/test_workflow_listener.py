@@ -22,6 +22,7 @@ from test_web_authority import authority_lab
 from test_web_authority_relay import _sign, relay_fixture
 from test_web_mcp_b0 import _args, inputs, local, routing_bundle
 from test_web_mcp_http import _request, _rpc
+from test_web_codex_carrier import bound, inventory
 from daemon.store import LocalState
 from workflow_listener import _build, main
 
@@ -258,6 +259,219 @@ def admin_approval(monkeypatch):
         monkeypatch.setattr(workflow_admission, "_APPROVAL", approval)
         monkeypatch.setattr(workflow_admission, "_ADMIN_UID", os.getuid())
         yield approval
+
+
+def test_governed_listener_admits_exact_release_enrolls_and_dispatches(
+        tunnel_probe, bound, admin_approval, monkeypatch, capsys, tmp_path):
+    """Run the changed managed native serving path with a scripted provider and isolated approval."""
+    import ir
+    import mcp_binding
+    import mcp_package
+    import packaging_archive
+    import workflow_listener as listener
+    from authentication import workflow_admission
+    from carrier.contracts import document_digest
+    from scoped_qualification import validate_completion, validate_scope
+    from test_web_release_readiness import _scoped_governed
+
+    base, config_path, _, _ = tunnel_probe
+    config = _configuration(base, config_path)
+    root = Path(__file__).resolve().parents[1]
+    plan, adapter, options = mcp_package.package_plan(root, profile="B1", governed_candidate=True)
+    package = packaging_archive.build(plan, adapter, **options)
+    from io import BytesIO
+    from zipfile import ZipFile
+    with ZipFile(BytesIO(package.archive)) as packed:
+        capability = ir._decode(packed.read(adapter.capability_path))
+    runtime = listener.product_runtime_manifest(profile="B1")
+    with pytest.raises(ValueError, match="invalid workflow runtime profile"):
+        listener.product_runtime_digest(profile="invalid")
+    monkeypatch.setattr(listener, "product_runtime_manifest", lambda *, profile="B0": runtime)
+    runtime_pin = listener.product_runtime_digest(profile="B1")
+    assert runtime_pin == ir._sha(ir.encode(runtime))
+    # Test the actual permission separation in the new startup without any
+    # new signature or provider operation. The old native signer/verifier
+    # tests cover the purpose-specific cryptographic checks themselves.
+    trust = admin_approval.parent / "public-trust"
+    trust.mkdir(mode=0o700)
+    trust_pins = {}
+    import operator_actions
+    for purpose in listener._GOVERNED_PURPOSES:
+        path = trust / (purpose + ".json")
+        path.write_text(purpose)
+        path.chmod(0o600)
+        trust_pins[purpose] = sha256(path.read_bytes()).hexdigest()
+    monkeypatch.setattr(operator_actions, "trust_path", lambda purpose=None: trust / (purpose + ".json"))
+    monkeypatch.setattr(workflow_admission, "_GOVERNED_APPROVAL", admin_approval)
+
+    _, product, distribution, typed = _scoped_governed()
+    records = {record["task_id"]: record for record in typed.values()}
+    external = capability["external_runtime"]
+    ingress = {key: value for key, value in external["source_files"].items()
+               if "/authentication/" in key or key.endswith("/mcp_b0/ingress.py")}
+    product.update(source_sha256=capability["source_sha256"], policy_sha256=capability["policy_sha256"],
+                   runtime_sha256=ir._sha(ir.encode(external)),
+                   tool_schema_sha256=ir._sha(ir.encode(capability["tools"])),
+                   dependency_sha256=ir._sha(ir.encode(external["admitted_direct_versions"])),
+                   ingress_sha256=ir._sha(ir.encode(ingress)))
+    distribution.update(product_scope_sha256=validate_scope(product), artifact_sha256=package.sha256,
+                        binding_contract_sha256=capability["binding_contract_sha256"])
+    for name in ("mcp-host-support", "native-carrier", "trusted-admission"):
+        records[name]["scope"] = product
+    for name in ("mcp-production", "installer-verification"):
+        records[name]["scope"] = distribution
+    records["trusted-admission"]["witnesses"]["native_carrier"] = validate_completion(records["native-carrier"])
+    records["mcp-production"]["witnesses"]["product"] = validate_completion(records["mcp-host-support"])
+    records["installer-verification"]["witnesses"]["distribution"] = validate_completion(records["mcp-production"])
+    release_evidence = {"schema_version": "jai-web-distribution-release-evidence/2", "scope": distribution,
+        "verified_at": bound.now - 1, "expires_at": bound.now + 30,
+        "predecessors": {name: validate_completion(record) for name, record in records.items()},
+        "criteria": dict.fromkeys("ABCDEFGH", "f" * 64) | {
+            "C": validate_completion(records["mcp-production"]), "D": validate_completion(records["native-carrier"]),
+            "E": records["trusted-admission"]["witnesses"]["authority_parity"]}}
+    records["release-qualification"] = {"schema_version": "jai-web-distribution-release-completion/2",
+        "task_id": "release-qualification", "scope": distribution, "status": "PASS",
+        "installer_sha256": validate_completion(records["installer-verification"]),
+        "qualification_evidence_sha256": ir._sha(ir.encode(release_evidence))}
+    records["release-evidence"] = release_evidence
+    qualification_path = tmp_path / "qualification.json"
+    _write_private(qualification_path, records)
+    runtime_path = tmp_path / "runtime.json"
+    _write_private(runtime_path, runtime)
+    runtime_path.write_bytes(ir.encode(runtime))
+    engagement = "b" * 32
+    settings = {key: str(getattr(bound.context, key)) for key in ("binary", "home", "codex_home", "workspace")}
+    settings.update({key: getattr(bound.context, key) for key in (
+        "binary_sha256", "account_sha256", "interface_version")})
+    settings.update(max_tokens=5000, max_reworks=0, max_concurrent=1, max_turn_seconds=30, limits={})
+    config.update(schema_version="jai-web-governed-workflow/1", qualification=str(qualification_path),
+                  tunnel_id="fixture-governed-tunnel", binding_path=None, fixture_manifest=None,
+                  state_directory=str(tmp_path / "managed-governed"), listener_until=bound.now + 30,
+                  carrier=settings, native={"root": str(bound.ledger), "bindings": [{
+                      "engagement": engagement, "native_id": bound.session.store.engagement,
+                      "ledger": bound.session.store.path.name, "scope": "default", "trust_sha256": trust_pins,
+                      "session_sha256": sha256(bound.session.locator.read_bytes()).hexdigest()}]})
+    config["deployment"]["resource"] = config["deployment"]["resource"].replace("/jai/mcp", "/jai/governed/mcp")
+    config["tunnel"]["connection_id"] = "plugin_asdk_app_" + "b" * 32
+    config["scope"].update(fixture=records["mcp-host-support"]["witnesses"]["local_delta"],
+                           carrier=document_digest("capabilities", bound.adapter.capabilities()))
+    _write_private(config_path, config)
+    clock = lambda: bound.now
+    args = ["--config", str(config_path)]
+    assert main(["runtime-manifest", *args], clock=clock) == 0
+    assert ir._sha(ir.encode(json.loads(capsys.readouterr().out))) == runtime_pin
+    assert main(["admission-scope", *args], clock=clock) == 0
+    preflight = json.loads(capsys.readouterr().out)
+    assert preflight["runtime_sha256"] == runtime_pin
+    assert not Path(config["state_directory"]).exists()
+    stale_evidence = release_evidence | {"expires_at": bound.now}
+    _write_private(qualification_path, records | {"release-evidence": stale_evidence,
+        "release-qualification": records["release-qualification"] |
+            {"qualification_evidence_sha256": ir._sha(ir.encode(stale_evidence))}})
+    assert main(["admission-scope", *args], clock=clock) == 2
+    capsys.readouterr()
+    _write_private(qualification_path, records)
+    observed = {"schema_version": "jai-chatgpt-mcp-registration/3", "host": "chatgpt", "surface": "work",
+                "profile": "B1", "artifact_sha256": package.sha256, "product_sha256": preflight["product_sha256"],
+                "runtime_sha256": runtime_pin, "source_sha256": config["scope"]["source"],
+                "policy_sha256": config["scope"]["policy"], "catalogue_sha256": config["scope"]["artifact"],
+                "workspace_sha256": ir._sha(config["scope"]["workspace"].encode()),
+                "owner_sha256": ir._sha(config["enrollment"]["subject"].encode()),
+                "deployment_authentication": preflight["deployment_authentication"], "plan": config["scope"]["plan"],
+                "access_evidence_sha256": config["tunnel"]["access_boundary_sha256"],
+                "connection_id": config["tunnel"]["connection_id"], "tunnel_id": config["tunnel_id"],
+                "observed_at": bound.now, "expires_at": config["listener_until"],
+                "acquisition": "chatgpt-registered-mcp-browser-url", "workspace_type": "Test",
+                "host_version": config["scope"]["host_version"], "state_sha256": "5" * 64,
+                "binding_contract_sha256": distribution["binding_contract_sha256"]}
+    observation_path, approved_path = tmp_path / "observation.json", tmp_path / "approved.json"
+    _write_private(observation_path, observed)
+    approved = {key: value for key, value in observed.items()
+                if key not in {"acquisition", "observed_at", "expires_at", "schema_version"}}
+    approved.update(schema_version="jai-chatgpt-mcp-deployment-scope/3", approved_from=bound.now,
+                    approved_until=config["listener_until"])
+    _write_private(approved_path, approved)
+    binding_files = mcp_binding.prepare(package, observation_path, ir._sha(observation_path.read_bytes()),
+        deployment_scope=approved_path, scope_sha256=ir._sha(approved_path.read_bytes()),
+        runtime_manifest=runtime_path, now=bound.now)
+    binding_path = tmp_path / "private-binding"
+    mcp_binding.write_private(binding_path, binding_files)
+    config["binding_path"] = str(binding_path / "binding.json")
+    _write_private(config_path, config)
+    assert main(["admission-scope", *args], clock=clock) == 0
+    target = json.loads(capsys.readouterr().out)
+    assert main(["doctor", *args], clock=clock) == 2
+    assert not Path(config["state_directory"]).exists()
+    capsys.readouterr()
+    grant = {key: target[key] for key in ("deployment_sha256", "product_sha256", "access_boundary_sha256",
+                                         "service_uid", "qualification_sha256")}
+    grant.update(schema_version="jai-web-governed-admission/2", decision="APPROVE",
+                 approved_from=bound.now, approved_until=config["listener_until"])
+    _write_private(admin_approval, grant)
+    # A legacy product-only approval must not unlock managed execution.
+    _write_private(admin_approval, {key: value for key, value in grant.items() if key != "qualification_sha256"}
+                   | {"schema_version": "jai-web-governed-admission/1"})
+    assert main(["doctor", *args], clock=clock) == 2
+    capsys.readouterr()
+    _write_private(admin_approval, grant)
+    _, issued = _build(config_path, None, clock=clock, approved_edge=False,
+                       job_action=("enroll", engagement, bound.invocation, bound.launch["deadline"]))
+    assert len(issued["job_id"]) == 32 and not bound.peer.methods
+    assembled = {}
+    original_app = listener.create_app
+
+    def capture_app(deployment, auth, service, **options):
+        assembled.update(auth=auth, service=service)
+        return original_app(deployment, auth, service, **options)
+
+    monkeypatch.setattr(listener, "create_app", capture_app)
+    assert main(["doctor", *args], clock=clock) == 0
+    capsys.readouterr()
+    service, auth = assembled["service"], assembled["auth"]
+    token = auth.transport_proof()
+    assert set(tool["name"] for tool in service.list_tools(token)["data"]["tools"]) == set(capability["tools"])
+    job = _args({"job_id": issued["job_id"], "revision": issued["revision"]}, engagement=engagement)
+    assert service.call_tool(token, "jai_job_status", job)["status"] == "ok"
+    assert service.call_tool(token, "jai_dispatch", job | {"engagement_id": "a" * 32})["status"] == "error"
+    result = service.call_tool(token, "jai_dispatch", job)
+    assert result["status"] == "ok", result
+    assert result["data"]["capture_sha256"]
+    assert service.call_tool(token, "jai_cancel_job", job)["data"] == result["data"]
+    assert bound.peer.methods.count("turn/start") == 1
+    # Exercise the new managed authorization callback at the already verified
+    # native binder boundary. This test deliberately performs no signing and
+    # no Fabric authority effect; those are separately qualified mechanisms.
+    effects = []
+    purpose, action = "delivery-change", "terminate"
+
+    def verified_callback(binding, handle, head, receipt, authorize):
+        assert binding.engagement == engagement
+        native_request = {"request_id": handle, "request_hash": "e" * 64,
+                          "parameters": {"intent": {"decision": {"action": action}}}}
+        assert authorize(purpose, native_request, receipt, False) is True
+        effects.append(purpose)
+        return {"status": "applied", "native_head": head}
+
+    monkeypatch.setattr(service._receipt_relay, "submit", verified_callback)
+    receipt_args = _args({"handle": "00000000-0000-4000-8000-000000000001", "expected_head": "1" * 64,
+                          "receipt_json": json.dumps({"accepted": True, "expires_at": bound.now + 10})},
+                         engagement=engagement)
+    for purpose, action in (("delivery-change", "terminate"), ("delivery-accept", "accept"),
+                            ("delivery-release", "release")):
+        assert service.call_tool(token, "jai_submit_receipt", receipt_args)["status"] == "ok"
+    purpose, action = "delivery-release", "accept"
+    assert service.call_tool(token, "jai_submit_receipt", receipt_args)["error"]["code"] == "BLOCKED_AUTHORITY"
+    assert effects == ["delivery-change", "delivery-accept", "delivery-release"]
+    assert main(["reconcile", *args, "--engagement-id", engagement, "--job-id", issued["job_id"]], clock=clock) == 0
+    assert json.loads(capsys.readouterr().out)["job_id"] == issued["job_id"]
+    _write_private(admin_approval, grant | {"decision": "REVOKE"})
+    assert service.call_tool(token, "jai_dispatch", job)["status"] == "error"
+    assert service.call_tool(token, "jai_submit_receipt", receipt_args)["status"] == "error"
+    _write_private(admin_approval, grant)
+    assert service.call_tool(token, "jai_job_status", job)["status"] == "ok"
+    (trust / "delivery-release.json").write_text("Changed authority trust pin")
+    assert service.call_tool(token, "jai_job_status", job)["status"] == "error"
+    assert bound.peer.methods.count("turn/start") == 1
 
 
 @pytest.mark.security

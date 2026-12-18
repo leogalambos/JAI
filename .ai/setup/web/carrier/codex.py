@@ -2,7 +2,7 @@
 # Copyright (c) 2026 Leo Galambos and the Egothor team
 """Join a local daemon lease and a carrier attempt to one existing Codex singleton."""
 
-from contextlib import AbstractContextManager, contextmanager
+from contextlib import AbstractContextManager, ExitStack, contextmanager, nullcontext
 from copy import deepcopy
 from dataclasses import dataclass
 from hashlib import file_digest, sha256
@@ -19,6 +19,7 @@ import ir
 
 from .contracts import CarrierError, authorize, document_digest, job_handle
 from .contracts import native_model_snapshot, protocol_pins, validate
+from .native_limits import NativeExecutionLimits
 from .service import IssuedLaunch
 
 lc, operator = _runtime()
@@ -29,15 +30,23 @@ from model_router import resolve_snapshot
 
 CARRIER = "codex-app-server"
 TOOLS = [{"id": native.TOOL, "access": "read"}]
+_CHATGPT_ORIGIN = "https://chatgpt.com"
 _CONFIG = ('forced_login_method="chatgpt"', 'model_provider="openai"',
-           'chatgpt_base_url="https://chatgpt.com/backend-api/"')
+           f'chatgpt_base_url="{_CHATGPT_ORIGIN}/backend-api/"')
 _HEX = re.compile(r"[0-9a-f]{64}")
 _INTEGRITY = "NATIVE_CARRIER_INTEGRITY"
+_PROVIDER_UNAVAILABLE = "NATIVE_PROVIDER_UNAVAILABLE"
+_DRIVER_BUSY = "NATIVE_DRIVER_BUSY"
 
 
 def _digest(value):
     return sha256(ir.encode(value)).hexdigest()
 
+def _invocation_digest(physical):
+    fields = ("invocation_id", "provider", "scope", "root_generation", "layer",
+              "responsibility", "phase", "model_controls", "tool_controls",
+              "members", "input_union", "deadline_ms", "bound_ms")
+    return _digest({key: physical[key] for key in fields})
 
 def _file_sha256(path):
     with operator.regular_descriptor(path) as descriptor:
@@ -55,9 +64,8 @@ def _directory(path):
 class CodexLaunchContext:
     """Trusted operator settings for the installed, already signed-in Codex client.
 
-    The account pin hashes the non-secret account ID from the native allowance
-    response. The operator must independently confirm included-only execution
-    and disable any charged fallback through their own account controls.
+    The account pin hashes the ChatGPT workspace account ID. The optional
+    legacy fields allow verification of existing host binding digests.
     """
 
     binary: Path
@@ -67,13 +75,12 @@ class CodexLaunchContext:
     codex_home: Path
     workspace: Path
     account_sha256: str
-    plan_type: str
-    included_only: bool
+    plan_type: str | None = None
+    included_only: bool | None = None
 
     def peer(self):
         """Open the existing stdio carrier with fixed routing and a clean environment."""
-        if (not self.included_only is True or not self.interface_version
-                or not self.plan_type or not _HEX.fullmatch(self.account_sha256)
+        if (not self.interface_version or not _HEX.fullmatch(self.account_sha256)
                 or not isinstance(self.binary, Path) or not self.binary.is_absolute()
                 or self.binary.resolve(strict=True) != self.binary
                 or not os.access(self.binary, os.X_OK)
@@ -87,30 +94,28 @@ class CodexLaunchContext:
         env = {"HOME": str(home), "CODEX_HOME": str(codex_home), "PATH": os.defpath}
         return native.Stdio(self.binary, workspace, env=env, config=_CONFIG, quiet=True)
 
-    def verify_peer(self, rpc, deadline, *, recovery_only=False):
-        """Check exact protocol and current subscription facts without login or refresh.
+    def verify_peer(self, rpc, deadline):
+        """Check the protocol and selected authenticated workspace account.
 
         Args:
             rpc: Initialized peer over the already opened explicit native client.
-            deadline: Absolute monotonic cutoff for the account reads.
-            recovery_only: Allow observing an original turn after ordinary allowance ends.
+            deadline: Absolute monotonic cutoff for the non-refreshing account read.
         Raises:
             CarrierError: The account, protocol or subscription route is unconfirmed.
         """
         if rpc.interface_version != self.interface_version:
             raise CarrierError("NATIVE_INTERFACE_MISMATCH")
         reply = rpc.call("account/read", {"refreshToken": False}, deadline)
-        account = reply.get("account")
+        account = reply.get("account") if type(reply) is dict else None
+        routing = reply.get("workspaceRouting") if type(reply) is dict else None
         if (type(account) is not dict or account.get("type") != "chatgpt"
-                or account.get("planType") != self.plan_type
-                or reply.get("requiresOpenaiAuth") is not True):
+                or reply.get("requiresOpenaiAuth") is not True
+                or type(routing) is not dict or routing.get("backendOrigin") != _CHATGPT_ORIGIN):
             raise CarrierError("NATIVE_SUBSCRIPTION_UNCONFIRMED")
-        limits = rpc.call("account/rateLimits/read", {}, deadline)
-        account_id = limits.get("accountId")
-        if ((not recovery_only and limits.get("ordinaryUsageAllowed") is not True)
-                or not isinstance(account_id, str)
-                or not account_id or sha256(account_id.encode()).hexdigest() != self.account_sha256):
-            raise CarrierError("NATIVE_ALLOWANCE_UNCONFIRMED")
+        account_id = routing.get("chatgptAccountId")
+        if (not isinstance(account_id, str) or not account_id
+                or sha256(account_id.encode()).hexdigest() != self.account_sha256):
+            raise CarrierError("NATIVE_SUBSCRIPTION_UNCONFIRMED")
 
 
 @dataclass(frozen=True)
@@ -160,7 +165,8 @@ class CodexCarrier:
                  hold_job: Callable[[], AbstractContextManager[JobLease]],
                  resolve: Callable[[dict], IssuedLaunch | None] | None = None,
                  request: Callable[[str], dict] | None = None,
-                 qualification: Qualification | None = None, clock: Callable[[], int] | None = None):
+                 qualification: Qualification | None = None, clock: Callable[[], int] | None = None,
+                 limits: NativeExecutionLimits | None = None):
         """Enroll the trusted session, lease, finite allowance and authorization source.
 
         The clock returns current UTC epoch seconds. A fixture may inject a
@@ -173,6 +179,7 @@ class CodexCarrier:
                 or type(max_tokens) is not int or max_tokens <= 0
                 or type(max_reworks) is not int or max_reworks < 0
                 or type(expires_at) is not int or expires_at <= 0
+                or (limits is not None and type(limits) is not NativeExecutionLimits)
                 or (qualification is None and (not callable(resolve) or not callable(request)))
                 or (qualification is not None and (resolve is not None or request is not None))):
             raise CarrierError("INVALID_NATIVE_ENROLLMENT")
@@ -199,6 +206,7 @@ class CodexCarrier:
         self._max_tokens = max_tokens
         self._max_reworks = max_reworks
         self._expires_at = expires_at
+        self._limits = NativeExecutionLimits() if limits is None else limits
         self._resolve = resolve
         self._request = request
         self._qualification = qualification
@@ -247,10 +255,46 @@ class CodexCarrier:
 
     def invocation_sha256(self) -> str:
         """Pin an exact native identity and its original immutable invocation controls."""
-        fields = ("invocation_id", "provider", "scope", "root_generation", "layer",
-                  "responsibility", "phase", "model_controls", "tool_controls",
-                  "members", "input_union", "deadline_ms", "bound_ms")
-        return _digest({key: self._initial[key] for key in fields})
+        return _invocation_digest(self._initial)
+
+    def prepare_launch(self, *, object_id: str, deadline: int) -> tuple[dict, bytes]:
+        """Build the exact launch from a trusted host job and Fabric invocation.
+
+        Args:
+            object_id: Exact object selected by the host for assurance evaluation.
+            deadline: Exclusive UTC-second cutoff selected by the host policy.
+        Returns:
+            A validated launch document and exact isolated prompt bytes. The host
+            must pin the document in its issued-launch resolver before dispatch.
+        Raises:
+            CarrierError: The lease, issued attempt or host limits reject preparation.
+        """
+        job = self._read_job()
+        if type(job) is not JobLease:
+            raise CarrierError("NATIVE_JOB_SCOPE_MISMATCH")
+        identity = {key: getattr(job, key) for key in ("tenant", "caller", "project", "engagement", "job", "revision")}
+        lease_expires = self._lease(identity, job)
+        if (type(deadline) is not int or not self._clock() < deadline <= min(lease_expires, self._expires_at)
+                or deadline * 1000 > self._initial["deadline_ms"]):
+            raise CarrierError("NATIVE_ALLOWANCE_EXHAUSTED")
+        state, physical = self._session._invocation(self._invocation)
+        if physical["state"] not in {"issued", "prepared"}:
+            raise CarrierError("NATIVE_INVOCATION_ALREADY_BOUND")
+        attempt = self._limits.attempt(state, physical)
+        prepared = self._session.prepare(self._invocation)
+        prompt = prepared["invocation"]["arguments"]["message"].encode()
+        launch = validate("launch", {
+            "schema_version": "jai-web-carrier-launch/1", "carrier": CARRIER,
+            **identity, "object": object_id, "attempt": attempt,
+            "assignment": dict(self._ref), "work_context": dict(self._member["context"]),
+            "responsibility": self._initial["responsibility"], "invocation_sha256": self.invocation_sha256(),
+            "context_sha256": sha256(prompt).hexdigest(), "protocol": protocol_pins(self._inventory),
+            "model": dict(self._model), "permissions": {
+                "workspace": "read-only", "tools": [dict(tool) for tool in TOOLS],
+            },
+            "deadline": deadline, "budget": {"mode": "native-local", "allowance_sha256": self.allowance_sha256()},
+        })
+        return launch, prompt
 
     def _authorize(self, launch, operation):
         pin = document_digest("launch", launch)
@@ -265,15 +309,18 @@ class CodexCarrier:
             raise CarrierError("UNISSUED_LAUNCH")
         # The evaluator expects the original facts. This adapter does not generate evidence.
         authorize(request, issued.context, launch, self.capabilities(), self._inventory,
-                  issued_sha256=pin, operation=operation, now=self._clock())
+                  issued_sha256=pin, operation=operation, now=self._clock(),
+                  workflow_admission=issued.workflow_admission)
 
-    def _lease(self, launch, job=None):
-        if job is None:
-            job = self._read_job()
+    @staticmethod
+    def _job_state(launch, job):
         keys = ("tenant", "caller", "project", "engagement", "job", "revision")
         if type(job) is not JobLease or any(getattr(job, key) != launch[key] for key in keys):
             raise CarrierError("NATIVE_JOB_SCOPE_MISMATCH")
-        state = validate_job(job.state)
+        return validate_job(job.state)
+
+    def _lease(self, launch, job=None):
+        state = self._job_state(launch, self._read_job() if job is None else job)
         if (state["state"] != "RUNNING" or state["lease_token"] != self._lease_token
                 or not state["heartbeat_at"] <= self._clock() < state["lease_expires"]):
             raise CarrierError("NATIVE_LEASE_STALE")
@@ -331,37 +378,58 @@ class CodexCarrier:
             raise CarrierError(_INTEGRITY)
         return row
 
-    def _binding_pin(self):
+    def _binding_pin(self, *, legacy=False):
         context = self._context
-        return _digest({
+        binding = {
             "binary": str(context.binary), "binary_sha256": context.binary_sha256,
             "protocol": context.interface_version, "account_sha256": context.account_sha256,
-            "plan_type": context.plan_type, "included_only": context.included_only,
             "home": str(context.home), "codex_home": str(context.codex_home),
             "workspace": str(context.workspace),
             "qualification": self._qualification.approval_ref if self._qualification else None,
             "lease_token_sha256": sha256(self._lease_token.encode()).hexdigest(),
-        })
+        }
+        if legacy:
+            binding.update(plan_type=context.plan_type, included_only=context.included_only)
+        return _digest(binding)
 
     def _record(self, handle):
         row = self._read(self._intent)
         if row is None:
             return None
         checksum = row.pop("intent_sha256", None)
-        if (checksum != _digest(row)
-                or set(row) != {"launch", "handle", "host_sha256", "cutoff", "prompt_id"}
+        fields = {"launch", "handle", "host_sha256", "cutoff", "prompt_id"}
+        if (checksum != _digest(row) or set(row) not in (fields, fields | {"local_stop"})
+                or ("local_stop" in row and row["local_stop"] != "permission-ended")
                 or row["handle"] != job_handle(row["launch"])
                 or row["launch"]["invocation_sha256"] != self.invocation_sha256()
-                or row["host_sha256"] != self._binding_pin()
+                or (row["host_sha256"] != self._binding_pin()
+                    and row["host_sha256"] != self._binding_pin(legacy=True))
                 or type(row["cutoff"]) is not int
                 or not 0 < row["cutoff"] <= min(self._expires_at, row["launch"]["deadline"])
                 or row["prompt_id"] != self._session.prepare(self._invocation)["host_delivery"]["prompt_blob_id"]):
             raise CarrierError(_INTEGRITY)
         return row if row["handle"] == handle else None
 
-    def _drive(self, row, *, recovery_only, prepared=None):
+    def _prior_receipt_exists(self):
+        siblings = self._directory.parent.glob(self._session.store.engagement + ".*.session.app-server")
+        paths = [self._receipt]
+        paths.extend(directory / self._receipt.name for directory in siblings
+                     if re.fullmatch(r"[a-f0-9]{64}", directory.name.split(".")[-3]))
+        return any(path.exists() or path.is_symlink() for path in paths)
+
+    @contextmanager
+    def _launch_peer(self, deadline):
+        peer = self._context.peer()
+        with ExitStack() as stack:
+            try:
+                rpc = stack.enter_context(peer.open(deadline=deadline))
+                self._context.verify_peer(rpc, deadline)
+            except (native.CarrierError, OSError):
+                raise CarrierError(_PROVIDER_UNAVAILABLE) from None
+            yield rpc
+
+    def _drive(self, row, *, deadline, recovery_only, prepared=None, rpc=None):
         launch, cutoff = row["launch"], row["cutoff"]
-        deadline = time.monotonic() + (30 if recovery_only else max(0, cutoff - self._clock()))
         control = _Control(row["handle"], lambda: self._permitted(launch, cutoff),
                            lambda: deadline, self._max_tokens, lambda: self._admission(launch, cutoff))
         receipt = self._native_receipt(row)
@@ -373,9 +441,11 @@ class CodexCarrier:
                 native.carry(self._session, self._invocation, None, self._directory,
                              control=control, recovery_only=True)
                 return
-            with self._context.peer().open() as rpc:
-                self._context.verify_peer(rpc, deadline, recovery_only=recovery_only)
-                native.carry(self._session, self._invocation, rpc, self._directory,
+            peer = self._context.peer().open(deadline=deadline) if recovery_only else nullcontext(rpc)
+            with peer as connection:
+                if recovery_only:
+                    self._context.verify_peer(connection, deadline)
+                native.carry(self._session, self._invocation, connection, self._directory,
                              control=control, recovery_only=recovery_only, _prepared=prepared)
         except native.CarrierError:
             # The carrier receipt and original native status retain the exact evidence.
@@ -392,7 +462,8 @@ class CodexCarrier:
         Returns:
             Current provider observation when one exists.
         Raises:
-            CarrierError: Scope, authority, allowance or receipt integrity fails.
+            CarrierError: Scope, authority, operational limits, provider readiness
+                or receipt integrity fails.
         """
         launch = deepcopy(validate("launch", launch))
         if handle != job_handle(launch) or type(permit_until) is not int:
@@ -406,13 +477,11 @@ class CodexCarrier:
                     raise CarrierError("NATIVE_INVOCATION_ALREADY_BOUND")
                 self._bind(launch, isolated_context)
                 return self._observation(row)
-            siblings = self._directory.parent.glob(self._session.store.engagement + ".*.session.app-server")
-            prior_paths = [self._receipt]
-            prior_paths.extend(directory / self._receipt.name for directory in siblings
-                               if re.fullmatch(r"[a-f0-9]{64}", directory.name.split(".")[-3]))
-            if (any(path.exists() or path.is_symlink() for path in prior_paths)
-                    or self._session.status(self._invocation)["state"] not in {"issued", "prepared"}):
+            state, physical = self._session._invocation(self._invocation)
+            if self._prior_receipt_exists() or physical["state"] not in {"issued", "prepared"}:
                 raise CarrierError("NATIVE_INVOCATION_ALREADY_BOUND")
+            if launch["attempt"] != self._limits.attempt(state, physical):
+                raise CarrierError("NATIVE_ATTEMPT_MISMATCH")
             prepared = self._bind(launch, isolated_context)
             cutoff = min(permit_until, launch["deadline"], self._lease(launch))
             allowance = self._session.local_budget_status(self._ref)
@@ -421,8 +490,12 @@ class CodexCarrier:
                 raise CarrierError("NATIVE_ALLOWANCE_EXHAUSTED")
             row = {"handle": handle, "launch": launch, "host_sha256": self._binding_pin(),
                    "cutoff": cutoff, "prompt_id": prepared["host_delivery"]["prompt_blob_id"]}
-            native._save(self._intent, row | {"intent_sha256": _digest(row)})
-            self._drive(row, recovery_only=False, prepared=prepared)
+            deadline = time.monotonic() + max(0, cutoff - self._clock())
+            with self._launch_peer(deadline) as rpc:
+                if self._clock() >= cutoff:
+                    raise CarrierError("NATIVE_ALLOWANCE_EXHAUSTED")
+                native._save(self._intent, row | {"intent_sha256": _digest(row)})
+                self._drive(row, deadline=deadline, recovery_only=False, prepared=prepared, rpc=rpc)
             return self._observation(row)
 
     def _native_receipt(self, row):
@@ -434,12 +507,156 @@ class CodexCarrier:
                 receipt.get("invocation") != self._invocation or receipt.get("prompt_id") != row["prompt_id"]
                 or receipt.get("scope_binding") != row["handle"]
                 or (receipt["stage"] != "not-dispatched"
-                    and (receipt.get("observed_model") != self._model["model"]
-                         or receipt.get("app_server_version") != self._context.interface_version))):
+                    and receipt.get("observed_model") != self._model["model"])
+                or (receipt.get("app_server_version") != self._context.interface_version
+                    and (receipt["stage"] != "not-dispatched"
+                         or receipt["capture"]["reason"] == "provider-unavailable"))):
             raise CarrierError(_INTEGRITY)
         return receipt
 
-    def _observation(self, row):
+    def _no_dispatch_proof(self, row, receipt):
+        _, physical = self._session._invocation(self._invocation)
+        if physical["state"] in {"issued", "prepared"}:
+            return None
+        if (physical["state"] != "cancelled" or physical.get("handle") is not None
+                or physical.get("capture_blob_id") != lc.blob(operator.canonical(receipt["capture"]))):
+            raise CarrierError(_INTEGRITY)
+        return {"handle": row["handle"], "launch_sha256": document_digest("launch", row["launch"]),
+                "evidence_sha256": _digest({"intent": row, "receipt": receipt}),
+                "reason": receipt["capture"]["reason"]}
+
+    def _recover_no_dispatch(self, row):
+        receipt = self._native_receipt(row)
+        if receipt is None and "local_stop" in row:
+            status = self._session.status(self._invocation)
+            if (self._prior_receipt_exists() or status["handle"] is not None
+                    or status["state"] not in {"issued", "prepared"}):
+                raise CarrierError(_INTEGRITY)
+            local = {"invocation": self._invocation, "prompt_id": row["prompt_id"],
+                     "scope_binding": row["handle"], "app_server_version": self._context.interface_version}
+            native._record_no_dispatch(self._session, self._invocation, self._receipt, local, row["local_stop"])
+            receipt = self._native_receipt(row)
+        if "local_stop" in row and (receipt is None or receipt["stage"] != "not-dispatched"
+                                     or receipt["capture"]["reason"] != row["local_stop"]):
+            raise CarrierError(_INTEGRITY)
+        if receipt is None or receipt["stage"] != "not-dispatched":
+            return None
+        proof = self._no_dispatch_proof(row, receipt)
+        if proof is not None:
+            return proof
+        native._replay_no_dispatch(self._session, self._invocation, receipt)
+        return self._no_dispatch_proof(row, receipt)
+
+    @contextmanager
+    def _no_dispatch_lock(self):
+        with ExitStack() as stack:
+            try:
+                stack.enter_context(native._driver_lock(self._directory))
+            except lc.ERROR as error:
+                if error.code == "P_HEAD":
+                    raise CarrierError(_DRIVER_BUSY) from None
+                raise
+            yield
+
+    def confirmed_no_dispatch(self, handle: str) -> dict | None:
+        """Verify or replay a durable local stop without opening the provider peer.
+
+        Args:
+            handle: Stable key of the exact authorized job and launch.
+        Returns:
+            Local evidence pinned to the intent, carrier receipt and verified
+            native stop. Missing or potentially dispatched work returns None.
+        Raises:
+            CarrierError: Current authorization or exact receipt binding fails.
+        """
+        row = self._record(handle)
+        if row is None:
+            return None
+        self._authorize(row["launch"], "jai_job_status")
+        receipt = self._native_receipt(row)
+        if "local_stop" not in row and (receipt is None or receipt["stage"] != "not-dispatched"):
+            return None
+        if receipt is not None and receipt["stage"] == "not-dispatched":
+            proof = self._no_dispatch_proof(row, receipt)
+            if proof is not None:
+                return proof
+        with self._no_dispatch_lock():
+            current = self._record(handle)
+            if current != row:
+                raise CarrierError(_INTEGRITY)
+            self._authorize(row["launch"], "jai_job_status")
+            return self._recover_no_dispatch(row)
+
+    @contextmanager
+    def unbound_recovery(self):
+        """Lock this exact driver and expose local stop verification to the host.
+
+        Yields:
+            A callback that returns the exact local stop proof or None when
+            dispatch cannot be ruled out. The host calls it while holding the
+            exact unbound reservation stable, after authorized cancellation
+            or expiry recovery. It never opens a peer.
+        Raises:
+            CarrierError: The native driver is busy or local state is invalid.
+        """
+        def confirm():
+            if self._read(self._intent) is not None or self._prior_receipt_exists():
+                return None
+            _, physical = self._session._invocation(self._invocation)
+            if physical.get("handle") is not None or "started_at_ms" in physical:
+                return None
+            capture = {"state": "not-dispatched", "reason": "permission-ended"}
+            capture_id = lc.blob(operator.canonical(capture))
+            if physical["state"] in {"issued", "prepared"}:
+                self._session.stop(self._invocation, capture)
+                _, physical = self._session._invocation(self._invocation)
+            if physical["state"] != "cancelled" or physical.get("capture_blob_id") != capture_id:
+                return None
+            return {"invocation_sha256": self.invocation_sha256(), "capture_blob_id": capture_id,
+                    "reason": capture["reason"]}
+
+        with self._no_dispatch_lock():
+            yield confirm
+
+    def abandon_unstarted(self, launch: dict, *, fence: Callable[[], JobLease]) -> dict | None:
+        """Cancel an exact leased launch before its ordinary durable dispatch intent.
+
+        Args:
+            launch: Original persisted launch envelope resolved by the host.
+            fence: Trusted daemon callback that durably revokes the exact lease.
+        Returns:
+            Exact local no-dispatch evidence, or None when an older attempt
+            lacks conclusive no-dispatch evidence and must be reconciled.
+        Raises:
+            CarrierError: Current cancellation authorization or exact scope fails.
+        """
+        launch = deepcopy(validate("launch", launch))
+        self._authorize(launch, "jai_cancel_job")
+        self._job_state(launch, fence())
+        handle = job_handle(launch)
+        with self._no_dispatch_lock():
+            self._authorize(launch, "jai_cancel_job")
+            if self._read(self._intent) is not None:
+                previous = self._record(handle)
+                if previous is None:
+                    raise CarrierError("NATIVE_INVOCATION_ALREADY_BOUND")
+                return self._recover_no_dispatch(previous)
+            fenced = self._job_state(launch, self._read_job())
+            status = self._session.status(self._invocation)
+            if (not fenced["reconcile_required"] or self._prior_receipt_exists() or status["handle"] is not None
+                    or status["state"] not in {"issued", "prepared"}):
+                return None
+            prepared = self._session.prepare(self._invocation)
+            self._bind(launch, prepared["invocation"]["arguments"]["message"].encode())
+            row = {"handle": handle, "launch": launch, "host_sha256": self._binding_pin(),
+                   "cutoff": launch["deadline"], "prompt_id": prepared["host_delivery"]["prompt_blob_id"],
+                   "local_stop": "permission-ended"}
+            # Only this intent can close a pre-intent cancellation after a crash.
+            # An ordinary launch intent with a missing receipt stays unresolved.
+            native._save(self._intent, row | {"intent_sha256": _digest(row)})
+            return self._recover_no_dispatch(row)
+
+    def _observation(self, row, *, report_unavailable=True):
         status = self._session.status(self._invocation)
         receipt = self._native_receipt(row)
         if receipt is None:
@@ -448,8 +665,10 @@ class CodexCarrier:
             return None
         stage = receipt["stage"]
         if stage == "not-dispatched":
-            # The native journal retains the local proof. carrier provider evidence
-            # remains absent because no worker turn crossed the effect boundary.
+            if receipt["capture"]["reason"] == "provider-unavailable" and self._no_dispatch_proof(row, receipt):
+                if report_unavailable:
+                    raise CarrierError(_PROVIDER_UNAVAILABLE)
+            # A local proof with no worker turn does not assert provider evidence.
             return None
         usage = native.scoped_usage(receipt.get("app_server_usage"))
         outcome, failure = "unresolved", "unknown"
@@ -504,7 +723,7 @@ class CodexCarrier:
         if row is None:
             return None
         self._authorize(row["launch"], "jai_job_status")
-        observation = self._observation(row)
+        observation = self._observation(row, report_unavailable=False)
         if observation is None or observation["outcome"] != "completed" or self._qualification is not None:
             return None
         _, physical = self._session._invocation(self._invocation)
@@ -545,6 +764,6 @@ class CodexCarrier:
         with native._driver_lock(self._directory):
             observation = self._observation(row)
             if observation is None or observation["outcome"] in {"unresolved", "running"}:
-                self._drive(row, recovery_only=True)
+                self._drive(row, deadline=time.monotonic() + 30, recovery_only=True)
                 observation = self._observation(row)
             return observation

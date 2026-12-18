@@ -189,3 +189,75 @@ def test_workflow_package_reproducibility_and_exact_sidecars(tmp_path):
     assert any(item["bom-ref"] == "jai-workflow-listener" for item in sbom["components"])
     (first / "sbom.cdx.json").write_bytes(b"{}")
     assert mcp_package.main([*cmd, "verify", "--distribution", str(first)]) == 1
+
+
+def test_governed_preview_carries_exact_source_without_production_operations(tmp_path):
+    target = tmp_path / "governed-preview"
+    args = ["--root", str(ROOT), "--product", "governed-workflow-execution-preview"]
+    assert mcp_package.main([*args, "build", "--distribution", str(target)]) == 0
+    assert mcp_package.main([*args, "verify", "--distribution", str(target)]) == 0
+    manifest = ir._decode((target / "manifest.json").read_bytes())
+    Draft202012Validator(ir._decode((WEB / "package.schema.json").read_bytes())).validate(manifest)
+    assert (manifest["profile"], manifest["status"], manifest["qualification"]) == ("B1", "PREVIEW", "UNQUALIFIED")
+    assert manifest["assurance_ceiling"] == manifest["required_tools"] == []
+    assert manifest["assurance"]["effective_capabilities"] == []
+    artifact, = target.glob("*.zip")
+    assert artifact.name == "jai-governed-workflow-execution-preview-26.12.4.zip"
+    with ZipFile(artifact) as packed:
+        provider = ir._decode(packed.read("plugin.json"))
+        assert provider["extensions"]["com.openai"]["interface"]["capabilities"] == []
+        assert "apps" not in provider["extensions"]["com.openai"]
+        assert ".app.json" not in packed.namelist()
+        capabilities = ir._decode(packed.read(mcp_package.chatgpt.ChatGPTGovernedPreviewAdapter.capability_path))
+        assert capabilities["operations"] == {}
+        assert capabilities["connection"] == "unbound"
+        assert capabilities["source_release"] == (ROOT / "VERSION").read_text().strip()
+        for module in ("native_jobs", "native_execution"):
+            source = f".ai/setup/web/carrier/{module}.py"
+            assert packed.read(f"source/setup/web/carrier/{module}.py") == (ROOT / source).read_bytes()
+            assert capabilities["source_files"][source] == ir._sha((ROOT / source).read_bytes())
+        native = ".ai/runtime/tools/governed_codex_carrier.py"
+        assert packed.read("source/runtime/tools/governed_codex_carrier.py") == (ROOT / native).read_bytes()
+
+    plan, adapter, options = mcp_package.package_plan(ROOT, profile="B1")
+    with pytest.raises(archive.PackagingError, match="requires canonical inventory and no runtime tools"):
+        archive.build(replace(plan, required_tools=("jai_dispatch",)), adapter, **options)
+
+
+@pytest.mark.parametrize("action", ["bind", "verify-binding"])
+def test_governed_preview_cannot_bind(tmp_path, action):
+    with pytest.raises(SystemExit) as result:
+        mcp_package.main(["--root", str(ROOT), "--product", "governed-workflow-execution-preview",
+                          action, "--distribution", str(tmp_path / "not-read"),
+                          "--private-output", str(tmp_path / "not-created"),
+                          "--observation", str(tmp_path / "observation"), "--observation-sha256", "0" * 64,
+                          "--deployment-scope", str(tmp_path / "scope"), "--deployment-scope-sha256", "0" * 64,
+                          "--runtime-manifest", str(tmp_path / "runtime")])
+    assert result.value.code == 2
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_governed_candidate_is_unbound_and_pins_exact_local_tool_and_binding_contracts():
+    from mcp_b0.registry import governed_tool_contracts
+
+    plan, adapter, options = mcp_package.package_plan(ROOT, profile="B1", governed_candidate=True)
+    package = archive.build(plan, adapter, **options)
+    assert package == archive.build(plan, adapter, **options)
+    manifest = ir._decode(package.manifest)
+    assert manifest["status"] == "PRODUCTION_CANDIDATE"
+    assert manifest["release"] == "26.12.4"
+    assert manifest["qualification"] == "UNQUALIFIED" and manifest["assurance"]["effective_capabilities"] == []
+    with ZipFile(BytesIO(package.archive)) as packed:
+        assert ".app.json" not in packed.namelist()
+        capabilities = ir._decode(packed.read(adapter.capability_path))
+        template = ir._decode(packed.read(adapter.binding_path))
+        assert capabilities["tools"] == governed_tool_contracts()
+        assert template["tool_schema_sha256"] == ir._sha(ir.encode(capabilities["tools"]))
+        assert capabilities["connection"] == "unbound"
+        assert not any(key in template for key in ("connection_id", "tunnel_id", "workspace"))
+    dispatch = capabilities["tools"]["jai_dispatch"]["inputSchema"]
+    validator = Draft202012Validator(dispatch)
+    request = {"api_version": "jai-web-mcp/1", "engagement_id": "1" * 32,
+               "payload": {"job_id": "2" * 32, "revision": "0" * 64}}
+    assert validator.is_valid(request)
+    assert not validator.is_valid(request | {"payload": request["payload"] | {"launch": {}}})

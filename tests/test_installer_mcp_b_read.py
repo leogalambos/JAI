@@ -68,6 +68,46 @@ def _contents(directory):
     return {path.name: path.read_bytes() for path in directory.iterdir()}
 
 
+@pytest.mark.skipif(sys.platform != "linux", reason="Governed preview export requires Linux")
+def test_governed_preview_exports_and_uninstalls_offline(tmp_path, offline_cli):
+    destination = tmp_path / "governed-preview"
+    export = "--export-jai-governed-workflow-execution-preview"
+    remove = "--remove-jai-governed-workflow-execution-preview-export"
+    preview = offline_cli("install.sh", export, destination, "--dry-run")
+    assert preview.returncode == 0, preview.stderr
+    assert "offline preview" in preview.stdout.lower()
+    assert not destination.exists()
+
+    exported = offline_cli("install.sh", export, destination)
+    assert exported.returncode == 0, exported.stderr
+    assert "cannot be bound or activated" in exported.stdout
+    assert json.loads((destination / "manifest.json").read_bytes())["status"] == "PREVIEW"
+    assert (destination / "jai-governed-workflow-execution-preview-26.12.4.zip").is_file()
+
+    removal = offline_cli("uninstall.sh", remove, destination)
+    assert removal.returncode == 0, removal.stderr
+    assert not destination.exists() or not list(destination.iterdir())
+
+
+def test_governed_preview_option_preserves_existing_modular_prefixes(tmp_path, monkeypatch):
+    from test_uninstaller import uninstaller
+
+    def export_modular(pkg, path, *, dry_run, **kwargs):
+        assert (pkg, path, dry_run) == (ROOT, tmp_path, True)
+        return 0
+
+    def remove_modular(path, *, dry_run, profile):
+        assert (path, dry_run, profile) == (tmp_path, True, uninstaller._MODULAR_PROFILE)
+        return 0
+
+    monkeypatch.setattr(installer, "_export_lite_modular", export_modular)
+    monkeypatch.setattr(sys, "argv", ["install.sh", "--export-jai-", str(tmp_path), "--dry-run"])
+    assert installer.main() == 0
+    monkeypatch.setattr(uninstaller, "_remove_portable_export", remove_modular)
+    monkeypatch.setattr(sys, "argv", ["uninstall.sh", "--remove-jai-", str(tmp_path), "--dry-run"])
+    assert uninstaller.main() == 0
+
+
 def test_export_matches_canonical_distribution_and_works_from_universal_source(tmp_path, offline_cli):
     from release_bundle import build
 
@@ -295,3 +335,21 @@ def test_workflow_export_rolls_back_on_checksum_mismatch(tmp_path, monkeypatch, 
     assert installer.main() == 1
     assert "Checksum verification failed for manifest.json" in capsys.readouterr().err
     assert not list(tmp_path.iterdir())
+
+
+def test_governed_candidate_common_export_and_removal(tmp_path, offline_cli):
+    destination = tmp_path / "governed-candidate"
+    export = "--export-jai-governed-workflow-execution"
+    remove = "--remove-jai-governed-workflow-execution-export"
+    dry = offline_cli("install.sh", export, destination, "--dry-run")
+    assert dry.returncode == 0, dry.stderr
+    assert not destination.exists()
+    result = offline_cli("install.sh", export, destination)
+    assert result.returncode == 0, result.stderr
+    manifest = json.loads((destination / "manifest.json").read_bytes())
+    assert manifest["status"] == "PRODUCTION_CANDIDATE" and manifest["qualification"] == "UNQUALIFIED"
+    assert (destination / "jai-governed-workflow-execution-26.12.4.zip").is_file()
+    assert "cannot activate" in result.stdout
+    removal = offline_cli("uninstall.sh", remove, destination)
+    assert removal.returncode == 0, removal.stderr
+    assert not destination.exists() or not list(destination.iterdir())

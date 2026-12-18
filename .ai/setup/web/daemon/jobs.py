@@ -26,6 +26,7 @@ _DIRECT_TRANSITIONS = {
 _ACTIONS = frozenset(action for _, action in _DIRECT_TRANSITIONS) | {
     "start", "heartbeat", "validate", "fail", "cancel", "resume", "uncertain",
 }
+_NATIVE_TERMINAL = {"completed": "RESULT_VALIDATED", "failed": "FAILED", "cancelled": "CANCELLED"}
 
 
 class JobError(ValueError):
@@ -84,6 +85,26 @@ def _next(job, state):
 def _require_lease(job, token, now):
     if token != job["lease_token"] or not job["heartbeat_at"] <= now < job["lease_expires"]:
         raise JobError("STALE_REVISION", "JOB_LEASE_STALE")
+
+
+def project_native_terminal(job: dict, outcome: str) -> dict:
+    """Project a terminal fact the trusted host already verified in Fabric.
+
+    Args:
+        job: Exact persisted native reservation envelope in a writer transaction.
+        outcome: Terminal outcome from the bound native carrier observation.
+    Returns:
+        A settled job envelope with the lease and reconciliation fence cleared.
+        An already admitted Fabric result may be projected after local expiry.
+    Raises:
+        JobError: Invalid state, unreserved job or unsupported outcome.
+    """
+    validate_job(job)
+    if job["state"] != "RUNNING" and not job["reconcile_required"]:
+        raise JobError("STALE_REVISION", "NATIVE_JOB_NOT_RESERVED")
+    if type(outcome) is not str or outcome not in _NATIVE_TERMINAL:
+        raise JobError("INVALID_INPUT", "INVALID_NATIVE_TERMINAL_OUTCOME")
+    return new_job() | {"state": _NATIVE_TERMINAL[outcome]}
 
 
 def transition(job: dict, action: str, *, now: int, token: str | None = None, ttl: int = 30) -> dict:

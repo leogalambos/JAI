@@ -1,5 +1,5 @@
 {
-  "release_policy_version": "2.0.0",
+  "release_policy_version": "2.1.0",
   "production": true,
   "first_production_release": "26.10.0",
   "version_scheme": "YY.MM.VV",
@@ -24,6 +24,16 @@
     "mode": "automated-ci-release",
     "private_key_in_package": false,
     "publication_requires_manual_approval": false,
-    "attestation": "github-oidc-if-supported"
+    "attestation": "github-oidc-if-supported",
+    "source_commit_signature_required": true,
+    "detached_distribution_signature_required": false,
+    "separate_tag_signature_required": false
+  },
+  "publication": {
+    "authorization": "owner-release-tag-push",
+    "repository": "leogalambos/JAI",
+    "visibility": "public",
+    "draft": false,
+    "clean_tagged_source": true
   }
 }

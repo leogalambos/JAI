@@ -283,12 +283,16 @@ def _finish(state, message, origin, invocation, at, live):
         observation = start['provider_observation']
         bound_selection_receipt = (isinstance(observation, dict)
                                    and observation.get('role_selection') == 'catalogue-read/2')
-    schemas = {}
+    schemas, view = {}, {}
     structured_capture = (isinstance(capture, dict)
                           and capture.get('structured_output') == provider.STRUCTURED_OUTPUT)
-    if structured_capture or bound_selection_receipt:
+    if (structured_capture or bound_selection_receipt
+            or (invocation['provider'] == 'codex' and invocation['phase'] == 'work'
+                and invocation['responsibility'] in {'author', 'reviewer'})):
         view = lc.loads(state._validation_bytes(manifest['prompt_blob_id'], live))
+    if structured_capture or bound_selection_receipt:
         schemas = provider.member_output_schemas(view, lambda digest: state._validation_bytes(digest, live))
+    worker_projection = view.get('return', {}).get('worker_projection')
     codex_projection = (structured_capture and invocation['provider'] == 'codex'
                         and capture.get('structured_projection') == 'codex-strict/1')
     encoded = {item['member_key']: item for item in payload['encoded_returns']}
@@ -296,16 +300,20 @@ def _finish(state, message, origin, invocation, at, live):
     if len(encoded) != len(payload['encoded_returns']) or set(encoded) != set(members):
         raise lc.ERROR('P_ORIGIN', 'Physical completion must account for every exact issued member once')
     attribution_error = False
+    content_error = None
     try:
         value = _parse_semantic(raw)
+        value = provider.bind_worker_content(value, invocation, capture, view, schemas)
         if not lc.wire.validator('semantic-return.schema.json', 'attribution').is_valid(value):
             raise ValueError('Malformed semantic attribution envelope')
         keys = [item['member'] for item in value['results']]
         if len(keys) != len(set(keys)) or not set(keys) <= set(members):
             raise ValueError('Ambiguous or missing issued member attribution')
-    except (ValueError, TypeError, KeyError):
+    except (ValueError, TypeError, KeyError) as error:
         attribution_error = True
         value = None
+        if worker_projection:
+            content_error = str(error)
     receiving_evidence = live or codec == governed_semantic.RECEIVING_EVIDENCE_CODEC
     if (live or codec != governed_semantic.CODEC) and codec != governed_semantic.capture_codec(
             value, receiving_evidence=receiving_evidence):
@@ -318,9 +326,18 @@ def _finish(state, message, origin, invocation, at, live):
         details = state.run_details[context['run_id']]
         candidate = encoded[key]['return_blob_id']
         reason = encoded[key]['error']
-        if not attribution_error or schemas:
+        if not attribution_error or schemas or content_error:
             try:
                 semantic_value = value
+                if content_error:
+                    raise ValueError(content_error)
+                if worker_projection:
+                    binding = details['native']
+                    start = lc.loads(state._validation_bytes(binding['capture_blob_id'], live))['provider_observation']
+                    if (not isinstance(start, dict)
+                            or any(start.get(field) != capture.get(field) for field in
+                                   ('structured_projection', 'output_schema_sha256', 'thread_id', 'turn_id'))):
+                        raise ValueError('Worker content capture differs from the original carrier start')
                 if schemas:
                     selection_contract = provider.selection_receipt_required(schemas[key])
                     if bound_selection_receipt and (not codex_projection or not selection_contract):

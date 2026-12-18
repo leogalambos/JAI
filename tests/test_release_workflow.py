@@ -3,6 +3,7 @@
 """Check release orchestration with disposable tags and offline publication tests."""
 from hashlib import sha256
 import json
+from copy import deepcopy
 import os
 from pathlib import Path
 import shutil
@@ -12,7 +13,10 @@ import jsonschema
 import yaml
 import pytest
 
-from test_prepare_lite_modular_release import REVISION, export_fixture
+from test_prepare_lite_modular_release import REVISION, export_fixture, lite_zip_fixture
+from scripts import prepare_release as release
+from scripts.prepare_lite_release import _asset, _json_bytes
+from scripts.prepare_lite_modular_release import _verification_archive
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -49,7 +53,7 @@ def test_publication_requires_release_tag_and_successful_validation_job():
     assert 'cache' not in python_setup['with']
     assert 'cache-dependency-path' not in python_setup['with']
     assert '-r requirements.txt' in commands
-    assert int(validation['timeout-minutes']) <= 10
+    assert int(validation['timeout-minutes']) <= 30
     assert 'release_bundle.py build --root . --dist dist' in commands
     assert commands.count('tools/generate_content_workflows.py --check') == 1
     source_validation = (ROOT / '.github/workflows/validate-library.yml').read_text()
@@ -150,111 +154,224 @@ def test_release_builds_and_verifies_modular_formats_before_assembly():
     assert docs['env']['JAI_LITE_MODULAR_RELEASE_DIR'] == '${{ github.workspace }}/dist'
 
 
-@pytest.mark.parametrize(('version', 'modules'), [
-    ('26.12.3', ['leadership']),
-    ('27.01.4', ['architecture', 'quality-engineering', 'service-design']),
+@pytest.mark.parametrize(('version', 'modules', 'local_candidate'), [
+    ('26.12.4', ['leadership'], False),
+    ('27.01.4', ['architecture', 'quality-engineering', 'service-design'], False),
+    ('26.12.4', ['leadership'], True),
 ])
-def test_release_publication_includes_all_assets_in_the_public_create_call(tmp_path, version, modules):
+def test_release_publication_includes_all_assets_in_the_public_create_call(tmp_path, monkeypatch, version, modules,
+                                                                       local_candidate):
     """Exercise the candidate handoff and publish shell using a local GitHub CLI stub."""
     workflow = yaml.load((ROOT / '.github/workflows/release.yml').read_text(), Loader=yaml.BaseLoader)
     publish_steps = workflow['jobs']['publish']['steps']
-    step = next(item for item in publish_steps if 'run' in item)
+    step = next(item for item in publish_steps if 'gh release create' in item.get('run', ''))
     download = next(item['with'] for item in publish_steps if item.get('uses') == 'actions/download-artifact@v4')
     upload = next(item['with'] for item in workflow['jobs']['validate']['steps']
                   if item.get('uses') == 'actions/upload-artifact@v4')
     assert download['name'] == upload['name']
-    candidate = tmp_path / download['path']
+    root = tmp_path / 'checkout'
+    root.mkdir()
+    subprocess.run(['git', 'init', '-q', str(root)], check=True)
+    (root / '.gitignore').write_text('__pycache__/\n')
+    (root / 'scripts').symlink_to(ROOT / 'scripts', target_is_directory=True)
+    (root / '.ai/setup').mkdir(parents=True)
+    web = root / '.ai/setup/web'
+    web.mkdir()
+    for path in (ROOT / '.ai/setup/web').iterdir():
+        if path.name not in {'inventory.py', '__pycache__'}:
+            (web / path.name).symlink_to(path, target_is_directory=path.is_dir())
+    synthetic_inventory = {'package': {'source_sha256': 'a' * 64}}
+    (web / 'inventory.py').write_text('def compile_inventory(root):\n    return ' + repr(synthetic_inventory) + '\n')
+    ir_digest = sha256(release._canonical_json(synthetic_inventory)).hexdigest()
+    plan = root / release.QUALIFICATION
+    plan.parent.mkdir(parents=True)
+    distributions = {family: {'status': 'PASS', 'gates': dict.fromkeys(gates, 'PASS'),
+                              'lineage': 'Synthetic fixture', 'artifact_sha256': {}}
+                     for family, gates in release.FAMILIES.items()}
+    for family, name in release._mcp_names(version).items():
+        distributions[family]['artifact_sha256'] = {name: sha256(name.encode()).hexdigest()}
+    lite_names = {'lite-complete': [f'jai-chatgpt-lite-{version}'],
+                  'lite-modular': [f'jai-lite-modular-{module}-{version}{suffix}'
+                                   for module in modules for suffix in ('', '-skill')]}
+    for family, names in lite_names.items():
+        expected_payloads = {name + '.zip': lite_zip_fixture(name, 'a' * 64, ir_digest) for name in names}
+        distributions[family]['artifact_sha256'] = {name: sha256(raw).hexdigest() for name, raw in expected_payloads.items()}
+        distributions[family]['component_sha256'] = {name: release.lite_component_digest(raw, 'a' * 64, ir_digest)
+                                                     for name, raw in expected_payloads.items()}
+    original_plan = {'schema_version': 'jai-distribution-qualification/1', 'release': version,
+                     'reviewed_source_sha256': release.reviewed_source_digest(root), 'distributions': distributions}
+    plan.write_bytes(_json_bytes(original_plan))
+    subprocess.run(['git', '-C', str(root), 'add', '.gitignore', 'scripts', '.ai/setup/web', release.QUALIFICATION], check=True)
+    subprocess.run(['git', '-C', str(root), '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid',
+                    'commit', '--allow-empty', '-qm', 'Fixture source'], check=True)
+    revision = subprocess.check_output(['git', '-C', str(root), 'rev-parse', 'HEAD'], text=True).strip()
+    source_state = 'dirty' if local_candidate else 'clean'
+    if local_candidate:
+        (root / 'new-source.txt').write_text('Reviewed working-tree change')
+        original_plan['reviewed_source_sha256'] = release.reviewed_source_digest(root)
+        original_plan['distributions']['governed-workflow-execution']['status'] = 'BLOCKED'
+        plan.write_bytes(_json_bytes(original_plan))
+    candidate = tmp_path / 'jai-release-publication'
     candidate.mkdir()
     dist = tmp_path / 'dist'
     dist.mkdir()
-    (tmp_path / 'scripts').symlink_to(ROOT / 'scripts', target_is_directory=True)
-    assets = [
-        f'ai-it-house-universal-{version}.zip',
-        f'jai-chatgpt-lite-{version}.zip',
-        f'jai-chatgpt-read-only-{version}.zip',
-    ]
-    for name in assets:
-        (dist / name).write_bytes(name.encode())
-    work = tmp_path / 'work'
-    skills = tmp_path / 'skills'
-    export_fixture(work, version, 'chatgpt-work', modules)
-    export_fixture(skills, version, 'standalone-skill', modules)
-    assembled = subprocess.run([
+    records = dist / 'verification'
+    (records / 'universal').mkdir(parents=True)
+    (records / 'universal/SBOM.spdx.json').write_text('{}')
+    universal = f'ai-it-house-universal-{version}'
+    (dist / (universal + '.zip')).write_bytes(_verification_archive({
+        universal + '/.ai/setup/source-identity.json': _json_bytes({'package': {
+            'release': version, 'revision': revision, 'state': source_state, 'source_sha256': 'a' * 64}}),
+    }))
+    (records / 'universal' / (universal + '.sha256')).write_bytes(
+        release._checksums({universal + '.zip': (dist / (universal + '.zip')).read_bytes()}))
+    lite = f'jai-chatgpt-lite-{version}'
+    (dist / (lite + '.zip')).write_bytes(lite_zip_fixture(lite, 'a' * 64, ir_digest))
+    (records / 'lite').mkdir()
+    lite_records = records / 'lite'
+    for suffix in ('manifest.json', 'envelope.json', 'sha256', 'release-notes.md', 'spdx.json'):
+        (lite_records / (lite + '.' + suffix)).write_bytes(suffix.encode())
+    (lite_records / (lite + '.release-manifest.json')).write_bytes(_json_bytes({
+        'release': version, 'provenance': {'baseline_revision': revision, 'source_state': source_state,
+                                          'canonical_source_sha256': 'a' * 64, 'ir_sha256': ir_digest},
+        'artifacts': [_asset(path) for path in [*lite_records.iterdir(), dist / (lite + '.zip')]],
+    }))
+    for family, name in release._mcp_names(version).items():
+        profile = {'read-only': 'B-read', 'persistent-workflow-management': 'B0', 'governed-workflow-execution': 'B1'}[family]
+        payload = name.encode()
+        manifest = _json_bytes({'release': version, 'source_revision': revision, 'source_state': source_state, 'source_digest': 'a' * 64,
+                                'ir_sha256': ir_digest, 'profile': profile, 'host': 'chatgpt', 'surface': 'work'})
+        data = {'manifest.json': manifest, 'envelope.json': _json_bytes({
+            'artifact_digest': sha256(payload).hexdigest(), 'manifest_sha256': sha256(manifest).hexdigest()}),
+            'sbom.cdx.json': b'{}'}
+        data['SHA256SUMS'] = release._checksums(data | {name: payload})
+        (records / family).mkdir()
+        for path, raw in data.items():
+            (records / family / path).write_bytes(raw)
+        if family == 'read-only':
+            (dist / f'jai-chatgpt-read-only-{version}.zip').write_bytes(_verification_archive(data | {name: payload}))
+        else:
+            (dist / name).write_bytes(payload)
+    work, skills = tmp_path / 'work', tmp_path / 'skills'
+    export_fixture(work, version, 'chatgpt-work', modules, revision=revision, source_state=source_state, ir_digest=ir_digest, canonical_lite=True)
+    export_fixture(skills, version, 'standalone-skill', modules, revision=revision, source_state=source_state,
+                   ir_digest=ir_digest, canonical_lite=True)
+    subprocess.run([
         'python3', '-B', str(ROOT / 'scripts/prepare_lite_modular_release.py'), 'assemble',
         '--work-dir', str(work), '--standalone-dir', str(skills), '--directory', str(dist),
-        '--release', version, '--source-revision', REVISION,
+        '--release', version, '--source-revision', revision,
+        *(['--local-candidate'] if local_candidate else []),
     ], capture_output=True, text=True, check=True)
-    modular_assets = assembled.stdout.splitlines()
-    assets.extend(modular_assets)
+    actual_component_pins = [release.lite_component_pins(path) for path in (work, skills)]
+    for key in ('artifact_sha256', 'component_sha256'):
+        assert actual_component_pins[0][key] | actual_component_pins[1][key] == distributions['lite-modular'][key]
+    extra = records / 'unreviewed-record.txt'
+    extra.write_text('unexpected record')
+    with pytest.raises(ValueError, match='verification record inventory'):
+        release.assemble(root, dist, version, revision, local_candidate=local_candidate)
+    extra.unlink()
+    assets = release.assemble(root, dist, version, revision, local_candidate=local_candidate)
     checksum = f'jai-release-{version}.sha256'
-    checksum_text = ''.join(f'{sha256((dist / file).read_bytes()).hexdigest()}  {file}\n'
-                            for file in assets)
-    (dist / checksum).write_text(checksum_text)
-    # The upload paths share dist/ as their common root. Download restores
-    # each matched path relative to that root.
+    checksum_text = (dist / checksum).read_text()
+    # The upload paths share dist/ as their common root.
     for pattern in upload['path'].splitlines():
         for path in tmp_path.glob(pattern):
             if path.is_file():
-                restored = candidate / path.relative_to(dist)
-                restored.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copyfile(path, restored)
-    assert all((candidate / name).is_file() for name in (*assets, checksum))
+                shutil.copyfile(path, candidate / path.name)
+    assert set(assets) == {path.name for path in candidate.iterdir()}
+    assert release.verify(root, candidate, version, revision, local_candidate=local_candidate) == assets
+    with pytest.raises(ValueError, match="qualification does not identify"):
+        release.verify(root, candidate, "00.01.0", revision, local_candidate=local_candidate)
+    if local_candidate:
+        # A dirty candidate can be inventoried even with an explicit unqualified distribution,
+        # but the same bundle cannot become a public release or claim a clean source revision.
+        verification = release._read_zip((candidate / f'jai-release-{version}.verification.zip').read_bytes())
+        manifest = json.loads(verification['RELEASE-MANIFEST.json'])
+        assert manifest['schema_version'] == 'jai-local-release-candidate/1'
+        assert manifest['source_state'] == 'dirty'
+        assert manifest['qualification_decisions']['governed-workflow-execution'] == 'BLOCKED'
+        assert 'release_tag' not in manifest
+        with pytest.raises(ValueError, match="selected clean source revision"):
+            release.verify(root, candidate, version, revision)
+        return
+    event_path = tmp_path / 'event.json'
+    event_path.write_text(json.dumps({'ref': 'refs/tags/release@' + version, 'after': revision,
+                                     'repository': {'full_name': 'leogalambos/JAI'}, 'sender': {'login': 'leogalambos'},
+                                     'deleted': False}))
     gh = tmp_path / 'gh'
-    gh.write_text(
-        '#!/bin/sh\n'
-        '[ "$1 $2" = "release view" ] && exit 1\n'
-        'if [ "$1" = api ]; then\n'
-        '    [ "$2" = "repos/$GH_REPO/commits/refs%2Ftags%2F$RELEASE_TAG" ] || exit 3\n'
-        '    printf "%s\\n" "$GH_TAG_SOURCE"\n'
-        '    exit\n'
-        'fi\n'
-        'printf "%s\\n" "$@" > "$GH_CAPTURE"\n'
-    )
+    gh.write_text("""#!/bin/sh
+[ "$1 $2" = "release view" ] && exit 1
+if [ "$1" = api ]; then
+    if [ "$2" = "repos/$GH_REPO" ]; then
+        printf '{"full_name":"%s","private":%s}\\n' "$GH_REPO" "$GH_PRIVATE"
+        exit
+    fi
+    [ "$2" = "repos/$GH_REPO/commits/refs%%2Ftags%%2F$RELEASE_TAG" ] || exit 3
+    printf '{"sha":"%s","author":{"login":"leogalambos"},"committer":{"login":"%s"},"commit":{"verification":{"verified":%s}}}\\n' "$GH_TAG_SOURCE" "$GH_COMMITTER" "$GH_VERIFIED"
+    exit
+fi
+printf '%s\\n' "$@" > "$GH_CAPTURE"
+""".replace('%%2F', '%2F'))
     gh.chmod(0o755)
     capture = tmp_path / 'arguments'
     env = {**os.environ, 'PATH': f'{tmp_path}{os.pathsep}{os.environ["PATH"]}',
-           'GH_CAPTURE': str(capture), 'RUNNER_TEMP': str(tmp_path),
-           'RELEASE_TAG': f'release@{version}', 'RELEASE_VERSION': version,
-           'RELEASE_SOURCE_REVISION': REVISION, 'GH_REPO': 'leogalambos/JAI', 'GH_TAG_SOURCE': REVISION}
+           'GH_CAPTURE': str(capture), 'RUNNER_TEMP': str(tmp_path), 'GITHUB_WORKSPACE': str(root),
+           'GITHUB_EVENT_PATH': str(event_path), 'GITHUB_EVENT_NAME': 'push', 'GITHUB_ACTOR': 'leogalambos',
+           'RELEASE_TAG': f'release@{version}', 'RELEASE_VERSION': version, 'GH_PRIVATE': 'false', 'GH_VERIFIED': 'true', 'GH_COMMITTER': 'leogalambos',
+           'RELEASE_SOURCE_REVISION': revision, 'GH_REPO': 'leogalambos/JAI', 'GH_TAG_SOURCE': revision,
+           'RELEASE_CHECKSUM_SHA256': sha256((dist / checksum).read_bytes()).hexdigest()}
 
     def publish():
-        return subprocess.run(['bash', '-c', step['run']], cwd=tmp_path, env=env,
+        return subprocess.run(['bash', '-c', step['run']], cwd=root, env=env,
                               capture_output=True, text=True)
 
+    for key in ('PATH', 'GH_REPO', 'GH_TAG_SOURCE', 'GH_PRIVATE', 'GH_VERIFIED', 'GH_COMMITTER', 'RELEASE_TAG'):
+        monkeypatch.setenv(key, env[key])
+    release.authorize(root, version, revision, "leogalambos/JAI", event_path, "push", "leogalambos")
+    with pytest.raises(ValueError, match="distribution destination"):
+        release.authorize(root, version, revision, "other/JAI", event_path, "push", "leogalambos")
     result = publish()
     assert result.returncode == 0, result.stdout + result.stderr
     arguments = capture.read_text().splitlines()
     assert arguments[:3] == ['release', 'create', f'release@{version}']
-    expected_visibility = '--draft' if version == '26.12.3' else '--latest'
-    assert arguments[arguments.index('--verify-tag') + 1:arguments.index('--title')] == [expected_visibility]
-    assert arguments[3:arguments.index('--verify-tag')] == assets + [checksum]
+    assert arguments[arguments.index('--verify-tag') + 1:arguments.index('--title')] == ['--latest']
+    assert arguments[3:arguments.index('--verify-tag')] == assets
+    assert not any(name.endswith(('.manifest.json', '.envelope.json', '.catalogue.json')) for name in assets)
     notes = Path(arguments[arguments.index('--notes-file') + 1]).read_text()
     assert f'jai-lite-modular-{version}.modules.md' in notes
+    assert f'jai-release-{version}.verification.zip' in notes
     assert 'getting-started/jai-lite-modular.md' in notes
     capture.unlink()
 
-    env['GH_TAG_SOURCE'] = 'b' * 40
-    result = publish()
-    assert result.returncode != 0 and 'Release tag no longer identifies' in result.stdout
-    assert not capture.exists()
-    env['GH_TAG_SOURCE'] = REVISION
+    for key, invalid in [('GH_TAG_SOURCE', 'b' * 40), ('GH_VERIFIED', 'false'), ('GH_PRIVATE', 'true'), ('GH_COMMITTER', 'outsider'),
+                         ('GITHUB_ACTOR', 'outsider'), ('GH_REPO', 'other/JAI')]:
+        old = env[key]
+        env[key] = invalid
+        result = publish()
+        assert result.returncode != 0, key
+        assert not capture.exists()
+        env[key] = old
 
-    verification_file = next(name for name in modular_assets if name.endswith('.envelope.json'))
+    verification_file = f'jai-release-{version}.verification.zip'
     (candidate / verification_file).write_bytes(b'changed asset')
-    result = publish()
-    assert result.returncode != 0 and f'{verification_file}: FAILED' in result.stdout
+    assert publish().returncode != 0
     assert not capture.exists()
-
-    # A missing checksum row is rejected even if the corresponding asset survived upload.
     shutil.copyfile(dist / verification_file, candidate / verification_file)
     (candidate / checksum).write_text(''.join(line for line in checksum_text.splitlines(keepends=True)
                                              if not line.endswith(f'  {verification_file}\n')))
-    result = publish()
-    assert result.returncode != 0 and 'aggregate checksums must list every modular release asset' in result.stderr
+    assert publish().returncode != 0
     assert not capture.exists()
+    shutil.copyfile(dist / checksum, candidate / checksum)
     (candidate / verification_file).unlink()
-    result = publish()
-    assert result.returncode != 0 and 'Modular release rejected' in result.stderr
+    assert publish().returncode != 0
+    assert not capture.exists()
+    shutil.copyfile(dist / verification_file, candidate / verification_file)
+    original_plan['distributions']['governed-workflow-execution']['gates']['E'] = 'FAIL'
+    plan.write_bytes(_json_bytes(original_plan))
+    _, decisions = release.qualification(root, version)
+    assert decisions['governed-workflow-execution'] == 'BLOCKED'
+    assert all(value == 'PASS' for key, value in decisions.items() if key != 'governed-workflow-execution')
+    assert publish().returncode != 0
     assert not capture.exists()
 
 
@@ -270,7 +387,19 @@ def test_current_release_policy_requires_real_sources_not_archived_development_r
         'VALIDATION.md', 'QUALIFICATION-A-H.json', 'COMPATIBILITY.json', 'PROVENANCE.json'}
     assert policy['signing'] == {
         'mode': 'automated-ci-release', 'private_key_in_package': False,
-        'publication_requires_manual_approval': False, 'attestation': 'github-oidc-if-supported'}
+        'publication_requires_manual_approval': False, 'attestation': 'github-oidc-if-supported',
+        'source_commit_signature_required': True, 'detached_distribution_signature_required': False,
+        'separate_tag_signature_required': False}
+    assert policy['publication'] == {'authorization': 'owner-release-tag-push', 'repository': 'leogalambos/JAI',
+                                     'visibility': 'public', 'draft': False, 'clean_tagged_source': True}
+    for field, key, value in [('publication', 'draft', True), ('signing', 'source_commit_signature_required', False),
+                              ('signing', 'detached_distribution_signature_required', True)]:
+        invalid = deepcopy(policy)
+        invalid[field][key] = value
+        assert not jsonschema.Draft202012Validator(schema).is_valid(invalid)
+    invalid = deepcopy(policy)
+    invalid.pop('publication')
+    assert not jsonschema.Draft202012Validator(schema).is_valid(invalid)
 
 
 def test_lite_dispatch_checks_dispatched_source_and_only_uploads_the_verified_distribution():
@@ -388,31 +517,42 @@ def test_release_ancestry_uses_checkout_history_without_network_or_remote_creden
     assert check_guard('release@26.12.2') != 0
 
 
-def test_persistent_workflow_candidate_is_reproducible_and_separate_from_publication():
-    """The clean-source candidate uses the installer and has an isolated upload path."""
+def test_persistent_and_governed_workflow_candidates_are_reproducible_and_published():
+    """The clean-source builds share the ordinary release inventory and validation."""
     workflow = yaml.load((ROOT / '.github/workflows/release.yml').read_text(), Loader=yaml.BaseLoader)
-    candidate = workflow['jobs']['persistent-workflow-candidate']
-    assert candidate['permissions'] == {'contents': 'read'}
-    command = next(step['run'] for step in candidate['steps']
-                   if step.get('name') == 'Build and verify the persistent workflow candidate')
-    subprocess.run(['bash', '-n', '-c', command], check=True)
-    assert 'git status --porcelain --untracked-files=all' in command
-    assert 'scripts/versioning.py check' in command
-    assert 'PYTHONHASHSEED=1 bash ./install.sh --export-chatgpt-persistent-workflow-management' in command
-    assert 'PYTHONHASHSEED=2 python3 -B .ai/setup/web/mcp_package.py' in command
-    assert '--product persistent-workflow-management build --distribution "$rebuild"' in command
-    assert '--product persistent-workflow-management verify --distribution "$candidate"' in command
-    assert 'diff -r "$candidate" "$rebuild"' in command and 'sha256sum --strict -c SHA256SUMS' in command
-    upload = next(step['with'] for step in candidate['steps'] if step.get('uses') == 'actions/upload-artifact@v4')
-    assert upload['name'] == 'jai-persistent-workflow-management-${{ needs.validate.outputs.version }}-candidate'
-    assert upload['path'] == '${{ runner.temp }}/jai-persistent-workflow-management/'
-
+    assert set(workflow['jobs']) == {'validate', 'publish'}
     validate = workflow['jobs']['validate']
+    command = next(step['run'] for step in validate['steps']
+                   if step.get('name') == 'Build and verify workflow management and governed execution from the tagged source')
+    subprocess.run(['bash', '-n', '-c', command], check=True)
+    assert 'for product in persistent-workflow-management governed-workflow-execution' in command
+    assert 'flag=--export-chatgpt-persistent-workflow-management' in command
+    assert 'flag=--export-jai-governed-workflow-execution' in command
+    assert 'PYTHONHASHSEED=1 bash ./install.sh "$flag" "$candidate"' in command
+    assert 'PYTHONHASHSEED=2 python3 -B .ai/setup/web/mcp_package.py' in command
+    assert '--product "$product" build --distribution "$rebuild"' in command
+    assert '--product "$product" verify --distribution "$candidate"' in command
+    assert 'diff -r "$candidate" "$rebuild"' in command and 'sha256sum --strict -c SHA256SUMS' in command
     assemble = next(step['run'] for step in validate['steps'] if step.get('name') == 'Assemble release downloads')
     assert 'scripts/assemble_read_only_download.py --export-dir "$read_only"' in assemble
+    assert 'scripts/prepare_release.py assemble' in assemble
+    assert 'cp -- "$candidate/jai-$product-$RELEASE_VERSION.zip" "$dist/"' in assemble
     public = workflow['jobs']['publish']
     assert public['needs'] == 'validate'
-    download = next(step['with'] for step in public['steps'] if step.get('uses') == 'actions/download-artifact@v4')
-    assert download['name'] == 'jai-release-candidate' and download['name'] != upload['name']
     publish = next(step['run'] for step in public['steps'] if 'gh release create' in step.get('run', ''))
-    assert 'jai-persistent-workflow-management-' not in publish.split('gh release create', 1)[1]
+    assert 'scripts/prepare_release.py verify' in publish
+    assert 'scripts/prepare_release.py" authorize' in publish
+    assert '"${release_assets[@]}"' in publish
+    assert '--draft' not in publish
+
+
+def test_lite_commit_dependent_catalogue_pin_preserves_all_other_bytes():
+    """A clean commit can rebind IR identity without qualifying changed professional content."""
+    first = lite_zip_fixture('module', 'a' * 64, 'b' * 64)
+    second = lite_zip_fixture('module', 'a' * 64, 'c' * 64)
+    assert first != second
+    assert release.lite_component_digest(first, 'a' * 64, 'b' * 64) == release.lite_component_digest(second, 'a' * 64, 'c' * 64)
+    changed = lite_zip_fixture('module', 'a' * 64, 'c' * 64, payload=b'changed')
+    assert release.lite_component_digest(changed, 'a' * 64, 'c' * 64) != release.lite_component_digest(first, 'a' * 64, 'b' * 64)
+    with pytest.raises(ValueError, match='catalogue source, IR or dependent'):
+        release.lite_component_digest(first, 'a' * 64, 'c' * 64)

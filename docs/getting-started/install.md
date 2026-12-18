@@ -61,6 +61,8 @@ For ChatGPT Work, choose [JAI Lite Complete](#export-chatgpt-work-lite),
 [JAI Lite Modular](#export-jai-lite-modular),
 [read-only access](#export-read-only-access-for-chatgpt-work) or
 [persistent workflow management](#export-persistent-workflow-management).
+See [JAI Governed Workflow Execution](#jai-governed-workflow-execution)
+for the status of the separate chat-connected execution option.
 
 ### Step 3 — start a fresh provider session
 
@@ -536,7 +538,9 @@ qualification. [Read-only ChatGPT deployment](chatgpt-mcp-read-only.md)
 
 ## Export Persistent Workflow Management
 
-The JAI **{{ JAI_VERSION }}** installer can export the unbound persistent
+Download the Persistent Workflow Management ZIP from the matching GitHub
+Release and verify its SHA-256 against the shared release checksums. The
+JAI **{{ JAI_VERSION }}** installer can also export the unbound persistent
 workflow distribution offline on Linux x86-64 with the source-build
 dependencies installed. Use a fresh destination with an existing parent.
 
@@ -551,6 +555,86 @@ envelope, software bill of materials and checksums. Remote use requires
 separate configuration and authorization for the dedicated private connection.
 [Persistent workflow management](../operations/persistent-workflow-management.md)
 
+## JAI Governed Workflow Execution
+
+Chat-connected governed execution uses a dedicated protected Linux service. The common installer
+sets up the native runtime and provider tools for supported local workflows.
+An isolated native Codex author and an independent reviewer have completed a
+handoff with both results accepted by the native validator. Local tests
+cover managed startup, persistent jobs, operator authorization, bounded
+Codex worker execution and purpose-separated receipt authorization.
+The [native setup](#install-and-start-your-first-session) remains available
+independently.
+
+### Export the unbound candidate
+
+The matching GitHub Release provides the unbound installation ZIP. Verify it
+using the shared [release checksums](../reference/versioning.md#verify-a-download).
+To build it locally from a Linux source checkout, use a fresh destination with an existing parent.
+
+```sh
+./install.sh --export-jai-governed-workflow-execution "$HOME/jai-governed-candidate" --dry-run
+./install.sh --export-jai-governed-workflow-execution "$HOME/jai-governed-candidate"
+(cd "$HOME/jai-governed-candidate" && sha256sum -c SHA256SUMS)
+```
+
+The export includes the unbound ZIP, tool definitions, a connection-binding
+template, provenance, a software bill of materials, and checksums. Building
+and verifying it offline requires no customer account or connection. The
+exact qualification of the unbound ZIP is recorded separately from its
+packaged capability declarations. A customer deployment requires independent approval
+of its exact connection, access controls, and runtime before serving tools.
+
+To remove unchanged files owned by this export, run
+`sh ./uninstall.sh --remove-jai-governed-workflow-execution-export "$HOME/jai-governed-candidate"`.
+
+### Export the offline preview
+
+On Linux, including Windows Subsystem for Linux (WSL), run these commands
+from the source checkout containing the preview exporter. Use a fresh
+destination with an existing parent directory.
+
+```sh
+./install.sh --export-jai-governed-workflow-execution-preview "$HOME/jai-governed-preview" --dry-run
+./install.sh --export-jai-governed-workflow-execution-preview "$HOME/jai-governed-preview"
+(cd "$HOME/jai-governed-preview" && sha256sum -c SHA256SUMS)
+```
+
+The export runs offline and writes selected implementation sources in a ZIP
+with a licence, plus a manifest, provenance envelope, software bill of
+materials and checksums. The archive is unbound and its manifest marks it
+`UNQUALIFIED`. It supports source inspection and build verification only.
+Binding, runtime activation and live tools are disabled.
+
+To remove the unchanged files listed in the preview checksum manifest, run
+`sh ./uninstall.sh --remove-jai-governed-workflow-execution-preview-export "$HOME/jai-governed-preview"`.
+
+### Production activation requirements
+
+The deployment uses an eligible ChatGPT Work workspace, a private
+connection for the authorized operator, and a JAI backend on the operator's
+host. The host stores workflow state and runs Codex using the enrolled
+account and workspace and the configured model. Configure operational
+limits and enroll the protected human signer for the decisions the
+workflow requires. Offline installation or export and live activation are
+separate operations. [Operator requirements](../operations/governed-dispatch.md#jai-governed-workflow-execution)
+· [Human authority](../operations/human-authority.md).
+
+The product and unbound distribution can be qualified using applicable
+verified component evidence, including actual isolated author and reviewer
+captures. Activation additionally requires an independently approved
+deployment for the exact package, host, runtime, workspace, connection and
+operator. Local startup and the integrated dispatch boundary have been
+verified with an isolated fixture. Actual customer connections and remote
+governed invocation remain deployment-specific.
+Any new live model qualification run requires its own owner authorization
+for the worker and test scope.
+
+Running a workflow may consume provider usage allowances or incur charges.
+You or your administrator manage provider billing and spending settings.
+Operational limits control the work and do not guarantee its cost.
+[Provider usage and billing](deployment-options.md#check-access-and-costs-before-choosing).
+
 ## Installer options
 
 | Option | Effect |
@@ -563,6 +647,8 @@ separate configuration and authorization for the dedicated private connection.
 | `--export-jai-lite-modular [DIRECTORY]` | Export JAI Lite Modular to a fresh directory. Defaults to `exports/jai-lite-modular/` in the resolved installation house. Accepts `--module ID`, `--modular-target`, `--modular-policy PATH` and `--dry-run`. |
 | `--export-chatgpt-mcp-read-only [DIRECTORY]` | Export the unbound read-only ChatGPT Work distribution. Use a fresh directory with an existing parent for an explicit export location. Supports `--dry-run`. |
 | `--export-chatgpt-persistent-workflow-management [DIRECTORY]` | Export the unbound persistent workflow management distribution. Use a fresh directory with an existing parent for an explicit export location. Supports `--dry-run`. |
+| `--export-jai-governed-workflow-execution-preview [DIRECTORY]` | Export the unbound source and build preview on Linux. An explicit directory requires an existing parent. Supports `--dry-run`. |
+| `--export-jai-governed-workflow-execution [DIRECTORY]` | Export the unbound governed execution distribution candidate on Linux. An explicit directory requires an existing parent. Supports `--dry-run`. |
 | `--codex-only` | Install/update only the Codex-facing surface plus common runtime. |
 | `--no-claude-md` | Do not add/update the managed AI IT House block in `~/.claude/CLAUDE.md`. |
 | `--no-codex-agents` | Do not add/update the managed AI IT House block in `~/.codex/AGENTS.md`. |

@@ -62,9 +62,9 @@ def on_page_markdown(markdown, *, page, config, files):
              for target, suffix in _TARGETS]
     release_dir = os.environ.get("JAI_LITE_MODULAR_RELEASE_DIR")
     if release_dir:
-        catalogues = [json.loads((Path(release_dir) / name).read_bytes()) for _, name in names]
-        if any(catalogue["release"] != release for catalogue in catalogues):
-            raise ValueError("the supplied Modular catalogues differ from the manual's release")
+        rendered = (Path(release_dir) / f"jai-lite-modular-{release}.modules.md").read_text(encoding="utf-8")
+        if not rendered.startswith(f"# JAI Lite Modular {release}\n"):
+            raise ValueError("the supplied Modular catalogue differs from the manual's release")
     else:
-        catalogues = _build_catalogues(release, names)
-    return markdown.replace(_MARKER, _RENDER_MODULE.render_catalogue(*catalogues).rstrip())
+        rendered = _RENDER_MODULE.render_catalogue(*_build_catalogues(release, names))
+    return markdown.replace(_MARKER, rendered.rstrip())

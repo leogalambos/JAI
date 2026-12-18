@@ -28,6 +28,30 @@ def worker_peer(tmp_path):
     return peer, started, inventory
 
 
+def test_scoped_app_server_initialization_shares_one_cutoff(tmp_path, monkeypatch):
+    peer = carrier.Stdio(sys.executable, tmp_path)
+    process = Mock()
+    process.stdin.fileno.return_value = 10
+    monkeypatch.setattr(carrier.subprocess, 'Popen', lambda *args, **kwargs: process)
+    monkeypatch.setattr(carrier.os, 'set_blocking', lambda *args: None)
+    now = 100
+    monkeypatch.setattr(carrier.time, 'monotonic', lambda: now)
+
+    def initialize(method, params, deadline):
+        nonlocal now
+        assert method == 'initialize'
+        assert deadline == 103
+        now = 102
+        return {'userAgent': 'fixture/1'}
+
+    monkeypatch.setattr(peer, 'call', initialize)
+    send = Mock()
+    monkeypatch.setattr(peer, 'send', send)
+    with peer.open(deadline=103):
+        assert peer.interface_version == 'fixture/1'
+        send.assert_called_once_with({'method': 'initialized'}, 103)
+
+
 def test_worker_thread_opens_isolated_worker_with_explicit_model(worker_peer):
     """Return the acknowledged thread after checking its exact inventory."""
     peer, started, _ = worker_peer
@@ -173,7 +197,10 @@ class AppServer:
             return {'thread': {'id': self.thread, 'turns': self.history}}
         assert method == 'turn/start' and params['threadId'] == self.thread
         assert params['input'][0]['text'].encode('utf-8') == self.prompt.encode('utf-8')
-        assert params['outputSchema'] == carrier.structured.project_codex_schema(self.prepared['output_schema'])
+        expected_schema = self.prepared.get('worker_content_schema')
+        if expected_schema is None:
+            expected_schema = carrier.structured.project_codex_schema(self.prepared['output_schema'])
+        assert params['outputSchema'] == expected_schema
         text = {'type': 'text', 'text': self.prompt}
         turn = {'id': self.turn, 'status': self.status,
                 'items': [{'type': 'userMessage', 'content': [text]}, self.final]}

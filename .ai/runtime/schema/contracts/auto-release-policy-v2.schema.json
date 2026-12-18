@@ -83,6 +83,94 @@
             "github-oidc-if-supported",
             "none"
           ]
+        },
+        "source_commit_signature_required": {
+          "const": true
+        },
+        "detached_distribution_signature_required": {
+          "const": false
+        },
+        "separate_tag_signature_required": {
+          "const": false
+        }
+      }
+    },
+    "publication": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "authorization",
+        "repository",
+        "visibility",
+        "draft",
+        "clean_tagged_source"
+      ],
+      "properties": {
+        "authorization": {
+          "const": "owner-release-tag-push"
+        },
+        "repository": {
+          "const": "leogalambos/JAI"
+        },
+        "visibility": {
+          "const": "public"
+        },
+        "draft": {
+          "const": false
+        },
+        "clean_tagged_source": {
+          "const": true
+        }
+      }
+    }
+  },
+  "if": {
+    "properties": {
+      "release_policy_version": {
+        "const": "2.1.0"
+      }
+    }
+  },
+  "then": {
+    "required": [
+      "publication"
+    ],
+    "properties": {
+      "signing": {
+        "required": [
+          "source_commit_signature_required",
+          "detached_distribution_signature_required",
+          "separate_tag_signature_required"
+        ]
+      }
+    }
+  },
+  "else": {
+    "not": {
+      "required": [
+        "publication"
+      ]
+    },
+    "properties": {
+      "signing": {
+        "not": {
+          "anyOf": [
+            {
+              "required": [
+                "source_commit_signature_required"
+              ]
+            },
+            {
+              "required": [
+                "detached_distribution_signature_required"
+              ]
+            },
+            {
+              "required": [
+                "separate_tag_signature_required"
+              ]
+            }
+          ]
         }
       }
     }

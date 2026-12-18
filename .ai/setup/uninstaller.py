@@ -92,6 +92,8 @@ def _read_export_checksums(checksums, profile):
         'Lite': 'jai-chatgpt-lite',
         'Read-only': 'jai-chatgpt-mcp',
         'Persistent Workflow Management': 'jai-persistent-workflow-management',
+        'Governed Workflow Execution preview': 'jai-governed-workflow-execution-preview',
+        'Governed Workflow Execution': 'jai-governed-workflow-execution',
     }[profile]
     archives = {name for name in names if re.fullmatch(rf'{slug}-[0-9]+\.[0-9]+\.[0-9]+\.zip', name)}
     if len(archives) != 1:
@@ -160,6 +162,13 @@ def main():
  exports.add_argument('--remove-chatgpt-persistent-workflow-management-export',
                       type=Path,metavar='DIRECTORY',
                       help='remove unchanged files listed in the persistent workflow management export checksum manifest')
+ exports.add_argument('--remove-jai-governed-workflow-execution-preview-export', type=Path, metavar='DIRECTORY',
+                      help='remove unchanged files listed in the governed execution preview checksum manifest')
+ exports.add_argument('--remove-jai-governed-workflow-execution-export', type=Path, metavar='DIRECTORY',
+                      help='remove unchanged files listed in the governed execution candidate checksum manifest')
+ modular_prefix='--remove-jai-'
+ exports.add_argument(*(modular_prefix[:end] for end in range(len('--remove-j'), len(modular_prefix)+1)),
+                      dest='remove_jai_lite_modular_export', type=Path, help=argparse.SUPPRESS)
  # Keep the prefixes that uniquely selected the earlier read-only option.
  read_export_prefix='--remove-chatgpt-mcp-'
  exports.add_argument('--remove-chatgpt-mcp-b-read-export',
@@ -177,6 +186,10 @@ def main():
      (a.remove_chatgpt_mcp_b_read_export, '--remove-chatgpt-mcp-read-only-export', 'Read-only'),
      (a.remove_chatgpt_persistent_workflow_management_export,
       '--remove-chatgpt-persistent-workflow-management-export', 'Persistent Workflow Management'),
+     (a.remove_jai_governed_workflow_execution_preview_export,
+      '--remove-jai-governed-workflow-execution-preview-export', 'Governed Workflow Execution preview'),
+     (a.remove_jai_governed_workflow_execution_export,
+      '--remove-jai-governed-workflow-execution-export', 'Governed Workflow Execution'),
  ):
   if destination is None:
    continue

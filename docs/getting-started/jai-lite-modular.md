@@ -29,8 +29,9 @@ is available for its workflow step. For a separate task in that area, use
 the catalogue to find the module responsible for it.
 Under **Assets** on the matching GitHub Release, download
 `jai-lite-modular-<version>.modules.md` for direct links to that release's
-module ZIPs and verification files. If the release assets are unavailable,
-export from the matching universal archive.
+individual module ZIPs. For each module, choose either the plugin ZIP or the
+standalone skill ZIP according to the import method your platform offers.
+If the release assets are unavailable, export from the matching universal archive.
 [Browse the module catalogue](jai-lite-modular-catalogue.md) · [JAI Releases](https://github.com/leogalambos/JAI/releases)
 
 | Import mechanism | Choose this file |
@@ -39,8 +40,12 @@ export from the matching universal archive.
 | Custom skill upload in Claude | `jai-lite-modular-<domain>-<version>-skill.zip` |
 | Personal skill upload in Microsoft 365 Copilot Chat | Start with the verified `-skill.zip` and check the repacking requirements below. |
 
-Verify each original download against the matching release checksum before
-importing or repacking it. Keep the ZIP intact for ChatGPT Work and Claude.
+Verify each original download using the common `jai-release-<version>.sha256`
+file before importing or repacking it. Keep the ZIP intact for ChatGPT Work
+and Claude. The optional `jai-release-<version>.verification.zip` (from 26.12.4) includes
+the manifests, provenance and detailed checksums for both formats. The
+26.12.3 release uses `jai-lite-modular-26.12.3.verification.zip`. Only the
+individual module ZIP is needed for installation.
 [Verify a download](../reference/versioning.md#verify-a-download)
 
 ## Import in ChatGPT Work

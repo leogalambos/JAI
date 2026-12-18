@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: BSD-4-Clause
 # Copyright (c) 2026 Leo Galambos and the Egothor team
-"""Validate revision 4.4 offline qualification scopes and trusted receipt shapes."""
+"""Validate offline qualification scopes and trusted receipt shapes."""
 
 from hashlib import sha256
 import re
@@ -9,11 +9,14 @@ from ir import encode
 
 _SCOPE = "jai-web-qualification-scope/1"
 _COMPLETION = "jai-web-scoped-completion/1"
+_GOVERNED_SCOPE = "jai-web-qualification-scope/2"
+_GOVERNED_COMPLETION = "jai-web-scoped-completion/2"
 _DIGEST = re.compile(r"[0-9a-f]{64}")
 _IDENTITY = {"schema_version": _SCOPE, "profile": "B0", "host": "chatgpt", "surface": "work",
              "auth_mode": "private-tunnel-single-user"}
 _PRODUCT_PINS = {"source_sha256", "runtime_sha256", "tool_schema_sha256", "policy_sha256"}
 _DISTRIBUTION_PINS = {"product_scope_sha256", "artifact_sha256"}
+_GOVERNED_PRODUCT_PINS = _PRODUCT_PINS | {"dependency_sha256", "ingress_sha256", "host_eligibility_sha256"}
 _LIMITATIONS = frozenset({"chatgpt_write_discovery", "chatgpt_write_invocation", "host_write_approval_interface",
                           "remote_lifecycle_update", "exact_zip_import", "exact_zip_attachment"})
 _RECEIPTS = {
@@ -22,6 +25,16 @@ _RECEIPTS = {
                                       "distribution_verification"}),
     "installer-verification": ("DISTRIBUTION", {"distribution", "installer_verification"}),
 }
+GOVERNED_LIMITATIONS = frozenset({"governed_tool_discovery", "governed_tool_invocation",
+                                 "host_approval_interface", "remote_handoff", "exact_zip_import",
+                                 "exact_zip_attachment"})
+_GOVERNED_RECEIPTS = _RECEIPTS | {
+    "mcp-host-support": ("PRODUCT", _RECEIPTS["mcp-host-support"][1] | {"sdk_inspector", "persistent_workflow_parity"}),
+    "native-carrier": ("PRODUCT", {"author_capture", "reviewer_capture", "native_validation", "bounded_carrier"}),
+    "trusted-admission": ("PRODUCT", {"native_carrier", "mcp_transport", "native_authority",
+                                      "native_acceptance", "native_release", "authority_parity",
+                                      "trusted_integration"}),
+}
 
 
 def _digests(document, fields):
@@ -29,7 +42,7 @@ def _digests(document, fields):
 
 
 def validate_scope(scope):
-    """Return the canonical digest of an exact B0 product or Linux distribution scope.
+    """Return the canonical digest of an exact product or Linux distribution scope.
 
     Args:
         scope: Decoded scope object. Distribution links to the product scope
@@ -40,11 +53,13 @@ def validate_scope(scope):
     if type(scope) is not dict:
         raise ValueError("invalid qualification scope")
     kind = scope.get("kind")
+    governed = scope.get("schema_version") == _GOVERNED_SCOPE
+    identity = _IDENTITY | {"schema_version": _GOVERNED_SCOPE, "profile": "B1", "platform": "linux"} if governed else _IDENTITY
     if kind == "PRODUCT":
-        fixed, pins = _IDENTITY | {"kind": "PRODUCT"}, _PRODUCT_PINS
+        fixed, pins = identity | {"kind": "PRODUCT"}, _GOVERNED_PRODUCT_PINS if governed else _PRODUCT_PINS
     elif kind == "DISTRIBUTION":
-        fixed = _IDENTITY | {"kind": "DISTRIBUTION", "platform": "linux", "install_scope": "local-offline-export"}
-        pins = _DISTRIBUTION_PINS
+        fixed = identity | {"kind": "DISTRIBUTION", "platform": "linux", "install_scope": "local-offline-export"}
+        pins = _DISTRIBUTION_PINS | {"binding_contract_sha256"} if governed else _DISTRIBUTION_PINS
     else:
         raise ValueError("unsupported offline qualification scope")
     if scope.keys() != fixed.keys() | pins or any(scope[key] != value for key, value in fixed.items()) or not _digests(scope, pins):
@@ -61,17 +76,26 @@ def validate_completion(record):
     Raises:
         ValueError: The receipt shape, scope or evidence references are invalid.
     """
-    fixed = {"schema_version": _COMPLETION, "dag_revision": 4, "status": "PASS",
+    governed = type(record) is dict and record.get("schema_version") == _GOVERNED_COMPLETION
+    receipts = _GOVERNED_RECEIPTS if governed else _RECEIPTS
+    fixed = {"schema_version": _GOVERNED_COMPLETION if governed else _COMPLETION, "dag_revision": 4, "status": "PASS",
              "acceptance_route": "COMPOSITIONAL"}
     if (type(record) is not dict or record.keys() != fixed.keys() | {"scope", "task_id", "witnesses", "limitations"}
             or any(record[key] != value for key, value in fixed.items()) or type(record["dag_revision"]) is not int
             or type(record["task_id"]) is not str
-            or record["task_id"] not in _RECEIPTS):
+            or record["task_id"] not in receipts):
         raise ValueError("invalid scoped completion")
     validate_scope(record["scope"])
-    kind, expected = _RECEIPTS[record["task_id"]]
+    kind, expected = receipts[record["task_id"]]
     witnesses = record["witnesses"]
-    if (record["scope"]["kind"] != kind or type(witnesses) is not dict or witnesses.keys() != expected
-            or not _digests(witnesses, expected) or record["limitations"] != dict.fromkeys(_LIMITATIONS, "NOT_OBSERVED")):
+    limitations = GOVERNED_LIMITATIONS if governed else _LIMITATIONS
+    if (record["scope"]["kind"] != kind or record["scope"]["profile"] != ("B1" if governed else "B0")
+            or type(witnesses) is not dict or witnesses.keys() != expected
+            or not _digests(witnesses, expected) or record["limitations"] != dict.fromkeys(limitations, "NOT_OBSERVED")):
         raise ValueError("invalid scoped completion witnesses or limitations")
+    if governed and record["task_id"] == "native-carrier" and witnesses["author_capture"] == witnesses["reviewer_capture"]:
+        raise ValueError("governed qualification requires distinct author and reviewer captures")
+    if governed and record["task_id"] == "trusted-admission" and len({
+            witnesses["native_authority"], witnesses["native_acceptance"], witnesses["native_release"]}) != 3:
+        raise ValueError("governed authority witnesses require distinct native purposes")
     return sha256(encode(record)).hexdigest()

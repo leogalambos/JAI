@@ -18,7 +18,7 @@ concurrency:
 jobs:
   validate:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 30
     permissions:
       contents: read
       id-token: write
@@ -26,6 +26,7 @@ jobs:
     outputs:
       version: ${{ steps.version.outputs.version }}
       source_revision: ${{ steps.version.outputs.source_revision }}
+      checksum_sha256: ${{ steps.assemble.outputs.checksum_sha256 }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -38,6 +39,7 @@ jobs:
           set -eu
           test "$(git rev-parse --verify "refs/tags/$RELEASE_TAG^{commit}")" = "$(git rev-parse HEAD)"
           git merge-base --is-ancestor HEAD refs/remotes/origin/main
+          test -z "$(git status --porcelain --untracked-files=all)"
       - name: Validate exact release tag and committed version
         id: version
         env:
@@ -51,6 +53,10 @@ jobs:
           python-version: '3.12'
       - name: Install fast source and documentation dependencies
         run: python3 -m pip install --disable-pip-version-check -r requirements.txt
+      - name: Verify reviewed distribution qualification
+        env:
+          RELEASE_VERSION: ${{ steps.version.outputs.version }}
+        run: python3 -B scripts/prepare_release.py qualification --root . --release "$RELEASE_VERSION"
       - name: Validate current source and public documentation contracts
         run: |
           set -eu
@@ -99,7 +105,27 @@ jobs:
           read_only="$RUNNER_TEMP/jai-release-read-only"
           bash ./install.sh --export-chatgpt-mcp-read-only "$read_only"
           sh ./read-only-chatgpt.sh verify-package --distribution "$read_only"
+      - name: Build and verify workflow management and governed execution from the tagged source
+        run: |
+          set -eu
+          export PYTHONPATH="$PWD/.ai/runtime/tools"
+          for product in persistent-workflow-management governed-workflow-execution; do
+            candidate="$RUNNER_TEMP/jai-$product"
+            rebuild="$RUNNER_TEMP/jai-$product-rebuild"
+            case "$product" in
+              persistent-workflow-management) flag=--export-chatgpt-persistent-workflow-management ;;
+              governed-workflow-execution) flag=--export-jai-governed-workflow-execution ;;
+            esac
+            PYTHONHASHSEED=1 bash ./install.sh "$flag" "$candidate"
+            PYTHONHASHSEED=2 python3 -B .ai/setup/web/mcp_package.py --root . \
+              --product "$product" build --distribution "$rebuild"
+            python3 -B .ai/setup/web/mcp_package.py --root . \
+              --product "$product" verify --distribution "$candidate"
+            diff -r "$candidate" "$rebuild"
+            (cd "$candidate" && sha256sum --strict -c SHA256SUMS)
+          done
       - name: Assemble release downloads
+        id: assemble
         env:
           RELEASE_VERSION: ${{ steps.version.outputs.version }}
           RELEASE_SOURCE_REVISION: ${{ steps.version.outputs.source_revision }}
@@ -124,10 +150,19 @@ jobs:
           universal="ai-it-house-universal-$RELEASE_VERSION"
           (cd "$dist" && sha256sum --strict -c "$universal.sha256")
           mv -- "$dist/$universal.sha256" "$records/universal/"
-          cd "$dist"
-          sha256sum "$universal.zip" "jai-chatgpt-lite-$RELEASE_VERSION.zip" \
-            "$read_only_archive" jai-lite-modular-* \
-            > "jai-release-$RELEASE_VERSION.sha256"
+          for product in read-only persistent-workflow-management governed-workflow-execution; do
+            mkdir -p "$records/$product"
+            if [ "$product" = read-only ]; then
+              candidate="$read_only"
+            else
+              candidate="$RUNNER_TEMP/jai-$product"
+              cp -- "$candidate/jai-$product-$RELEASE_VERSION.zip" "$dist/"
+            fi
+            cp -- "$candidate"/{SHA256SUMS,manifest.json,envelope.json,sbom.cdx.json} "$records/$product/"
+          done
+          python3 -B scripts/prepare_release.py assemble --root . --directory "$dist" \
+            --release "$RELEASE_VERSION" --source-revision "$RELEASE_SOURCE_REVISION"
+          printf 'checksum_sha256=%s\n' "$(sha256sum "$dist/jai-release-$RELEASE_VERSION.sha256" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
       - name: Build public documentation
         env:
           JAI_LITE_MODULAR_RELEASE_DIR: ${{ github.workspace }}/dist
@@ -145,48 +180,7 @@ jobs:
           path: |
             dist/*.zip
             dist/*.sha256
-            dist/jai-lite-modular-*
-            dist/verification/**
-
-  persistent-workflow-candidate:
-    needs: validate
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - name: Install packaging dependencies
-        run: python3 -m pip install --disable-pip-version-check -r requirements.txt
-      - name: Build and verify the persistent workflow candidate
-        env:
-          RELEASE_VERSION: ${{ needs.validate.outputs.version }}
-        run: |
-          set -eu
-          test "$(git rev-parse --verify "$GITHUB_SHA^{commit}")" = "$(git rev-parse HEAD)"
-          test -z "$(git status --porcelain --untracked-files=all)"
-          python3 -B scripts/versioning.py check --root . --tag "release@$RELEASE_VERSION"
-          candidate="$RUNNER_TEMP/jai-persistent-workflow-management"
-          rebuild="$RUNNER_TEMP/jai-persistent-workflow-management-rebuild"
-          PYTHONHASHSEED=1 bash ./install.sh --export-chatgpt-persistent-workflow-management "$candidate"
-          export PYTHONPATH="$PWD/.ai/runtime/tools"
-          PYTHONHASHSEED=2 python3 -B .ai/setup/web/mcp_package.py --root . \
-            --product persistent-workflow-management build --distribution "$rebuild"
-          python3 -B .ai/setup/web/mcp_package.py --root . \
-            --product persistent-workflow-management verify --distribution "$candidate"
-          diff -r "$candidate" "$rebuild"
-          (cd "$candidate" && sha256sum --strict -c SHA256SUMS)
-      - uses: actions/upload-artifact@v4
-        with:
-          name: jai-persistent-workflow-management-${{ needs.validate.outputs.version }}-candidate
-          path: ${{ runner.temp }}/jai-persistent-workflow-management/
-          if-no-files-found: error
-          retention-days: 14
+            dist/jai-lite-modular-*.modules.md
 
   publish:
     needs: validate
@@ -197,11 +191,17 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ needs.validate.outputs.source_revision }}
+          fetch-depth: 0
           persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install publication evaluator dependencies
+        run: python3 -m pip install --disable-pip-version-check -r requirements.txt
       - uses: actions/download-artifact@v4
         with:
           name: jai-release-candidate
-          path: candidate
+          path: ${{ runner.temp }}/jai-release-publication
       - name: Verify candidate and create the tagged release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -209,14 +209,19 @@ jobs:
           RELEASE_TAG: ${{ github.ref_name }}
           RELEASE_VERSION: ${{ needs.validate.outputs.version }}
           RELEASE_SOURCE_REVISION: ${{ needs.validate.outputs.source_revision }}
+          RELEASE_CHECKSUM_SHA256: ${{ needs.validate.outputs.checksum_sha256 }}
         run: |
-          set -eu
-          cd candidate
-          sha256sum --strict -c "jai-release-$RELEASE_VERSION.sha256"
-          python3 -B ../scripts/prepare_lite_modular_release.py verify --directory . --release-checksums \
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$RELEASE_SOURCE_REVISION"
+          test -z "$(git status --porcelain --untracked-files=all)"
+          checksum="$RUNNER_TEMP/jai-release-publication/jai-release-$RELEASE_VERSION.sha256"
+          test "$(sha256sum "$checksum" | cut -d' ' -f1)" = "$RELEASE_CHECKSUM_SHA256"
+          python3 -B scripts/prepare_release.py verify --root . --directory "$RUNNER_TEMP/jai-release-publication" \
             --release "$RELEASE_VERSION" --source-revision "$RELEASE_SOURCE_REVISION" \
-            > "$RUNNER_TEMP/jai-modular-release-assets"
-          mapfile -t modular_assets < "$RUNNER_TEMP/jai-modular-release-assets"
+            > "$RUNNER_TEMP/jai-release-assets"
+          mapfile -t release_assets < "$RUNNER_TEMP/jai-release-assets"
+          cd "$RUNNER_TEMP/jai-release-publication"
+          sha256sum --strict -c "jai-release-$RELEASE_VERSION.sha256"
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
             echo '::error::Release already exists; refusing replacement'
             exit 1
@@ -241,6 +246,9 @@ jobs:
           areas. The [online module catalogue](https://leogalambos.github.io/JAI/getting-started/jai-lite-modular-catalogue/)
           and [catalogue for this release](https://github.com/${GH_REPO}/releases/download/${RELEASE_TAG}/jai-lite-modular-${RELEASE_VERSION}.modules.md)
           link directly to each ChatGPT plugin ZIP and standalone skill ZIP.
+          Choose one ZIP format per module for your platform's import method.
+          The [optional verification archive](https://github.com/${GH_REPO}/releases/download/${RELEASE_TAG}/jai-release-${RELEASE_VERSION}.verification.zip)
+          contains the manifests and provenance records for both formats.
           The modular layouts are verified offline. Live import qualification
           is separate. [Modular installation guide](https://github.com/${GH_REPO}/blob/${RELEASE_TAG}/docs/getting-started/jai-lite-modular.md)
 
@@ -250,14 +258,17 @@ jobs:
           [Read-only setup guide](https://github.com/leogalambos/JAI/blob/${RELEASE_TAG}/docs/getting-started/chatgpt-mcp-read-only.md)
 
           JAI Persistent Workflow Management supports saved drafts and relaying
-          authorized lifecycle updates. The verified and signed standalone
-          distribution will appear in **Assets** when included in this release.
-          The universal source archive also supports offline Linux export.
+          authorized lifecycle updates. JAI Governed Workflow Execution supports
+          authorized native execution and independently reviewed governed decisions.
+          These unbound Linux distributions require a separately admitted local
+          service and connection. Live customer deployment remains unverified.
           [Persistent workflow guide](https://github.com/leogalambos/JAI/blob/${RELEASE_TAG}/docs/operations/persistent-workflow-management.md)
+          [Governed execution guide](https://github.com/leogalambos/JAI/blob/${RELEASE_TAG}/docs/operations/governed-dispatch.md)
 
-          Use \`jai-release-${RELEASE_VERSION}.sha256\` to verify the universal,
-          Complete, Modular and read-only downloads. Verify the Persistent
-          Workflow Management ZIP against its separately signed release manifest.
+          Use \`jai-release-${RELEASE_VERSION}.sha256\` to verify every download.
+          The shared verification ZIP contains package manifests, provenance and
+          software bill of materials records. Human signatures still authorize
+          governed decisions inside a running JAI deployment.
 
           [Choose your JAI setup](https://github.com/leogalambos/JAI/blob/${RELEASE_TAG}/docs/getting-started/deployment-options.md)
 
@@ -267,21 +278,9 @@ jobs:
           provider environment.
           GitHub build attestations are available where supported by the repository.
           EOF
-          tag_source="$(gh api "repos/$GH_REPO/commits/refs%2Ftags%2F$RELEASE_TAG" --jq .sha)"
-          if [ "$tag_source" != "$RELEASE_SOURCE_REVISION" ]; then
-            echo '::error::Release tag no longer identifies the verified source revision'
-            exit 1
-          fi
-          # Keep this release unpublished until the owner adds the separately authorized W23 assets.
-          visibility=(--latest)
-          if [ "$RELEASE_VERSION" = "26.12.3" ]; then
-            visibility=(--draft)
-          fi
+          python3 -B "$GITHUB_WORKSPACE/scripts/prepare_release.py" authorize --root "$GITHUB_WORKSPACE" \
+            --release "$RELEASE_VERSION" --source-revision "$RELEASE_SOURCE_REVISION"
           gh release create "$RELEASE_TAG" \
-            "ai-it-house-universal-${RELEASE_VERSION}.zip" \
-            "jai-chatgpt-lite-$RELEASE_VERSION.zip" \
-            "jai-chatgpt-read-only-$RELEASE_VERSION.zip" \
-            "${modular_assets[@]}" \
-            "jai-release-$RELEASE_VERSION.sha256" \
-            --verify-tag "${visibility[@]}" --title "$RELEASE_VERSION" \
+            "${release_assets[@]}" \
+            --verify-tag --latest --title "$RELEASE_VERSION" \
             --notes-file "$RUNNER_TEMP/jai-release-notes.md"

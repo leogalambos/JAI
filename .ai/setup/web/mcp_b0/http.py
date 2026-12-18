@@ -8,13 +8,13 @@ from importlib.metadata import version
 import json
 from urllib.parse import urlsplit
 
-from authentication.config import Deployment, OAUTH, _invalid_constant, _pairs
+from authentication.config import Deployment, OAUTH, PRIVATE_TUNNEL, _invalid_constant, _pairs
 from authentication.ingress import Rejected
 from authentication.oauth import Authenticator
 from authentication.tunnel import TunnelAuthenticator
 
 from .ingress import ToolIngress
-from .registry import MAX_RESPONSE_BYTES, tool_matrix
+from .registry import MAX_RESPONSE_BYTES, governed_tool_contracts, tool_matrix
 from .service import ToolService
 
 _SDK_VERSION = "2.3.0"
@@ -65,6 +65,10 @@ def create_app(deployment: Deployment, authenticator: Authenticator | TunnelAuth
     credential_slot = ContextVar("jai_mcp_credential", default=None)
     schemas = {name: row["tool"]["inputSchema"] for name, row in tool_matrix()["operations"].items()
                if "tool" in row}
+    if service.governed_configured:
+        if deployment.auth_mode != PRIVATE_TUNNEL:
+            raise ValueError("governed execution requires the admitted private connection")
+        schemas.update({name: tool["inputSchema"] for name, tool in governed_tool_contracts().items()})
 
     async def list_tools(_context, params):
         if params is not None and params.cursor is not None:

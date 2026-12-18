@@ -80,25 +80,25 @@ Linux and macOS use target-specific tar.gz archives; Windows uses a
 target-specific ZIP archive. A separate per-user installer verifies and manages
 the local package without compiling or downloading dependencies. See
 [installation](installation.md) for installation, upgrade, rollback and removal.
-Required desktop libraries remain explicit system prerequisites. Distributor
-signing and operating-system signing/notarization remain separate release
-conditions. Qualify Linux X11 and Wayland independently. No `--no-sandbox`
-launch option is permitted to make a packaged acceptance run pass.
+Required desktop libraries remain explicit system prerequisites. Qualify Linux
+X11 and Wayland independently. No `--no-sandbox` launch option is permitted to
+make a packaged acceptance run pass.
 
-An application asset manifest uses the versioned fields in the platform
-baseline, an exact asset length and SHA-256, and an external distributor's
-Ed25519 signature over its exact bytes. Bootstrap the public distributor key
-through the reviewed distribution channel. Never accept a trust key offered by
-an input project or an unverified download. This distributor signature is
-separate from governed fabric human-decision enrollment and from OS signing.
+The version 2 application asset manifest identifies the clean source commit,
+release tag, canonical repository, target and exact asset length and SHA-256.
+The reviewed release channel supplies the installation script with fixed
+archive and manifest digests. Qualification binds the package to the verified
+source, exact runtime and target, with reproducibility and inventory checks.
+Historical version 1 release manifests keep their original distributor
+signature and fixed-key verification. Software distribution integrity is
+separate from governed Fabric human-decision enrollment and OS signing.
 
-The operator holds signing credentials outside agent access. No credential has
-been inspected, created or claimed provisioned here. Unsigned development
-artifacts can support local functional investigation, but cannot qualify release
-signing or pass the release installer. macOS nested helper binaries need
-proper signing before app notarization; Windows application/helper/installer
-signatures and timestamps must verify. Offline runtime operation is required;
-online notarization/signature services belong to the external release process.
+Development artifacts support local functional investigation. Native
+qualification and applicable operating-system signing requirements remain
+release conditions. macOS nested helper binaries need proper signing before
+app notarization. Windows application/helper/installer signatures and timestamps
+must verify. Offline runtime operation is required. Online notarization and
+OS-signature services belong to the external release process.
 
 Install only the compiled app, required Electron/native/runtime resources and
 notices. Authored `.ts/.tsx/.py`, source maps, tests, fixtures, developer dependency
@@ -242,8 +242,9 @@ when shared core behavior is affected or the impact is unknown, rather than for
 every viewer increment. An interrupted run is not a passing result. Preserve
 valid evidence for unchanged inputs; do not repeatedly replay unrelated
 historical prefixes. Reviewers report findings and verify repairs independently
-of authors. Human release decisions, signing and actual publication remain
-separate from design and test acceptance.
+of authors. Software distribution publication is bound to the reviewed source
+commit and release tag. Native platform signing or notarization remains part
+of qualification where applicable.
 
 ## Local Linux development checks
 

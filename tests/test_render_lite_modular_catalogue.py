@@ -57,10 +57,10 @@ def test_render_catalogue_exposes_links_counts_and_roles_without_internal_metada
     base = "https://github.com/leogalambos/JAI/releases/download/release@26.12.3"
     assert f"[ZIP]({base}/jai-lite-modular-test-architecture-26.12.3.zip) · 83 files · 3 KiB" in rendered
     assert f"[ZIP]({base}/jai-lite-modular-test-architecture-26.12.3-skill.zip) · 81 files · 2 KiB" in rendered
-    assert f"[release checksums]({base}/jai-release-26.12.3.sha256)" in rendered
-    assert f"[ChatGPT Work checksums]({base}/jai-lite-modular-26.12.3.sha256)" in rendered
-    assert f"[standalone skill checksums]({base}/jai-lite-modular-26.12.3-skill.sha256)" in rendered
-    assert f"[Modular release manifest]({base}/jai-lite-modular-26.12.3.release-manifest.json)" in rendered
+    assert f"[release SHA-256 checksums]({base}/jai-release-26.12.3.sha256)" in rendered
+    assert f"[optional verification archive]({base}/jai-lite-modular-26.12.3.verification.zip)" in rendered
+    assert rendered.count(".sha256)") == 1
+    assert ".release-manifest.json)" not in rendered
     guide = "https://leogalambos.github.io/JAI/getting-started/jai-lite-modular/"
     assert f"[ChatGPT Work plugin guide]({guide}#import-in-chatgpt-work)" in rendered
     assert f"[Claude custom skill guide]({guide}#import-a-custom-skill-in-claude)" in rendered
@@ -76,6 +76,18 @@ def test_render_catalogue_exposes_links_counts_and_roles_without_internal_metada
     assert "**KiB** means kibibytes" in rendered
     assert "**DAST**" not in rendered
     assert all(value not in rendered for value in ("private-provenance-placeholder", "DRAFT_ONLY", "HANDOFF_REQUIRED"))
+
+
+
+def test_current_release_links_shared_verification_archive(catalogue_pair):
+    work, standalone = catalogue_pair
+    for catalogue in (work, standalone):
+        catalogue["release"] = "26.12.4"
+        for row in catalogue["modules"]:
+            row["archive"] = row["archive"].replace("26.12.3", "26.12.4")
+    rendered = render_catalogue(work, standalone)
+    assert "/release@26.12.4/jai-release-26.12.4.verification.zip" in rendered
+    assert "jai-lite-modular-26.12.4.verification.zip" not in rendered
 
 
 @pytest.mark.parametrize("difference", ["release", "scope", "description", "archive", "incomplete"])

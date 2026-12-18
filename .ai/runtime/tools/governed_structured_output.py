@@ -2,6 +2,7 @@
 # Copyright (c) 2026 Leo Galambos and the Egothor team
 """Project governed returns into the strict Codex Responses schema dialect."""
 from itertools import combinations
+from copy import deepcopy
 import json
 import math
 
@@ -13,6 +14,11 @@ _DIALECT = {'type', '$ref', '$defs', 'description', 'properties', 'required',
             'multipleOf', 'pattern', 'format', 'anyOf', 'enum'}
 _CANONICAL_ONLY = {'$schema', 'title', 'uniqueItems', 'allOf'}
 _JSON_WIRE = 'json_text'
+WORKER_CONTENT = 'codex-worker-content/1'
+_CONTENT_LISTS = {
+    'author': ('evidence', 'limitations'),
+    'reviewer': ('findings', 'conditions'),
+}
 
 
 class CodexMaterialError(ValueError):
@@ -116,6 +122,46 @@ def project_codex_schema(schema):
     if projected.get('type') != 'object':
         raise ValueError('Codex structured output requires an object root')
     return projected
+
+
+def worker_content_schema(canonical, role):
+    """Project one issued author's or reviewer's content into a closed Codex schema.
+
+    Args:
+        canonical: Exact prepared singleton member schema used for native validation.
+        role: Issued author or reviewer responsibility.
+    Returns:
+        Provider wire schema. Null collections are encoded as empty by the host.
+    Raises:
+        ValueError: The responsibility cannot use the worker-content projection.
+    """
+    if role not in _CONTENT_LISTS:
+        raise ValueError('Worker content requires an issued author or reviewer')
+    source = canonical['properties']['results']['items']['anyOf']
+    content, = [deepcopy(arm) for arm in source if arm['properties']['kind'].get('const') == role]
+    definitions = deepcopy(canonical.get('$defs', {}))
+    for field in ('member', 'kind', 'logical_id'):
+        del content['properties'][field]
+    for field in _CONTENT_LISTS[role]:
+        content['properties'][field] = {'anyOf': [content['properties'][field], {'type': 'null'}]}
+    if role == 'reviewer':
+        for name, finding in definitions.items():
+            if name.endswith('__finding'):
+                del finding['properties']['logical_id']
+                for field in ('evidence', 'limitations'):
+                    finding['properties'][field] = {'anyOf': [finding['properties'][field], {'type': 'null'}]}
+                finding['required'] = sorted(finding['properties'])
+    content['required'] = sorted(content['properties'])
+    professional_block = {
+        'type': 'object', 'additionalProperties': False, 'required': ['blocked_on', 'blocked_reason'],
+        'properties': {
+            'blocked_on': {'enum': ['missing_input', 'conflicting_requirements', 'outside_scope', 'cannot_assess']},
+            'blocked_reason': {'type': 'string', 'pattern': r'\S', 'maxLength': 4000},
+        },
+    }
+    envelope = {'type': 'object', 'additionalProperties': False, 'required': ['work'], '$defs': definitions,
+                'properties': {'work': {'anyOf': [content, professional_block]}}}
+    return project_codex_schema(envelope)
 
 
 def normalize_codex_return(value, schema):

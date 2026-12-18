@@ -184,7 +184,7 @@ def job_handle(launch: dict) -> str:
 
 
 def authorize(request: dict, context: dict, launch: dict, capabilities: dict, inventory: dict, *,
-              issued_sha256: str, operation: str, now: int) -> dict:
+              issued_sha256: str, operation: str, now: int, workflow_admission=None) -> dict:
     """Require the current assurance decision and exact issued carrier and canonical inventory bindings.
 
     Args:
@@ -197,6 +197,7 @@ def authorize(request: dict, context: dict, launch: dict, capabilities: dict, in
         issued_sha256: Exact launch digest from the trusted issued-assignment resolver.
         operation: Handler-selected assurance dispatch, job status, or job cancellation action.
         now: UTC epoch seconds from the evaluating host.
+        workflow_admission: Optional exact independently approved managed native deployment.
     Returns:
         Exact assurance result for internal use, only on qualified B1 authorization.
     Raises:
@@ -209,7 +210,7 @@ def authorize(request: dict, context: dict, launch: dict, capabilities: dict, in
         raise CarrierError("INVALID_CARRIER_OPERATION")
     launch_pin = document_digest("launch", launch)
     cap_pin = document_digest("capabilities", capabilities)
-    decision = evaluate(request, context, now=now)
+    decision = evaluate(request, context, now=now, workflow_admission=workflow_admission)
     if decision["authorization"] != "authorized" or decision["requested_profile"] != "B1":
         raise CarrierError(decision["reason"] if decision["authorization"] != "authorized" else "PROFILE_CEILING")
 

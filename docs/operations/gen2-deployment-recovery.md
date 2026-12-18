@@ -147,13 +147,17 @@ missing, reconciliation needs the original thread's exact turn history.
 
 ### Pause and resume a carrier slice
 
-A time or observed-token slice stops new dispatch at its threshold.
+On the installed Codex route, use `--slice-ms` or `--slice-tokens` after
+`start` or `resume` to set the elapsed-time or observed-token threshold
+for one carrier run. Reaching the threshold stops new dispatch.
 Already issued turns settle under their current grants, so measured
 consumption can exceed the slice threshold. Missing token telemetry
-pauses further dispatch. The operator can give a new allowance in the
-same engagement. The carrier starts a replacement App Server on resume,
+pauses further dispatch. The operator can set a new execution slice in
+the same engagement. The carrier starts a replacement App Server on resume,
 retains admitted outputs and reconciles any existing turn binding.
 Expired governing budgets still need their normal operator extension.
+These limits control workflow execution. The user or administrator manages
+provider billing and monitors actual expenses. [Provider usage and billing](../getting-started/deployment-options.md#check-access-and-costs-before-choosing).
 
 The operator's private `info.log` beside the journal records each task's
 complete text in UTF-8. Terminal activity keeps the shorter preview.
@@ -232,6 +236,13 @@ reporting a blocked run.
 The parent resumes governed SABSA work through its original transport and
 session locator. Use the independent Fabric report for historical generic
 Layered engagements.
+
+If the provider rate-limits work, reports exhausted usage or becomes
+unavailable, preserve the engagement journal and its execution records.
+When service is available again, resume the original session under current
+authority and operational limits. Reconciliation checks any interrupted
+invocation against its saved binding and retains work already admitted to
+the engagement.
 
 === "Claude Code"
 

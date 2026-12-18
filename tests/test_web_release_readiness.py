@@ -278,7 +278,7 @@ def _publication_inputs(profile="A"):
                             "mode": "Markdown-only" if profile == "A" else "Native"},
         "artifacts": [{"name": "plugin.zip", "bytes": 42, "sha256": scope["artifact"]}],
         "provenance": {"canonical_source_sha256": scope["source"], "baseline_revision": "4" * 40,
-                       "ir_sha256": "5" * 64},
+                       "ir_sha256": "5" * 64, "source_state": "clean"},
         "signature": {"status": "not-required"},
     }
     manifest_bytes = encode(manifest)
@@ -291,7 +291,9 @@ def _publication_inputs(profile="A"):
         "release_policy": json.loads(policy_path.read_bytes()), "release_manifest": manifest_bytes,
         "active_surfaces": {(scope["host"], scope["surface"])}, "now": NOW,
         "verified_work_observations": {scope["work_observation_sha256"]: scope} if profile == "A" else None,
-        "verification": {**binding, "integrity": "PASS", "provenance": "PASS", "reproducibility": "PASS"},
+        "verification": {**binding, "integrity": "PASS", "provenance": "PASS", "reproducibility": "PASS",
+                         "source_revision": "4" * 40, "release_tag": "release@26.12.0",
+                         "source_commit_signature": "PASS", "tagged_source": "PASS"},
         "owner_authorisation": {**binding, "outcome": "approve", "profile": profile, "owner": "Test Owner",
                                 "destination": destination,
                                 "decided_at_utc": datetime.fromtimestamp(NOW, timezone.utc).isoformat()},
@@ -354,7 +356,7 @@ def _compositional_inputs():
             completion["scope_sha256"] = scope_digest
     manifest = json.loads(inputs["release_manifest"])
     manifest["scope_sha256"] = scope_digest
-    manifest["signature"] = {"algorithm": "Ed25519", "file": "RELEASE-MANIFEST.json.sig"}
+    del manifest["signature"]
     manifest["qualification"] = {"route": "COMPOSITIONAL", "residual_limitations": record["residual_limitations"]}
     _bind_compositional_manifest(inputs, manifest)
     return inputs, record
@@ -504,11 +506,9 @@ def test_compositional_qualification_requires_w16_owner_approved_unobserved_limi
     assert next(iter(result["missing_prerequisites"].values())) == ["mcp-production"]
 
 
-def test_compositional_qualification_preserves_publication_signature_and_owner_controls():
+def test_compositional_qualification_preserves_publication_owner_controls():
     inputs, _ = _compositional_inputs()
     assert _qualify_composition(inputs)["status"] == "pass"
-    assert release_readiness.evaluate_publication(**inputs)["missing"] == ["signature"]
-    inputs["verification"]["signature"] = "PASS"
     assert release_readiness.evaluate_publication(**inputs)["status"] == "pass"
     inputs["owner_authorisation"] = None
     assert release_readiness.evaluate_publication(**inputs)["missing"] == ["owner-authorisation"]
@@ -525,7 +525,6 @@ def test_compositional_publication_requires_manifest_disclosure_of_all_unobserve
     else:
         manifest["qualification"]["residual_limitations"][defect] = "OBSERVED"
     _bind_compositional_manifest(inputs, manifest)
-    inputs["verification"]["signature"] = "PASS"
     result = release_readiness.evaluate_publication(**inputs)
     assert result["status"] == "blocked"
     assert result["missing"] == ["release-manifest"]
@@ -584,13 +583,53 @@ def test_publication_blocks_unsigned_a_lite_with_missing_or_mismatched_requireme
 
 
 @pytest.mark.parametrize("profile", ["B-read", "B0", "B1"])
-def test_publication_does_not_extend_a_lite_signing_policy_to_other_profiles(profile):
+def test_publication_applies_source_bound_policy_to_all_profiles(profile):
     decision = release_readiness.evaluate_publication(**_publication_inputs(profile))
-    assert decision["status"] == "blocked"
-    assert decision["artifact_signing"] == "required"
-    assert decision["signature_verification"] != "PASS"
-    assert decision["missing"] == ["signature"]
+    assert decision["status"] == "pass"
+    assert decision["artifact_signing"] == decision["signature_verification"] == "not-required"
+    assert decision["missing"] == []
 
+
+
+@pytest.mark.parametrize("profile", ["A", "B-read", "B0", "B1"])
+def test_owner_tag_authorises_ordinary_publication_without_detached_signatures(profile):
+    inputs = _publication_inputs(profile)
+    inputs["destination"] = "https://github.com/leogalambos/JAI/releases"
+    inputs["owner_authorisation"] = {
+        "schema_version": "jai-web-release-tag-authorisation/1", "repository": "leogalambos/JAI",
+        "release_tag": "release@26.12.0", "source_revision": "4" * 40,
+        "event": "push", "outcome": "approve", "owner": "leogalambos",
+    }
+    manifest = json.loads(inputs["release_manifest"])
+    del manifest["signature"]
+    inputs["release_manifest"] = encode(manifest)
+    inputs["verification"]["release_manifest_sha256"] = sha256(inputs["release_manifest"]).hexdigest()
+    assert evaluate_publication(**inputs)["status"] == "pass"
+    for key, wrong in (("repository", "other/JAI"), ("release_tag", "release@26.12.4"),
+                       ("source_revision", "0" * 40), ("owner", "other"), ("event", "workflow_dispatch")):
+        changed = inputs | {"owner_authorisation": inputs["owner_authorisation"] | {key: wrong}}
+        assert evaluate_publication(**changed)["missing"] == ["owner-authorisation"]
+    for key, wrong in (("release_tag", "release@26.12.4"), ("source_revision", "0" * 40),
+                       ("source_commit_signature", "FAIL"), ("tagged_source", "FAIL")):
+        changed = inputs | {"verification": inputs["verification"] | {key: wrong}}
+        assert evaluate_publication(**changed)["missing"] == ["source-identity"]
+    assert evaluate_publication(**(inputs | {"destination": "https://github.com/other/JAI/releases"}))["missing"] == ["owner-authorisation"]
+
+
+def test_validate_source_publication_checks_the_destination_and_verified_owner_event():
+    policy = json.loads((ROOT / ".ai/setup/web/release-policy.json").read_bytes())
+    revision = "4" * 40
+    release = "26.12.4"
+    vertex = {"release": release, "source_revision": revision, "destination": "https://github.com/leogalambos/JAI/releases",
+              "verification": {"source_revision": revision, "release_tag": f"release@{release}",
+                               "tagged_source": "PASS", "source_commit_signature": "PASS"},
+              "owner_authorisation": {"schema_version": "jai-web-release-tag-authorisation/1", "repository": "leogalambos/JAI",
+                                      "source_revision": revision, "release_tag": f"release@{release}",
+                                      "event": "push", "outcome": "approve", "owner": "leogalambos"}}
+    assert release_readiness.validate_source_publication(policy, **vertex) == []
+    assert release_readiness.validate_source_publication(policy, **(vertex | {"destination": ""})) == ["distribution-destination"]
+    assert release_readiness.validate_source_publication(policy, **(vertex | {"owner_authorisation": None})) == ["owner-authorisation"]
+    assert release_readiness.validate_source_publication({}, **vertex) == ["release-policy"]
 
 def test_publication_checks_the_release_manifest_against_the_qualified_source_and_target():
     inputs = _publication_inputs()
@@ -606,15 +645,47 @@ def test_publication_checks_the_release_manifest_against_the_qualified_source_an
     assert decision["missing"] == ["release-manifest", "provenance"]
 
 
-def test_publication_requires_a_signature_without_the_active_lite_policy_exception():
+
+@pytest.mark.parametrize("source_state", [None, "dirty", "unknown"])
+def test_source_bound_publication_rejects_nonclean_manifest_source(source_state):
     inputs = _publication_inputs()
-    inputs["release_policy"]["chatgpt_work_a_lite_signing"] = "required"
+    manifest = json.loads(inputs["release_manifest"])
+    if source_state is None:
+        del manifest["provenance"]["source_state"]
+    else:
+        manifest["provenance"]["source_state"] = source_state
+    _bind_compositional_manifest(inputs, manifest)
+    decision = evaluate_publication(**inputs)
+    assert decision["status"] == "blocked"
+    assert decision["missing"] == ["provenance"]
+    historical = {"schema_version": "jai-web-release-policy/1", "artifact_signing_default": "required",
+                  "chatgpt_work_a_lite_signing": "not-required"}
+    assert evaluate_publication(**(inputs | {"release_policy": historical}))["status"] == "pass"
+
+
+@pytest.mark.parametrize("mismatch", ["release", "baseline_revision"])
+def test_source_bound_publication_rejects_manifest_mismatching_verified_source_identity(mismatch):
+    inputs = _publication_inputs()
+    manifest = json.loads(inputs["release_manifest"])
+    if mismatch == "release":
+        manifest["release"] = "26.12.4"
+    else:
+        manifest["provenance"]["baseline_revision"] = "f" * 40
+    _bind_compositional_manifest(inputs, manifest)
+    decision = evaluate_publication(**inputs)
+    assert decision["status"] == "blocked"
+    assert decision["missing"] == ["source-identity"]
+
+def test_historical_publication_policy_preserves_original_signing_requirement():
+    inputs = _publication_inputs("B-read")
+    inputs["release_policy"] = {"schema_version": "jai-web-release-policy/1",
+                                "artifact_signing_default": "required", "chatgpt_work_a_lite_signing": "not-required"}
     decision = release_readiness.evaluate_publication(**inputs)
     assert decision["status"] == "blocked"
     assert decision["missing"] == ["signature"]
 
 
-def test_publication_rejects_an_unrecognized_policy_even_when_lite_signing_is_marked_not_required():
+def test_publication_rejects_an_unrecognized_policy_even_when_signing_is_marked_not_required():
     inputs = _publication_inputs()
     inputs["release_policy"]["unexpected"] = True
     decision = release_readiness.evaluate_publication(**inputs)
@@ -886,8 +957,8 @@ def test_unbound_release_requires_all_eight_gates_and_exact_current_inputs():
     assert evaluate(target=deployment)["status"] == "deny"
 
 
-def test_unbound_publication_requires_w20_signature_and_exact_destination_approval():
-    """Evaluate signed and unsigned publication paths with synthetic trust inputs."""
+def test_unbound_publication_requires_w20_source_identity_and_exact_destination_approval():
+    """Evaluate source-bound publication with synthetic trust inputs."""
     from scoped_qualification import validate_scope
 
     shared, product, candidate, evidence, scoped = _unbound_release()
@@ -896,26 +967,24 @@ def test_unbound_publication_requires_w20_signature_and_exact_destination_approv
     completion = {"schema_version": "jai-web-distribution-release-completion/1", "task_id": "release-qualification",
                   "status": "PASS", "scope": scope, "installer_sha256": evidence["predecessors"]["installer-verification"],
                   "qualification_evidence_sha256": release_pin}
-    manifest = {"scope_sha256": validate_scope(scope), "target_scope": scope,
+    manifest = {"release": "26.12.4", "scope_sha256": validate_scope(scope), "target_scope": scope,
                 "artifacts": [{"sha256": scope["artifact_sha256"]}],
                 "qualification": {"status": "PASS", "route": "COMPOSITIONAL", "deployment_status": "NOT_VERIFIED",
                                   "gates": dict.fromkeys("ABCDEFGH", "PASS") | {"C": "COMPOSITIONAL"},
                                   "residual_limitations": next(iter(scoped.values()))["limitations"]},
                 "provenance": {"canonical_source_sha256": product["source_sha256"],
-                               "baseline_revision": "0" * 40, "ir_sha256": "0" * 64},
-                "signature": {"algorithm": "Ed25519", "file": "RELEASE-MANIFEST.json.sig"}}
-    policy = {"schema_version": "jai-web-release-policy/1", "artifact_signing_default": "required",
-              "chatgpt_work_a_lite_signing": "not-required"}
+                               "baseline_revision": "0" * 40, "ir_sha256": "0" * 64, "source_state": "clean"}}
+    policy = json.loads((ROOT / ".ai/setup/web/release-policy.json").read_bytes())
     destination = "fixture-release-destination"
 
-    def evaluate(*, signed=False, approved=None, receipt=completion, target=destination,
+    def evaluate(*, signed_source=True, approved=None, receipt=completion, target=destination,
                  release_manifest=manifest, now=NOW):
         raw = encode(release_manifest)
         pins = {"scope_sha256": manifest["scope_sha256"], "artifact_sha256": scope["artifact_sha256"],
                 "release_manifest_sha256": sha256(encode(manifest)).hexdigest()}
         verification = pins | dict.fromkeys(("integrity", "provenance", "reproducibility"), "PASS")
-        if signed:
-            verification["signature"] = "PASS"
+        verification.update(source_revision="0" * 40, release_tag="release@26.12.4",
+                            tagged_source="PASS", source_commit_signature="PASS" if signed_source else "FAIL")
         owner = None if approved is None else pins | {"outcome": "approve", "profile": "B0", "owner": "Fixture owner",
                     "destination": approved, "decided_at_utc": datetime.fromtimestamp(NOW, timezone.utc).isoformat()}
         receipts = scoped if receipt is None else scoped | {sha256(encode(receipt)).hexdigest(): receipt}
@@ -925,15 +994,218 @@ def test_unbound_publication_requires_w20_signature_and_exact_destination_approv
                                     verified_qualification_evidence={release_pin: evidence}, verified_scoped_completions=receipts)
 
     unsigned = evaluate(target=None)
-    assert unsigned["artifact_signing"] == "required"
-    assert unsigned["missing"] == ["signature", "distribution-destination", "owner-authorisation"]
-    assert evaluate(signed=True, approved=destination)["status"] == "pass"
-    assert evaluate(signed=True, approved="other")["missing"] == ["owner-authorisation"]
-    assert evaluate(signed=True, approved=destination, receipt=None)["missing"] == ["qualification"]
-    expired = evaluate(signed=True, approved=destination, now=NOW + 1)
+    assert unsigned["artifact_signing"] == "not-required"
+    assert unsigned["missing"] == ["distribution-destination", "owner-authorisation"]
+    assert evaluate(signed_source=False, approved=destination)["missing"] == ["source-identity"]
+    assert evaluate(approved=destination)["status"] == "pass"
+    assert evaluate(approved="other")["missing"] == ["owner-authorisation"]
+    assert evaluate(approved=destination, receipt=None)["missing"] == ["qualification"]
+    expired = evaluate(approved=destination, now=NOW + 1)
     assert expired["missing"][0] == "qualification"
     assert expired["publication_readiness"]["status"] == "blocked"
-    assert evaluate(signed=True, approved=destination, receipt=completion | {"qualification_evidence_sha256": "f" * 64})[
+    assert evaluate(approved=destination, receipt=completion | {"qualification_evidence_sha256": "f" * 64})[
         "missing"] == ["qualification"]
     stripped = manifest | {"qualification": manifest["qualification"] | {"residual_limitations": {}}}
-    assert "release-manifest" in evaluate(signed=True, approved=destination, release_manifest=stripped)["missing"]
+    assert "release-manifest" in evaluate(approved=destination, release_manifest=stripped)["missing"]
+
+
+def _scoped_governed():
+    from scoped_qualification import GOVERNED_LIMITATIONS, validate_completion, validate_scope
+
+    shared, product, distribution, _ = _scoped_workflow()
+    shared += [record | {"completion_sha256": _TARGET} for record in
+               _records(["daemon-state", "carrier-control"])]
+    product |= {"schema_version": "jai-web-qualification-scope/2", "profile": "B1", "platform": "linux",
+                "dependency_sha256": _TARGET, "ingress_sha256": _TARGET, "host_eligibility_sha256": _TARGET}
+    distribution |= {"schema_version": "jai-web-qualification-scope/2", "profile": "B1",
+                     "product_scope_sha256": validate_scope(product), "binding_contract_sha256": _TARGET}
+    common = {"schema_version": "jai-web-scoped-completion/2", "dag_revision": 4, "status": "PASS",
+              "acceptance_route": "COMPOSITIONAL", "limitations": dict.fromkeys(GOVERNED_LIMITATIONS, "NOT_OBSERVED")}
+
+    def receipt(task, scope, witnesses):
+        return common | {"task_id": task, "scope": scope, "witnesses": witnesses}
+
+    host = receipt("mcp-host-support", product, dict.fromkeys(
+        ("read_host", "sdk_inspector", "persistent_workflow_parity", "local_delta", "native_authority",
+         "owner_decision", "compatibility"), _TARGET))
+    native = receipt("native-carrier", product, dict.fromkeys(
+        ("author_capture", "native_validation", "bounded_carrier"), _TARGET) | {"reviewer_capture": "4" * 64})
+    integration = receipt("trusted-admission", product, dict.fromkeys(
+        ("mcp_transport", "native_authority", "authority_parity", "trusted_integration"), _TARGET)
+        | {"native_carrier": validate_completion(native), "native_acceptance": "5" * 64, "native_release": "6" * 64})
+    package = receipt("mcp-production", distribution, dict.fromkeys(
+        ("archive_packaging", "mcp_transport", "native_authority", "distribution_verification"), _TARGET)
+        | {"product": validate_completion(host)})
+    install = receipt("installer-verification", distribution, {
+        "distribution": validate_completion(package), "installer_verification": _TARGET})
+    return shared, product, distribution, {
+        validate_completion(record): record for record in (host, native, integration, package, install)}
+
+
+def test_governed_typed_readiness_separates_product_distribution_and_native_prerequisites():
+    from scoped_qualification import validate_completion
+
+    shared, product, artifact, records = _scoped_governed()
+    host, native, integration, package, installer = records
+
+    def evaluate(task, scope, selected):
+        return readiness(_graph(), task, shared, profile="B1", scoped_target=scope,
+                         verified_scoped_completions={pin: records[pin] for pin in selected})
+
+    assert evaluate("mcp-host-support", product, [host])["status"] == "accepted"
+    assert evaluate("mcp-production", artifact, [host, package])["status"] == "accepted"
+    assert evaluate("installer-verification", artifact, [host, package, installer])["missing"] == ["trusted-admission"]
+    assert evaluate("trusted-admission", product, [native, integration])["status"] == "accepted"
+    assert evaluate("installer-verification", artifact, records)["status"] == "accepted"
+    assert evaluate("installer-verification", artifact | {"binding_contract_sha256": "f" * 64}, records)["missing"] == ["mcp-production"]
+    with pytest.raises(ValueError, match="distinct"):
+        readiness(_graph(), "mcp-production", shared, profile="B1", scoped_target=artifact,
+                  deployment_authentication=_TUNNEL_AUTH, verified_scoped_completions=records)
+    assert readiness(_graph(), "mcp-production", shared + list(records.values()), profile="B1",
+                     deployment_authentication=_TUNNEL_AUTH)["missing"] == ["mcp-host-support"]
+    with pytest.raises(ValueError, match="distinct"):
+        readiness(_graph(), "mcp-production", shared, profile="B0", scoped_target=artifact,
+                  verified_scoped_completions=records)
+    capture = records[native]
+    with pytest.raises(ValueError, match="distinct author and reviewer"):
+        validate_completion(capture | {"witnesses": capture["witnesses"] | {"reviewer_capture": _TARGET}})
+    authority = records[integration]
+    with pytest.raises(ValueError, match="distinct native purposes"):
+        validate_completion(authority | {"witnesses": authority["witnesses"] | {"native_release": _TARGET}})
+
+
+def test_governed_typed_w20_binds_actual_native_and_purpose_authority_to_exact_artifact():
+    shared, product, artifact, records = _scoped_governed()
+    host, native, integration, package, installer = records
+    evidence = {"schema_version": "jai-web-distribution-release-evidence/2", "scope": artifact,
+                "verified_at": NOW - 1, "expires_at": NOW + 1,
+                "predecessors": dict(zip(("mcp-host-support", "native-carrier", "trusted-admission",
+                                          "mcp-production", "installer-verification"), records)),
+                "criteria": dict.fromkeys("ABCDEFGH", "3" * 64) | {"C": package, "D": native, "E": _TARGET}}
+
+    def evaluate(admission):
+        pin = sha256(encode(admission)).hexdigest()
+        candidate = {"schema_version": "jai-web-release-input/4", "gate": "W20",
+                     "targets": [{"profile": "B1", "scope": artifact}], "qualification_evidence_sha256": pin}
+        return qualify_profile(_graph(), candidate, shared, active_surfaces={("chatgpt", "work")}, now=NOW,
+                               verified_qualification_evidence={pin: admission}, verified_scoped_completions=records)
+
+    assert evaluate(evidence)["deployment_status"] == "NOT_VERIFIED"
+    assert evaluate(evidence)["status"] == "pass"
+    for gate in "DE":
+        bad = evidence | {"criteria": evidence["criteria"] | {gate: "f" * 64}}
+        assert list(evaluate(bad)["missing"].values()) == [[f"release-gate-{gate.lower()}"]]
+    bad = evidence | {"predecessors": evidence["predecessors"] | {"native-carrier": host}}
+    assert list(evaluate(bad)["missing"].values()) == [["exact-predecessor-evidence"]]
+
+
+def _rebound_fixture(profile):
+    previous = _publication_inputs(profile)["candidate"]["targets"][0]["scope"]
+    if profile == "B-read":
+        previous.update(deployment_authentication=_TUNNEL_AUTH)
+    scope = {"schema_version": "jai-web-rebound-distribution-scope/1", "kind": "DISTRIBUTION",
+             "profile": profile, "host": "chatgpt", "surface": "work", "format": "agent-plugins/1.0.0",
+             "artifact_sha256": "d" * 64, "source_sha256": "e" * 64, "policy_sha256": "f" * 64,
+             "runtime_sha256": None if profile == "A" else "b" * 64}
+    if profile == "B-read":
+        scope["auth_mode"] = "private-tunnel-single-user"
+    expected = ({"lite-production", *(f"release-gate-{letter}" for letter in "abcgh")} if profile == "A" else
+                {"mcp-read-feasibility", "mcp-binding-production", *(f"release-gate-{letter}" for letter in "abcdfgh")})
+    limitations = {"zip_import": "NOT_OBSERVED"}
+    if profile == "B-read":
+        limitations |= dict.fromkeys(("zip_attachment", "zip_attached_operations"), "NOT_OBSERVED")
+    prior = {"schema_version": "jai-web-historical-release-acceptance/1", "status": "PASS", "profile": profile,
+             "scope": previous, "accepted_at": NOW - 20, "expires_at": NOW - 10,
+             "candidate_sha256": _TARGET, "decision_sha256": _OTHER_TARGET,
+             "criteria": {name: _composition_digest(name + "-old") for name in expected},
+             "residual_limitations": {} if profile == "A" else limitations,
+             "owner_decision_sha256": None if profile == "A" else _TARGET}
+    criteria = {name: {"prior_evidence_sha256": pin, "current_evidence_sha256": _composition_digest(name + "-new"),
+                       "evidence_class": "COMPONENT_EQUIVALENCE"} for name, pin in prior["criteria"].items()}
+    production = "lite-production" if profile == "A" else "mcp-binding-production"
+    installer = {"schema_version": "jai-web-rebound-installer-completion/1", "task_id": "installer-verification",
+                 "status": "PASS", "scope": scope, "predecessor_sha256": criteria[production]["current_evidence_sha256"],
+                 "installer_verification_sha256": _TARGET}
+    admission = {"schema_version": "jai-web-rebound-release-evidence/1", "scope": scope,
+                 "prior_sha256": _composition_digest(prior), "verified_at": NOW - 1, "expires_at": NOW + 1,
+                 "installer_sha256": _composition_digest(installer), "criteria": criteria,
+                 "residual_limitations": limitations, "residual_risk_equivalence_sha256": _OTHER_TARGET}
+    return scope, prior, installer, admission
+
+
+@pytest.mark.parametrize("profile", ["A", "B-read"])
+def test_rebound_distribution_requalifies_exact_artifact_with_historical_evidence_and_current_deltas(profile):
+    scope, prior, installer, admission = _rebound_fixture(profile)
+    target = {"profile": profile, "scope": scope} | ({"lite_mode": "markdown-only"} if profile == "A" else {})
+    evidence = {_composition_digest(record): record for record in (prior, installer, admission)}
+
+    def evaluate(record=admission, *, chosen=target, at=NOW, records=evidence, surfaces={("chatgpt", "work")}):
+        pin = _composition_digest(record)
+        candidate = {"schema_version": "jai-web-release-input/5", "gate": "W20", "targets": [chosen],
+                     "qualification_evidence_sha256": pin}
+        return qualify_profile(_graph(), candidate, [], now=at, active_surfaces=surfaces,
+                               verified_qualification_evidence=records | {pin: record})
+
+    passing = evaluate()
+    assert passing["status"] == "pass" and passing["deployment_status"] == "NOT_VERIFIED"
+    assert passing["scope_sha256"] == _composition_digest(scope)
+    assert passing["prior_sha256"] == _composition_digest(prior)
+    assert evaluate(at=NOW + 1)["missing"] == {_composition_digest(scope): ["stale-qualification-evidence"]}
+    assert evaluate(surfaces=set())["status"] == "blocked"
+    assert evaluate(chosen=target | {"scope": scope | {"deployment_authentication": _TUNNEL_AUTH}})["status"] == "deny"
+    assert evaluate(chosen=target | {"scope": scope | {"artifact_sha256": _TARGET}})["status"] == "blocked"
+    assert evaluate(records={})["status"] == "blocked"
+    assert evaluate(records={_composition_digest(prior): prior})["missing"] == {_composition_digest(scope): ["installer-verification"]}
+    invalid_prior = prior | {"accepted_at": prior["expires_at"]}
+    invalid_pin = _composition_digest(invalid_prior)
+    assert evaluate(admission | {"prior_sha256": invalid_pin}, records=evidence | {invalid_pin: invalid_prior})["status"] == "blocked"
+    for gate, criterion in admission["criteria"].items():
+        altered = dict(admission["criteria"])
+        del altered[gate]
+        assert evaluate(admission | {"criteria": altered})["missing"] == {_composition_digest(scope): [gate]}
+        altered[gate] = criterion | {"prior_evidence_sha256": _TARGET}
+        assert evaluate(admission | {"criteria": altered})["missing"] == {_composition_digest(scope): [gate]}
+    assert evaluate(admission | {"residual_limitations": {}})["status"] == "blocked"
+
+
+@pytest.mark.parametrize("profile", ["A", "B-read"])
+def test_rebound_publication_requires_exact_current_w20_and_preserves_unobserved_operations(profile):
+    scope, prior, installer, admission = _rebound_fixture(profile)
+    target = {"profile": profile, "scope": scope} | ({"lite_mode": "markdown-only"} if profile == "A" else {})
+    reference = _composition_digest(admission)
+    candidate = {"schema_version": "jai-web-release-input/5", "gate": "W20", "targets": [target],
+                 "qualification_evidence_sha256": reference}
+    completion = {"schema_version": "jai-web-rebound-release-completion/1", "task_id": "release-qualification",
+                  "status": "PASS", "scope": scope, "installer_sha256": _composition_digest(installer),
+                  "qualification_evidence_sha256": reference}
+    evidence = {_composition_digest(record): record for record in (prior, installer, admission, completion)}
+    revision = "4" * 40
+    release = "26.12.4"
+    manifest = {"release": release, "scope_sha256": _composition_digest(scope), "target_scope": scope,
+                "artifacts": [{"sha256": scope["artifact_sha256"]}],
+                "qualification": {"status": "PASS", "route": "COMPOSITIONAL", "deployment_status": "NOT_VERIFIED",
+                                  "gates": dict.fromkeys(admission["criteria"], "PASS"),
+                                  "residual_limitations": admission["residual_limitations"]},
+                "provenance": {"canonical_source_sha256": scope["source_sha256"], "baseline_revision": revision,
+                               "ir_sha256": _OTHER_TARGET, "source_state": "clean", "policy_sha256": scope["policy_sha256"],
+                               "runtime_sha256": scope["runtime_sha256"], "format": scope["format"]}}
+    owner = {"schema_version": "jai-web-release-tag-authorisation/1", "repository": "leogalambos/JAI",
+             "release_tag": f"release@{release}", "source_revision": revision,
+             "event": "push", "outcome": "approve", "owner": "leogalambos"}
+    policy = json.loads((ROOT / ".ai/setup/web/release-policy.json").read_bytes())
+
+    def evaluate(current=manifest, *, records=evidence):
+        raw = encode(current)
+        verification = {"scope_sha256": manifest["scope_sha256"], "artifact_sha256": scope["artifact_sha256"],
+                        "release_manifest_sha256": sha256(raw).hexdigest(), "source_revision": revision,
+                        "release_tag": f"release@{release}", **dict.fromkeys(("integrity", "provenance", "reproducibility",
+                                                                                "tagged_source", "source_commit_signature"), "PASS")}
+        return evaluate_publication(_graph(), candidate, [], release_policy=policy, release_manifest=raw,
+                                    verification=verification, owner_authorisation=owner,
+                                    destination="https://github.com/leogalambos/JAI/releases", now=NOW,
+                                    active_surfaces={("chatgpt", "work")}, verified_qualification_evidence=records)
+
+    assert evaluate()["status"] == "pass"
+    assert evaluate(records={pin: record for pin, record in evidence.items() if record is not completion})["missing"] == ["qualification"]
+    assert evaluate(manifest | {"qualification": manifest["qualification"] | {"residual_limitations": {}}})["missing"] == ["release-manifest"]
+    assert evaluate(manifest | {"provenance": manifest["provenance"] | {"policy_sha256": _TARGET}})["missing"] == ["provenance"]

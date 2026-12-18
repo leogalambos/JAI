@@ -7,7 +7,7 @@ Owner: JAI runtime maintainers. Reviewed: 2026-11-11.
 Fabric Explorer is an optional, separately installed, read-only desktop viewer.
 An installed unsigned Linux x64 development package has completed owner-observed
 functional and ergonomic checks on the owner's workstation. These observations
-do not establish a signed production release, a clean-machine qualification or
+do not establish a qualified production release, a clean-machine qualification or
 support for every Linux distribution, desktop, graphics driver or display scale.
 
 | Target | Qualification boundary |
@@ -48,8 +48,8 @@ previous accepted snapshot and identifies it as stale. See
 Follow [installation](installation.md) for verified local installation, upgrade,
 rollback, uninstall and the separate deliberate preferences purge. Retain the
 reviewed archive and matching installation files for offline management.
-Unsigned development packages require the explicit development option; they
-must not be presented as signed releases. Viewer management does not change the
+Development packages require the explicit development option. Native release
+qualification remains separate. Viewer management does not change the
 JAI command-line installation or authorize changes to selected source data.
 
 After a crash, the viewer does not reopen a project automatically. Corrupt

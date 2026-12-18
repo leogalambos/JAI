@@ -47,19 +47,21 @@ current product version and remains unchanged unless its model changes.
 ## Local preparation
 
 After completing the public changelog and reviewing the synchronized source,
-run comprehensive regressions locally before publication:
+prepare comprehensive prepublication evidence. Reuse accepted verification
+when its relevant source, configuration and dependency inputs are equivalent.
+Run affected regressions and package checks for changed inputs. For a broad
+change without sufficient retained evidence, run the complete maintained
+regressions locally:
 
 ```sh
-python3 scripts/prepublish.py --root .
+python3 scripts/run_tests.py --profile full
 ```
 
-This entry runs the complete maintained `tests/` directory with verbose,
-unbuffered pytest output, stops at the first failure and reports slow tests. It
-preserves the test process exit status; an incomplete or failing run is not a
-successful local preflight. Install the test dependencies from
-`requirements-ci.txt` and the native tools needed by the maintained tests in
-your local environment. This is an operator-run prerequisite, not a signed
-receipt or a remotely inferred approval.
+The [test profiles](../operations/testing.md) describe selection, the complete
+suite and treatment of failed or interrupted runs. Install the test dependencies
+from `requirements-ci.txt` and the native tools required by the selected tests.
+Retain source and artifact identity alongside the verification results. The
+owner reviews the exact qualified source before signing the release commit.
 
 Validate documentation and construct a local candidate when needed:
 
@@ -76,12 +78,12 @@ The packaging command validates current source contracts and produces
 directory. Existing outputs are not overwritten. Private inputs, local journals,
 private keys, repository test fixtures, build trees, obsolete code and archived
 development reports are excluded. A local build reads checkout provenance when available. Run the
-comprehensive local regressions separately before release.
+applicable local verification separately before release.
 
 ## Tag-driven publication
 
-Push the reviewed, synchronized source to `main`. Mark the release commit
-with the product version in `VERSION` and push the tag.
+Sign the reviewed, synchronized source commit and push it to `main`. Mark
+that exact commit with the product version in `VERSION` and push the tag.
 
 ```sh
 version=$(git show HEAD:VERSION)
@@ -89,32 +91,28 @@ git tag "release@$version"
 git push origin "refs/tags/release@$version"
 ```
 
-The `release@YY.MM.VV` tag authorises the release workflow. An ordinary or
-annotated tag works. GitHub Actions checks that the tag points to the
-checked-out commit, that the commit is on `main`, and that the version in the
-tag matches `VERSION` in that commit. The workflow performs bounded source,
-policy, registry, documentation and archive checks. It builds and verifies
-the universal, JAI Lite Complete, JAI Lite Modular and read-only ChatGPT
-Work packages from that same source before assembling them together on
-GitHub Releases. For 26.12.3, the workflow creates a draft release so the
-owner can attach the separately qualified and signed Persistent Workflow
-Management distribution before making all downloads public. Existing releases are
-protected against replacement. Comprehensive regressions and Office renderer
-checks belong to the local prepublication step.
+The owner's deliberate tag push authorizes publication to the repository's
+GitHub Releases under the verified release inventory. An ordinary or annotated
+tag works. GitHub Actions checks the source commit, tag, repository and version,
+and builds from the clean tagged source. Each distribution must have applicable
+qualification and pass its packaging and integrity checks. The workflow assembles
+the universal archive, Lite Complete, both Modular formats, read-only access,
+Persistent Workflow Management and Governed Workflow Execution for a public
+release. Existing releases are protected against replacement.
 
-The build retains package manifests and software inventories in the Actions
-artifact for review. GitHub build attestations are attached where supported
-by the repository.
+The software distribution uses source provenance, reproducible builds, SHA-256
+checksums, manifests and software inventories. GitHub build attestations are
+available where supported. The shared `jai-release-{{ JAI_VERSION }}.verification.zip`
+contains the applicable per-package verification records. The signed source commit
+and tag authorize release publication without a separate package or manifest
+signature or a manual upload.
 
-The same workflow builds JAI Persistent Workflow Management from the clean
-tagged checkout and retains its ZIP and verification files in a separate
-Actions candidate artifact. For 26.12.3, the owner verifies qualification
-and the detached Ed25519 signature for that clean-build release manifest,
-authorizes the exact artifact, manifest and GitHub Release destination,
-then adds the approved distribution to the draft before publishing.
-Working-tree candidates are preparation evidence. The clean release commit
-has a new source identity and requires exact artifact and manifest verification.
-[Persistent workflow management](../operations/persistent-workflow-management.md)
+Human signatures for authorized decisions in a running JAI deployment follow the
+[human authority process](../operations/human-authority.md). Deployment approval
+and work-product acceptance have their own authority requirements.
+
+Working-tree candidates are preparation evidence. The clean release commit has
+a new source identity and requires exact artifact and manifest verification.
 
 Corrections to a published release require a new product version and tag.
 Pushing documentation changes to `main` can publish the site independently
@@ -132,7 +130,9 @@ sha256sum ai-it-house-universal-{{ JAI_VERSION }}.zip
 
 On macOS, use `shasum -a 256` with the same filename. The printed value must
 match the line for that ZIP. For earlier releases, use the checksum file
-attached to the individual package.
+attached to the individual package. For additional provenance, download the
+shared verification ZIP from the same release, check its SHA-256 value, then
+inspect the matching package manifest and source revision.
 
 ## Host the public documentation
 
@@ -190,8 +190,14 @@ From JAI 26.12.3, the tagged release build exports and verifies both the
 ChatGPT Work plugin layout and the standalone Agent Skills layout. The job
 rebuilds each export with a different Python hash seed to compare its exact
 bytes. Find module ZIP links in `jai-lite-modular-{{ JAI_VERSION }}.modules.md`
-under **Assets**. Each layout also has Markdown and JSON catalogues, an
-export checksum file and a package manifest and digest envelope per ZIP.
+under **Assets** and verify them with the common
+`jai-release-{{ JAI_VERSION }}.sha256` file. The optional
+`jai-release-{{ JAI_VERSION }}.verification.zip` includes the Modular release
+manifest, both export catalogues and checksum lists, and the package manifest
+and digest envelope for every module ZIP, together with the other distribution
+verification records. Verify the archive with the common
+checksum file. Its release manifest links the original module ZIPs and
+consolidated catalogue to the tagged source and the enclosed records.
 The release build runs offline package verification. Provider import
 qualification is separate.
 [JAI Lite Modular](../getting-started/jai-lite-modular.md) · [Module catalogue](../getting-started/jai-lite-modular-catalogue.md)
