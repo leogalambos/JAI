@@ -73,6 +73,46 @@ class LicensePolicyFixtures(unittest.TestCase):
                 self._write(name, f'{start} {self.policy.SPDX}\n{self.policy.COPY} {end}\n')
                 self.assertEqual(self.policy.check(self.root), [])
 
+    def test_executable_skill_resources_are_not_exempt_from_source_headers(self):
+        name = '.ai/skills/example/scripts/check_gates.py'
+        self._write(name, '#!/usr/bin/env python3\nprint("gate")\n')
+        self.assertEqual(self.policy.check(self.root), [
+            f'{name}: compact SPDX header missing',
+            f'{name}: compact copyright header missing'])
+        self._write(name, '#!/usr/bin/env python3\n' + self.header)
+        self.assertEqual(self.policy.check(self.root), [])
+
+    def test_all_maintained_source_languages_require_applicable_notices(self):
+        for suffix, prefix in (('.ts', '//'), ('.tsx', '//'), ('.mts', '//'),
+                               ('.mjs', '//'), ('.cjs', '//'), ('.ps1', '#'),
+                               ('.sql', '--'), ('.lua', '--'), ('.tex', '%'),
+                               ('.ini', ';')):
+            with self.subTest(suffix=suffix):
+                name = 'tools/example' + suffix
+                self._write(name, 'unlicensed source\n')
+                self.assertEqual(self.policy.check(self.root), [
+                    f'{name}: compact SPDX header missing',
+                    f'{name}: compact copyright header missing'])
+                self._write(name, f'{prefix} {self.policy.SPDX}\n{prefix} {self.policy.COPY}\n')
+                self.assertEqual(self.policy.check(self.root), [])
+
+    def test_exact_license_and_holder_without_rewriting_historical_year(self):
+        name = 'tools/example.py'
+        self._write(name, self.header.replace('BSD-4-Clause', 'BSD-4-Clause-Unknown'))
+        self.assertEqual(self.policy.check(self.root), [f'{name}: compact SPDX header missing'])
+        self._write(name, self.header.replace('Egothor team', 'Egothor team and unrelated project'))
+        self.assertEqual(self.policy.check(self.root), [f'{name}: compact copyright header missing'])
+        self._write(name, self.header.replace('2026', '2020-2026'))
+        self.assertEqual(self.policy.check(self.root), [])
+
+    def test_pinned_third_party_schema_retains_its_own_licence(self):
+        name = '.ai/runtime/ea/vendor/archimate-3.2/model.xsd'
+        self._write(name, '<!-- SPDX-License-Identifier: MIT -->\n')
+        self._write('schema.xsd', '<schema/>\n')
+        self.assertEqual(self.policy.check(self.root), [
+            'schema.xsd: compact SPDX header missing',
+            'schema.xsd: compact copyright header missing'])
+
     def test_shebang_must_remain_first(self):
         self._write('tools/example.py', self.header + '#!/usr/bin/env python3\n')
         self.assertEqual(self.policy.check(self.root), [

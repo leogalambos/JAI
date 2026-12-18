@@ -15,6 +15,8 @@ from functools import partial
 from pathlib import Path
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'runtime/tools'))
+sys.path.insert(0,str(Path(__file__).resolve().parent))
+from managed_config import hook_cmds, merge_snippet, remove_recorded_json
 from schema_resolver import release_scope
 from runtime_dependencies import jsonschema_status
 from operator_keys import provision_operator_key
@@ -156,39 +158,6 @@ def json_load(path,default):
     try: return json.loads(Path(path).read_text(encoding='utf-8'))
     except FileNotFoundError: return copy.deepcopy(default)
     except json.JSONDecodeError as e: raise SystemExit(f"error: {path} is not valid JSON: {e}")
-
-def hook_cmds(entry):
-    return {h.get('command') for h in entry.get('hooks',[]) if isinstance(h,dict) and h.get('command')}
-
-def remove_recorded_json(cur,record):
-    cur=copy.deepcopy(cur)
-    for key,vals in (record.get('permissions') or {}).items():
-        have=cur.get('permissions',{}).get(key,[])
-        for v in vals:
-            while v in have: have.remove(v)
-        if not have and 'permissions' in cur: cur['permissions'].pop(key,None)
-    if cur.get('permissions')=={}: cur.pop('permissions',None)
-    for event,cmds in (record.get('hooks') or {}).items():
-        have=cur.get('hooks',{}).get(event,[]); cmds=set(cmds)
-        cur['hooks'][event]=[e for e in have if not (hook_cmds(e)&cmds)]
-        if not cur['hooks'][event]: cur['hooks'].pop(event,None)
-    if cur.get('hooks')=={}: cur.pop('hooks',None)
-    return cur
-
-def merge_snippet(cur,snip):
-    cur=copy.deepcopy(cur); added={'permissions':{},'hooks':{}}
-    for key,vals in snip.get('permissions',{}).items():
-        have=cur.setdefault('permissions',{}).setdefault(key,[])
-        for v in vals:
-            if v not in have: have.append(v); added['permissions'].setdefault(key,[]).append(v)
-        if not have: cur['permissions'].pop(key,None)
-    if cur.get('permissions')=={}: cur.pop('permissions',None)
-    for event,entries in snip.get('hooks',{}).items():
-        have=cur.setdefault('hooks',{}).setdefault(event,[])
-        for e in entries:
-            if e not in have: have.append(e); added['hooks'].setdefault(event,[]).extend(sorted(hook_cmds(e)))
-    if cur.get('hooks')=={}: cur.pop('hooks',None)
-    return cur,added
 
 def managed_block(existing,begin,end,content,legacy=False):
     block=begin+'\n'+content.strip()+'\n'+end

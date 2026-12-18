@@ -9,17 +9,11 @@ from assurance.profiles import OPERATIONS
 from daemon.jobs import JobError
 from daemon.service import Principal
 
-from .codex import CodexCarrier, _invocation_digest
-from .claude import ClaudeCarrier
-from .openai_api import OpenAICarrier
-from .anthropic_api import AnthropicCarrier
+from .native_base import _invocation_digest
+from .registry import CARRIERS as NATIVE_CARRIERS
 from .contracts import CarrierError, document_digest, job_handle
 from .native_jobs import NativeJob, NativeJobBinding, NativeJobs
 from .service import IssuedLaunch
-
-NATIVE_CARRIERS = {"codex": CodexCarrier, "claude": ClaudeCarrier, "openai-api": OpenAICarrier,
-                   "anthropic-api": AnthropicCarrier}
-
 
 def _eligible(session, state, physical, *, claimed=False):
     member, = physical["members"]

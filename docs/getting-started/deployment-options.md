@@ -9,25 +9,33 @@ brings several jobs together in a defined order.
 Already set up? [Choose how to work](../using/usage-modes.md) to decide
 whether your task needs a specialist, a workflow or a governed process.
 
-For JAI **{{ JAI_VERSION }}**, use the matching universal archive for a
-local installation, or choose a download for JAI Lite, read-only access,
-Persistent Workflow Management or Governed Workflow Execution. JAI SABSA Draft
-is an optional unreleased development candidate. The two
-workflow distributions can also be exported offline from the matching
-source on Linux x86-64. Connecting them to a live workspace requires
-approval of the actual deployment. [JAI Releases](https://github.com/leogalambos/JAI/releases)
+**Published JAI 26.12.4** supplies the universal archive for native
+installation, Lite Complete, both Modular archive formats, read-only access,
+Persistent Workflow Management and Governed Workflow Execution with Codex.
+This documentation follows the **unreleased {{ JAI_VERSION }} development
+source**, which also implements SABSA Draft, local Model Context Protocol
+(MCP) access using standard input/output (stdio), Claude remote MCP access
+and the Claude Code, OpenAI application programming interface (API) and
+Anthropic API governed execution carriers. Use the matching published archive for released features.
+Evaluate the development additions from a verified source checkout. Each
+actual connected deployment requires separate approval.
+[JAI Releases](https://github.com/leogalambos/JAI/releases) ·
+[Check your account and provider permissions](provider-access.md).
 
 ## Find the right setup
 
 | Ask yourself | Setup guide |
 | --- | --- |
-| Do I want to type a request into an ordinary AI chat? | Use **JAI Lite Complete** for the full library or **JAI Lite Modular** to install only the professional areas you need. [Set up Complete](chatgpt-lite.md) · [Set up Modular](jai-lite-modular.md). |
+| Do I have only ordinary AI chat? | Open the [public role and workflow guidance](../using/usage-modes.md). Provide the relevant instructions and sources in your chat where allowed, for example to plan a supplier comparison. There are no installed JAI tools or durable JAI records in this setup. |
+| Can I upload a plugin or custom skill? | Use **JAI Lite Complete** for the full advisory library or **JAI Lite Modular** for selected professional areas. [Set up Complete](chatgpt-lite.md) · [Set up Modular](jai-lite-modular.md). |
 | Do I want to draft a structured Sherwood Applied Business Security Architecture (SABSA) engagement in chat and transfer it as a file? | Evaluate **JAI SABSA Draft** (development candidate). [Use SABSA Draft](jai-sabsa-draft.md). |
 | Am I comfortable installing additional software? | Choose **JAI for Codex or Claude Code** if you already use either tool or can install it with help. [Install JAI on your computer](install.md). |
 | Do I need the AI to look up information in my own JAI instance? | Choose **JAI with read-only access**. If your client supports launching an approved local Model Context Protocol (MCP) server on Linux, this is the simplest connection. For cloud chat, use the appropriate authenticated remote route. [Choose a connection](claude-mcp.md) · [ChatGPT Work setup](chatgpt-mcp-read-only.md). |
 | Do I need work that can continue after I close the conversation? | Save a **JAI SABSA Draft** checkpoint in JavaScript Object Notation (JSON) and re-upload it later for advisory architecture work. Use **JAI for Codex or Claude Code** for native workflows or **JAI Persistent Workflow Management** for connected drafts. [Set up persistent workflow management](../operations/persistent-workflow-management.md). |
 | Do I need someone else to review the work, a human to approve it, or a record I can audit? | Use **JAI for Codex or Claude Code** with the appropriate review and approval process. [Install JAI](install.md) and [set up human approval](../operations/human-authority.md). |
 | Can I request governed specialist work from chat? | **JAI Governed Workflow Execution** provides an unbound Linux distribution. An actual connection requires independent deployment admission. [Check setup and activation requirements](install.md#jai-governed-workflow-execution). |
+| Do I have a separate developer API account and need unattended specialist execution? | Evaluate the explicit OpenAI API or Anthropic API carrier in the development governed service. [Configure a carrier](../operations/governed-dispatch.md#managed-service-and-job-enrollment). |
+| Does my organization need to operate a managed service? | Select the required capability and connection first. Assign the deployment, model account, storage and human approval responsibilities. [Plan the rollout](deployment-notes.md). |
 
 ## JAI Lite
 
@@ -55,14 +63,11 @@ JAI release. The catalogue shows each module's published description, its
 owned workflows and the cross-area references those workflows use.
 [Choose and install modules](jai-lite-modular.md) · [Browse the module catalogue](jai-lite-modular-catalogue.md)
 
-Where your provider supports automatic activation, it can select a relevant
-enabled module based on your request. Selection depends on the provider,
-account and settings, and may vary between similar requests. You can also
-select the module yourself. Choose the ChatGPT Work plugin ZIP or the
-standalone skill ZIP for Claude. Microsoft 365 Copilot Chat has separate
-requirements for a personal skill trial. Both ZIP layouts have offline
-verification. Live Modular import and multi-module selection remain
-unverified across all three providers.
+Choose the ChatGPT Work plugin ZIP or the standalone skill ZIP for Claude.
+Microsoft 365 Copilot Chat has separate requirements for a personal skill
+trial. Account settings and availability determine automatic module activation.
+Both ZIP layouts have offline verification. Live Modular import and
+multi-module selection remain unverified across all three providers.
 [Provider controls and example prompts](jai-lite-modular.md#use-update-or-remove-modules)
 
 Both distributions give draft advice using the material you supply. Private
@@ -92,8 +97,8 @@ does not keep model inputs on your machine.
 
 | Choose the tool you use | What you need | Installation |
 | --- | --- | --- |
-| **OpenAI Codex** | The Codex command-line tool, eligible ChatGPT access with local Codex enabled, or separately billed OpenAI developer access. A managed workspace can control local Codex access. | [Install JAI for Codex](install.md#install-and-start-your-first-session). Choose the Codex option if you only use Codex. [OpenAI Codex access](https://help.openai.com/en/articles/11369540-using-codex-with-your-chatgpt-plan). |
-| **Anthropic Claude Code** | The Claude Code command-line tool and an eligible Claude Pro, Max, Ultra, Team, Enterprise or Console account, or an approved alternate model provider. Claude Free does not include Claude Code. Check your organisation's controls and billing arrangement. | [Install JAI for Claude Code](install.md#install-and-start-your-first-session). Choose the Claude option if you only use Claude Code. [Anthropic setup and authentication](https://code.claude.com/docs/en/setup). |
+| **OpenAI Codex** | Codex command-line tool and authorized ChatGPT or developer access. See [OpenAI account requirements](provider-access.md#chatgpt-and-codex). | [Install JAI for Codex](install.md#install-and-start-your-first-session). Choose the Codex option if you only use Codex. |
+| **Anthropic Claude Code** | Claude Code command-line tool and eligible account. See [Anthropic client requirements](provider-access.md#claude-clients-and-private-tunnels). | [Install JAI for Claude Code](install.md#install-and-start-your-first-session). Choose the Claude option if you only use Claude Code. |
 
 **Setup needs a terminal** (an application for typing commands), Python and
 access to the project files. Use the shell installer on Linux or macOS and the
@@ -139,12 +144,12 @@ conversation. The connection controls access to the service.
 | --- | --- | --- |
 | Claude Desktop, eligible local Cowork, Claude Code or another compatible local MCP client | Standard input/output (stdio). The client launches JAI on the same Linux machine and uses its process's input and output streams. No public network endpoint, Open Authorization (OAuth) sign-in or tunnel. | Machine administrator approves the exact account, configuration, runtime and capability. JAI's local protocol and authorization are verified offline. Claude Desktop and Claude Code document local servers, and Cowork needs an eligible locally running session. Actual client-specific activation remains unobserved. [Local setup](claude-mcp.md#local-stdio-connection). |
 | ChatGPT Work | Private OpenAI Secure MCP Tunnel. | Eligible workspace and separate OpenAI Platform tunnel permissions. JAI has live evidence for a private single-operator deployment. [Set up read-only access in ChatGPT Work](chatgpt-mcp-read-only.md). |
-| Claude web, Desktop and Cowork remote connectors | Authenticated HTTPS (HTTP protected by Transport Layer Security), through an approved network edge. Anthropic also documents private tunnels for eligible Enterprise organisations. A JAI tunnel deployment needs separate interoperability and access-boundary verification. | Anthropic documents custom connectors on Free (one connector), Pro, Max, Ultra, Team and Enterprise. Cowork itself requires a paid plan. JAI's Claude-compatible runtime is locally tested; the actual Claude connection remains unobserved. [Check requirements and set up Claude](claude-mcp.md). |
+| Claude web, Desktop and Cowork remote connectors | Authenticated HTTPS (HTTP protected by Transport Layer Security), through an approved network edge. Anthropic also documents private tunnels for eligible Enterprise organisations. A JAI tunnel deployment needs separate interoperability and access-boundary verification. | See the [Claude account requirements](provider-access.md#anthropic). JAI's Claude-compatible runtime is locally tested and the actual Claude connection remains unobserved. [Check requirements and set up Claude](claude-mcp.md). |
 | Claude Code with a local HTTP client | Loopback HTTPS with OAuth. | Same-host use with no public endpoint. The JAI connection has local implementation verification. Actual Claude Code client activation remains unobserved. [Connection guide](claude-mcp.md#start-and-connect-claude). |
 
-Choose stdio for a supported same-machine client. Cloud sessions need a
-reachable authenticated endpoint, and networked service operation needs a
-separate access-boundary approval. The [connection guide](claude-mcp.md)
+Choose stdio in the development checkout for a supported same-machine client.
+Cloud sessions need a reachable authenticated endpoint, and networked service
+operation needs separate access-boundary approval. The [connection guide](claude-mcp.md)
 describes operating-system requirements, provider eligibility and removal.
 
 ## JAI Persistent Workflow Management
@@ -167,13 +172,13 @@ operator and service. ChatGPT write discovery and calls, its approval
 interface, remote lifecycle updates, and live import and attachment of the
 exact distribution remain unobserved.
 
-For compatible local MCP clients, prepare the canonical workflow runtime and
-client configuration offline from the universal source distribution. Use an
+In the 26.12.5 development checkout, prepare the canonical workflow runtime
+and client configuration offline for compatible local MCP clients. Use an
 approved Linux account and local stdio connection. For a hosted Claude
 connector, prepare the separate authenticated remote configuration instead.
 Both forms enforce the approved operator, capability and runtime. Local
 protocol verification includes durable draft operation and recovery.
-Claude product qualification reuses applicable common component evidence
+The Claude development connection reuses applicable common component evidence
 and locally verified integration changes. Actual Claude discovery, calls
 and write approval behavior remain unobserved.
 [Persistent workflow management](../operations/persistent-workflow-management.md)
@@ -241,9 +246,9 @@ before a new attempt.
 The local components include the governed MCP service interface, durable job
 state and controls for individual specialist workers. The managed Linux
 listener verifies the approved deployment and matches authorized tool requests
-to durable server-issued job references. On Linux, you can
-download the unbound distribution from GitHub Releases or export it locally
-for packaging and connection verification. It carries the governed tool contracts and has no
+to durable server-issued job references. On Linux, you can download the published 26.12.4 unbound Codex-route
+distribution from GitHub Releases or export a matching source candidate
+locally for packaging and connection verification. It carries the governed tool contracts and has no
 customer connections or credentials. The matching release checksum and verification archive provide distribution
 integrity and provenance. A separate engineering
 preview supports source inspection.
@@ -277,8 +282,9 @@ configured approval process.
 
 ## Compare what each option can do
 
-The tables describe the intended capabilities of each product and current
-qualification separately. Earliest versions indicate the first maintained
+These product comparisons describe professional advisory capabilities,
+connection requirements and the governed controls each product can provide.
+Qualification identifies the scope actually verified. Earliest versions indicate the first maintained
 product implementation. Provider-specific options can arrive later.
 
 ### Audience, setup and local requirements
@@ -299,11 +305,25 @@ product implementation. Provider-specific options can arrive later.
 | --- | --- | --- |
 | JAI Lite Complete | ChatGPT Work. Owner also observed Anthropic products with unspecified product versions. | 26.12.1 |
 | JAI Lite Modular | ChatGPT Work plugin, Claude standalone skill. Microsoft 365 Copilot Chat personal skill trial subject to provider requirements. | 26.12.3 |
-| JAI with read-only access (MCP) | ChatGPT Work, compatible local MCP clients and eligible Claude connectors. | 26.12.2 (ChatGPT Work), 26.12.5 (local/Claude routes) |
-| JAI Persistent Workflow Management | ChatGPT Work, eligible Claude connectors and compatible local MCP clients. | 26.12.3 (ChatGPT Work), 26.12.5 (local/Claude routes) |
+| JAI with read-only access (MCP) | ChatGPT Work, compatible local MCP clients and eligible Claude connectors. | 26.12.2 (ChatGPT Work), 26.12.5 development (local/Claude routes) |
+| JAI Persistent Workflow Management | ChatGPT Work, eligible Claude connectors and compatible local MCP clients. | 26.12.3 (ChatGPT Work), 26.12.5 development (local/Claude routes) |
 | JAI SABSA Draft | Target ChatGPT Work and compatible standalone skills hosts. | 26.12.5 development candidate |
-| JAI Governed Workflow Execution | ChatGPT Work, approved Claude connection or authorized host operator. Codex carrier (default), Claude Code, OpenAI API and Anthropic API development carriers. | 26.12.4 (Codex route), development source (Claude and API routes) |
+| JAI Governed Workflow Execution | ChatGPT Work, approved Claude connection or authorized host operator. Codex carrier (default), Claude Code, OpenAI API and Anthropic API development carriers. | 26.12.4 (Codex route), 26.12.5 development (Claude and API routes) |
 | Native JAI for Codex and Claude Code | OpenAI Codex or Anthropic Claude Code. Governed worker qualification differs by carrier. | 26.10.4 (native), 26.11.0 (layered), 26.12.0 (dedicated governed SABSA) |
+
+### Account and connection requirements
+
+| Product | What your account and environment must permit |
+| --- | --- |
+| JAI Lite Complete | Eligible private plugin upload and usage in the chat client. |
+| JAI Lite Modular | Eligible private plugin or standalone skill upload. Microsoft personal skill trial has its own file-layout and licensing requirements. |
+| JAI with read-only access (MCP) | Eligible local process or remote connector and approved service. ChatGPT private tunnel also requires separate Platform tunnel access. |
+| JAI Persistent Workflow Management | The separate authorized write-capable MCP service and applicable client entitlement. Human signer for native lifecycle decisions. |
+| JAI SABSA Draft | Compatible skill upload, explicit selection and reference access. |
+| JAI Governed Workflow Execution | Separately approved managed service and supported client or host operator, authorized selected carrier account/model, and human authority configuration. |
+| Native JAI for Codex and Claude Code | The selected local CLI and authorized model account when running AI work. Offline installation needs only the supported local environment. |
+
+See [provider eligibility, accounts and costs](provider-access.md).
 
 {{ JAI_DEPLOYMENT_CONTROLS }}
 
@@ -338,11 +358,6 @@ configured developer account, project or API workspace. JAI does not automatical
 from native to API execution when a provider is unavailable. Budget separately for any server,
 storage or administrator time you provide.
 
-Provider requirements checked **16 December 2026** for OpenAI and **18 December 2026** for Anthropic connectivity. For plan and permission
-details, see [JAI Lite Complete](chatgpt-lite.md), [JAI Lite Modular](jai-lite-modular.md)
-and the [ChatGPT Work setup](chatgpt-mcp-read-only.md) or [Claude integration guide](claude-mcp.md).
-[OpenAI Codex plan usage](https://help.openai.com/en/articles/11369540-using-codex-with-your-chatgpt-plan)
-· [OpenAI credits and usage](https://help.openai.com/en/articles/12642688-chatgpt-rate-card-for-plus-pro-and-business)
-· [OpenAI chat and API billing](https://help.openai.com/en/articles/9039756-managing-billing-for-chatgpt-and-the-api-platform)
-· [Anthropic Claude Code costs and spend controls](https://code.claude.com/docs/en/costs)
-· [Anthropic Claude usage credits](https://support.claude.com/en/articles/12429409-manage-usage-credits-for-paid-claude-plans).
+See [AI provider accounts and access requirements](provider-access.md) for
+the checked provider plan and permission information, including direct source
+references and the verification date.

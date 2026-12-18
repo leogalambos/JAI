@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 import sys
 import time
+from types import SimpleNamespace
 
 import pytest
 from jsonschema import Draft202012Validator
@@ -16,9 +17,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / ".ai/setup/web"))
 from authentication.secrets import InjectedSecrets, Purpose, Secret
 from carrier.contracts import CarrierError, document_digest, job_handle
 from carrier.api_accounting import ApiAccounting
+from carrier import api_runtime
 from carrier.budget import BudgetPolicy, Pricing
 from carrier.ledger import Attempt, Ledger
 from carrier.native_execution import NativeExecution
+from carrier.native_base import NativeCarrierBase
 from carrier.native_jobs import NativeJobs
 from carrier.openai_api import OpenAICarrier, OpenAILaunchContext, _ProviderFailure, _ResponsesPeer, _usage
 from daemon.store import LocalState
@@ -146,6 +149,8 @@ class ApiBoundary:
             assert row["state"] == "pending" and row["reserved_micros"] > 0
         if self.mode == "ambiguous":
             raise _ProviderFailure("transport")
+        if self.mode == "deep-response":
+            return b'{"value":' + b'[' * 2000 + b'0' + b']' * 2000 + b'}', "req_fixture"
         if (self.mode == "global-rate" or (self.mode == "rate-limit" and self.created == 1)
                 or (self.mode == "continuation-rate" and self.turn > 0)):
             raise _ProviderFailure("rate-limited", definitive=True, retryable=True, http_status=429)
@@ -219,8 +224,9 @@ class ApiBoundary:
         Draft202012Validator(self.prepared["worker_content_schema"]).validate(output)
         if self.mode == "bad-content":
             content["logical_id"] = "untrusted"
+        text = "\ud800" if self.mode == "invalid-utf8" else json.dumps(output)
         return [{"type": "message", "role": "assistant", "status": "completed",
-                 "content": [{"type": "output_text", "text": json.dumps(output)}]}]
+                 "content": [{"type": "output_text", "text": text}]}]
 
     def response(self, identifier, *, status="completed", output=None):
         value = {"object": "response", "id": identifier, "status": status,
@@ -336,6 +342,61 @@ def test_malformed_content_is_quarantined(api):
     result = api.dispatch()
     assert result.settlement["observation"]["outcome"] == "failed"
     assert result.settlement["capture"] is None
+
+
+def test_unencodable_terminal_content_is_settled_without_redispatch(api):
+    api.reach_author()
+    api.mode = "invalid-utf8"
+    result = api.dispatch()
+    assert result.settlement["observation"]["outcome"] == "failed"
+    assert result.settlement["capture"] is None
+    requests = list(api.requests)
+    assert api.reopen().reconcile(api.binding).settlement == result.settlement
+    assert api.requests == requests
+
+
+def test_unparseable_create_response_preserves_uncertain_effect(api):
+    api.mode = "deep-response"
+    result = api.dispatch()
+    assert result.settlement is None
+    requests = list(api.requests)
+    reconciled = api.reopen().reconcile(api.binding)
+    assert reconciled.settlement is None and reconciled.envelope["reconcile_required"]
+    assert api.requests == requests
+
+
+def test_cumulative_usage_beyond_safe_integer_range_is_unknown(api):
+    _, carrier = api.controller._carrier(api.jobs.get(api.binding))
+    counter = 9007199254740991
+    usage = {"input_tokens": counter - 1, "output_tokens": 1, "total_tokens": counter}
+    receipt = {"usage_by_response": {"resp_a": usage, "resp_b": usage}, "requests": [{}, {}]}
+    assert carrier._totals(receipt) is None
+
+
+def test_immutable_capabilities_reuse_returns_independent_snapshot(api, monkeypatch):
+    _, carrier = api.controller._carrier(api.jobs.get(api.binding))
+    expected = carrier.capabilities()
+
+    def forbidden(*args, **kwargs):
+        pytest.fail("The enrolled registry must not be resolved again")
+
+    monkeypatch.setattr(api_runtime, "resolve_snapshot", forbidden)
+    snapshot = carrier.capabilities()
+    snapshot["models"][0]["model"] = "foreign"
+    assert carrier.capabilities() == expected
+
+
+@pytest.mark.parametrize("headers, expected_retry, expected_delay", [
+    ({}, True, 0),
+    ({"x-should-retry": "false"}, False, 0),
+    ({"retry-after": "5"}, True, 5),
+    ({"retry-after": "120"}, False, 120),
+])
+def test_rate_limit_honors_provider_backoff(api, headers, expected_retry, expected_delay):
+    peer = _ResponsesPeer(api.context, lambda: api.now)
+    failure = peer._classify(429, "req_fixture", b'{"error":{"code":"rate_limit_exceeded"}}', headers)
+    assert failure.definitive and failure.retryable == expected_retry
+    assert failure.retry_after == expected_delay
 
 
 def test_configuration_and_secret_rejection(tmp_path):
@@ -498,6 +559,43 @@ def test_crash_replays_exact_known_result_under_original_lease(api, monkeypatch,
     if metered:
         row = api.ledger.status(api.account_key(recovered.launch), input_sha256=document_digest("launch", recovered.launch))
         assert row["state"] == "settled" and row["estimated_micros"] == 62
+
+
+@pytest.mark.parametrize("metered", [False, True])
+def test_terminal_observation_after_physical_deadline_requires_reconciliation(api, monkeypatch, metered):
+    api.reach_author()
+    if metered:
+        api.metered()
+
+    def crash(*args, **kwargs):
+        raise RuntimeError("crash before binding the observed response")
+
+    with monkeypatch.context() as transient:
+        transient.setattr(OpenAICarrier, "_observe_response", crash)
+        with pytest.raises(RuntimeError, match="crash before binding"):
+            api.dispatch()
+    requests = list(api.requests)
+    _, physical = api.session._invocation(api.binding.invocation)
+    api.now = physical["deadline_ms"] // 1000 + 1
+    monkeypatch.setattr(api_runtime, "time", SimpleNamespace(time=lambda: api.now, monotonic=time.monotonic))
+    api.session = layered.LayeredSession.open(api.session.locator)
+    recovered = api.reopen().reconcile(api.binding)
+    assert recovered.settlement is None
+    assert recovered.envelope["reconcile_required"]
+    _, carrier = api.controller._carrier(recovered)
+    assert isinstance(carrier, NativeCarrierBase)
+    handle = job_handle(recovered.launch)
+    observation = carrier.status(handle)
+    assert observation["outcome"] == "unresolved"
+    assert observation["usage"]["total_tokens"] == 60 and not observation["usage_final"]
+    assert carrier.capture(handle) is None
+    assert api.requests == requests
+    if metered:
+        row = api.ledger.status(api.account_key(recovered.launch), input_sha256=document_digest("launch", recovered.launch))
+        assert row["state"] == "pending" and row["reserved_micros"] > 0
+        assert row["usage"] == {"input_tokens": 40, "output_tokens": 20, "request": 2}
+        carrier.record_accounting(recovered.launch, observation)
+        assert api.ledger.status(api.account_key(recovered.launch), input_sha256=document_digest("launch", recovered.launch)) == row
 
 
 def test_missing_credential_closes_exact_metered_intent_without_network(api, monkeypatch):

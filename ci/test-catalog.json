@@ -731,6 +731,10 @@
       "category": "integration",
       "rationale": "Versioned offline advisory cases; no live translation or model quality claim. Conservative integration classification: filesystem, process, runtime or repository resources may participate."
     },
+    "tests/test_managed_config.py": {
+      "category": "unit",
+      "rationale": "Ownership of individual provider hook settings and existing command-only install records."
+    },
     "tests/test_installer.py": {
       "category": "integration",
       "rationale": "Install-time provider projections preserve canonical runtime bindings. Conservative integration classification: filesystem, process, runtime or repository resources may participate."
@@ -1686,6 +1690,8 @@
         ".ai/setup/web/carrier/anthropic_api.py",
         ".ai/setup/web/carrier/api_runtime.py",
         ".ai/setup/web/carrier/codex.py",
+        ".ai/setup/web/carrier/native_base.py",
+        ".ai/setup/web/carrier/registry.py",
         ".ai/setup/web/carrier/native_execution.py",
         ".ai/setup/web/carrier/native_jobs.py",
         ".ai/setup/web/carrier/contract.schema.json",
@@ -1719,6 +1725,8 @@
     {
       "paths": [
         ".ai/setup/web/carrier/codex.py",
+        ".ai/setup/web/carrier/native_base.py",
+        ".ai/setup/web/carrier/registry.py",
         ".ai/setup/web/daemon/jobs.py",
         ".ai/runtime/tools/governed_codex_carrier.py",
         "tests/test_web_codex_carrier.py"
@@ -1733,6 +1741,8 @@
       "paths": [
         ".ai/setup/web/carrier/claude.py",
         ".ai/setup/web/carrier/codex.py",
+        ".ai/setup/web/carrier/native_base.py",
+        ".ai/setup/web/carrier/registry.py",
         ".ai/setup/web/carrier/native_execution.py",
         ".ai/setup/web/carrier/native_jobs.py",
         ".ai/setup/web/carrier/native_limits.py",
@@ -1760,7 +1770,9 @@
     {
       "paths": [
         ".ai/setup/web/carrier/native_limits.py",
-        ".ai/setup/web/carrier/codex.py"
+        ".ai/setup/web/carrier/codex.py",
+        ".ai/setup/web/carrier/native_base.py",
+        ".ai/setup/web/carrier/registry.py"
       ],
       "tests": [
         "tests/test_native_limits.py",
@@ -1887,7 +1899,9 @@
         ".ai/setup/web/carrier/native_execution.py",
         ".ai/setup/web/carrier/native_jobs.py",
         ".ai/setup/web/carrier/native_limits.py",
-        ".ai/setup/web/carrier/codex.py"
+        ".ai/setup/web/carrier/codex.py",
+        ".ai/setup/web/carrier/native_base.py",
+        ".ai/setup/web/carrier/registry.py"
       ],
       "tests": [
         "tests/test_mcp_package.py"
@@ -1956,6 +1970,17 @@
         "tests/test_uninstaller.py"
       ],
       "reason": "Documentation contracts and executable Lite and read-only export tests cover the installer procedures."
+    },
+    {
+      "paths": [
+        ".ai/setup/managed_config.py"
+      ],
+      "tests": [
+        "tests/test_managed_config.py",
+        "tests/test_installer.py",
+        "tests/test_uninstaller.py"
+      ],
+      "reason": "Install and uninstall share ownership-aware provider settings mutation, including existing command-only install records."
     },
     {
       "paths": [

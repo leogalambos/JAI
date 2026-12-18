@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: BSD-4-Clause
+# Copyright (c) 2026 Leo Galambos and the Egothor team
 """Factual survey of a repository, for the Codebase Reviewer role.
 
 A large codebase cannot be read, and a review built from whichever files were opened first

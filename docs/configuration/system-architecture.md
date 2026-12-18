@@ -65,7 +65,8 @@ This scope discipline prevents the phrase “source of truth” from being used 
 - `.ai/skills/` — knowledge and procedure skills;
 - `.ai/commands/` — user-facing workflow commands;
 - `.ai/adapters/` — provider-specific rendering/compatibility logic;
-- `.ai/setup/` — installation/uninstallation implementation.
+- `.ai/setup/` — installation, removal, portable package generation and connected service implementation;
+- `.ai/setup/web/` — canonical build inventory, routing projections, assurance profiles, transport authentication, persistent service and governed execution carriers.
 
 ## Common runtime services
 
@@ -81,6 +82,64 @@ The common runtime includes:
 - policy/agent enforcement and content-hashed Execution Records (not immutable custody);
 - output validation and tag-driven product release checks;
 - Justifiable Fabric supervision runtime.
+
+## Native, portable and connected execution
+
+All published distributions use the canonical professional catalogue, workflow
+and policy sources. Native installations render the provider-specific commands
+and skills for Codex and Claude Code. Portable Lite packages provide selected
+references to eligible chat clients for professional advice and draft guidance.
+The 26.12.5 development SABSA Draft product adds a portable structured
+checkpoint and evidence transfer. Its review, conflict decisions and checkpoint
+checks are advisory. Native assignment, independent review, formal validation
+and human decisions remain necessary for governed promotion.
+
+Connected products use Model Context Protocol (MCP), a standard interface
+between an AI client and a tool service on the operator's host. Read-only
+access and Persistent Workflow Management use the same common operation
+registry and assurance evaluator with separately admitted deployments,
+scoped principals and capability ceilings. Local state and native engagement
+records stay on the operator's host. The client's AI provider processes tool
+arguments and results. The published 26.12.4 ChatGPT Work connection uses a
+private single-operator tunnel. The development source adds local standard
+input/output (stdio) and authenticated remote HTTP transport for compatible
+clients, with separate deployment configuration and admission.
+
+```mermaid
+flowchart TD
+    Client["AI client or authorized host operator"] --> Ingress["Admitted transport and authenticated principal"]
+    Ingress --> Registry["Operation registry, profile and object authorization"]
+    Registry --> Read["Catalogue and scoped reads"]
+    Registry --> Draft["Persistent draft transactions"]
+    Registry --> Job["Durable governed job and lease"]
+    Job --> Context["Issued assignment and isolated context"]
+    Context --> Carrier["Selected execution carrier"]
+    Carrier --> Model["Authorized provider account and model"]
+    Model --> Carrier
+    Carrier --> Validation["Structured return and native capture validation"]
+    Validation --> Fabric["Fabric evidence and lifecycle"]
+    Human["Human signing authority"] --> Fabric
+```
+
+The governed service admits durable jobs using the issued native invocation,
+exact assignment, approved carrier configuration and current authorization.
+The execution carrier is independent of the connected AI client. Codex is the
+published default. The 26.12.5 development implementation adds Claude Code,
+direct OpenAI application programming interface (API) execution and direct
+Anthropic API execution. Each adapter maps provider-specific model requests,
+tool interaction, structured responses and failure states into a common job
+contract. The native runtime verifies results and admission. Separate author
+and reviewer context boundaries apply; the reviewer receives read-only
+access to the approved material. The human authority path is independent of
+inference and transport credentials.
+
+An ambiguous provider effect retains its original durable job identity until
+reconciliation. The service does not automatically switch providers or fall
+back to a paid API route. The selected model account and applicable provider
+costs remain separately managed by the deployment operator.
+
+[Choose a JAI setup and check qualification](../getting-started/deployment-options.md) ·
+[Governed execution operations](../operations/governed-dispatch.md).
 
 ## Skills versus agents
 

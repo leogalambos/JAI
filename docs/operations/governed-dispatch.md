@@ -6,13 +6,18 @@ The chat-connected capability is designed to give an authorized operator a
 way to request, monitor and resume governed specialist work through Model
 Context Protocol (MCP), the connection between chat and the JAI service.
 It is a separate deployment that requires explicit selection and authorization.
+JAI 26.12.4 provides the published Codex route. Claude Code, OpenAI API,
+Anthropic API and the provider-neutral remote OAuth route are implemented in
+the unreleased 26.12.5 development source.
 The [deployment overview](../getting-started/deployment-options.md) compares it
 with chat advice, read-only access and persistent draft management.
 
 ### Host and worker boundaries
 
-The JAI backend and configured execution carrier operate on a Linux host the
-operator manages. The backend keeps the workflow history and checks the
+The JAI backend and configured execution carrier operate under an
+unprivileged account on a Linux host the operator manages. Keep the
+compiled `canonical-ir.json` and `ir-manifest.json` private, regular,
+owner-controlled files. The backend keeps the workflow history and checks the
 operator's identity and permissions for each request. The authenticated AI
 chat client requests jobs through MCP. The execution carrier on the host
 submits specialist assignments to the execution provider's model service.
@@ -468,7 +473,8 @@ selected execution `provider`, canonical `configuration_sha256` of the exact
 `carrier` settings, `carrier_sha256` of the authorized capabilities and
 `native_carrier_sha256` of the accepted actual capture receipt in the same
 bundle. `provider_observation` records the separately qualified actual native
-execution. The runtime requires `LIVE_VERIFIED` for an admitted deployment.
+execution. An admitted deployment requires an actual independently verified observation,
+recorded as `LIVE_VERIFIED` in the qualification record.
 That condition is currently unmet for Claude Code. The original Codex
 private deployment retains its existing qualification and binding contract.
 The verified records must cover the selected deployment's actual runtime.
@@ -480,7 +486,8 @@ provider-specific evidence of actual capture and governed integration, including
 applicable operational and optional accounting limits, before production
 admission. The qualification bundle's `api-carrier-route` record uses schema
 `jai-web-api-carrier-route/1`, the selected provider (`openai-api` or `anthropic-api`), status `PASS`, and
-provider observation `LIVE_VERIFIED`. It binds the exact configuration, carrier
+provider observation `LIVE_VERIFIED` (actual verified provider execution). It
+binds the exact configuration, carrier
 capability, runtime, source, applicable policy and governed tool schema SHA-256
 digests. Its witnesses cover the independently reviewed API carrier, governed
 service, capability declaration, author and reviewer captures, bounded
@@ -614,11 +621,11 @@ not yet been measured for the optimized presentation.
 | Implemented | The managed Linux listener verifies the exact qualification and separately approved deployment, enrolls durable jobs for native issued assignments and resolves dispatch, status, cancellation and reconciliation. |
 | Locally verified | Tests exercise governed startup, durable job controls, ownership, result projection, deployment expiry and revocation, the optimized context and distinct lifecycle, acceptance and release authorization callbacks using offline fixtures. Existing native signature and lifecycle evidence covers the unchanged native mechanisms. |
 | Actually observed and accepted | An isolated Codex author and an independent read-only reviewer completed a native handoff. The native validator accepted both results. Private read-only chat access has separate live transport evidence for its documented operator configuration. |
-| Compositionally accepted | The 26.12.4 Linux release candidate combines the accepted native captures, compatible transport and authority evidence, locally verified governed service and exact reproducible unbound package and binding mechanism. Software distribution publication is bound to the reviewed source commit and release tag. |
+| Compositionally accepted | The published 26.12.4 Linux distribution combines the accepted native captures, compatible transport and authority evidence, locally verified governed service and exact reproducible unbound package and binding mechanism. Software distribution publication is bound to the reviewed source commit and release tag. |
 | Deployment-specific | Remote governed discovery, invocation and attachment have not been observed on an authorized customer deployment. Product and distribution qualification may use applicable verified component evidence. Operation requires separate authorization for the exact deployment. |
-| Claude Code development carrier | Local tests use scripted CLI responses, distinct issued author and reviewer contexts, canonical result validation, scoped broker requests and durable job recovery. Actual Claude Code subscription execution, structured author and reviewer captures, and deployed native isolation remain unobserved (NOT_OBSERVED). Existing accepted Codex evidence applies to its observed environment. |
-| Direct OpenAI API development carrier | Offline protocol fixtures exercise the structured content and host-controlled resource boundary. Actual provider requests, model and account compatibility, accepted author and independent reviewer captures and provider-reported usage remain unobserved (NOT_OBSERVED). Production admission requires separate applicable qualification. |
-| Direct Anthropic API development carrier | Offline Messages protocol fixtures verify scoped structured content, tool handling, limits and durable job behavior. Actual provider requests, model and account compatibility, accepted author and independent reviewer captures and provider-reported usage remain unobserved (NOT_OBSERVED). Production admission requires separate applicable qualification. |
+| Claude Code development carrier | Local tests use scripted CLI responses, distinct issued author and reviewer contexts, canonical result validation, scoped broker requests and durable job recovery. Actual Claude Code subscription execution, structured author and reviewer captures, and deployed native isolation remain unobserved. Existing accepted Codex evidence applies to its observed environment. |
+| Direct OpenAI API development carrier | Offline protocol fixtures exercise the structured content and host-controlled resource boundary. Actual provider requests, model and account compatibility, accepted author and independent reviewer captures and provider-reported usage remain unobserved. Production admission requires separate applicable qualification. |
+| Direct Anthropic API development carrier | Offline Messages protocol fixtures verify scoped structured content, tool handling, limits and durable job behavior. Actual provider requests, model and account compatibility, accepted author and independent reviewer captures and provider-reported usage remain unobserved. Production admission requires separate applicable qualification. |
 | Governed remote OAuth development connection | Local tests cover protected listener discovery, the separate client and carrier selection, admitted job dispatch and rejected unauthorized requests with a scripted worker. Each actual Claude or ChatGPT client connection remains subject to its own compatibility and qualification evidence. |
 
 #### Future Claude Code carrier qualification

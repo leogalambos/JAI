@@ -127,16 +127,21 @@ class AnthropicBoundary(ApiBoundary):
             assert Draft202012Validator(grammar).is_valid(value)
             assert not Draft202012Validator(self.prepared["worker_content_schema"]).is_valid(value)
             text = json.dumps(value)
+        if self.mode == "invalid-utf8":
+            text = "\ud800"
         return self.message([{"type": "text", "text": text}])
 
     def reply(self, body, *, status=200, retry_after=None):
         headers = {"request-id": "req_fixture"}
         if retry_after is not None:
             headers["retry-after"] = retry_after
+        if self.mode in {"invalid-utf8", "invalid-continuation"}:
+            return httpx2.Response(status, content=json.dumps(body).encode(), headers=headers)
         return httpx2.Response(status, json=body, headers=headers)
 
     def tool(self, request):
-        return self.message([{"type": "text", "text": "Reading entitled material."},
+        text = "\ud800" if self.mode == "invalid-continuation" else "Reading entitled material."
+        return self.message([{"type": "text", "text": text},
                              {"type": "tool_use", "id": "toolu_fixture" + str(self.created),
                               "name": native.TOOL, "input": {"request": request}}], stop="tool_use")
 
@@ -247,6 +252,19 @@ def test_invalid_result_is_not_canonical_capture(anthropic, mode):
     result = anthropic.dispatch()
     assert result.settlement["observation"]["outcome"] == "failed"
     assert result.settlement["capture"] is None
+
+
+@pytest.mark.parametrize("mode", ["invalid-utf8", "invalid-continuation"])
+def test_unencodable_response_is_settled_without_redispatch(anthropic, mode):
+    if mode == "invalid-utf8":
+        anthropic.reach_author()
+    anthropic.mode = mode
+    result = anthropic.dispatch()
+    assert result.settlement["observation"]["outcome"] == "failed"
+    assert result.settlement["capture"] is None
+    requests = list(anthropic.requests)
+    assert anthropic.reopen().reconcile(anthropic.binding).settlement == result.settlement
+    assert anthropic.requests == requests
 
 
 def test_exact_observation_replays_after_crash_with_accounting(anthropic, monkeypatch):

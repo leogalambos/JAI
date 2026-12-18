@@ -154,7 +154,7 @@ def test_sdk_server_factory_refuses_governed_local_discovery(local):
 
     server = create_server(_service(local), lambda: "owner")
     assert server.name == "JAI"
-    with pytest.raises(ValueError, match="admitted private connection"):
+    with pytest.raises(ValueError, match="admitted connection"):
         create_server(SimpleNamespace(governed_configured=True), lambda: "owner")
 
 

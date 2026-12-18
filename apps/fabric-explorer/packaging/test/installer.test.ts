@@ -8,6 +8,20 @@ import {join} from 'node:path';
 import {tmpdir} from 'node:os';
 import {install,rollback,uninstall,purgePreferences,launcher,inspectPayload} from '../installer.ts';
 import {encodeManifest,sha256,applicationPrefix,type AssetManifest} from '../manifest.ts';
+
+test('generated launchers retain source notices and interpreter entry lines', () => {
+  assert.deepEqual(launcher('/tmp/viewer', 'linux-x64').body.split('\n').slice(0, 3), [
+    '#!/bin/sh',
+    '# SPDX-License-Identifier: BSD-4-Clause',
+    '# Copyright (c) 2026 Leo Galambos and the Egothor team',
+  ]);
+  assert.deepEqual(launcher('C:\\Viewer', 'win32-x64').body.split('\n').slice(0, 3), [
+    '@echo off',
+    'REM SPDX-License-Identifier: BSD-4-Clause',
+    'REM Copyright (c) 2026 Leo Galambos and the Egothor team',
+  ]);
+});
+
 async function fixture() {
   const base=await fs.mkdtemp(join(tmpdir(),'viewer-install-'));const payload=join(base,'payload');await fs.mkdir(join(payload,'notices'),{recursive:true});await fs.writeFile(join(payload,'notices','sbom.json'),'{}');await fs.writeFile(join(payload,'notices','third-party.txt'),'{}');
   const inventory={format:'jai.fabric-explorer.inventory/1',productVersion:'1.0.0',target:'linux-x64',entries:[{path:'notices',kind:'directory',mode:0o755},{path:'notices/sbom.json',kind:'file',size:2,sha256:sha256(Buffer.from('{}')),mode:0o644},{path:'notices/third-party.txt',kind:'file',size:2,sha256:sha256(Buffer.from('{}')),mode:0o644}]};

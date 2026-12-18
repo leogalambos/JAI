@@ -44,19 +44,12 @@ Optional Python tooling can check structured data if the host offers script
 execution. You can use the chat workflow without installing a validator,
 server, local execution carrier or signing tools or obtaining an API key.
 
-ChatGPT Work documents private plugin uploads for eligible accounts and
-workspaces with upload permissions. Anthropic documents custom skills for
-Free, Pro, Max, Ultra, Team and Enterprise accounts with the required code
-execution/file creation settings and applicable organisation permissions.
-These are provider features. The draft packages have offline development
-checks. Actual import, reference loading, activation, script execution and
-chat continuation for this product still require host observations. Claude
-and other standalone-skill hosts require their own qualification. Ordinary
-ChatGPT Chat and Microsoft Copilot compatibility are unverified. Check your
-account and plan before purchasing a subscription. Provider usage and billing
+Check the [provider account and permission requirements](provider-access.md)
+for private plugin or custom skill uploads. The draft packages have offline
+development checks. Actual import, reference loading, activation, script
+execution and chat continuation remain unobserved. Ordinary ChatGPT Chat and
+Microsoft Copilot compatibility are unverified. Provider usage and billing
 terms apply to the AI work.
-[OpenAI plugin controls](https://help.openai.com/en/articles/20001256-plugins-in-chatgpt)
-· [Anthropic skill controls](https://support.claude.com/en/articles/12512180-use-skills-in-claude).
 
 ## Start an architecture engagement
 
@@ -174,3 +167,15 @@ progress gives no formal approval or certified compliance.
 [Start a governed engagement](../using/layered-engagement.md) ·
 [Governed architecture workflow](../reference/sabsa-delivery-profile.md) ·
 [Human authority](../operations/human-authority.md).
+
+## Update or remove the skill
+
+Save the portable engagement checkpoints and supporting source material in
+your own storage before replacing or disabling the skill. Verify the
+replacement development ZIP and use your provider's skill or plugin manager
+to replace the installed copy. Use the original matching matrix to validate
+existing checkpoints. An incompatible matrix requires fresh evaluation of
+the retained draft inputs. Remove the skill through the same provider
+manager. Delete the locally generated ZIP and its checksum if you no longer
+need them, keeping engagement checkpoint and evidence files according to
+your retention requirements.

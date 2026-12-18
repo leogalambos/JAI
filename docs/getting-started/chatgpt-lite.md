@@ -17,30 +17,13 @@ instructions below or [choose modules](jai-lite-modular.md).
 
 ## Check which setup your account allows
 
-This section describes provider access for JAI Lite Complete.
-
-**Provider requirements checked:** 16 December 2026.
-
-- **ChatGPT Work is the supported target, starting with JAI 26.12.1.** In
-  ChatGPT on the web, check that the target workspace lets you upload a
-  private plugin and select its skill. This feature can depend on the
-  workspace and account. A managed workspace can require a separate upload
-  permission and an administrator's approval. OpenAI lists Free, Go, Plus,
-  Pro, Business and Enterprise plans, and documents controls for Education
-  workspaces. Check for the upload action before choosing or changing a plan.
-  [OpenAI plugins](https://help.openai.com/en/articles/20001256-plugins-in-chatgpt)
-  · [OpenAI plans](https://chatgpt.com/pricing/).
-- **Observed compatibility with Anthropic products.** The JAI owner has
-  used the ChatGPT Lite ZIP with Anthropic products that accept the package.
-  The product names and versions for those trials are unrecorded.
-  Anthropic documents custom skills for Claude Free, Pro, Max, Ultra, Team
-  and Enterprise when code execution is enabled. Organisation settings can
-  control uploads and use. Cowork is a separate feature with paid-plan and
-  client requirements. These provider features describe where to check for
-  availability. JAI has not qualified those plans or clients individually.
-  [Anthropic skill uploads](https://support.claude.com/en/articles/12512180-use-skills-in-claude)
-  · [Claude Cowork eligibility](https://support.claude.com/en/articles/13345190-get-started-with-claude-cowork)
-  · [Anthropic plans](https://claude.com/pricing/).
+Check the [provider account and permission requirements](provider-access.md)
+for your client. ChatGPT Work is the supported Complete target starting with
+JAI 26.12.1. On the web, verify that your workspace offers private ZIP upload
+and skill selection. An administrator may need to grant separate upload and
+use permissions. The JAI owner has also observed the Complete ZIP working
+with Anthropic products, with exact products and versions unrecorded. JAI has
+no individual Anthropic plan or client qualification for Complete.
 
 Your chat account's usage limits and any subscription or additional usage
 charges still apply. The verified download can be imported without running

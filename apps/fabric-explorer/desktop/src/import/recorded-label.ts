@@ -5,6 +5,7 @@ import type { MaterialExcerpt, ExcerptFailure } from '../broker/direct-types.js'
 
 type Data = Record<string, any>;
 type Locator = { rowOffset: number; rowLength: number; effectIndex: number };
+/** Exact admitted version and source location, or the reason text could not be resolved. */
 export type RecordedLabelSource = { kind: 'record-field'; versionId: string; pointer: string } |
   { kind: 'companion-excerpt'; versionId: string; pointer: string; blobId: string } |
   { kind: 'unavailable'; versionId: string; reason: ExcerptFailure | 'no-text-source' | 'ambiguous-source' | 'binary' | 'empty-text' };

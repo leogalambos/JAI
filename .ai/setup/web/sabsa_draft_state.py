@@ -614,6 +614,13 @@ def native_evidence(checkpoint, matrix):
                                     for key, row in checkpoint['cells'].items() if row['candidate'] is not None}})
 
 
+def _read_portable(path):
+    with path.open("rb") as stream:
+        raw = stream.read(MAX_BYTES + 1)
+    _require(len(raw) <= MAX_BYTES, "Input exceeds portable byte limit")
+    return raw
+
+
 def main(argv=None):
     """Validate, checksum or extract evidence from an explicit local draft JSON file.
 
@@ -631,10 +638,8 @@ def main(argv=None):
     parser.add_argument('--user-reviewed-unverified', action='store_true')
     args = parser.parse_args(argv)
     try:
-        for path in (args.matrix, args.checkpoint):
-            _require(path.stat().st_size <= MAX_BYTES, 'Input exceeds portable byte limit')
-        matrix = _decode_checkpoint(args.matrix.read_bytes())
-        raw = args.checkpoint.read_bytes()
+        matrix = _decode_checkpoint(_read_portable(args.matrix))
+        raw = _read_portable(args.checkpoint)
         if args.operation == 'validate':
             output = ir.encode(validate_checkpoint(_decode_checkpoint(raw), matrix))
         else:

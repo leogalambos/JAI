@@ -148,6 +148,8 @@ export function launcher(root:string,target:Target):{name:string;
   if(target==='win32-x64') {
     if(/[\r\n%"!]/.test(root))fail('Unsupported Windows installation path');
     return {name:'launch-viewer.cmd',body:`@echo off
+REM SPDX-License-Identifier: BSD-4-Clause
+REM Copyright (c) 2026 Leo Galambos and the Egothor team
 setlocal DisableDelayedExpansion
 set "ELECTRON_RUN_AS_NODE="
 set "VIEWER_VERSION="
@@ -158,7 +160,7 @@ if not "%VIEWER_VERSION:~97,1%"=="" exit /b 1
 `};
   }
   const executable=runtimeExecutable(target);
-  return {name:'launch-viewer',body:'#!/bin/sh\nset -eu\nroot='+shellQuote(root)+'\nIFS= read -r version < "$root/active"\nprintf \'%s\\n\' "$version" | LC_ALL=C grep -Eq \'^[A-Za-z0-9][A-Za-z0-9._-]{0,79}-[a-f0-9]{16}$\' || exit 1\nunset ELECTRON_RUN_AS_NODE\n'+(target.startsWith('linux')?'export MESA_SHADER_CACHE_DISABLE=true\nexport GSETTINGS_BACKEND=memory\nbase="${XDG_CONFIG_HOME:-${HOME}/.config}"\nexport XDG_CACHE_HOME="$base/JAI Fabric Explorer/cache"\numask 077\nmkdir -p "$base"\nfor directory in "$base/JAI Fabric Explorer" "$XDG_CACHE_HOME"; do\n  [ ! -L "$directory" ] || exit 1\n  if [ ! -e "$directory" ]; then mkdir -m 700 "$directory"; fi\n  [ -d "$directory" ] && [ "$(stat -c %u "$directory")" = "$(id -u)" ] && [ "$(stat -c %a "$directory")" = 700 ] || exit 1\ndone\n':'')+'exec "$root/versions/$version/'+executable+'" "$@"\n'};
+  return {name:'launch-viewer',body:'#!/bin/sh\n# SPDX-License-Identifier: BSD-4-Clause\n# Copyright (c) 2026 Leo Galambos and the Egothor team\nset -eu\nroot='+shellQuote(root)+'\nIFS= read -r version < "$root/active"\nprintf \'%s\\n\' "$version" | LC_ALL=C grep -Eq \'^[A-Za-z0-9][A-Za-z0-9._-]{0,79}-[a-f0-9]{16}$\' || exit 1\nunset ELECTRON_RUN_AS_NODE\n'+(target.startsWith('linux')?'export MESA_SHADER_CACHE_DISABLE=true\nexport GSETTINGS_BACKEND=memory\nbase="${XDG_CONFIG_HOME:-${HOME}/.config}"\nexport XDG_CACHE_HOME="$base/JAI Fabric Explorer/cache"\numask 077\nmkdir -p "$base"\nfor directory in "$base/JAI Fabric Explorer" "$XDG_CACHE_HOME"; do\n  [ ! -L "$directory" ] || exit 1\n  if [ ! -e "$directory" ]; then mkdir -m 700 "$directory"; fi\n  [ -d "$directory" ] && [ "$(stat -c %u "$directory")" = "$(id -u)" ] && [ "$(stat -c %a "$directory")" = 700 ] || exit 1\ndone\n':'')+'exec "$root/versions/$version/'+executable+'" "$@"\n'};
 }
 async function claim(root:string):Promise<()=>Promise<void>> {
   await fs.mkdir(root,{recursive:true,mode:0o700});

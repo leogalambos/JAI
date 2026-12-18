@@ -237,6 +237,29 @@ def test_cli_validates_separate_session_and_seals_after_confirmation(tmp_path, c
     assert json.loads(result.stdout)['checksum'] == 'verified'
 
 
+
+@pytest.mark.parametrize("oversized_input", ["matrix", "checkpoint"])
+def test_cli_bounds_file_reads_even_if_input_size_changes(tmp_path, checkpoint, matrix, monkeypatch, capsys,
+                                                   oversized_input):
+    files = {"matrix": tmp_path / "matrix.json", "checkpoint": tmp_path / "draft-state.json"}
+    files["matrix"].write_bytes(ir.encode(matrix))
+    files["checkpoint"].write_bytes(ir.encode(checkpoint))
+    original_open = Path.open
+    target = files[oversized_input]
+
+    def grow_before_open(path, *args, **kwargs):
+        if path == target:
+            with original_open(path, "r+b") as stream:
+                stream.truncate(draft.MAX_BYTES + 1)
+        return original_open(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "open", grow_before_open)
+    with pytest.raises(SystemExit) as error:
+        draft.main(["validate", str(files["matrix"]), str(files["checkpoint"])])
+    assert error.value.code == 1
+    assert "Input exceeds portable byte limit" in capsys.readouterr().err
+
+
 def test_stale_conflict_still_routes_to_user_decision(checkpoint, matrix):
     state = process(checkpoint, matrix, 'L1.why')
     state = reviewer(author(setter(state, matrix, 'L1.how'), matrix, 'L1.how'), matrix, 'L1.how', conflict=True)

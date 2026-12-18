@@ -84,3 +84,19 @@ def test_native_uninstall_preserves_unmanaged_settings_and_text():
     }
     assert uninstaller.remove_block("personal\n", "begin", "end") == "personal\n"
     assert uninstaller.remove_block("personal\nbegin\nmanaged\nend", "begin", "end") == "personal\n"
+
+
+def test_legacy_hook_record_preserves_other_commands_and_missing_event():
+    settings = {"hooks": {"Stop": [{"matcher": "all", "hooks": [
+        {"command": "owned"}, {"command": "personal"}]}]}}
+    record = {"hooks": {"Stop": ["owned"], "PreToolUse": ["already-removed"]}}
+    assert uninstaller.remove_recorded(settings, record) == {
+        "hooks": {"Stop": [{"matcher": "all", "hooks": [{"command": "personal"}]}]}}
+    assert uninstaller.remove_recorded({}, record) == {}
+
+
+def test_legacy_hook_record_preserves_ambiguous_matches():
+    settings = {"hooks": {"Stop": [
+        {"matcher": "first", "hooks": [{"command": "shared"}]},
+        {"matcher": "second", "hooks": [{"command": "shared"}]}]}}
+    assert uninstaller.remove_recorded(settings, {"hooks": {"Stop": ["shared"]}}) == settings

@@ -31,6 +31,9 @@ source = source.replace(/require\("ajv\/dist\/runtime\/([a-z0-9_-]+)"\)(\.defaul
 if (/\brequire\s*\(/.test(source) || /\bnew Function\b|\beval\s*\(/.test(source)) throw new Error('Standalone output is not CSP-safe static ESM');
 const imports = [...helpers].map(([name, identifier]) => `import ${identifier}_module from 'ajv/dist/runtime/${name}.js';\nconst ${identifier} = typeof ${identifier}_module === 'function' ? ${identifier}_module : ${identifier}_module.default;`).join('\n');
 await mkdir(output, { recursive: true });
-await writeFile(resolve(output, 'validators.js'), `// Generated from the published contracts schema; do not edit.\n${imports}\n${source}\n`);
-await writeFile(resolve(output, 'validators.d.ts'), names.map(name => `export declare function ${name}(value: unknown): boolean;`).join('\n') + '\n');
+const header = '// SPDX-License-Identifier: BSD-4-Clause\n' +
+  '// Copyright (c) 2026 Leo Galambos and the Egothor team\n' +
+  '// Generated from the published contracts schema; do not edit.\n';
+await writeFile(resolve(output, 'validators.js'), `${header}${imports}\n${source}\n`);
+await writeFile(resolve(output, 'validators.d.ts'), `${header}${names.map(name => `export declare function ${name}(value: unknown): boolean;`).join('\n')}\n`);
 console.log(`Generated ${names.length} static contract validators.`);

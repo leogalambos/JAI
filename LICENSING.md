@@ -11,14 +11,17 @@ remains available after installation.
 
 ## Source header policy
 
-Executable and source files use only a compact notice where comments are
-normal for that format:
+Executable and source files carry the compact SPDX and copyright notice
+where comments are normal for that format:
 
 ```text
 SPDX-License-Identifier: BSD-4-Clause
 Copyright (c) 2026 Leo Galambos and the Egothor team
-https://www.egothor.org
 ```
+
+The project website may appear on a separate line below the notice. It
+is also identified in the package licence. Preserve applicable copyright
+years and existing valid notices.
 
 For executable scripts, a shebang stays on the first line. The compact
 license notice follows it and must never make the script less directly
@@ -61,7 +64,8 @@ tokens without adding task-relevant semantic content.
 
 Such assets remain covered by the package license. Where a short header
 would reduce semantic signal or prompt efficiency, it may be omitted
-entirely.
+entirely. Executable helper scripts bundled with these assets follow the
+source header policy.
 
 ## Human-facing text
 

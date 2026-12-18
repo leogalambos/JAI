@@ -13,12 +13,25 @@ This gate does not license or inspect private inputs.
 import importlib.util
 from pathlib import Path
 import os
+import re
 import subprocess
 import sys
 ROOT=Path(__file__).resolve().parents[3]
 SPDX='SPDX-License-Identifier: BSD-4-Clause'
 COPY='Copyright (c) 2026 Leo Galambos and the Egothor team'
 FULL_SENTENCE='Redistribution and use in source and binary forms'
+# Notice lines can use block-comment endings or quoted YAML metadata.
+_NOTICE_END = r'\s*(?:\*/|-->|#\}|",?)?\s*$'
+_SPDX_NOTICE = re.compile(re.escape(SPDX) + _NOTICE_END, re.MULTILINE)
+_COPY_NOTICE = re.compile(
+    r'Copyright \(c\) [0-9]{4}(?:[-–][0-9]{4})? Leo Galambos and the Egothor team'
+    + _NOTICE_END, re.MULTILINE)
+_SOURCE_SUFFIXES = frozenset({
+    '.py', '.sh', '.cmd', '.ps1', '.js', '.mjs', '.cjs', '.ts', '.tsx', '.mts',
+    '.yaml', '.yml', '.ini', '.css', '.html', '.sql', '.lua', '.tex', '.xsd',
+})
+_THIRD_PARTY = ('.ai/runtime/ea/vendor/archimate-3.2/',
+                'apps/fabric-explorer/desktop/vendor/sigma/')
 
 def _distribution_files(root):
     spec = importlib.util.spec_from_file_location(
@@ -86,15 +99,14 @@ def check(root=ROOT):
             if 'licence: internal-use' in p.read_text(encoding='utf-8',errors='replace'):
                 probs.append(f'{rel}: stale internal-use licence metadata')
         # AI-consumed knowledge/prompt material intentionally avoids repetitive headers.
-        if rel.startswith('.ai/skills/') or rel.startswith('.ai/agents/') or rel.startswith('.ai/commands/'):
+        if rel.startswith(('.ai/skills/', '.ai/agents/', '.ai/commands/')):
             txt=p.read_text(encoding='utf-8')
             if FULL_SENTENCE in txt: probs.append(f'{rel}: full license boilerplate must not consume AI context')
-            continue
-        if p.suffix in {'.py','.sh','.yaml','.yml','.cmd','.js','.css','.html'}:
-            head='\n'.join(p.read_text(encoding='utf-8',errors='replace').splitlines()[:8])
-            if SPDX not in head: probs.append(f'{rel}: compact SPDX header missing')
-            if COPY not in head: probs.append(f'{rel}: compact copyright header missing')
+        if p.suffix in _SOURCE_SUFFIXES and not rel.startswith(_THIRD_PARTY):
             lines=p.read_text(encoding='utf-8',errors='replace').splitlines()
+            head='\n'.join(lines[:8])
+            if not _SPDX_NOTICE.search(head): probs.append(f'{rel}: compact SPDX header missing')
+            if not _COPY_NOTICE.search(head): probs.append(f'{rel}: compact copyright header missing')
             if lines and any(line.startswith('#!') for line in lines[:8]):
                 if not lines[0].startswith('#!'):
                     probs.append(f'{rel}: shebang must remain the first line')

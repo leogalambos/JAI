@@ -120,12 +120,13 @@ of the product release.
 
 ## Verify a download
 
-Download `jai-release-{{ JAI_VERSION }}.sha256` from the same GitHub release as
+Download `jai-release-<version>.sha256` from the same GitHub release as
 your ZIP. Open a terminal in the download directory and check the ZIP against
-the corresponding line in the checksum file. For example, on Linux:
+the corresponding line in the checksum file. For example, using the published
+26.12.4 release on Linux:
 
 ```sh
-sha256sum ai-it-house-universal-{{ JAI_VERSION }}.zip
+sha256sum ai-it-house-universal-26.12.4.zip
 ```
 
 On macOS, use `shasum -a 256` with the same filename. The printed value must
@@ -189,10 +190,10 @@ package manifest and digest envelope byte for byte.
 From JAI 26.12.3, the tagged release build exports and verifies both the
 ChatGPT Work plugin layout and the standalone Agent Skills layout. The job
 rebuilds each export with a different Python hash seed to compare its exact
-bytes. Find module ZIP links in `jai-lite-modular-{{ JAI_VERSION }}.modules.md`
+bytes. Find module ZIP links in `jai-lite-modular-<version>.modules.md`
 under **Assets** and verify them with the common
-`jai-release-{{ JAI_VERSION }}.sha256` file. The optional
-`jai-release-{{ JAI_VERSION }}.verification.zip` includes the Modular release
+`jai-release-<version>.sha256` file. The optional
+`jai-release-<version>.verification.zip` includes the Modular release
 manifest, both export catalogues and checksum lists, and the package manifest
 and digest envelope for every module ZIP, together with the other distribution
 verification records. Verify the archive with the common

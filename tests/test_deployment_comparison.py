@@ -30,6 +30,10 @@ def test_rendered_matrix_includes_every_product_with_distinct_draft_assurance():
     assert "| JAI SABSA Draft | Shared chat context. | Advisory review only. |" in rendered
     assert "| JAI SABSA Draft | Unsigned advisory decisions." in rendered
     assert "| JAI Lite Complete | Save chat drafts manually." in rendered
+    assert "| JAI Lite Complete | Chat advice and drafts using packaged references." in rendered
+    assert "| JAI with read-only access (MCP) | Shared chat context with server-scoped read authorization." in rendered
+    assert "| JAI Persistent Workflow Management | Shared chat context with server-scoped draft and read authorization." in rendered
+    assert "| JAI Governed Workflow Execution | Governed specialist assignments through the selected carrier." in rendered
     assert "| JAI Persistent Workflow Management | Verify and relay signed native lifecycle decisions" in rendered
     assert "| JAI Governed Workflow Execution | Verify signed lifecycle, acceptance and release" in rendered
     assert "| JAI Governed Workflow Execution | Assignment-specific isolated contexts using Codex (default), Claude Code, OpenAI API or Anthropic API" in rendered
@@ -53,6 +57,8 @@ def test_render_controls_tracks_the_canonical_operation_ceiling(monkeypatch):
     matrix = profile_matrix()
     rendered = comparison.render_controls(matrix)
     assert "Portable JSON draft checkpoint across sessions or providers." in rendered
+    matrix["profiles"]["A"]["operations"].remove("draft")
+    assert "| JAI Lite Complete | Packaged reference access." in comparison.render_controls(matrix)
     matrix["profiles"]["C"]["operations"].remove("draft_checkpoint_import")
     revised = comparison.render_controls(matrix)
     assert "| JAI SABSA Draft | Save chat drafts manually." in revised

@@ -32,10 +32,11 @@ import ir
 from mcp_binding import _CONNECTION, read_workflow_binding
 from mcp_package import _GOVERNED_RUNTIME_INPUTS, _RUNTIME_DEPENDENCIES, _WORKFLOW_RUNTIME_INPUTS
 from read_only_operator import ROOT, _runtime
-from routing.route import Catalogue
+from routing.route import Catalogue, _read
 
 from mcp_b0.http import create_app
-from mcp_b0.read_probe import _READS, _discard_forwarding_on_verified_hop, _path, _private_bytes, _server, _transport
+from mcp_b0.read_probe import (_MAX_IR_BYTES, _MAX_IR_MANIFEST_BYTES, _READS, _discard_forwarding_on_verified_hop,
+                               _path, _private_bytes, _server, _transport)
 from mcp_b0.registry import API_VERSION, MAX_RESPONSE_BYTES, governed_tool_contracts, tool_matrix
 from mcp_b0.service import ToolService
 
@@ -645,9 +646,10 @@ def _build_governed(config_path, config_raw, document, *, clock, admission_scope
     directory = _path(document, "ir_directory")
     catalogue_path = _path(document, "catalogue_directory")
     ir_path, manifest_path = directory / "canonical-ir.json", directory / "ir-manifest.json"
-    monitored = (ir_path, manifest_path, catalogue_path / "manifest.json", catalogue_path / "index.json")
+    raw = _pinned_bytes(ir_path, _MAX_IR_BYTES, files)
+    manifest = _pinned_bytes(manifest_path, _MAX_IR_MANIFEST_BYTES, files)
+    monitored = (catalogue_path / "manifest.json", catalogue_path / "index.json")
     files.extend((path, file_stamp(path)) for path in monitored)
-    raw, manifest = ir_path.read_bytes(), manifest_path.read_bytes()
     catalogue = Catalogue(catalogue_path, scope["artifact"])
     inventory = ir.load(raw, manifest)
     if (catalogue.manifest["source_sha256"], catalogue.manifest["ir_sha256"], catalogue.manifest["policy_sha256"],
@@ -890,8 +892,8 @@ def _scoped_inputs(document, scope, files, runtime):
     directory = _path(document, "ir_directory")
     ir_path, manifest_path = directory / "canonical-ir.json", directory / "ir-manifest.json"
     catalogue_path = _path(document, "catalogue_directory")
-    raw = _pinned_bytes(ir_path, 32 * 1024 * 1024, files)
-    manifest = _pinned_bytes(manifest_path, 1024 * 1024, files)
+    raw = _pinned_bytes(ir_path, _MAX_IR_BYTES, files)
+    manifest = _pinned_bytes(manifest_path, _MAX_IR_MANIFEST_BYTES, files)
     files.extend((path, file_stamp(path)) for path in
                  (catalogue_path / "manifest.json", catalogue_path / "index.json"))
     catalogue = Catalogue(catalogue_path, scope["artifact"])
@@ -1102,9 +1104,13 @@ def _build(config_path, secret_path, *, clock, approved_edge, qualification_fixt
     ir_path, manifest_path = directory / "canonical-ir.json", directory / "ir-manifest.json"
     catalogue_path = _path(document, "catalogue_directory")
     if scoped:
-        monitored = (ir_path, manifest_path, catalogue_path / "manifest.json", catalogue_path / "index.json")
+        raw = _pinned_bytes(ir_path, _MAX_IR_BYTES, files)
+        manifest = _pinned_bytes(manifest_path, _MAX_IR_MANIFEST_BYTES, files)
+        monitored = (catalogue_path / "manifest.json", catalogue_path / "index.json")
         files.extend((path, file_stamp(path)) for path in monitored)
-    raw, manifest = ir_path.read_bytes(), manifest_path.read_bytes()
+    else:
+        raw = _read(directory, ir_path.name, _MAX_IR_BYTES)
+        manifest = _read(directory, manifest_path.name, _MAX_IR_MANIFEST_BYTES)
     catalogue = Catalogue(catalogue_path, scope["artifact"])
     if catalogue.manifest["policy_sha256"] != scope["policy"]:
         raise ValueError("policy pin mismatch")

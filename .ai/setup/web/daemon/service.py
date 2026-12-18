@@ -192,6 +192,12 @@ class Service:
         self._workflow_probe_until = workflow_probe_until
         self._workflow_admission = workflow_admission
 
+
+    @property
+    def policy_sha256(self) -> str:
+        """Return the immutable policy digest from this service's validated inventory."""
+        return self._policy
+
     def execute(self, session: object, request: dict) -> Response:
         """Authorize and execute one closed request or return a redacted error.
 

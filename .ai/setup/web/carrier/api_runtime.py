@@ -4,6 +4,7 @@
 
 import asyncio
 from contextlib import contextmanager
+from copy import deepcopy
 from hashlib import sha256
 import json
 from pathlib import Path
@@ -14,8 +15,8 @@ from uuid import uuid4
 from jsonschema import Draft202012Validator
 
 from authentication.secrets import Purpose, Secret
-from .codex import NativeCarrierBase, TOOLS, _digest, _INTEGRITY, _PROVIDER_UNAVAILABLE
-from .codex import lc, operator, native, LayeredSession
+from .native_base import NativeCarrierBase, TOOLS, _digest, _INTEGRITY, _PROVIDER_UNAVAILABLE
+from .native_base import lc, operator, native, LayeredSession
 from .contracts import CarrierError, document_digest, native_model_snapshot, validate
 from governed_native_provider import STRUCTURED_OUTPUT, selection_receipt_required, selection_receipt_length
 from model_router import resolve_snapshot
@@ -160,16 +161,21 @@ class ApiCarrierBase(NativeCarrierBase):
         if self._model["model"] != self._context.model_for(self._model["workload"]):
             raise CarrierError("UNSUPPORTED_MODEL")
         self._prepared_cache = None
+        self._schema_cache = None
+        self._capabilities_cache = None
 
     def capabilities(self):
         """Declare the same explicit model across entitled registry workloads."""
+        if self._capabilities_cache is not None:
+            return deepcopy(self._capabilities_cache)
         capabilities = super().capabilities()
         models = [native_model_snapshot(self._registry, self.provider, workload, resolve_snapshot=resolve_snapshot)
                   for workload in sorted(self._registry["providers"][self.provider]["classes"])
                   if resolve_snapshot(self._registry, self.provider, workload)[0] == self._context.model_for(workload)]
         if self._model not in models:
             raise CarrierError("UNSUPPORTED_MODEL")
-        return validate("capabilities", capabilities | {"kind": "api", "models": models})
+        self._capabilities_cache = validate("capabilities", capabilities | {"kind": "api", "models": models})
+        return deepcopy(self._capabilities_cache)
 
     def allowance_sha256(self):
         """Bind the complete operational policy to this invocation's launch allowance."""
@@ -200,7 +206,9 @@ class ApiCarrierBase(NativeCarrierBase):
                 and arguments.get("effort") == self._initial["model_controls"]["model"].get("reasoning_effort"))
 
     def _schema_pin(self):
-        return sha256(lc.canonical(self._prepared()["worker_content_schema"])).hexdigest()
+        if self._schema_cache is None:
+            self._schema_cache = sha256(lc.canonical(self._prepared()["worker_content_schema"])).hexdigest()
+        return self._schema_cache
 
     def _receipt_version(self):
         return {"protocol": self.protocol, "transport": self.carrier_id}
@@ -305,6 +313,14 @@ class ApiCarrierBase(NativeCarrierBase):
         return True
 
     def _network(self, peer, receipt, operation, *, deadline, permitted, body=None, response_id=None):
+        payload_sha256 = None
+        if body is not None:
+            try:
+                payload_sha256 = sha256(native._encode(body)).hexdigest()
+            except (ValueError, TypeError, RecursionError, OverflowError):
+                # The outgoing bytes cannot be constructed, so this exchange
+                # cannot have occurred. Earlier observed effects remain bound.
+                raise _ProviderFailure("malformed-request", definitive=True) from None
         retry = False
         while True:
             ceiling = self._context.max_requests - (operation != "cancel" and bool(self.pending_states))
@@ -315,8 +331,8 @@ class ApiCarrierBase(NativeCarrierBase):
             entry = {"operation": operation, "correlation": str(uuid4()), "state": "sending", "retry": retry}
             if response_id is not None:
                 entry["response_id"] = response_id
-            if body is not None:
-                entry["payload_sha256"] = sha256(native._encode(body)).hexdigest()
+            if payload_sha256 is not None:
+                entry["payload_sha256"] = payload_sha256
             receipt["requests"].append(entry)
             native._save(self._receipt, receipt)
             try:
@@ -341,7 +357,7 @@ class ApiCarrierBase(NativeCarrierBase):
                 value = native._decode(raw)
                 if type(value) is not dict:
                     raise ValueError("Invalid response object")
-            except (ValueError, TypeError, UnicodeError):
+            except (ValueError, TypeError, RecursionError, OverflowError):
                 raise _ProviderFailure("malformed-response") from None
             return value
 
@@ -396,6 +412,8 @@ class ApiCarrierBase(NativeCarrierBase):
         for key in self.usage_categories:
             if all(key in value for value in usages):
                 result[key] = sum(value[key] for value in usages)
+        if any(value > _COUNTER_LIMIT for value in result.values()):
+            return None
         result["request"] = len(receipt["requests"])
         return result
 
@@ -474,7 +492,7 @@ class ApiCarrierBase(NativeCarrierBase):
                     if (not isinstance(value, dict) or self._response_status(value) is None
                             or not isinstance(value.get("id"), str) or not self.response_id_pattern.fullmatch(value["id"])):
                         raise ValueError("Invalid response identity")
-                except (ValueError, KeyError, TypeError, UnicodeError):
+                except (ValueError, KeyError, TypeError, RecursionError, OverflowError):
                     if operation == "create":
                         return None
                     continue
@@ -500,15 +518,18 @@ class ApiCarrierBase(NativeCarrierBase):
         else:
             try:
                 kind, value = self._format(response)
+                raw = value.encode("utf-8") if kind == "content" else None
             except _ProviderFailure as error:
                 self._capture(receipt, reason=error.code)
+            except (ValueError, TypeError, RecursionError, OverflowError):
+                self._capture(receipt, reason="malformed-response")
             else:
                 if kind == "tool":
                     if not recovery:
                         return value
                     self._capture(receipt, reason="interrupted-tool-continuation")
                 else:
-                    self._capture(receipt, raw=value.encode("utf-8"))
+                    self._capture(receipt, raw=raw)
         self._admit_terminal(row, receipt, deadline)
         return None
 
@@ -628,7 +649,7 @@ class ApiCarrierBase(NativeCarrierBase):
                 self._recover(row, receipt, time.monotonic() + 5, force_cancel=True)
 
     def requires_reconciliation(self, handle):
-        """Fence unresolved effects while preserving the original durable job."""
+        """Fence unresolved effects for the exact handle while retaining its durable job."""
         row = self._record(handle)
         if row is None:
             return False
@@ -637,12 +658,16 @@ class ApiCarrierBase(NativeCarrierBase):
         if receipt is None or receipt["stage"] == "not-dispatched":
             return False
         if receipt["stage"] in {"terminal", "stopped"}:
-            return False  # Exact terminal receipts may be replayed under the original lease.
+            # A late observation without a native start cannot be replayed
+            # into Fabric. Its original lease must stay fenced for resolution.
+            return self._session.status(self._invocation)["handle"] is None
         try:
             with self._no_dispatch_lock():
                 current = self._native_receipt(row)
-                if current["stage"] in {"not-dispatched", "terminal", "stopped"}:
+                if current["stage"] == "not-dispatched":
                     return False
+                if current["stage"] in {"terminal", "stopped"}:
+                    return self._session.status(self._invocation)["handle"] is None
                 known = self._known_response(current)
                 if known is None or current.get("failure") is not None:
                     return True
@@ -675,7 +700,8 @@ class ApiCarrierBase(NativeCarrierBase):
             return None
         status = self._session.status(self._invocation)
         if status["state"] not in {"returned", "cancelled"}:
-            if receipt["stage"] in {"terminal", "stopped"} or not receipt.get("requests"):
+            if (not receipt.get("requests") or
+                    receipt["stage"] in {"terminal", "stopped"} and status["handle"] is not None):
                 return None
             evidence = _digest({"intent": row, "receipt": receipt, "outcome": "unresolved"})
             return validate("observation", {"schema_version": "jai-web-carrier-observation/1", "handle": row["handle"],

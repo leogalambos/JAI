@@ -1,5 +1,10 @@
 # Connect JAI to Claude and other MCP clients
 
+**Development scope (26.12.5).** Local stdio and Claude remote MCP access
+are implemented in the unreleased development source. The published 26.12.4
+release supports the [ChatGPT Work private route](chatgpt-mcp-read-only.md).
+Use a verified matching development checkout for the preparation commands below.
+
 Use this guide to let a compatible assistant look up authorized JAI
 information or manage durable workflow drafts. Model Context Protocol (MCP)
 is a standard for calling tools supplied by a service you operate. JAI runs
@@ -39,22 +44,17 @@ observations.
 | [Anthropic Enterprise tunnels](#enterprise-private-tunnels) | A protected Linux service behind a private outbound network route. | Eligible Enterprise organization, tunnel permissions, OAuth and separate JAI route qualification. Provider-documented, with actual JAI interoperability still unobserved. |
 
 The provider-independent local adapter supports read-only access and
-Persistent Workflow Management. The matching universal distribution contains
-both transports, the server and its canonical operation catalogue. Provider
+Persistent Workflow Management. The development source contains both
+transports, the server and its canonical operation catalogue. Provider
 subscriptions and account settings still govern use of the client.
 
 ## Check Claude eligibility and choose a connection
 
-Anthropic's public documentation checked 18 December 2026 describes the
-following options. Confirm the controls in your account before purchasing
-a plan. These provider entitlements do not establish live JAI connectivity.
-
-| Product | Remote custom connector | Local connection |
-| --- | --- | --- |
-| Claude on the web | Free (one custom connector), Pro, Max, Ultra, Team and Enterprise. | A local process on your computer cannot be reached directly by the web client. |
-| Claude Desktop | Same remote connector entitlement as Claude web. | Desktop chat is available on Free and paid plans. Anthropic documents local MCP servers configured in `claude_desktop_config.json`. Use JAI's stdio adapter on Linux where the client and organization policies permit the configuration. |
-| Claude Cowork | Cowork requires Pro, Max, Ultra, Team or Enterprise. Web and mobile are available on Team in beta and on Enterprise when enabled by an owner. | A Cowork session actually running on the computer can use local MCP servers. On Pro, Max and Ultra, new Cowork sessions run in the cloud on all surfaces since 6 October 2026. Older local sessions can continue. |
-| Claude Code | Its command-line client supports remote HTTP and other MCP transports. An eligible paid Claude plan, Console account or approved alternate provider is needed for Claude Code. | Standard input/output (stdio) can connect a local MCP subprocess. Organisation controls and project trust apply. |
+See [Claude subscriptions and client requirements](provider-access.md#anthropic)
+for checked plan entitlements, administrator controls and local versus remote
+availability. Verify your actual account and client settings before selecting a
+connection. JAI has offline local protocol evidence, with live Claude client
+activation still unobserved.
 
 Anthropic brokers remote custom connectors through its cloud infrastructure,
 including those configured in Claude Desktop or Cowork. Local MCP servers
@@ -73,19 +73,9 @@ Windows clients, use an approved remote Linux JAI deployment where the
 provider supports it. Native JAI installation for Codex or Claude Code is
 covered separately in the [installation guide](install.md).
 
-Team plans require an Owner or Primary Owner to add a custom connector to
-the organisation. Enterprise additionally permits a custom role with
-**Manage access to Libraries**. Each user connects and signs in individually.
-The Free plan's single remote custom connector limit means you must choose
-one remote capability at a time if you only have that entitlement. Cowork
-itself is a paid feature.
-
-[Custom connectors and plan eligibility](https://support.claude.com/en/articles/11175166-getting-started-with-custom-connectors-using-remote-mcp)
-· [Local MCP servers in Claude Desktop](https://support.claude.com/en/articles/10949351-getting-started-with-local-mcp-servers-on-claude-desktop)
-· [Install Claude Desktop and check supported operating systems](https://support.claude.com/en/articles/10065433-installing-claude-desktop)
-· [Cowork on web, desktop and mobile](https://support.claude.com/en/articles/15520349-use-claude-cowork-on-web-desktop-and-mobile)
-· [Claude Code MCP client](https://code.claude.com/docs/en/mcp)
-· [Claude Code account setup](https://code.claude.com/docs/en/setup).
+The provider's administrative and Free-plan connector limits are described in
+the [account requirements](provider-access.md#claude-subscriptions).
+[Install Claude Desktop and check supported operating systems](https://support.claude.com/en/articles/10065433-installing-claude-desktop).
 
 ## Local stdio connection
 
@@ -111,9 +101,7 @@ operation.
 
 ### Prepare the local runtime and client configuration
 
-Download and verify the matching universal JAI source archive from
-[GitHub Releases](https://github.com/leogalambos/JAI/releases) or use the
-matching source checkout. Keep the source tree available at a stable
+Use a verified JAI 26.12.5 development source checkout. Keep the source tree available at a stable
 absolute path. Use the approved Python executable with the pinned runtime
 dependencies from `.ai/setup/web/requirements-read-only.txt` already
 installed, and an approved OpenSSL installation for the native verification
@@ -418,9 +406,7 @@ not been live-tested by JAI.
 
 ## Prepare the remote JAI connection offline { #prepare-jai-offline }
 
-Use the matching universal JAI source archive from
-[GitHub Releases](https://github.com/leogalambos/JAI/releases) or its matching
-source checkout and verify it before use. The common installer and the
+Use a verified matching JAI 26.12.5 development checkout. The common installer and the
 existing Lite Complete and Modular exports remain independent of provider
 accounts. A Claude remote custom connector uses its URL and sign-in settings
 instead of an additional Claude-specific JAI ZIP.

@@ -15,7 +15,8 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / ".ai/setup/web"))
 
-from carrier.codex import CARRIER, TOOLS, CodexCarrier, CodexLaunchContext, JobLease, Qualification
+from carrier.codex import CARRIER, CodexCarrier, CodexLaunchContext
+from carrier.native_base import TOOLS, JobLease, Qualification
 from carrier.contracts import CarrierError, document_digest, job_handle, protocol_pins
 from carrier.service import IssuedLaunch
 from daemon.jobs import new_job, transition

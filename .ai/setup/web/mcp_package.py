@@ -57,11 +57,12 @@ interruption to the operator. Resume through the original job.
 Independent review, human approval and release follow the enrolled native
 workflow. Job completion grants no approval or release authority.
 """
-# The historical source-inspection preview has its original member scope.
-# The common governed runtime input set below pins the complete serving code.
+# The source-inspection preview includes the shared controls used by its
+# Codex adapter. The governed runtime set below pins the complete serving code.
 _GOVERNED_PREVIEW_SOURCES = tuple(_WEB + name for name in (
     "carrier/codex.py", "carrier/contracts.py", "carrier/contract.schema.json",
-    "carrier/native_execution.py", "carrier/native_jobs.py", "carrier/native_limits.py",
+    "carrier/native_base.py", "carrier/registry.py", "carrier/native_execution.py",
+    "carrier/native_jobs.py", "carrier/native_limits.py",
     "daemon/jobs.py", "daemon/native.py", "daemon/store.py",
 )) + (".ai/runtime/tools/governed_codex_carrier.py",)
 _WORKFLOW_BINDING = _WEB + "mcp_b0/workflow-binding-template.json"

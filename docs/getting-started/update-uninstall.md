@@ -7,7 +7,9 @@ chat plugins and their export files, follow
 [JAI Lite Modular](#jai-lite-modular-exports),
 [read-only access in ChatGPT Work](#read-only-chatgpt-exports),
 [local and remote MCP connections](claude-mcp.md#update-and-remove) or
-[JAI Persistent Workflow Management](#persistent-workflow-management-exports).
+[JAI Persistent Workflow Management](#persistent-workflow-management-exports),
+[JAI Governed Workflow Execution](#governed-workflow-execution-exports) or
+[JAI SABSA Draft](jai-sabsa-draft.md#update-or-remove-the-skill).
 
 ## Updating to a new release
 
@@ -114,8 +116,37 @@ sh ./uninstall.sh --remove-chatgpt-persistent-workflow-management-export "$HOME/
 sh ./uninstall.sh --remove-chatgpt-persistent-workflow-management-export "$HOME/jai-workflow-export"
 ```
 
-Cleanup removes checksum-matching export files. Stop the listener, revoke
-approval and manage state retention separately.
+Cleanup removes checksum-matching export files. Follow the [private connection
+teardown](../operations/read-only-chatgpt-setup.md#troubleshoot-and-maintain)
+for the ChatGPT registration and tunnel, applied to the separate persistent
+listener. The administrator must withdraw the persistent deployment approval.
+Retain verified backups of the persistent state and any native engagement
+journals according to the organization's retention policy.
+
+## Governed Workflow Execution exports
+
+Resolve active or uncertain jobs through the [governed service reconciliation
+procedure](../operations/governed-dispatch.md#managed-service-and-job-enrollment)
+before removing runtime or state needed to establish their disposition. Stop
+the listener and withdraw its deployment approval. Remove only the JAI
+connection and plugin entries from the host or provider. Revoke dedicated
+connection and API credentials where used. Retain the native engagement
+journals, approved material, and verified durable job records for the required
+retention period. The administrator separately manages the protected human
+signing keys under the applicable authority policy.
+
+To remove a local governed export, preview its exact owned-file list and
+repeat without `--dry-run` when ready. The preview export has separate cleanup.
+
+```sh
+sh ./uninstall.sh --remove-jai-governed-workflow-execution-export "$HOME/jai-governed-candidate" --dry-run
+sh ./uninstall.sh --remove-jai-governed-workflow-execution-preview-export "$HOME/jai-governed-preview" --dry-run
+```
+
+Updates and rollbacks use the matching verified distribution and runtime with
+fresh deployment approval when their exact configuration or source changes.
+Keep the original authorization and job records until reconciliation and
+retention obligations are met.
 
 ## Local MCP client connections
 
@@ -169,6 +200,8 @@ or point `AI_HOUSE_MODEL_CONFIG` to an organisation-managed file.
 | `--remove-jai-lite-modular-export DIRECTORY` | Remove matching ZIPs, catalogues and verification files from one JAI Lite Modular export. Supports `--dry-run`. |
 | `--remove-chatgpt-mcp-read-only-export DIRECTORY` | Remove matching files from one local read-only ChatGPT Work export. Supports `--dry-run`. |
 | `--remove-chatgpt-persistent-workflow-management-export DIRECTORY` | Remove matching files from one local persistent workflow export. Supports `--dry-run`. |
+| `--remove-jai-governed-workflow-execution-export DIRECTORY` | Remove matching files from one local governed export. Supports `--dry-run`. |
+| `--remove-jai-governed-workflow-execution-preview-export DIRECTORY` | Remove matching files from one local engineering preview export. Supports `--dry-run`. |
 
 ### Default uninstall behaviour
 

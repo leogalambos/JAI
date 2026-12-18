@@ -24,6 +24,9 @@ def _controls(profile, operations):
     durable = "persistence-recovery" in profile["required_capabilities"]
     checkpoint = {"draft_checkpoint_import", "draft_checkpoint_export"} <= operations
     native = "jai_dispatch" in operations and "context-isolation" in profile["required_capabilities"]
+    references = "read_reference" in operations
+    drafting = "draft" in operations
+    catalogue = {"jai_route", "jai_get_contract"} <= operations
     independent = "admit_independent_review" in operations and "reviewer-enforcement" in profile["required_capabilities"]
     read = "jai_get_status" in operations
     verify = "jai_verify" in operations
@@ -45,7 +48,10 @@ def _controls(profile, operations):
     )
     isolation = (
         "Assignment-specific isolated contexts using Codex (default), Claude Code, OpenAI API or Anthropic API "
-        "(development routes require qualification)." if native else "Shared chat context."
+        "(development routes require qualification)." if native else
+        "Shared chat context with server-scoped draft and read authorization." if durable else
+        "Shared chat context with server-scoped read authorization." if read else
+        "Shared chat context."
     )
     review = (
         "Independent author/reviewer assignments under the selected execution carrier." if independent else
@@ -65,7 +71,16 @@ def _controls(profile, operations):
         "Draft provenance and checkpoint integrity aid; no Fabric lifecycle record." if checkpoint else
         "User-saved drafts; no Fabric lifecycle record."
     )
-    return persistence, sabsa, isolation, review, human, audit
+    advice = (
+        "Governed specialist assignments through the selected carrier." if native else
+        "Professional guidance using authorized catalogue lookups and durable drafts." if catalogue and durable and drafting else
+        "Professional guidance using authorized catalogue lookups." if catalogue else
+        "Structured advisory security architecture drafting." if checkpoint and drafting else
+        "Chat advice and drafts using packaged references." if references and drafting else
+        "Packaged reference access." if references else
+        "Draft guidance." if drafting else "Professional advisory capability unavailable."
+    )
+    return persistence, sabsa, isolation, review, human, audit, advice
 
 
 def _table(title, headers, rows):
@@ -80,8 +95,8 @@ def render_controls(matrix):
     Args:
         matrix: JSON-ready result of assurance.profiles.profile_matrix().
     Returns:
-        Three tables describing persistence, security architecture, review and
-        authority boundaries using public product names.
+        Tables describing professional guidance, persistence, security architecture,
+        review and authority boundaries using public product names.
     Raises:
         KeyError: A required canonical profile is unavailable.
     """
@@ -97,8 +112,11 @@ def render_controls(matrix):
         "Independent assignments and recorded review with supported setup.",
         "Configured verification of signed human lifecycle, acceptance and release decisions.",
         "Native Fabric lifecycle and audit evidence with governed setup.",
+        "Local specialist advice, enterprise workflows and governed assignments with supported setup.",
     ))
     return "\n\n".join((
+        _table("Professional advisory access", ("Guidance and specialist work",),
+               [(row[0], row[7]) for row in rows]),
         _table("Persistence and security architecture", ("Persistence and portability", "SABSA workflow"),
                [(row[0], row[1], row[2]) for row in rows]),
         _table("Context isolation and independent review", ("Context isolation", "Independent review"),

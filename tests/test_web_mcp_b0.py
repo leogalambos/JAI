@@ -252,7 +252,7 @@ def test_governed_sdk_registers_only_private_profile_contract(local, monkeypatch
     from mcp_b0.http import create_app
     from mcp_b0.registry import governed_tool_contracts
 
-    with pytest.raises(ValueError, match="private connection"):
+    with pytest.raises(ValueError, match="admitted connection"):
         create_app(_config(), _FixtureAuth(local.callers.get), service)
     registered = {}
     original_server = lowlevel.Server
@@ -311,6 +311,33 @@ def test_workflow_admission_keeps_persistent_product_and_deployment_pins_separat
     assert workflow_admission.deployment_digest(scope, **(pins | {"binding_sha256": "3" * 64})) != target
     with pytest.raises(TypeError):
         workflow_admission.deployment_digest({"invalid": object()}, **pins)
+
+
+def test_tool_service_shares_one_validated_inventory_with_daemon(local, monkeypatch):
+    import ir
+
+    original = ir.load
+    calls = []
+
+    def record_load(raw, manifest):
+        calls.append((raw, manifest))
+        return original(raw, manifest)
+
+    monkeypatch.setattr(ir, "load", record_load)
+    service = _service(local)
+    assert calls == [local.bundle[:2]]
+    assert service.call_tool("reader", "jai_list_workflows", _args())["status"] == "ok"
+    assert calls == [local.bundle[:2]]
+
+
+@pytest.mark.parametrize("pin", ["source_sha256", "policy_sha256", "ir_sha256"])
+def test_tool_service_rejects_mismatched_catalogue_without_state_effect(local, monkeypatch, pin):
+    before = local.state.snapshot()
+    monkeypatch.setitem(local.catalogue.manifest, pin, "0" * 64)
+    with pytest.raises(ValueError, match="routing projection differs"):
+        _service(local)
+    assert local.state.snapshot() == before
+
 
 def test_closed_discovery_matches_registry_and_current_grants(local):
     service = _service(local)

@@ -1,8 +1,15 @@
 # JAI — AI IT House
 
 Human-governed AI assistance for enterprise IS/IT, architecture, security and
-delivery through Claude Code and Codex. JAI Lite brings advisory roles and
-workflow drafting to ChatGPT Work through a private Markdown plugin.
+delivery through Claude Code and Codex. The published 26.12.4 baseline also
+includes JAI Lite Complete and Modular advisory packages, read-only MCP
+access, Persistent Workflow Management and Governed Workflow Execution.
+The 26.12.5 development source adds portable SABSA Draft, local stdio and
+Claude remote MCP connections, and Claude Code and direct OpenAI and
+Anthropic API governed execution carriers.
+
+[Choose your JAI setup](docs/getting-started/deployment-options.md) ·
+[Check AI provider account requirements](docs/getting-started/provider-access.md).
 
 JAI combines a complete professional role catalogue, maintained enterprise
 workflows and a dedicated workflow for governed SABSA security architecture.

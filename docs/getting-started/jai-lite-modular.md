@@ -50,11 +50,9 @@ individual module ZIP is needed for installation.
 
 ## Import in ChatGPT Work
 
-OpenAI documents the plugin directory across ChatGPT plans. Private ZIP
-upload depends on the plan, workspace, role and availability of the upload
-action. In a managed workspace, check **Use plugins** and **Upload plugins**
-with your administrator. Enterprise upload permission is off by default.
-[OpenAI plugin uploads and workspace permissions](https://help.openai.com/en/articles/20001256-plugins-in-chatgpt)
+Check the [ChatGPT plugin and account requirements](provider-access.md#plugins-and-mcp-connections).
+In a managed workspace, check **Use plugins** and **Upload plugins** with the
+administrator. Enterprise upload permission is off by default.
 
 1. In ChatGPT on the web, open **Plugins** in the eligible Work workspace.
 2. Select **Add ZIP file** when available and choose the plugin ZIP.
@@ -65,11 +63,9 @@ with your administrator. Enterprise upload permission is off by default.
 
 ## Import a custom skill in Claude
 
-Anthropic documents custom skills on Free, Pro, Max, Ultra, Team and
-Enterprise with code execution and file creation enabled. On Team and
-Enterprise, organisation policy can control skills and personal uploads.
-Enterprise owners configure access under **Organization settings →
-Plugins & skills**. [Anthropic custom skill uploads](https://support.claude.com/en/articles/12512180-use-skills-in-claude)
+Check the [Claude account and skill requirements](provider-access.md#claude-subscriptions).
+Code execution and file creation must be enabled. Enterprise owners configure
+access under **Organization settings → Plugins & skills**.
 
 1. If your sidebar offers **Customize**, open **Customize → Skills → + →
    Create skill → Upload a skill**. For the newer **Plugins** sidebar,
@@ -82,11 +78,10 @@ Plugins & skills**. [Anthropic custom skill uploads](https://support.claude.com/
 
 ## Evaluate a personal skill in Microsoft 365 Copilot Chat
 
-Microsoft documents standalone personal skills for **Microsoft Copilot
-(Premium)** users. Copilot Chat (Basic) and tenants using Microsoft Purview
-Information Barriers are ineligible. Direct upload uses **Plugins → Add →
-Upload** and expects `SKILL.md` at the ZIP root. A Microsoft 365 plugin has
-a separate app-package format and distribution process.
+Check the [Microsoft Copilot account and tenant requirements](provider-access.md#microsoft-365-copilot-chat).
+The documented direct personal skill upload uses **Plugins → Add → Upload**
+and expects `SKILL.md` at the ZIP root. A Microsoft 365 plugin has a separate
+app-package format and distribution process.
 [Microsoft 365 Copilot Chat skill uploads](https://learn.microsoft.com/en-us/plugins/build-copilot-chat-skills#upload-the-skill)
 
 The standalone JAI ZIP has a skill folder around `SKILL.md`. To prepare a

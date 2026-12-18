@@ -7,7 +7,9 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 from hashlib import sha256
 from http.client import HTTPSConnection
+from pathlib import Path
 import json
+import os
 import socket
 import ssl
 from threading import Event, Thread
@@ -19,11 +21,11 @@ from test_web_daemon import _request as _daemon_request
 from test_web_mcp_b0 import _args, _create, _service, inputs, local, routing_bundle
 from test_web_mcp_http import _request, _rpc
 from assurance.contracts import evaluate
-from authentication.config import Deployment, PRIVATE_TUNNEL
+from authentication.config import Deployment, OAUTH, PRIVATE_TUNNEL
 from authentication.ingress import discard_x_forwarded_metadata
 from authentication.oauth import Principal
 from authentication.tunnel import TunnelAuthenticator
-from mcp_b0.read_probe import _listener, main
+from mcp_b0.read_probe import _listener, _transport, main
 from mcp_b0.registry import tool_matrix
 from test_web_assurance import NOW, _scenario
 
@@ -53,8 +55,10 @@ def probe(local, idp, certificate, tmp_path, routing_bundle):
     raw, manifest, source, workflow = local.bundle
     ir_directory = tmp_path / "ir"
     ir_directory.mkdir()
-    (ir_directory / "canonical-ir.json").write_bytes(raw)
-    (ir_directory / "ir-manifest.json").write_bytes(manifest)
+    for name, content in (("canonical-ir.json", raw), ("ir-manifest.json", manifest)):
+        member = ir_directory / name
+        member.touch(mode=0o600)
+        member.write_bytes(content)
     secret = tmp_path / "introspection-secret"
     secret.write_text(_SECRET + "\n")
     secret.chmod(0o600)
@@ -379,6 +383,27 @@ def _get(port, certificate, path, *, headers=None, method="GET"):
     finally:
         client.close()
 
+
+
+@pytest.mark.parametrize("uid,euid", [(0, 1000), (1000, 0), (0, 0)])
+@pytest.mark.parametrize("auth_mode", [OAUTH, PRIVATE_TUNNEL])
+def test_transport_rejects_root_before_loading_material(monkeypatch, uid, euid, auth_mode):
+    from types import SimpleNamespace
+
+    monkeypatch.setattr(os, "getuid", lambda: uid)
+    monkeypatch.setattr(os, "geteuid", lambda: euid)
+    with pytest.raises(ValueError, match="unprivileged"):
+        _transport({}, SimpleNamespace(auth_mode=auth_mode), None, clock=lambda: NOW,
+                   approved_edge=False, profile="B-read", operations=frozenset())
+
+
+def test_legacy_probe_rejects_oversized_manifest_before_decoding(probe, idp):
+    config, config_path, secret, _, _ = probe
+    manifest = Path(config["ir_directory"]) / "ir-manifest.json"
+    with manifest.open("r+b") as stream:
+        stream.truncate(1024 * 1024 + 1)
+    with pytest.raises(ValueError, match="read limit"):
+        _listener(config_path, secret, clock=lambda: idp.now, approved_edge=False)
 
 def test_main_checks_pins_credentials_and_edge_opt_in_before_start(probe, idp, capsys):
     config, config_path, secret, _, _ = probe

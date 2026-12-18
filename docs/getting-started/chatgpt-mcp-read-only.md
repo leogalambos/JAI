@@ -30,19 +30,10 @@ Check the **exact workspace on ChatGPT web** and the provider's feature availabi
 
 An entry in the public directory establishes directory visibility. For private import and creation, look for **Plugins → + → Add ZIP file** and **Plugins → + → Add custom MCP server**, and have the workspace administrator confirm the applicable permissions. Managed ZIP upload can instead be an admin-console action. The creation control is **Create plugins with MCPs**. **Use plugins**, **Upload plugins** and authorization for the included app are separate. The current creation flow uses a per-server risk acknowledgement. Some workspaces still have legacy app-management controls. [OpenAI Plugins in ChatGPT](https://help.openai.com/en/articles/20001256-plugins-in-chatgpt) · [OpenAI custom MCP server guide](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt)
 
-| ChatGPT subscription | Private ZIP on the target workspace | Custom MCP creation on ChatGPT web | JAI evidence for this plan |
-| --- | --- | --- | --- |
-| Free | Account-dependent. OpenAI documents personal import where the control is available. | The provider's general custom MCP availability statement covers managed Business, Enterprise and Edu. Check the exact account for any additionally entitled flow. | Unknown for this tier. |
-| Go | Account-dependent. Check for the personal import control. | Account-dependent. No general Go entitlement established by the custom MCP guide. | Unknown for this tier. |
-| Plus | Account-dependent. Check for the personal import control. | Account-dependent. No general Plus entitlement established by the custom MCP guide. | Unknown for this tier. |
-| Pro 100 | Account-dependent. Check for the personal import control. | Account-dependent. Pro feature or usage allowances do not establish this permission. | Unknown for this tier. |
-| Pro 200 | Account-dependent. Check for the personal import control. | Account-dependent. Check the creation control and actual tunnel selector. | Unknown for this tier. |
-| Pro 500 | Account-dependent. Check for the personal import control. | Account-dependent. Check the creation control and actual tunnel selector. | Unknown for this tier. |
-| Business | Provider-documented managed upload for eligible owners or administrators when upload is available. | Provider-documented for workspace admins and owners, subject to policy. Tunnel access requires a separate Platform grant and association. | Provider-documented capabilities. JAI has no recorded qualification for this plan. |
-| Enterprise | Provider-documented managed upload with applicable upload access or eligible administrator access. | Provider-documented for admins and owners. RBAC can delegate creation to selected members. Only admins and owners can publish for the workspace. | Provider-documented capabilities. JAI has no recorded qualification for this plan. |
-| Edu | Provider-documented managed upload with applicable upload access or eligible administrator access. | Provider-documented for admins and owners. RBAC can delegate creation to selected members. Only admins and owners can publish for the workspace. | Provider-documented capabilities. JAI has no recorded qualification for this plan. |
-
-OpenAI lists Pro 100, Pro 200 and Pro 500 as distinct current tiers. Product pricing and usage allowances describe the subscription and can vary by market. Check the actual account controls, workspace policies and entitlements. [ChatGPT plans and pricing](https://chatgpt.com/pricing/) · [OpenAI Pro tier comparison](https://help.openai.com/en/articles/9793128-about-chatgpt-pro-tiers) · [OpenAI Plugins in ChatGPT](https://help.openai.com/en/articles/20001256-plugins-in-chatgpt) · [OpenAI custom MCP server guide](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt)
+Consult the [ChatGPT account and permission comparison](provider-access.md#plugins-and-mcp-connections)
+for the current provider-documented entitlements. JAI has no recorded
+qualification by subscription tier. Confirm the actual import, creation,
+connection and attachment controls before purchasing or changing a plan.
 
 JAI has verified this private, single-operator deployment in ChatGPT Work.
 Check your workspace's controls and OpenAI Platform permissions before setup. OpenAI documents managed upload and local desktop marketplace flows.
@@ -102,13 +93,13 @@ installation, use its approved package files and the
 
 ### 2. Get the read-only package
 
-Download `jai-chatgpt-read-only-{{ JAI_VERSION }}.zip` for the same JAI version
+Download `jai-chatgpt-read-only-<version>.zip` for the same published JAI version
 as your universal archive. [JAI Releases](https://github.com/leogalambos/JAI/releases)
 
 [Check the download](../reference/versioning.md#verify-a-download), then extract
 it and set `JAI_DIST` to the directory containing the extracted files. Keep
 those files together. When ChatGPT Work asks for the plugin, upload the inner
-`jai-chatgpt-mcp-{{ JAI_VERSION }}.zip`.
+`jai-chatgpt-mcp-<version>.zip`.
 
 If you already have the universal archive and prefer to work offline, run
 this in the same terminal to create the ZIP and the matching files. The

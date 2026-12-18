@@ -200,6 +200,13 @@ class InstallerSafetyTests(unittest.TestCase):
         self.assertEqual(original['permissions']['allow'], ['Read'])
         self.assertEqual(installer.remove_recorded_json({}, {}), {})
 
+    def test_managed_hook_record_distinguishes_existing_command_with_different_matcher(self):
+        user = {'matcher': 'Read', 'hooks': [{'command': 'same-command'}]}
+        managed = {'matcher': 'Write', 'hooks': [{'command': 'same-command'}]}
+        original = {'hooks': {'PreToolUse': [user]}}
+        merged, record = installer.merge_snippet(original, {'hooks': {'PreToolUse': [managed]}})
+        self.assertEqual(installer.remove_recorded_json(merged, record), original)
+
     def test_managed_blocks_keep_user_prose_and_replace_legacy_content(self):
         begin, end = '<managed>', '</managed>'
         first = installer.managed_block('User instructions', begin, end, 'owned')
@@ -444,7 +451,7 @@ def test_managed_same_bytes_mode_drift_converges_without_rewriting_content(tmp_p
     package = tmp_path / 'package'
     for section in ('skills', 'agents', 'commands', 'setup', 'runtime/tools', 'runtime/schema', 'runtime/models'):
         (package / '.ai' / section).mkdir(parents=True, exist_ok=True)
-    for relative in ('setup/installer.py', 'runtime/tools/schema_resolver.py',
+    for relative in ('setup/installer.py', 'setup/managed_config.py', 'runtime/tools/schema_resolver.py',
                      'runtime/tools/runtime_dependencies.py', 'runtime/tools/operator_keys.py', 'runtime/tools/provider_projection.py',
                      'runtime/tools/guide_alias.py', 'runtime/schema/release-scope.schema.json',
                      'runtime/models/model-registry.json', 'runtime/VERSION'):

@@ -19,6 +19,16 @@ their own intake boundary.
 
 ## Provider and host boundaries
 
+The published 26.12.4 baseline includes the native Codex governed execution
+route and private ChatGPT Work-connected distributions. Local MCP transport,
+Claude remote connectivity, portable SABSA Draft and the additional Claude
+Code and direct model API carriers are unreleased 26.12.5 development
+capabilities. Offline implementation checks provide evidence for specific
+contracts. Client activation, live inference, worker isolation and actual
+account eligibility require applicable observations. See the [product
+comparison](../getting-started/deployment-options.md#qualification-and-current-limitations)
+for current qualification.
+
 Native provider behaviour, available tools and effective sandbox permissions
 remain dependencies. Managed hooks and behavioural contracts complement those
 controls; they are not a universal sandbox or enterprise identity service.

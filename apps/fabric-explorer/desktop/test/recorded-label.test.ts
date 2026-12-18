@@ -2,12 +2,18 @@
 // Copyright (c) 2026 Leo Galambos and the Egothor team
 /** Literal, bounded recorded label behavior independently of broker I/O. */
 import { expect, it, vi } from 'vitest';
-import { recordedLabel } from '../src/import/recorded-label.js';
+import { normalizeLabelWhitespace, recordedLabel } from '../src/import/recorded-label.js';
 
 const versionId = 'a'.repeat(64);
 const blobId = 'b'.repeat(64);
 const input = { sourceId: 'source', versionId, family: 'product', attachments: [], locator: { rowOffset: 0, rowLength: 42, effectIndex: 0 },
   record: { owner: { layer: 1n, question: 'how' }, product_kind: 'answer', material: [blobId] } };
+
+it('normalizes empty, whitespace-only and literal Unicode text consistently', () => {
+  expect(normalizeLabelWhitespace('')).toBe('');
+  expect(normalizeLabelWhitespace('\t\u2003\n')).toBe('');
+  expect(normalizeLabelWhitespace('  Café\u00a0\tΩ\n')).toBe('Café Ω');
+});
 
 it('uses the exact recorded summary as literal normalized text and skips the broker', async () => {
   const read = vi.fn();

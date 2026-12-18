@@ -11,9 +11,9 @@ from subprocess import TimeoutExpired
 import time
 from uuid import UUID
 
-from .codex import NativeCarrierBase, TOOLS, _digest, _INTEGRITY, _PROVIDER_UNAVAILABLE
+from .native_base import NativeCarrierBase, TOOLS, _digest, _INTEGRITY, _PROVIDER_UNAVAILABLE
 from .contracts import CarrierError, document_digest, native_model_snapshot, validate
-from .codex import lc, operator, native, LayeredSession
+from .native_base import lc, operator, native, LayeredSession
 from governed_claude_transport import (ClaudeLaunchContext, parse_subscription_result, subscription_schema,
                                        _BROKER_MAX_CALLS)
 from governed_native_provider import STRUCTURED_OUTPUT

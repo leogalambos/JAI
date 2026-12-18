@@ -15,6 +15,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / ".ai/setup/web"))
 
 from carrier.native_jobs import NativeJobBinding, NativeJobs
+from carrier.native_base import JobLease
 from carrier.contracts import CarrierError, document_digest
 from daemon.jobs import JobError, new_job, project_native_terminal
 from daemon.store import LocalState
@@ -167,6 +168,7 @@ def test_fabric_capture_projection_recovers_from_daemon_restart(tmp_path, monkey
 
     jobs = reopen()
     reservation = jobs.reserve(binding, expires_at=launch["deadline"])
+    assert isinstance(reservation.carrier_lease(), JobLease)
 
     @contextmanager
     def hold_lease():

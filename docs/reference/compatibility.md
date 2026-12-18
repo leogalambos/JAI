@@ -5,7 +5,11 @@ optional discovery; [refresh it after tool changes](../getting-started/install.m
 Version probes use portable Python subprocesses, but actual rendering and
 provider confinement remain environment-dependent and are not certified by discovery.
 
-This page records the package release inventory. For the composed role
+This page records the native package release inventory. The two native
+provider projections identified below have a different scope from the four
+execution carrier choices in the governed service. See the
+[deployment comparison](../getting-started/deployment-options.md) and
+[provider account requirements](../getting-started/provider-access.md). For the composed role
 catalogue in the current checkout, use [Roles and disciplines](../using/roles.md).
 
 <!-- GENERATED-INVENTORY:START -->

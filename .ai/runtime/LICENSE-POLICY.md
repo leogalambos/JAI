@@ -6,8 +6,10 @@ legal text is the root `LICENSE` file.
 Copyright (c) 2026, Leo Galambos and the Egothor team. Project website:
 https://www.egothor.org
 
-Source code uses a compact SPDX notice instead of embedding the full
-license. Executable scripts keep their shebang on the first line.
+Source code uses a compact SPDX and copyright notice instead of embedding
+the full license. The separate project website line is optional.
+Executable scripts, including bundled skill helpers, keep their shebang
+on the first line.
 
 AI-consumed knowledge assets intentionally avoid repetitive license
 headers when those headers would consume prompt context or reduce the

@@ -27,7 +27,7 @@ from authentication.secrets import InjectedSecrets, Purpose, Secret
 from authentication.tunnel import TunnelAuthenticator
 from daemon.store import LocalState
 import ir
-from routing.route import Catalogue
+from routing.route import Catalogue, _read
 
 from .http import create_app
 from .registry import tool_matrix
@@ -45,6 +45,8 @@ _FIELDS = {"schema_version", "profile", "deployment", "enrollment", "pins", "pro
 _OAUTH_FIELDS = {"secret_until", "idp_ca"}
 _TUNNEL_FIELDS = {"connection_id", "access_boundary_sha256", "client_certificate", "client_certificate_sha256"}
 _DIGEST = re.compile(r"[0-9a-f]{64}")
+_MAX_IR_BYTES = 32 * 1024 * 1024
+_MAX_IR_MANIFEST_BYTES = 1024 * 1024
 
 
 def _path(config, field):
@@ -107,7 +109,7 @@ def _private_transport(document, deployment, tls, certificate, clock, *, profile
     from uvicorn.protocols.http.h11_impl import H11Protocol
 
     identity, tunnel = document["enrollment"], document["tunnel"]
-    if (os.getuid() == 0 or os.geteuid() == 0 or version("uvicorn") != "0.57.0"
+    if (version("uvicorn") != "0.57.0"
             or type(identity) is not dict or set(identity) != {"subject", "tenant"}
             or not all(_identifier(value) for value in identity.values())
             or type(tunnel) is not dict or set(tunnel) - {"discard_x_forwarded"} != _TUNNEL_FIELDS
@@ -182,6 +184,8 @@ def _discard_forwarding_on_verified_hop(app, transport_proof):
 
 
 def _transport(document, deployment, secret_path, *, clock, approved_edge, profile, operations, bound_oauth=False):
+    if os.getuid() == 0 or os.geteuid() == 0:
+        raise ValueError("unprivileged MCP service account required")
     private = deployment.auth_mode == PRIVATE_TUNNEL
     tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     tls.minimum_version = ssl.TLSVersion.TLSv1_2
@@ -260,8 +264,8 @@ def _listener(config_path, secret_path, *, clock, approved_edge):
         profile=_PROFILE, operations=_READS)
 
     directory = _path(document, "ir_directory")
-    raw = (directory / "canonical-ir.json").read_bytes()
-    manifest = (directory / "ir-manifest.json").read_bytes()
+    raw = _read(directory, "canonical-ir.json", _MAX_IR_BYTES)
+    manifest = _read(directory, "ir-manifest.json", _MAX_IR_MANIFEST_BYTES)
     catalogue = Catalogue(_path(document, "catalogue_directory"), pins["catalogue"])
     if catalogue.manifest["policy_sha256"] != pins["policy"]:
         raise ValueError("policy pin mismatch")

@@ -107,6 +107,7 @@ nav:
       - What JAI does: overview/product-overview.md
       - Choose your JAI setup: getting-started/deployment-options.md
   - Install and deploy:
+      - AI provider accounts and access: getting-started/provider-access.md
       - JAI for Codex and Claude Code:
           - Install JAI: getting-started/install.md
           - Try a first task: getting-started/quick-start.md

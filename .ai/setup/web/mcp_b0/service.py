@@ -23,7 +23,6 @@ from authentication.tunnel import TunnelAuthenticator
 from daemon.native import NativeBridge, NativeViewError
 from daemon.service import AuthorizationTarget, Principal, Response, Service
 from daemon.store import LocalState
-import ir
 from routing.route import Catalogue, RouteError
 
 from .registry import MAX_RESPONSE_BYTES, MAX_WORKFLOW_DISCOVERY_BYTES, governed_tool_contracts, tool_matrix
@@ -162,13 +161,8 @@ class ToolService:
                     or type(governed_admission) is not WorkflowAdmission or governed_admission.profile != "B1"
                     or any(item is not None for item in (read_probe_until, workflow_probe_until, workflow_admission))):
                 raise ValueError("governed serving requires a separate deployment admission and native bridge")
-        inventory = ir.load(inventory_bytes, manifest_bytes)
         self._source = source_sha256
-        self._policy = inventory["sources"][".ai/runtime/policy.json"]["sha256"]
         self._ir = sha256(inventory_bytes).hexdigest()
-        if (catalogue.manifest["source_sha256"], catalogue.manifest["policy_sha256"],
-                catalogue.manifest["ir_sha256"]) != (self._source, self._policy, self._ir):
-            raise ValueError("routing projection differs from daemon input")
         self._catalogue = catalogue
         self._authenticate = authenticator.authenticate
         self._profile_for = profile_for
@@ -184,6 +178,10 @@ class ToolService:
                                authenticate=self._reauthenticate, assurance_context=self._context,
                                native=native, clock=clock, fault=fault, read_probe_until=read_probe_until,
                                workflow_probe_until=workflow_probe_until, workflow_admission=workflow_admission)
+        self._policy = self._daemon.policy_sha256
+        if (catalogue.manifest["source_sha256"], catalogue.manifest["policy_sha256"],
+                catalogue.manifest["ir_sha256"]) != (self._source, self._policy, self._ir):
+            raise ValueError("routing projection differs from daemon input")
 
     def _caller(self, bearer):
         try:

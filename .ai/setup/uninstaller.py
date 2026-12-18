@@ -7,6 +7,9 @@ from __future__ import annotations
 import argparse,json,os,re,shutil,sys,time
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from managed_config import hook_cmds as cmds, remove_recorded_json as remove_recorded
+
 def sha(p):
  import hashlib
  try:
@@ -26,23 +29,6 @@ def atomic(path,text):
 def load(p,default):
  try:return json.loads(Path(p).read_text(encoding='utf-8'))
  except FileNotFoundError:return default
-
-def cmds(e): return {h.get('command') for h in e.get('hooks',[]) if isinstance(h,dict) and h.get('command')}
-def remove_recorded(cur,rec):
- import copy
- cur=copy.deepcopy(cur)
- for k,vals in (rec.get('permissions') or {}).items():
-  have=cur.get('permissions',{}).get(k,[])
-  for v in vals:
-   while v in have:have.remove(v)
-  if not have and 'permissions' in cur:cur['permissions'].pop(k,None)
- if cur.get('permissions')=={}:cur.pop('permissions',None)
- for ev,cs in (rec.get('hooks') or {}).items():
-  have=cur.get('hooks',{}).get(ev,[]); cs=set(cs)
-  cur['hooks'][ev]=[e for e in have if not(cmds(e)&cs)]
-  if not cur['hooks'][ev]:cur['hooks'].pop(ev,None)
- if cur.get('hooks')=={}:cur.pop('hooks',None)
- return cur
 
 def remove_block(text,b,e):
  if b not in text or e not in text:return text

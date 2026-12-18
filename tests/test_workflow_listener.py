@@ -331,7 +331,8 @@ def admin_approval(monkeypatch):
     """Use actual protected-path checks under a temporary simulated administrator anchor."""
     from authentication import workflow_admission
 
-    root = Path(__file__).resolve().parents[1]
+    root = Path(__file__).resolve().parents[1] / "build"
+    root.mkdir(exist_ok=True)
     with TemporaryDirectory(dir=root, prefix=".workflow-admin-test-") as directory:
         approval = Path(directory) / "admin-approval.json"
         monkeypatch.setattr(workflow_admission, "_APPROVAL", approval)
@@ -710,6 +711,12 @@ def test_governed_listener_admits_exact_release_enrolls_and_dispatches(
     assert main(["doctor", *args], clock=clock) == 2
     capsys.readouterr()
     _write_private(admin_approval, grant)
+    manifest_path = Path(config["ir_directory"]) / "ir-manifest.json"
+    manifest_path.chmod(0o644)
+    assert main(["doctor", *args], clock=clock) == 2
+    assert not Path(config["state_directory"]).exists()
+    capsys.readouterr()
+    manifest_path.chmod(0o600)
     if execution_provider == "claude":
         nested_state = worker.context.home / "service-state"
         _write_private(config_path, config | {"state_directory": str(nested_state)})
@@ -905,6 +912,11 @@ def test_managed_compositional_admission_is_exact_and_revocable(
         _write_private(approval, grant | changed)
         rejected()
     _write_private(approval, grant)
+    manifest_path = Path(config["ir_directory"]) / "ir-manifest.json"
+    manifest_path.chmod(0o644)
+    rejected()
+    assert not Path(config["state_directory"]).exists()
+    manifest_path.chmod(0o600)
     approval.chmod(0o666)
     rejected()
     approval.chmod(0o600)
@@ -1109,7 +1121,8 @@ def test_api_managed_listener_uses_common_jobs_and_qualified_route(probe, idp, a
     monkeypatch.setattr(listener, 'product_runtime_manifest', lambda *, profile='B0': runtime)
     runtime_pin = ir._sha(ir.encode(runtime))
     assert {'.ai/setup/web/carrier/openai_api.py', '.ai/setup/web/carrier/api_runtime.py',
-            '.ai/setup/web/carrier/anthropic_api.py', '.ai/setup/web/carrier/api_accounting.py'} <= runtime['source_files'].keys()
+            '.ai/setup/web/carrier/anthropic_api.py', '.ai/setup/web/carrier/api_accounting.py',
+            '.ai/setup/web/carrier/native_base.py', '.ai/setup/web/carrier/registry.py'} <= runtime['source_files'].keys()
     pins = {'configuration_sha256': ir._sha(ir.encode(settings)), 'carrier_sha256': worker.capability_pin,
             'runtime_sha256': runtime_pin, 'source_sha256': config['scope']['source'],
             'policy_sha256': config['scope']['policy'], 'tool_schema_sha256': ir._sha(ir.encode(listener.governed_tool_contracts()))}

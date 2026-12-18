@@ -7,7 +7,7 @@ from pathlib import Path
 import re
 
 from authentication.secrets import SecretStore
-from .codex import native
+from .native_base import native
 from governed_structured_output import project_codex_schema
 from .api_runtime import ApiContext, ApiPeer, ApiCarrierBase, _ProviderFailure, _IDENTIFIER, _COUNTER_LIMIT
 
@@ -81,9 +81,9 @@ class _ResponsesPeer(ApiPeer):
         try:
             error = native._decode(raw).get("error", {})
             code = error.get("code")
-        except (ValueError, KeyError, TypeError, AttributeError):
+        except (ValueError, KeyError, TypeError, AttributeError, RecursionError, OverflowError):
             pass
-        classification, definitive, retryable = "provider-unavailable", False, False
+        classification, definitive, retryable, retry_after = "provider-unavailable", False, False, 0
         if status in {401, 403}:
             classification, definitive = "authentication", True
         elif status == 404:
@@ -93,9 +93,16 @@ class _ResponsesPeer(ApiPeer):
         elif status == 429:
             definitive = True
             classification = "credit-exhausted" if code == "insufficient_quota" else "rate-limited"
-            retryable = code == "rate_limit_exceeded"
+            retryable = code == "rate_limit_exceeded" and response_headers.get("x-should-retry") != "false"
+            delay = response_headers.get("retry-after")
+            if retryable and delay is not None:
+                if re.fullmatch(r"[0-9]{1,3}", delay):
+                    retry_after = int(delay)
+                    retryable = retry_after <= self.context.retry_backoff_seconds * (self.context.max_rate_retries + 1)
+                else:
+                    retryable = False
         return _ProviderFailure(classification, definitive=definitive, http_status=status,
-                               request_id=request_id, retryable=retryable)
+                               request_id=request_id, retryable=retryable, retry_after=retry_after)
 
 
 def _usage(response):
@@ -166,7 +173,7 @@ class OpenAICarrier(ApiCarrierBase):
                 raise _ProviderFailure("malformed-response", definitive=True)
             try:
                 arguments = native._decode(item["arguments"].encode())
-            except (ValueError, KeyError, TypeError, AttributeError):
+            except (ValueError, KeyError, TypeError, AttributeError, RecursionError, OverflowError):
                 arguments = None
             return "tool", {**item, "arguments": arguments}
         if item.get("type") == "message" and item.get("role") == "assistant":

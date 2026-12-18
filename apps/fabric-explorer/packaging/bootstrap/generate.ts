@@ -24,6 +24,8 @@ export function posixBootstrap(input:BootstrapInput):string {
   const key=input.publicKey??'';
   if(key.includes('TRUSTED_VIEWER_KEY'))throw new Error('Invalid key delimiter');
   return `#!/bin/sh
+# SPDX-License-Identifier: BSD-4-Clause
+# Copyright (c) 2026 Leo Galambos and the Egothor team
 set -eu
 asset_name=${quote(m.asset.fileName)}
 asset_digest=${quote(m.asset.sha256)}
@@ -76,7 +78,9 @@ export function powershellBootstrap(input:BootstrapInput):string {
   if(sourceBound&&input.publicKey!==null)throw new Error('Source-bound release requires the reviewed manifest digest');
   if(m.target!=='win32-x64')throw new Error('Not a Windows target');
   const key=(input.publicKey??'').replaceAll("'","''");
-  return `param([switch]$DryRun, [switch]$AllowDevelopment, [ValidateSet('install','uninstall','rollback','purge')][string]$Operation = 'install')
+  return `# SPDX-License-Identifier: BSD-4-Clause
+# Copyright (c) 2026 Leo Galambos and the Egothor team
+param([switch]$DryRun, [switch]$AllowDevelopment, [ValidateSet('install','uninstall','rollback','purge')][string]$Operation = 'install')
 $ErrorActionPreference = 'Stop'
 if ([Environment]::OSVersion.Platform -ne [PlatformID]::Win32NT -or [Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString() -ne 'X64') { throw 'Wrong platform or architecture' }
 $asset = Join-Path $PSScriptRoot '${m.asset.fileName}'

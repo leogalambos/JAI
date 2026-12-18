@@ -8,7 +8,7 @@ import re
 
 from authentication.secrets import SecretStore
 from .api_runtime import ApiCarrierBase, ApiContext, ApiPeer, _ProviderFailure, _COUNTER_LIMIT
-from .codex import native
+from .native_base import native
 
 
 CARRIER = "anthropic-messages-api"
@@ -89,7 +89,7 @@ class _MessagesPeer(ApiPeer):
                         and re.fullmatch(r"[0-9]{1,3}", delay)):
                     retry_after = int(delay)
                     retryable = retry_after <= self.context.retry_backoff_seconds * (self.context.max_rate_retries + 1)
-            except (ValueError, KeyError, TypeError, AttributeError):
+            except (ValueError, KeyError, TypeError, AttributeError, RecursionError, OverflowError):
                 pass
         return _ProviderFailure(classification, definitive=definitive, http_status=status,
                                request_id=request_id, retryable=retryable, retry_after=retry_after)

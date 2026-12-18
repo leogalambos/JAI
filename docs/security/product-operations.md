@@ -1,8 +1,10 @@
 # Human authority, operator workflows and security boundaries
 
-Current support is declared only in the package `RELEASE-SCOPE.json`.
-Generated release inventories derive their scope and feature list from it;
-these workflow explanations do not create additional capabilities or grants.
+The package `RELEASE-SCOPE.json` declares the native distribution scope.
+Generated release inventories derive their native feature list from it. The
+separate connected and portable products have their own canonical capability
+contracts and applicable qualification. See the [deployment comparison](../getting-started/deployment-options.md).
+These workflow explanations do not grant any additional capability or authority.
 
 
 JAI augments enterprise IS/IT work with specialist workflows, traceable evidence
@@ -56,12 +58,25 @@ for actual commands, key prerequisites, approval/decline and returned evidence.
 | Formal local L0 | OPERATOR_ASSISTED with external Ed25519 key, reviewed signer and protected public pin |
 | HTML/PDF | Optional WeasyPrint 70 with constrained resources, or explicit host-render handoff |
 | Actual DOCX/PPTX/XLSX visual QA | A if the real Office renderer works within the allowed sandbox; otherwise C / OPERATOR_ASSISTED; HTML PDF is not a substitute |
-| Autonomous privileged host/API/MCP/release mutations | NOT_SUPPORTED; unavailable worker/broker facilities are not enabled by prompts or CLI flags |
+| Autonomous privileged host, provider, or release mutations | Unavailable facilities cannot be enabled by prompts or CLI flags. Admitted connected operations use their fixed registry, capability and object grants. |
 | General host/provider confinement certification | NOT_VERIFIED; depends on deployment, not role text or a generated config |
 
 These limitations are intentional disclosure, not a claim that removed security
 backends became operational. The machine-readable release scope and exact ZIP
 qualification preserve technical assurance references separately from this guide.
+
+## Connected product permissions
+
+A connected AI client receives only the tools authorized for the exact JAI
+service, transport, principal and capability profile. Read-only access has a
+restricted read registry. Persistent Workflow Management adds controlled
+draft transactions and separately authorized native lifecycle receipt relay.
+Governed Workflow Execution additionally permits requests for enrolled jobs
+and validated native results. Formal acceptance and release require their
+applicable independent review and protected human authority. Local process
+access, a tunnel credential, OAuth identity or model account cannot grant
+additional native authority. Use the [connection and activation guides](../getting-started/deployment-options.md)
+for separately admitted deployments and the verified scope of each product.
 
 ## From request to continuation
 

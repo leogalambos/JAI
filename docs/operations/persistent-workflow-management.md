@@ -16,8 +16,8 @@ using a receipt signed by the protected native operator.
 ## Choose the connection
 
 ChatGPT Work uses the unbound persistent-workflow distribution and the
-private OpenAI connection described below. Claude can use the same persistent
-workflow service through a separately approved local standard input/output
+private OpenAI connection described below. The 26.12.5 development implementation enables Claude and other compatible
+clients to use the same persistent workflow service through a separately approved local standard input/output
 (stdio) connection on Linux or authenticated remote MCP endpoint. Choose
 stdio where a compatible client can launch the server on the same host, and
 use the remote route for hosted Claude connectors. Follow
@@ -152,7 +152,7 @@ For managed private-tunnel use, set `schema_version` to
 | --- | --- |
 | `deployment`, `enrollment` | Validated MCP deployment settings and the exact enrolled operator. Use `/jai/workflows/mcp` as the dedicated resource path. Private tunnel uses tenant and subject. |
 | `listener_until` | UTC epoch seconds, up to 24 hours after startup. |
-| `ir_directory`, `catalogue_directory`, `state_directory` | Absolute paths to the compiled inventory, pinned routing projection and private persistent state. |
+| `ir_directory`, `catalogue_directory`, `state_directory` | Absolute paths to the compiled inventory, pinned routing projection and private persistent state. Keep `canonical-ir.json` and `ir-manifest.json` private, regular, owner-controlled files for a managed listener. |
 | `tls_certificate`, `tls_key` | Absolute paths to the serving chain and private TLS key. |
 | `scope`, `evidence` | The exact ChatGPT Work instance scope, including the observed workspace and plan. The scope's fixture digest identifies the local evidence in the qualified product receipt. Set `evidence` to an empty list for the managed private tunnel. |
 | `product_receipt`, `binding_path` | Absolute paths to the independently verified product receipt and private `binding.json`. Set `binding_path` to null only for the initial `admission-scope` preflight. |

@@ -10,8 +10,10 @@ does not build, download or install the viewer. See the
 
 ## Install and start your first session
 
-Use the universal archive for JAI **{{ JAI_VERSION }}**, or the matching
-archive for your chosen release. Verify the download before extracting it.
+Use the universal archive for your chosen published release (currently
+**26.12.4**). This documentation follows **{{ JAI_VERSION }}** development
+source, so evaluate its newer additions from a verified checkout. Verify a
+download before extracting it.
 [JAI Releases](https://github.com/leogalambos/JAI/releases) · [Verify a download](../reference/versioning.md#verify-a-download)
 
 Use Python 3.10 or newer. Run the following installation commands from the
@@ -52,6 +54,11 @@ before choosing whether to replace them; do not retry automatically with `--forc
     ```bat
     install.cmd
     ```
+
+Installation and offline export need no provider sign-in, API key, browser,
+OAuth registration or tunnel. Provider access is required when you start the
+selected AI tool or activate a connection. See the [provider account and access
+requirements](provider-access.md).
 
 Both provider surfaces are installed by default. Use `--claude-only` or
 `--codex-only` if you need only one. See [installer options](#installer-options)
@@ -560,12 +567,13 @@ separate configuration and authorization for the dedicated private connection.
 ## Prepare an MCP connection { #prepare-a-claude-mcp-connection }
 
 Read-only access and Persistent Workflow Management use Model Context
-Protocol (MCP) to call the JAI service. A compatible client on Linux can
+Protocol (MCP) to call the JAI service. In the 26.12.5 development checkout,
+a compatible client on Linux can
 launch the provider-independent local standard input/output connection,
 with independent machine approval and no publicly reachable endpoint,
 OAuth registration or tunnel. Hosted Claude custom connectors use the
-authenticated remote connection. The common universal archive supplies the
-runtime and canonical catalogue for both forms. Follow
+authenticated remote connection. The development source supplies the runtime
+and canonical catalogue for both forms. Follow
 [Connect JAI to Claude and other MCP clients](claude-mcp.md) for offline
 preparation, eligibility, configuration, separate authorization, client
 registration and removal. Ordinary installation and export require no
@@ -587,9 +595,11 @@ independently.
 
 ### Export the unbound candidate
 
-The matching GitHub Release provides the unbound installation ZIP. Verify it
+The published 26.12.4 GitHub Release provides the unbound installation ZIP
+for its Codex route. Verify it
 using the shared [release checksums](../reference/versioning.md#verify-a-download).
-To build it locally from a Linux source checkout, use a fresh destination with an existing parent.
+To build the matching source candidate locally from a Linux checkout, use a
+fresh destination with an existing parent.
 
 ```sh
 ./install.sh --export-jai-governed-workflow-execution "$HOME/jai-governed-candidate" --dry-run
@@ -621,8 +631,8 @@ destination with an existing parent directory.
 
 The export runs offline and writes selected implementation sources in a ZIP
 with a licence, plus a manifest, provenance envelope, software bill of
-materials and checksums. The archive is unbound and its manifest marks it
-`UNQUALIFIED`. It supports source inspection and build verification only.
+materials and checksums. The archive supports source inspection and build verification only. Its
+manifest records the unbound, unqualified status.
 Binding, runtime activation and live tools are disabled.
 
 To remove the unchanged files listed in the preview checksum manifest, run

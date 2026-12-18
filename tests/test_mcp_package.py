@@ -410,7 +410,7 @@ def test_governed_preview_carries_exact_source_without_production_operations(tmp
         assert capabilities["operations"] == {}
         assert capabilities["connection"] == "unbound"
         assert capabilities["source_release"] == (ROOT / "VERSION").read_text().strip()
-        for module in ("native_jobs", "native_execution"):
+        for module in ("native_jobs", "native_execution", "native_base", "registry"):
             source = f".ai/setup/web/carrier/{module}.py"
             assert packed.read(f"source/setup/web/carrier/{module}.py") == (ROOT / source).read_bytes()
             assert capabilities["source_files"][source] == ir._sha((ROOT / source).read_bytes())

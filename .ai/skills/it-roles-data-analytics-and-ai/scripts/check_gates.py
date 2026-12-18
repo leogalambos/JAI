@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: BSD-4-Clause
+# Copyright (c) 2026 Leo Galambos and the Egothor team
 """Validate a gate-check block against the output gates declared in a role skill.
 
 The skill's section 7 lists blocking gates as `- [ ] **G1.** ...`. Section 5 requires the
