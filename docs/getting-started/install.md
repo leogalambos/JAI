@@ -61,7 +61,9 @@ For ChatGPT Work, choose [JAI Lite Complete](#export-chatgpt-work-lite),
 [JAI Lite Modular](#export-jai-lite-modular),
 [read-only access](#export-read-only-access-for-chatgpt-work) or
 [persistent workflow management](#export-persistent-workflow-management).
-See [JAI Governed Workflow Execution](#jai-governed-workflow-execution)
+For Claude and other compatible MCP clients, use the existing Lite packages
+where supported or [configure a local or remote MCP connection](claude-mcp.md)
+for read-only access or persistent workflow drafts. See [JAI Governed Workflow Execution](#jai-governed-workflow-execution)
 for the status of the separate chat-connected execution option.
 
 ### Step 3 — start a fresh provider session
@@ -554,6 +556,20 @@ The export writes the ZIP with its licence, plus a manifest, provenance
 envelope, software bill of materials and checksums. Remote use requires
 separate configuration and authorization for the dedicated private connection.
 [Persistent workflow management](../operations/persistent-workflow-management.md)
+
+## Prepare an MCP connection { #prepare-a-claude-mcp-connection }
+
+Read-only access and Persistent Workflow Management use Model Context
+Protocol (MCP) to call the JAI service. A compatible client on Linux can
+launch the provider-independent local standard input/output connection,
+with independent machine approval and no publicly reachable endpoint,
+OAuth registration or tunnel. Hosted Claude custom connectors use the
+authenticated remote connection. The common universal archive supplies the
+runtime and canonical catalogue for both forms. Follow
+[Connect JAI to Claude and other MCP clients](claude-mcp.md) for offline
+preparation, eligibility, configuration, separate authorization, client
+registration and removal. Ordinary installation and export require no
+provider account or live credentials.
 
 ## JAI Governed Workflow Execution
 

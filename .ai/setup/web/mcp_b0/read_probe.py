@@ -181,7 +181,7 @@ def _discard_forwarding_on_verified_hop(app, transport_proof):
     return route
 
 
-def _transport(document, deployment, secret_path, *, clock, approved_edge, profile, operations):
+def _transport(document, deployment, secret_path, *, clock, approved_edge, profile, operations, bound_oauth=False):
     private = deployment.auth_mode == PRIVATE_TUNNEL
     tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     tls.minimum_version = ssl.TLSVersion.TLSv1_2
@@ -190,7 +190,7 @@ def _transport(document, deployment, secret_path, *, clock, approved_edge, profi
     if (not stat.S_ISREG(key_info.st_mode) or key_info.st_uid != os.getuid()
             or key_info.st_mode & 0o077 or key_info.st_nlink != 1):
         raise ValueError("private operator TLS key required")
-    if private or profile != _PROFILE:
+    if private or profile != _PROFILE or bound_oauth:
         with certificate.open("rb") as chain:
             chain_bytes = chain.read(65_537)
         if len(chain_bytes) > 65_536:
@@ -208,7 +208,7 @@ def _transport(document, deployment, secret_path, *, clock, approved_edge, profi
     else:
         auth = _oauth(document, deployment, secret_path, approved_edge, clock, operations=operations)
         protocol, authentication_scope = "h11", None
-        if profile != _PROFILE:
+        if profile != _PROFILE or bound_oauth:
             boundary = {"auth_mode": deployment.auth_mode, "profile": profile, "deployment": vars(deployment),
                         "enrollment": document["enrollment"], "operations": sorted(operations),
                         "idp_ca_sha256": sorted(sha256(item).hexdigest()

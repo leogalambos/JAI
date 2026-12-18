@@ -1,5 +1,23 @@
 # Changelog
 
+## 26.12.5
+
+- Add local Model Context Protocol (MCP) access for compatible Linux clients.
+  A standard input/output connection supports read-only access and Persistent
+  Workflow Management through an independently approved local account, with
+  no network listener or OAuth registration. The local protocol, permission
+  boundary and persistent recovery are verified offline.
+- Support authenticated remote MCP connections from Claude using the shared
+  JAI service and standard Streamable HTTP. Prepare local or remote connection
+  configuration offline from the universal archive. Actual Claude client
+  activation and remote provider operations remain unobserved.
+  [Choose and configure an MCP connection](docs/getting-started/claude-mcp.md)
+- Preserve the existing ChatGPT Work private connection exports, Lite Complete,
+  both Modular formats, native Codex and Claude Code support, and Governed
+  Workflow Execution. The governed production package follows the canonical
+  release version. All public downloads continue to use source-bound automatic
+  publication, shared checksums and consolidated verification records.
+
 ## 26.12.4
 
 - Add an unbound Governed Workflow Execution distribution for a private

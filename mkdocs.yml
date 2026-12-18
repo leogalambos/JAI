@@ -118,6 +118,7 @@ nav:
       - Read-only access in ChatGPT Work:
           - Set up read-only access: getting-started/chatgpt-mcp-read-only.md
           - Run the private service: operations/read-only-chatgpt-setup.md
+      - Connect JAI to MCP clients: getting-started/claude-mcp.md
       - Persistent workflow management: operations/persistent-workflow-management.md
       - Update or remove JAI: getting-started/update-uninstall.md
   - Work with JAI:

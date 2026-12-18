@@ -232,7 +232,14 @@ def test_carrier_only_change_selects_exact_consumers_without_installer_helper_ca
         session + '::test_rejected_lower_layer_returns_are_routed_to_adjacent_owner',
         'tests/test_test_selection.py::test_carrier_only_change_selects_exact_consumers_without_installer_helper_cascade',
         'tests/test_web_codex_carrier.py',
-        'tests/test_web_mcp_b0.py::test_local_governed_capture_reopens_through_mcp_native_view',
+        # These modules import fixture modules that depend on the carrier at
+        # collection time; isolated test bodies cannot narrow that dependency.
+        'tests/test_web_mcp_b0.py',
+        'tests/test_read_probe.py',
+        'tests/test_web_mcp_http.py',
+        'tests/test_web_mcp_receipt.py',
+        'tests/test_workflow_listener.py',
+        'tests/test_local_mcp.py',
         'tests/test_native_execution.py',
         'tests/test_mcp_package.py::test_governed_preview_carries_exact_source_without_production_operations',
         'tests/test_web_native_jobs.py',

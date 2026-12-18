@@ -99,3 +99,67 @@ def validate_completion(record):
             witnesses["native_authority"], witnesses["native_acceptance"], witnesses["native_release"]}) != 3:
         raise ValueError("governed authority witnesses require distinct native purposes")
     return sha256(encode(record)).hexdigest()
+
+
+def validate_remote_product(record, expected_scope):
+    """Validate separately accepted documented and locally tested MCP product evidence.
+
+    The administrator must verify evidence provenance before approving a deployment.
+    A legacy provider-specific completion cannot substitute for this receipt.
+
+    Args:
+        record: Decoded remote MCP product acceptance receipt.
+        expected_scope: Server-calculated exact provider, profile and product pins.
+    Returns:
+        Canonical receipt SHA-256 digest.
+    Raises:
+        ValueError: Invalid receipt or mismatch with the serving profile.
+    """
+    scope_fields = _PRODUCT_PINS | {"kind", "profile", "host", "surface", "auth_mode"}
+    if (type(expected_scope) is not dict or expected_scope.keys() != scope_fields
+            or expected_scope["kind"] != "PRODUCT" or expected_scope["profile"] not in ("B-read", "B0")
+            or expected_scope["auth_mode"] != "oauth" or not _digests(expected_scope, _PRODUCT_PINS)):
+        raise ValueError("invalid remote MCP product scope")
+    fixed = {"schema_version": "jai-web-remote-mcp-product/1", "status": "PASS",
+             "acceptance_route": "COMPOSITIONAL", "provider_compatibility": "DOCUMENTED",
+             "provider_observation": "NOT_OBSERVED"}
+    witnesses = {"provider_documentation", "local_delta", "reused_common", "owner_decision"}
+    if expected_scope["profile"] == "B0":
+        witnesses.add("native_authority")
+    if (type(record) is not dict or record.keys() != fixed.keys() | {"scope", "witnesses"}
+            or any(record[key] != value for key, value in fixed.items())
+            or record["scope"] != expected_scope or type(record["witnesses"]) is not dict
+            or record["witnesses"].keys() != witnesses or not _digests(record["witnesses"], witnesses)):
+        raise ValueError("qualification does not cover this remote MCP product")
+    return sha256(encode(record)).hexdigest()
+
+
+def validate_local_product(record, expected_scope):
+    """Verify a locally tested, independently accepted stdio product receipt.
+
+    Args:
+        record: Decoded local product acceptance receipt.
+        expected_scope: Exact server-computed local profile, runtime and contract pins.
+    Returns:
+        Canonical receipt SHA-256 digest.
+    Raises:
+        ValueError: Invalid receipt or mismatch with the local serving profile.
+    """
+    scope_fields = _PRODUCT_PINS | {"kind", "profile", "host", "surface", "auth_mode"}
+    if (type(expected_scope) is not dict or expected_scope.keys() != scope_fields
+            or expected_scope["kind"] != "PRODUCT" or expected_scope["profile"] not in ("B-read", "B0")
+            or (expected_scope["host"], expected_scope["surface"], expected_scope["auth_mode"])
+            != ("local-mcp", "stdio", "local-stdio") or not _digests(expected_scope, _PRODUCT_PINS)):
+        raise ValueError("invalid local MCP product scope")
+    fixed = {"schema_version": "jai-web-local-mcp-product/1", "status": "PASS",
+             "acceptance_route": "COMPOSITIONAL", "local_protocol": "VERIFIED",
+             "provider_observation": "NOT_OBSERVED"}
+    witnesses = {"local_delta", "reused_common", "owner_decision"}
+    if expected_scope["profile"] == "B0":
+        witnesses.add("native_authority")
+    if (type(record) is not dict or record.keys() != fixed.keys() | {"scope", "witnesses"}
+            or any(record[key] != value for key, value in fixed.items()) or record["scope"] != expected_scope
+            or type(record["witnesses"]) is not dict or record["witnesses"].keys() != witnesses
+            or not _digests(record["witnesses"], witnesses)):
+        raise ValueError("qualification does not cover this local MCP product")
+    return sha256(encode(record)).hexdigest()

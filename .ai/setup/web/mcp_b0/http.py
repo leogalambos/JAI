@@ -4,7 +4,6 @@
 
 from contextlib import asynccontextmanager
 from contextvars import ContextVar
-from importlib.metadata import version
 import json
 from urllib.parse import urlsplit
 
@@ -14,10 +13,10 @@ from authentication.oauth import Authenticator
 from authentication.tunnel import TunnelAuthenticator
 
 from .ingress import ToolIngress
-from .registry import MAX_RESPONSE_BYTES, governed_tool_contracts, tool_matrix
+from .registry import MAX_RESPONSE_BYTES
+from .sdk import create_server
 from .service import ToolService
 
-_SDK_VERSION = "2.3.0"
 _PROTOCOLS = frozenset({"2025-03-26", "2025-06-18", "2025-11-25", "2026-07-28"})
 _HTTP_STATUS = {
     "FORBIDDEN": 403, "UNAUTHENTICATED": 401, "UNSUPPORTED_CAPABILITY": 400,
@@ -44,16 +43,11 @@ def create_app(deployment: Deployment, authenticator: Authenticator | TunnelAuth
     """
     from anyio import Event, create_task_group, current_effective_deadline, current_time, fail_after, sleep_forever, to_thread
     from anyio.lowlevel import checkpoint
-    from mcp.server.lowlevel import Server
     from mcp.server.streamable_http_manager import StreamableHTTPSessionManager
     from mcp.server.transport_security import TransportSecuritySettings
-    from mcp.shared.exceptions import MCPError
-    from mcp_types import CallToolResult, ErrorData, ListToolsResult, Tool
     from starlette.responses import JSONResponse, Response
     from starlette.routing import Router
 
-    if version("mcp") != _SDK_VERSION:
-        raise ValueError(f"MCP SDK {_SDK_VERSION} is required")
     endpoint = urlsplit(deployment.resource)
     oauth = deployment.auth_mode == OAUTH
     metadata_url = deployment.protected_resource_metadata_url if oauth else None
@@ -63,29 +57,8 @@ def create_app(deployment: Deployment, authenticator: Authenticator | TunnelAuth
         raise ValueError("MCP resource path uses the OAuth discovery namespace")
     ingress = ToolIngress(deployment, authenticator, oauth_discovery=metadata is not None)
     credential_slot = ContextVar("jai_mcp_credential", default=None)
-    schemas = {name: row["tool"]["inputSchema"] for name, row in tool_matrix()["operations"].items()
-               if "tool" in row}
-    if service.governed_configured:
-        if deployment.auth_mode != PRIVATE_TUNNEL:
-            raise ValueError("governed execution requires the admitted private connection")
-        schemas.update({name: tool["inputSchema"] for name, tool in governed_tool_contracts().items()})
-
-    async def list_tools(_context, params):
-        if params is not None and params.cursor is not None:
-            raise MCPError(ErrorData(code=-32602, message="INVALID_INPUT"))
-        envelope = await to_thread.run_sync(service.list_tools, credential_slot.get())
-        if envelope["status"] != "ok":
-            raise MCPError(ErrorData(code=-32000, message=envelope["error"]["code"],
-                                     data={"correlation_id": envelope["correlation_id"]}))
-        return ListToolsResult(tools=[Tool.model_validate(tool) for tool in envelope["data"]["tools"]])
-
-    async def call_tool(_context, params):
-        envelope = await to_thread.run_sync(service.call_tool, credential_slot.get(), params.name, params.arguments)
-        return CallToolResult(content=[], structuredContent=envelope, isError=envelope["status"] != "ok")
-
-    sdk = Server("JAI" if metadata is not None or not oauth else "JAI B0", version="1",
-                 on_list_tools=list_tools, on_call_tool=call_tool,
-                 get_tool_input_schema=schemas.get)
+    sdk = create_server(service, credential_slot.get, name="JAI" if metadata is not None or not oauth else "JAI B0",
+                        allow_governed=deployment.auth_mode == PRIVATE_TUNNEL)
     manager = StreamableHTTPSessionManager(
         sdk, stateless=True, json_response=True, max_request_body_size=deployment.max_request_bytes,
         security_settings=TransportSecuritySettings(

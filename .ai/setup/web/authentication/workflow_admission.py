@@ -15,6 +15,10 @@ from scoped_qualification import validate_completion
 
 _APPROVAL = Path("/etc/jai/workflow-admission.json")
 _GOVERNED_APPROVAL = Path("/etc/jai/governed-workflow-admission.json")
+_REMOTE_READ_APPROVAL = Path("/etc/jai/remote-mcp-read-admission.json")
+_REMOTE_WORKFLOW_APPROVAL = Path("/etc/jai/remote-mcp-workflow-admission.json")
+_LOCAL_READ_APPROVAL = Path("/etc/jai/local-mcp-read-admission.json")
+_LOCAL_WORKFLOW_APPROVAL = Path("/etc/jai/local-mcp-workflow-admission.json")
 _ADMIN_UID = 0
 
 
@@ -53,7 +57,7 @@ def _stamp(path):
 
 
 def file_stamp(path):
-    """Identify a canonical local file whose exact bytes were verified at startup."""
+    """Identify canonical local file ``path`` whose exact bytes were verified at startup."""
     if path.resolve(strict=True) != path:
         raise ValueError("admission sources require canonical file paths")
     return _stamp(path)
@@ -70,17 +74,19 @@ class WorkflowAdmission:
     files: tuple
     profile: str = "B0"
     qualification_sha256: str | None = None
+    remote: bool = False
+    local: bool = False
 
     def covers(self, scope, now):
-        """Check the exact assurance scope and exclusive trusted approval window."""
+        """Check exact assurance scope and exclusive approval window at UTC time ``now``."""
         return self.approved_from <= now < self.approved_until and _sha(scope) == self.scope_sha256
 
     def current(self, now):
-        """Recheck approval window, mutable approval and local input pins at authentication."""
+        """Recheck approval, input pins and exclusive window at UTC time ``now``."""
         if not self.approved_from <= now < self.approved_until:
             return False
         try:
-            raw = _admin_bytes(_GOVERNED_APPROVAL) if self.profile == "B1" else _admin_bytes()
+            raw = _approval_bytes(self.profile, self.remote, self.local)
             return (sha256(raw).hexdigest() == self.approval_sha256
                     and all(_stamp(path) == stamp for path, stamp in self.files))
         except (OSError, ValueError):
@@ -88,7 +94,7 @@ class WorkflowAdmission:
 
 
 def verify_product(record, scope, runtime_sha256, tool_schema_sha256):
-    """Return the trusted-map receipt's canonical digest after matching the serving product pins."""
+    """Match receipt ``record`` to serving ``scope``, ``runtime_sha256`` and ``tool_schema_sha256``."""
     digest = validate_completion(record)
     expected = {"kind": "PRODUCT", "profile": "B0", "host": "chatgpt", "surface": "work",
                 "auth_mode": PRIVATE_TUNNEL, "source_sha256": scope["source"],
@@ -102,14 +108,22 @@ def verify_product(record, scope, runtime_sha256, tool_schema_sha256):
 
 
 def deployment_digest(scope, *, config_sha256, product_sha256, binding_sha256):
-    """Return the canonical deployment approval target covering configuration, product and binding."""
+    """Hash the deployment ``scope``, ``config_sha256``, ``product_sha256`` and ``binding_sha256``."""
     return _sha({"schema_version": "jai-web-workflow-deployment/1", "scope": scope,
                  "config_sha256": config_sha256, "product_sha256": product_sha256,
                  "binding_sha256": binding_sha256})
 
 
+def _approval_bytes(profile, remote, local=False):
+    if local:
+        return _admin_bytes(_LOCAL_READ_APPROVAL if profile == "B-read" else _LOCAL_WORKFLOW_APPROVAL)
+    if remote:
+        return _admin_bytes(_REMOTE_READ_APPROVAL if profile == "B-read" else _REMOTE_WORKFLOW_APPROVAL)
+    return _admin_bytes(_GOVERNED_APPROVAL) if profile == "B1" else _admin_bytes()
+
+
 def admit(scope, target_sha256, product_sha256, access_sha256, *, files, now, listener_until, profile="B0",
-          qualification_sha256=None):
+          qualification_sha256=None, remote=False, local=False):
     """Load machine-admin approval for the exact target or raise on missing or invalid admission.
 
     Root provisioning is the human authority boundary. The attestation digest
@@ -126,22 +140,27 @@ def admit(scope, target_sha256, product_sha256, access_sha256, *, files, now, li
         listener_until: Exclusive end of the listener's approved operation.
         profile: Exact persistent or governed admission profile.
         qualification_sha256: Verified governed release qualification chain pin.
+        remote: Use the independent OAuth connection admission anchor for B-read or B0.
+        local: Use the independent stdio process admission anchor for B-read or B0.
     """
-    if profile not in ("B0", "B1"):
+    if remote and local or profile not in (("B-read", "B0") if remote or local else ("B0", "B1")):
         raise ValueError("unknown deployment approval profile")
     if qualification_sha256 is not None and (profile != "B1" or not isinstance(qualification_sha256, str)
             or len(qualification_sha256) != 64 or any(c not in "0123456789abcdef" for c in qualification_sha256)):
         raise ValueError("invalid governed qualification pin")
     governed = profile == "B1"
-    raw = _admin_bytes(_GOVERNED_APPROVAL) if governed else _admin_bytes()
+    raw = _approval_bytes(profile, remote, local)
     record = ir._decode(raw)
-    version = ("jai-web-governed-admission/2" if qualification_sha256 is not None
+    version = ("jai-web-local-mcp-admission/1" if local else "jai-web-remote-mcp-admission/1" if remote else
+               "jai-web-governed-admission/2" if qualification_sha256 is not None
                else "jai-web-governed-admission/1" if governed else "jai-web-workflow-admission/1")
     expected = {"schema_version": version, "deployment_sha256": target_sha256,
                 "product_sha256": product_sha256, "access_boundary_sha256": access_sha256,
                 "service_uid": os.geteuid(), "decision": "APPROVE"}
     if qualification_sha256 is not None:
         expected["qualification_sha256"] = qualification_sha256
+    if remote or local:
+        expected["profile"] = profile
     if type(record) is not dict:
         raise ValueError("invalid administrative approval")
     start, end = record.get("approved_from"), record.get("approved_until")
@@ -151,7 +170,7 @@ def admit(scope, target_sha256, product_sha256, access_sha256, *, files, now, li
             or not 0 <= start <= now < listener_until <= end <= start + 86_400):
         raise ValueError("administrative approval is stale or scoped to a different deployment")
     admitted = WorkflowAdmission(_sha(scope), sha256(raw).hexdigest(), start, end, files, profile,
-                                 qualification_sha256)
+                                 qualification_sha256, remote, local)
     if not admitted.current(now):
         raise ValueError("workflow deployment approval or inputs changed during startup")
     return admitted

@@ -21,7 +21,7 @@ from urllib.parse import urlsplit
 
 from assurance.contracts import _PLAN_UNKNOWN, validate
 from assurance.profiles import OPERATIONS, PROFILE_REQUIREMENTS
-from authentication.config import Deployment, PRIVATE_TUNNEL, _invalid_constant, _pairs
+from authentication.config import Deployment, OAUTH, PRIVATE_TUNNEL, _invalid_constant, _pairs
 from authentication.oauth import _identifier
 from authentication.tunnel import TunnelAuthenticator
 from authentication.workflow_admission import admit, deployment_digest, file_stamp, verify_product
@@ -35,7 +35,7 @@ from read_only_operator import ROOT, _runtime
 from routing.route import Catalogue
 
 from mcp_b0.http import create_app
-from mcp_b0.read_probe import _discard_forwarding_on_verified_hop, _path, _private_bytes, _server, _transport
+from mcp_b0.read_probe import _READS, _discard_forwarding_on_verified_hop, _path, _private_bytes, _server, _transport
 from mcp_b0.registry import API_VERSION, MAX_RESPONSE_BYTES, governed_tool_contracts, tool_matrix
 from mcp_b0.service import ToolService
 
@@ -52,6 +52,8 @@ _DIGEST = re.compile(r"[0-9a-f]{64}")
 _AVAILABLE = {"support": "supported", "configuration": "configured", "availability": "available"}
 _FIXTURE_MARKER = ".workflow-qualification"
 _WORKFLOW_RESOURCE_PATH = "/jai/workflows/mcp"
+_READ_RESOURCE_PATH = "/jai/read/mcp"
+_REMOTE_SCHEMA = "jai-web-mcp-remote/1"
 _GOVERNED_RESOURCE_PATH = "/jai/governed/mcp"
 _GOVERNED_PURPOSES = ("delivery-change", "delivery-accept", "delivery-release")
 _GOVERNED_OPERATIONS = frozenset(governed_tool_contracts())
@@ -123,17 +125,29 @@ def _distribution_files(name, item):
     return files
 
 
-def product_runtime_manifest(*, profile="B0"):
-    """Return exact serving-code, dependency and native verifier pins for the selected profile."""
+def product_runtime_manifest(*, profile="B0", remote=False, local_stdio=False):
+    """Return exact serving-code, dependency and native verifier pins for the selected profile.
+
+    Args:
+        profile: Exact capability profile for the serving listener.
+        remote: Include the remote client adapter used by the OAuth listener.
+        local_stdio: Include the isolated local MCP process entry point.
+    """
     from operator_actions import openssl_executable
 
     web = ROOT / ".ai/setup/web"
-    if profile not in ("B0", "B1"):
+    if remote and local_stdio or profile not in (("B-read", "B0") if remote or local_stdio else ("B0", "B1")):
         raise ValueError("invalid workflow runtime profile")
     files = set(_GOVERNED_RUNTIME_INPUTS if profile == "B1" else _WORKFLOW_RUNTIME_INPUTS)
     files.update((web / name).relative_to(ROOT).as_posix() for name in (
         "adapters/chatgpt.py", "packaging_archive.py", "package.schema.json", "inventory.py",
     ))
+    if remote:
+        from adapters.remote import REMOTE_ADAPTER_SOURCES
+
+        files.update((web / name).relative_to(ROOT).as_posix() for name in REMOTE_ADAPTER_SOURCES)
+    if local_stdio:
+        files.add((web / "local_mcp.py").relative_to(ROOT).as_posix())
     for name in ("assurance", "authentication", "authority", "daemon", "mcp_b0", "routing"):
         files.update(path.relative_to(ROOT).as_posix() for path in (web / name).iterdir()
                      if path.suffix in {".py", ".json"})
@@ -165,6 +179,11 @@ def product_tool_schema_digest():
     operations = tool_matrix()["operations"]
     tools = {name: operations[name]["tool"] for name in _OPERATIONS | {"jai_submit_receipt"}}
     return sha256(ir.encode(tools)).hexdigest()
+
+
+def _remote_tool_schema_digest(operations):
+    matrix = tool_matrix()["operations"]
+    return sha256(ir.encode({name: matrix[name]["tool"] for name in operations})).hexdigest()
 
 
 def _sha_file(path):
@@ -253,6 +272,17 @@ class _AdmittedTransport(TunnelAuthenticator):
 
     def authenticate(self, proof):
         principal = self._transport.authenticate(proof)
+        return principal if principal is not None and self._admission.current(self._clock()) else None
+
+
+class _AdmittedOAuth:
+    def __init__(self, authenticator, admission, clock):
+        self._authenticator = authenticator
+        self._admission = admission
+        self._clock = clock
+
+    def authenticate(self, authorization):
+        principal = self._authenticator.authenticate(authorization)
         return principal if principal is not None and self._admission.current(self._clock()) else None
 
 
@@ -599,12 +629,183 @@ def _build_governed(config_path, config_raw, document, *, clock, admission_scope
     return listener, scope
 
 
+def _remote_client(scope):
+    from adapters.remote import remote_connection_metadata
+
+    if type(scope) is not dict:
+        raise ValueError("invalid remote MCP client scope")
+    return remote_connection_metadata(scope.get("host"), scope.get("surface"))
+
+
+def _remote_operations(document):
+    profile = document["profile"]
+    if profile == "B-read" and document["native"] is None:
+        return _READS
+    if profile == "B0":
+        return _OPERATIONS if document["native"] is None else _OPERATIONS | {"jai_submit_receipt"}
+    raise ValueError("unsupported remote capability profile or native enrollment")
+
+
+def _remote_product_scope(document, runtime_sha256, operations):
+    scope = document["scope"]
+    return {"kind": "PRODUCT", "profile": document["profile"], "host": scope["host"],
+            "surface": scope["surface"], "auth_mode": OAUTH, "source_sha256": scope["source"],
+            "runtime_sha256": runtime_sha256, "tool_schema_sha256": _remote_tool_schema_digest(operations),
+            "policy_sha256": scope["policy"]}
+
+
+def _scoped_context(document, boundary, product_runtime, operations):
+    supplied_scope, profile = document["scope"], document["profile"]
+    instance_runtime = sha256(ir.encode({"product_runtime_sha256": product_runtime,
+                                         "native_enrollment": document["native"]})).hexdigest()
+    if (supplied_scope.get("deployment_authentication") not in (None, boundary)
+            or supplied_scope.get("runtime") not in (None, instance_runtime)):
+        raise ValueError("deployment scope does not match the exact MCP listener")
+    scope = supplied_scope | {"deployment_authentication": boundary, "runtime": instance_runtime}
+    allowed = operations | (_EFFECT if document["native"] is not None else frozenset())
+    capabilities = PROFILE_REQUIREMENTS[profile].union(*(OPERATIONS[name].capabilities for name in allowed))
+    assurance = {
+        "schema_version": "jai-web-context/1", "scope": scope, "disposition": "active",
+        "design_profiles": [profile], "configured_profiles": [profile], "actor": None,
+        "policy": {"allowed": False, "guard": "not-required", "digest": scope["policy"]},
+        "carrier": {"kind": "none", "configuration": "not-configured", "assignment": None},
+        "capability_state": dict.fromkeys(capabilities, _AVAILABLE), "evidence": [], "native_request_sha256": None,
+        "authority": None, "endorsements": [], "budget": None, "draft_enabled": False, "api_enabled": False,
+    }
+    validate("context", assurance)
+    return scope, assurance, allowed
+
+
+def _scoped_inputs(document, scope, files, runtime):
+    directory = _path(document, "ir_directory")
+    ir_path, manifest_path = directory / "canonical-ir.json", directory / "ir-manifest.json"
+    catalogue_path = _path(document, "catalogue_directory")
+    raw = _pinned_bytes(ir_path, 32 * 1024 * 1024, files)
+    manifest = _pinned_bytes(manifest_path, 1024 * 1024, files)
+    files.extend((path, file_stamp(path)) for path in
+                 (catalogue_path / "manifest.json", catalogue_path / "index.json"))
+    catalogue = Catalogue(catalogue_path, scope["artifact"])
+    inventory = ir.load(raw, manifest)
+    if (catalogue.manifest["source_sha256"], catalogue.manifest["ir_sha256"], catalogue.manifest["policy_sha256"],
+            inventory["package"]["source_sha256"], inventory["sources"][".ai/runtime/policy.json"]["sha256"]) != (
+                scope["source"], sha256(raw).hexdigest(), scope["policy"], scope["source"], scope["policy"]):
+        raise ValueError("MCP catalogue lineage differs from its approval scope")
+    state_directory = _path(document, "state_directory")
+    if (state_directory.resolve() != state_directory or (state_directory / _FIXTURE_MARKER).exists()):
+        raise ValueError("MCP listener needs a canonical managed state directory")
+    native, relay = _native(document, None)
+    if native is not None:
+        from operator_actions import openssl_executable
+
+        verifier = Path(openssl_executable())
+        stamp = file_stamp(verifier)
+        if _sha_file(verifier) != runtime["native_verifier_sha256"]:
+            raise ValueError("installed native verifier changed")
+        files.append((verifier, stamp))
+    return raw, manifest, catalogue, state_directory, native, relay
+
+
+def _scoped_service(inputs, scope, assurance, allowed, profile, auth, admission, clock, until):
+    raw, manifest, catalogue, state_directory, native, relay = inputs
+
+    def context(_principal, target):
+        return assurance | {"policy": assurance["policy"] | {
+            "allowed": target.operation in allowed and clock() < until}}
+
+    return ToolService(LocalState(state_directory), raw, manifest, catalogue=catalogue, source_sha256=scope["source"],
+                          authenticator=auth, profile_for=lambda _principal: profile, assurance_context=context,
+                          native=native, receipt_relay=relay, clock=clock, workflow_admission=admission)
+
+
+def _build_remote(config_path, config_raw, document, secret_path, *, clock, approved_edge, admission_scope):
+    """Prepare one separately admitted OAuth connection over the existing MCP listener."""
+    from scoped_qualification import validate_remote_product
+
+    fields = (_FIELDS - {"fixture_manifest", "evidence"}) | {
+        "profile", "connection", "product_receipt", "secret_until", "idp_ca",
+    }
+    if (set(document) != fields or document["profile"] not in ("B-read", "B0")
+            or os.getuid() == 0 or os.geteuid() == 0 or secret_path is None):
+        raise ValueError("invalid remote MCP configuration")
+    profile, connection, supplied_scope = document["profile"], document["connection"], document["scope"]
+    client = _remote_client(supplied_scope)
+    if (type(connection) is not dict or set(connection) != {"id", "access_boundary_sha256"}
+            or not _identifier(connection["id"]) or type(connection["access_boundary_sha256"]) is not str
+            or not _DIGEST.fullmatch(connection["access_boundary_sha256"])
+            or any(supplied_scope.get(field) in _PLAN_UNKNOWN for field in ("plan", "workspace"))
+            or supplied_scope.get("carrier") is not None):
+        raise ValueError("invalid remote MCP connection identity")
+    deployment = Deployment.from_json(ir.encode(document["deployment"]))
+    resource = urlsplit(deployment.resource)
+    resource_path = _READ_RESOURCE_PATH if profile == "B-read" else _WORKFLOW_RESOURCE_PATH
+    if (deployment.auth_mode != OAUTH or resource.path != resource_path
+            or deployment.exposure not in ("loopback", "https-proxy")
+            or client["requires_remote_https"] and (deployment.exposure != "https-proxy" or resource.port is not None)):
+        raise ValueError("remote MCP resource or capability profile mismatch")
+    now, until = clock(), document["listener_until"]
+    if type(until) is not int or not now < until <= now + 86_400:
+        raise ValueError("invalid listener window")
+
+    operations = _remote_operations(document)
+    scopes = frozenset(OPERATIONS[name].scope for name in operations)
+    files = []
+    if _pinned_bytes(config_path, 262_144, files) != config_raw:
+        raise ValueError("remote configuration changed during startup")
+    monitored = [_path(document, key) for key in ("tls_certificate", "tls_key")]
+    monitored.append(secret_path.absolute())
+    if document["idp_ca"] is not None:
+        monitored.append(_path(document, "idp_ca"))
+    files.extend((path, file_stamp(path)) for path in monitored)
+    auth, protocol, boundary, tls, certificate = _transport(
+        document | {"probe_until": until}, deployment, secret_path, clock=clock,
+        approved_edge=approved_edge, profile=profile, operations=operations, bound_oauth=True)
+    binding = {"schema_version": "jai-web-remote-mcp-binding/1", "client": client,
+               "connection": connection, "resource": deployment.resource, "profile": profile,
+               "enrollment": document["enrollment"], "operations": sorted(operations),
+               "authentication": boundary}
+    binding_sha = sha256(ir.encode(binding)).hexdigest()
+    boundary = boundary | {"boundary_sha256": binding_sha}
+
+    runtime = product_runtime_manifest(profile=profile, remote=True)
+    product_runtime = sha256(ir.encode(runtime)).hexdigest()
+    scope, assurance, allowed = _scoped_context(document, boundary, product_runtime, operations)
+    product_scope = _remote_product_scope(document, product_runtime, operations)
+    product_record = ir._decode(_pinned_bytes(_path(document, "product_receipt"), 16_384, files))
+    product = validate_remote_product(product_record, product_scope)
+    if scope["fixture"] != product_record["witnesses"]["local_delta"]:
+        raise ValueError("deployment does not identify accepted local product evidence")
+
+    inputs = _scoped_inputs(document, scope, files, runtime)
+    access = connection["access_boundary_sha256"]
+    target = deployment_digest(scope, config_sha256=sha256(config_raw).hexdigest(),
+                               product_sha256=product, binding_sha256=binding_sha)
+    if admission_scope:
+        return None, {"profile": profile, "deployment_sha256": target, "product_sha256": product,
+                      "access_boundary_sha256": access, "service_uid": os.geteuid(),
+                      "deployment_authentication": boundary, "runtime_sha256": product_runtime}
+    admission = admit(scope, target, product, access, files=tuple(files), now=now,
+                      listener_until=until, profile=profile, remote=True)
+    auth = _AdmittedOAuth(auth, admission, clock)
+
+    service = _scoped_service(inputs, scope, assurance, allowed, profile, auth, admission, clock, until)
+    listener = _server(create_app(deployment, auth, service, resource_scopes=scopes), deployment, protocol, tls, certificate)
+    listener.config.loop = "asyncio"
+    return listener, scope
+
+
 def _build(config_path, secret_path, *, clock, approved_edge, qualification_fixture=False,
            admission_scope=False, job_action=None):
     files = []
     config_raw = _private_bytes(config_path, 262_144)
     document = json.loads(config_raw, object_pairs_hook=_pairs, parse_constant=_invalid_constant)
-    if type(document) is not dict or not _FIELDS <= document.keys() or type(document["scope"]) is not dict:
+    if type(document) is not dict or type(document.get("scope")) is not dict:
+        raise ValueError("invalid workflow configuration")
+    if document.get("schema_version") == _REMOTE_SCHEMA:
+        if qualification_fixture or job_action is not None:
+            raise ValueError("remote MCP deployment requires separate admission")
+        return _build_remote(config_path, config_raw, document, secret_path, clock=clock,
+                             approved_edge=approved_edge, admission_scope=admission_scope)
+    if not _FIELDS <= document.keys():
         raise ValueError("invalid workflow configuration")
     if document["schema_version"] == "jai-web-governed-workflow/1":
         if secret_path is not None or approved_edge or qualification_fixture:
@@ -770,7 +971,7 @@ def main(argv: list[str] | None = None, *, clock=lambda: int(time.time())) -> in
         Zero on successful local checks or serving, or two on startup refusal.
     """
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=("doctor", "serve", "admission-scope", "runtime-manifest",
+    parser.add_argument("command", choices=("doctor", "serve", "admission-scope", "runtime-manifest", "product-scope",
                                              "enroll", "reconcile"))
     parser.add_argument("--config", type=Path, required=True)
     parser.add_argument("--introspection-secret-file", type=Path)
@@ -793,11 +994,20 @@ def main(argv: list[str] | None = None, *, clock=lambda: int(time.time())) -> in
     elif any(value is not None for value in (args.engagement_id, args.invocation, args.job_id, args.deadline)):
         parser.error("job arguments require enroll or reconcile")
     try:
-        if args.command == "runtime-manifest":
+        if args.command in ("runtime-manifest", "product-scope"):
             document = ir._decode(_private_bytes(args.config.absolute(), 262_144))
             profiles = {"jai-web-persistent-workflow/2": "B0", "jai-web-governed-workflow/1": "B1"}
-            profile = profiles[document["schema_version"]]
-            print(ir.encode(product_runtime_manifest(profile=profile)).decode().rstrip(), flush=True)
+            if document["schema_version"] == _REMOTE_SCHEMA:
+                _remote_client(document["scope"])
+                operations = _remote_operations(document)
+                runtime = product_runtime_manifest(profile=document["profile"], remote=True)
+                result = (_remote_product_scope(document, sha256(ir.encode(runtime)).hexdigest(), operations)
+                          if args.command == "product-scope" else runtime)
+            else:
+                if args.command != "runtime-manifest":
+                    raise ValueError("product-scope is for the remote MCP listener")
+                result = product_runtime_manifest(profile=profiles[document["schema_version"]])
+            print(ir.encode(result).decode().rstrip(), flush=True)
             return 0
         listener, scope = _build(args.config.absolute(), args.introspection_secret_file, clock=clock,
                                  approved_edge=args.approved_edge, qualification_fixture=args.qualification_fixture,

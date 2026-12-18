@@ -50,7 +50,8 @@ Compatibility of those flows with this deployment depends on the target
 workspace and has not been independently established by JAI. The supported
 deployment boundary is a private connection for one operator. Mobile
 registration, a public or shared endpoint, public submission through the
-tunnel and Anthropic MCP deployments are unsupported.
+tunnel are outside this ChatGPT Work deployment. For Claude, follow the
+separate [Claude integration guide](claude-mcp.md).
 [OpenAI custom MCP server guide](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt)
 · [OpenAI Secure MCP Tunnel](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels)
 · [OpenAI plugin packaging guide](https://developers.openai.com/plugins/build/plugins)

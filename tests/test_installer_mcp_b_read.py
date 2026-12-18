@@ -348,7 +348,8 @@ def test_governed_candidate_common_export_and_removal(tmp_path, offline_cli):
     assert result.returncode == 0, result.stderr
     manifest = json.loads((destination / "manifest.json").read_bytes())
     assert manifest["status"] == "PRODUCTION_CANDIDATE" and manifest["qualification"] == "UNQUALIFIED"
-    assert (destination / "jai-governed-workflow-execution-26.12.4.zip").is_file()
+    version = (ROOT / "VERSION").read_text().strip()
+    assert (destination / f"jai-governed-workflow-execution-{version}.zip").is_file()
     assert "cannot activate" in result.stdout
     removal = offline_cli("uninstall.sh", remove, destination)
     assert removal.returncode == 0, removal.stderr

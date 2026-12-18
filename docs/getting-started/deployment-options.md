@@ -22,7 +22,7 @@ approval of the actual deployment. [JAI Releases](https://github.com/leogalambos
 | --- | --- |
 | Do I want to type a request into an ordinary AI chat? | Use **JAI Lite Complete** for the full library or **JAI Lite Modular** to install only the professional areas you need. [Set up Complete](chatgpt-lite.md) · [Set up Modular](jai-lite-modular.md). |
 | Am I comfortable installing additional software? | Choose **JAI for Codex or Claude Code** if you already use either tool or can install it with help. [Install JAI on your computer](install.md). |
-| Do I need the AI to look up information in my own JAI instance? | Choose **JAI with read-only access** if an administrator can connect ChatGPT Work to your private JAI installation. [Check requirements and set up read-only access](chatgpt-mcp-read-only.md). |
+| Do I need the AI to look up information in my own JAI instance? | Choose **JAI with read-only access**. If your client supports launching an approved local Model Context Protocol (MCP) server on Linux, this is the simplest connection. For cloud chat, use the appropriate authenticated remote route. [Choose a connection](claude-mcp.md) · [ChatGPT Work setup](chatgpt-mcp-read-only.md). |
 | Do I need work that can continue after I close the conversation? | Use **JAI for Codex or Claude Code** for native workflows, or evaluate **JAI Persistent Workflow Management** for connected drafts. [Set up persistent workflow management](../operations/persistent-workflow-management.md). |
 | Do I need someone else to review the work, a human to approve it, or a record I can audit? | Use **JAI for Codex or Claude Code** with the appropriate review and approval process. [Install JAI](install.md) and [set up human approval](../operations/human-authority.md). |
 | Can I request governed specialist work from chat? | **JAI Governed Workflow Execution** provides an unbound Linux distribution. An actual connection requires independent deployment admission. [Check setup and activation requirements](install.md#jai-governed-workflow-execution). |
@@ -118,19 +118,21 @@ assignments and approvals are outside this connection's scope.
 
 **Setup needs a technical operator.** Model Context Protocol (MCP) is a
 standard way for a chat product to ask another program for information or
-actions. This deployment connects ChatGPT Work to your own JAI through a private OpenAI service
-called Secure MCP Tunnel. You need an eligible ChatGPT workspace, permission
-to use the tunnel through the separate OpenAI Platform, and a private Linux
-computer or server. The JAI software and saved records stay on that host. ChatGPT does the
-AI work, and information returned to it enters the provider conversation.
-A private connection controls who can reach the service. It does not keep
-returned information out of ChatGPT.
+actions. The JAI server and its saved records run on a Linux host you operate.
+ChatGPT or Claude does the AI work and receives information returned to the
+conversation. The connection controls access to the service.
 
-**Standalone download from version 26.12.2.** JAI has verified this private
-ChatGPT Work deployment for one operator. The package appears under release
-assets once the release is published. The setup guide explains which
-workspace controls you need.
-[Check ChatGPT eligibility, costs and setup](chatgpt-mcp-read-only.md).
+| Chat product | Connection | Eligibility and verification |
+| --- | --- | --- |
+| Claude Desktop, eligible local Cowork, Claude Code or another compatible local MCP client | Standard input/output (stdio). The client launches JAI on the same Linux machine and uses its process's input and output streams. No public network endpoint, Open Authorization (OAuth) sign-in or tunnel. | Machine administrator approves the exact account, configuration, runtime and capability. JAI's local protocol and authorization are verified offline. Claude Desktop and Claude Code document local servers, and Cowork needs an eligible locally running session. Actual client-specific activation remains unobserved. [Local setup](claude-mcp.md#local-stdio-connection). |
+| ChatGPT Work | Private OpenAI Secure MCP Tunnel. | Eligible workspace and separate OpenAI Platform tunnel permissions. JAI has live evidence for a private single-operator deployment. [Set up read-only access in ChatGPT Work](chatgpt-mcp-read-only.md). |
+| Claude web, Desktop and Cowork remote connectors | Authenticated HTTPS (HTTP protected by Transport Layer Security), through an approved network edge. Anthropic also documents private tunnels for eligible Enterprise organisations. A JAI tunnel deployment needs separate interoperability and access-boundary verification. | Anthropic documents custom connectors on Free (one connector), Pro, Max, Ultra, Team and Enterprise. Cowork itself requires a paid plan. JAI's Claude-compatible runtime is locally tested; the actual Claude connection remains unobserved. [Check requirements and set up Claude](claude-mcp.md). |
+| Claude Code with a local HTTP client | Loopback HTTPS with OAuth. | Same-host use with no public endpoint. The JAI connection has local implementation verification. Actual Claude Code client activation remains unobserved. [Connection guide](claude-mcp.md#start-and-connect-claude). |
+
+Choose stdio for a supported same-machine client. Cloud sessions need a
+reachable authenticated endpoint, and networked service operation needs a
+separate access-boundary approval. The [connection guide](claude-mcp.md)
+describes operating-system requirements, provider eligibility and removal.
 
 ## JAI Persistent Workflow Management
 
@@ -141,18 +143,28 @@ update for an enrolled engagement. Independent specialist execution,
 formal acceptance and release are outside the listener's authority.
 
 JAI verified these operations locally, including recovery after a restart
-and application of a native signed lifecycle update. The qualification
-route combines those results with the previously live-tested private
-read-only connection in the eligible, single-operator ChatGPT Work context.
-Use the unbound ZIP from the matching release, or export it from the
-source checkout on Linux x86-64 without provider access. Activating the write connection requires a ChatGPT
-Work workspace with the required permissions, a dedicated private tunnel
-and approval of the specific operator and local service. ChatGPT write
-discovery and calls, its approval interface for writes, remote lifecycle
-updates, and live import and attachment of the exact distribution remain
-unobserved. Workspace eligibility for writes has not been verified by
-subscription tier.
-[Persistent workflow management](../operations/persistent-workflow-management.md).
+and application of a native signed lifecycle update. For ChatGPT Work,
+product qualification also reuses its previously live-tested private
+read-only connection.
+
+For ChatGPT Work, use the unbound ZIP from the matching release or export it
+from source on Linux x86-64 without provider access. Activation needs an
+eligible workspace, dedicated private tunnel and separate approval of the
+operator and service. ChatGPT write discovery and calls, its approval
+interface, remote lifecycle updates, and live import and attachment of the
+exact distribution remain unobserved.
+
+For compatible local MCP clients, prepare the canonical workflow runtime and
+client configuration offline from the universal source distribution. Use an
+approved Linux account and local stdio connection. For a hosted Claude
+connector, prepare the separate authenticated remote configuration instead.
+Both forms enforce the approved operator, capability and runtime. Local
+protocol verification includes durable draft operation and recovery.
+Claude product qualification reuses applicable common component evidence
+and locally verified integration changes. Actual Claude discovery, calls
+and write approval behavior remain unobserved.
+[Persistent workflow management](../operations/persistent-workflow-management.md)
+· [Choose an MCP connection](claude-mcp.md).
 
 ## JAI Governed Workflow Execution
 
@@ -219,7 +231,7 @@ checks. Planned entries describe intent.
 
 | What matters to you | JAI Lite | JAI for Codex and Claude Code | JAI with read-only access | JAI Persistent Workflow Management | JAI Governed Workflow Execution |
 | --- | --- | --- | --- | --- | --- |
-| Setup and everyday use | Upload the Complete ZIP or the modules you need, then ask in chat. | Install tools locally, then use your provider session. | Administrator sets up a private Linux service and connection, then you ask in ChatGPT Work. | Export the unbound ZIP offline. An administrator configures and approves a separate listener and private state directory. | Offline export and managed Linux startup verified locally. Chat activation requires independent admission of the actual deployment. |
+| Setup and everyday use | Upload the Complete ZIP or the modules you need, then ask in chat. | Install tools locally, then use your provider session. | Prepare local stdio for a compatible Linux client or configure the relevant private or remote service. Administrator approves the actual connection. | Export the unbound ZIP for ChatGPT Work or prepare local or remote runtime inputs from the universal archive. Administrator approves a separate connection and private state directory. | Offline export and managed Linux startup verified locally. Chat activation requires independent admission of the actual deployment. |
 | Professional knowledge and roles | Consult packaged guidance and ask for specialist advice. | Use the installed role and knowledge library. | Look up role routing, workflows and deliverable requirements. | Look up catalogue and workflow guidance. | Native selected professional instructions for issued assignments. |
 | Predefined workflows | Follow steps with chat guidance. | Run supported workflows and record handoffs. | Read definitions and check status lookups with test data. | Start and resume drafts. | Native workflow issuance, durable job dispatch and verified handoff. |
 | Context selection and separation | Chat can pick relevant guidance. The conversation remains shared. | A supported workflow can give each worker selected inputs in its own session. | The service limits which records it returns. Chat retains its own context. | Recover the operator's own drafts. | Assignment-specific context and separate native worker sessions. |
@@ -243,13 +255,13 @@ An account or workspace setting can restrict private uploads, local tools
 or connections. A developer account may be needed for separate permissions,
 such as managing the OpenAI tunnel. Usage through a developer application
 programming interface (API) can be billed separately from chat. The
-read-only connection uses the developer platform to authenticate its
+ChatGPT Work private read-only connection uses the developer platform to authenticate its
 tunnel and makes no model API calls. Budget separately for any server,
 storage or administrator time you provide.
 
-Provider requirements checked **16 December 2026**. For plan and permission
+Provider requirements checked **16 December 2026** for OpenAI and **18 December 2026** for Anthropic connectivity. For plan and permission
 details, see [JAI Lite Complete](chatgpt-lite.md), [JAI Lite Modular](jai-lite-modular.md)
-and the [read-only deployment guide](chatgpt-mcp-read-only.md).
+and the [ChatGPT Work setup](chatgpt-mcp-read-only.md) or [Claude integration guide](claude-mcp.md).
 [OpenAI Codex plan usage](https://help.openai.com/en/articles/11369540-using-codex-with-your-chatgpt-plan)
 · [OpenAI credits and usage](https://help.openai.com/en/articles/12642688-chatgpt-rate-card-for-plus-pro-and-business)
 · [OpenAI chat and API billing](https://help.openai.com/en/articles/9039756-managing-billing-for-chatgpt-and-the-api-platform)

@@ -9,11 +9,26 @@ basis. The result carries draft provenance and grants no independent review,
 formal acceptance or release.
 
 The persistent listener uses a separate Model Context Protocol (MCP)
-configuration and endpoint from the released read-only connection. Local
+configuration and private state from the released read-only connection. Local
 tests also verified draft validation and application of a lifecycle update
 using a receipt signed by the protected native operator.
 
-## Build and export the distribution
+## Choose the connection
+
+ChatGPT Work uses the unbound persistent-workflow distribution and the
+private OpenAI connection described below. Claude can use the same persistent
+workflow service through a separately approved local standard input/output
+(stdio) connection on Linux or authenticated remote MCP endpoint. Choose
+stdio where a compatible client can launch the server on the same host, and
+use the remote route for hosted Claude connectors. Follow
+[Connect JAI to Claude and other MCP clients](../getting-started/claude-mcp.md)
+for preparation, local trust or OAuth requirements and activation. The
+draft, recovery, validation, backup and native receipt procedures on this
+page apply to all these connections. Existing ChatGPT Work attachment
+evidence is specific to ChatGPT Work. Actual Claude connection and write
+operations remain unobserved.
+
+## Build and export the distribution for ChatGPT Work { #build-and-export-the-distribution }
 
 Download the Persistent Workflow Management ZIP from the matching GitHub
 release and verify its SHA-256 with the shared release checksum file. The
@@ -115,7 +130,7 @@ to observe the recorded outcome.
 
 [Native signer, enrollment and terminal workflow](human-authority.md)
 
-## Local listener configuration reference
+## Local listener configuration for ChatGPT Work { #local-listener-configuration-reference }
 
 Use the approved Python environment from the matching JAI source distribution
 and build the canonical inventory and routing projection with the maintained

@@ -149,6 +149,17 @@ jobs:
             --output "$dist/$read_only_archive"
           universal="ai-it-house-universal-$RELEASE_VERSION"
           (cd "$dist" && sha256sum --strict -c "$universal.sha256")
+          # Exercise the shipped source at its offline MCP preparation entry points.
+          universal_source="$RUNNER_TEMP/jai-universal-source"
+          python3 -m zipfile -e "$dist/$universal.zip" "$universal_source"
+          source="$universal_source/$universal"
+          for product in read-only persistent-workflow-management; do
+            python3 -B "$source/.ai/setup/web/mcp_package.py" --root "$source" --product "$product" \
+              prepare-runtime --provider anthropic --surface claude-web \
+              --output "$RUNNER_TEMP/jai-remote-$product"
+            python3 -B "$source/.ai/setup/web/mcp_package.py" --root "$source" --product "$product" \
+              prepare-local --output "$RUNNER_TEMP/jai-local-$product"
+          done
           mv -- "$dist/$universal.sha256" "$records/universal/"
           for product in read-only persistent-workflow-management governed-workflow-execution; do
             mkdir -p "$records/$product"
@@ -231,7 +242,14 @@ jobs:
 
           Source tag: \`${RELEASE_TAG}\`.
 
-          Download the universal ZIP for Claude Code and Codex.
+          Download the universal ZIP for Claude Code, Codex, local MCP clients
+          using standard input/output (stdio), and authenticated remote MCP
+          connections from Claude. Local and remote MCP connections support
+          read-only access and Persistent Workflow Management after deployment
+          approval. The local protocol and remote preparation are verified
+          offline. Actual Claude client activation and connectivity remain
+          unobserved.
+          [MCP connection guide](https://github.com/${GH_REPO}/blob/${RELEASE_TAG}/docs/getting-started/claude-mcp.md)
 
           JAI Lite provides professional role advice and workflow drafts in
           eligible ChatGPT Work workspaces. Download the JAI Lite Complete ZIP

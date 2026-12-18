@@ -51,8 +51,8 @@ def _configuration(base, config_path, *, fixture_root=None, native_journals=None
 
 
 @contextmanager
-def _serve(path, secret, sock, idp, *, qualification=True):
-    listener, _ = _build(path, secret, clock=lambda: idp.now, approved_edge=False,
+def _serve(path, secret, sock, idp, *, qualification=True, approved_edge=False):
+    listener, _ = _build(path, secret, clock=lambda: idp.now, approved_edge=approved_edge,
                          qualification_fixture=qualification)
     started = Event()
     startup = listener.startup
@@ -75,7 +75,7 @@ def _serve(path, secret, sock, idp, *, qualification=True):
 
 def _call(invoke, tool, args, *, error=None):
     status, payload, _ = invoke(_rpc("tools/call", {"name": tool, "arguments": args}))
-    assert status == 200 and payload["result"]["isError"] == bool(error), payload
+    assert status == 200 and payload["result"]["isError"] == bool(error), json.dumps(payload)
     envelope = payload["result"]["structuredContent"]
     if error:
         assert envelope["error"]["code"] == error
@@ -248,6 +248,36 @@ def _write_private(path, value):
     path.write_text(json.dumps(value))
 
 
+def _remote_receipt(scope):
+    witnesses = {"provider_documentation", "local_delta", "reused_common", "owner_decision"}
+    if scope["profile"] == "B0":
+        witnesses.add("native_authority")
+    return {"schema_version": "jai-web-remote-mcp-product/1", "status": "PASS",
+            "acceptance_route": "COMPOSITIONAL", "provider_compatibility": "DOCUMENTED",
+            "provider_observation": "NOT_OBSERVED", "scope": scope,
+            "witnesses": dict.fromkeys(witnesses, "2" * 64)}
+
+
+@pytest.mark.parametrize("profile", ["B-read", "B0"])
+def test_remote_product_receipt_is_scope_bound_and_never_promotes_provider_observations(profile):
+    import ir
+    from scoped_qualification import validate_remote_product
+
+    scope = {"kind": "PRODUCT", "profile": profile, "host": "anthropic", "surface": "claude-web",
+             "auth_mode": "oauth", **dict.fromkeys(("source_sha256", "runtime_sha256",
+                                                     "tool_schema_sha256", "policy_sha256"), "1" * 64)}
+    receipt = _remote_receipt(scope)
+    assert validate_remote_product(receipt, scope) == ir._sha(ir.encode(receipt))
+    for changed in ({"host": "chatgpt"}, {"profile": "B1"}, {"auth_mode": "private-tunnel-single-user"},
+                    {"runtime_sha256": "0" * 64}, {"tool_schema_sha256": "0" * 64}):
+        with pytest.raises(ValueError):
+            validate_remote_product(receipt, scope | changed)
+    for changed in ({"provider_observation": "LIVE_VERIFIED"}, {"provider_compatibility": "UNSUPPORTED"},
+                    {"status": "PENDING"}, {"witnesses": {}}):
+        with pytest.raises(ValueError):
+            validate_remote_product(receipt | changed, scope)
+
+
 @pytest.fixture
 def admin_approval(monkeypatch):
     """Use actual protected-path checks under a temporary simulated administrator anchor."""
@@ -259,6 +289,156 @@ def admin_approval(monkeypatch):
         monkeypatch.setattr(workflow_admission, "_APPROVAL", approval)
         monkeypatch.setattr(workflow_admission, "_ADMIN_UID", os.getuid())
         yield approval
+
+
+@pytest.mark.security
+@pytest.mark.parametrize("profile,surface", [("B-read", "claude-web"), ("B0", "claude-web"),
+                                             ("B-read", "claude-code")])
+def test_remote_oauth_mcp_connection_admission_profile_and_revocation(
+        profile, surface, probe, idp, certificate, admin_approval, monkeypatch, capsys, request):
+    """Use a local IdP and TLS to exercise hosted and local client boundaries offline."""
+    import ir
+    import workflow_listener as listener
+    from authentication import workflow_admission
+
+    base, config_path, secret, sock, (workflow, engagement, _, _, _) = probe
+    config = _configuration(base, config_path)
+    config.pop("fixture_manifest")
+    config.pop("evidence")
+    product_path = config_path.parent / "remote-product.json"
+    path = "/jai/read/mcp" if profile == "B-read" else "/jai/workflows/mcp"
+    hosted = surface == "claude-web"
+    host = "mcp.example.invalid" if hosted else f"127.0.0.1:{sock.getsockname()[1]}"
+    resource = "https://" + host + path
+    config.update(schema_version="jai-web-mcp-remote/1", profile=profile,
+                  connection={"id": "fixture-claude-connection", "access_boundary_sha256": "a" * 64},
+                  product_receipt=str(product_path), state_directory=base["state_directory"])
+    for member in ("canonical-ir.json", "ir-manifest.json"):
+        (Path(config["ir_directory"]) / member).chmod(0o600)
+    config["scope"].update(host="anthropic", surface=surface, fixture="2" * 64, host_version="unobserved")
+    config["deployment"].update(resource=resource, exposure="https-proxy" if hosted else "loopback")
+    idp.document.update(aud=resource, client_id="claude-fixture-client", exp=config["listener_until"] + 100)
+    config["enrollment"]["client_id"] = "claude-fixture-client"
+    if profile == "B0":
+        relay_fixture = request.getfixturevalue("relay_fixture")
+        store, binding, _, prepared, _, _, keyring, _ = relay_fixture
+        native_engagement = "ab" * 16
+        config["native"] = {"root": str(store.path.parent), "bindings": [{
+            "engagement": native_engagement, "native_id": binding.native_id, "ledger": binding.relative_ledger,
+            "scope": binding.scope, "trust_sha256": sha256(keyring.read_bytes()).hexdigest(),
+        }]}
+    _write_private(config_path, config)
+    clock = lambda: idp.now
+    argv = ["--config", str(config_path), "--introspection-secret-file", str(secret)]
+    if hosted:
+        argv.append("--approved-edge")
+    # Pin the actual installed runtime once; subsequent startup permutations reuse this immutable test input.
+    assert main(["runtime-manifest", *argv], clock=clock) == 0
+    runtime = json.loads(capsys.readouterr().out)
+    assert ".ai/setup/web/adapters/anthropic.py" in runtime["source_files"]
+    monkeypatch.setattr(listener, "product_runtime_manifest", lambda **kwargs: runtime)
+    assert main(["product-scope", *argv], clock=clock) == 0
+    product_scope = json.loads(capsys.readouterr().out)
+    product = _remote_receipt(product_scope)
+    _write_private(product_path, product)
+    assert main(["admission-scope", *argv], clock=clock) == 0
+    admission = json.loads(capsys.readouterr().out)
+    assert admission["profile"] == profile and admission["runtime_sha256"] == ir._sha(ir.encode(runtime))
+    assert not idp.calls
+    approval = admin_approval.parent / ("remote-read.json" if profile == "B-read" else "remote-workflow.json")
+    monkeypatch.setattr(workflow_admission, "_REMOTE_READ_APPROVAL" if profile == "B-read"
+                        else "_REMOTE_WORKFLOW_APPROVAL", approval)
+    grant = {key: admission[key] for key in ("profile", "deployment_sha256", "product_sha256",
+                                             "access_boundary_sha256", "service_uid")}
+    grant.update(schema_version="jai-web-remote-mcp-admission/1", decision="APPROVE",
+                 approved_from=idp.now, approved_until=config["listener_until"])
+    assert main(["doctor", *argv], clock=clock) == 2
+    _write_private(admin_approval, grant)
+    assert main(["doctor", *argv], clock=clock) == 2
+    _write_private(approval, grant)
+    if hosted:
+        assert main(["doctor", *argv[:-1]], clock=clock) == 2
+    wrong_transport = (f"https://127.0.0.1:{sock.getsockname()[1]}{path}", "loopback") if hosted else (
+        "https://mcp.example.invalid" + path, "https-proxy")
+    for changed in ({"connection": config["connection"] | {"id": "different"}},
+                    {"scope": config["scope"] | {"surface": "claude-cowork"}},
+                    {"enrollment": config["enrollment"] | {"client_id": "other-client"}},
+                    {"profile": "B1"}, {"deployment": config["deployment"] | {
+                        "resource": wrong_transport[0], "exposure": wrong_transport[1]}}):
+        _write_private(config_path, config | changed)
+        assert main(["doctor", *argv], clock=clock) == 2
+    _write_private(config_path, config)
+    grant_wrong = grant | {"profile": "B0" if profile == "B-read" else "B-read"}
+    _write_private(approval, grant_wrong)
+    assert main(["doctor", *argv], clock=clock) == 2
+    _write_private(approval, grant)
+    assert main(["doctor", *argv], clock=clock) == 0
+    capsys.readouterr()
+    assert not idp.calls
+
+    def invoke(body, *, headers=None, method="POST", target=path):
+        return _request(sock.getsockname()[1], certificate, body,
+                        headers={"Host": host, **(headers or {})}, method=method, target=target)
+
+    discovery = _rpc("tools/list")
+    with _serve(config_path, secret, sock, idp, qualification=False, approved_edge=hosted):
+        status, metadata, _ = invoke(b"", headers={"Authorization": None}, method="GET",
+                                     target="/.well-known/oauth-protected-resource" + path)
+        assert status == 200 and metadata["resource"] == resource
+        assert ("engagement:write" in metadata["scopes_supported"]) == (profile == "B0")
+        assert invoke(discovery, headers={"Authorization": None, "X-User": "owner"})[0] == 401
+        status, initial, _ = invoke(_rpc("initialize", {"protocolVersion": "2025-11-25", "capabilities": {},
+                                    "clientInfo": {"name": "untrusted-provider-label", "version": "1"}}))
+        assert status == 200 and initial["result"]["protocolVersion"] == "2025-11-25"
+        listed = {tool["name"] for tool in invoke(discovery)[1]["result"]["tools"]}
+        assert listed == set(listener._remote_operations(config))
+        _call(invoke, "jai_list_workflows", _args())
+        assert _call(invoke, "jai_get_status", _args(engagement=engagement))["status"] == "ok"
+        claims = idp.document.copy()
+        for changed in ({"aud": "https://other.invalid"}, {"client_id": "openai-fixture"}, {"sub": "other"}):
+            idp.document.update(changed)
+            assert invoke(discovery, headers={"X-JAI-Provider": "anthropic"})[0] == 401
+            idp.document = claims.copy()
+        create = _args({"intent": "Test Claude connector", "workflow_id": workflow}, key="remote-create")
+        if profile == "B-read":
+            _call(invoke, "jai_create_engagement", create, error="FORBIDDEN")
+            _call(invoke, "jai_submit_receipt", _args(), error="FORBIDDEN")
+            idp.document["scope"] = "engagement:write receipt:submit"
+            assert invoke(discovery)[1]["result"]["tools"] == []
+            idp.document = claims.copy()
+        else:
+            created = _call(invoke, "jai_create_engagement", create)
+            remote_engagement = created["data"]["engagement_id"]
+            draft_args = _args({"draft": "Remote fixture draft"}, engagement=remote_engagement, key="submit", revision=1)
+            submitted = _call(invoke, "jai_submit_result", draft_args)
+            job = submitted["data"]["job"]["job_id"]
+            receipt = _sign(relay_fixture, monkeypatch, capsys, "APPROVE")
+            head = prepared["message"]["expected_head"]
+            payload = {"handle": prepared["message"]["request_id"], "expected_head": head,
+                       "receipt_json": json.dumps(receipt)}
+            idp.document["scope"] = "catalog:read engagement:read"
+            _call(invoke, "jai_create_engagement", create, error="FORBIDDEN")
+            _call(invoke, "jai_submit_receipt", _args(payload, engagement=native_engagement), error="FORBIDDEN")
+            assert store.read().head == head
+            idp.document = claims.copy()
+            apply = _call(invoke, "jai_submit_receipt", _args(payload, engagement=native_engagement))["data"]
+            assert apply["status"] == "applied" and apply["native_head"] != head
+        for operation in ("jai_dispatch", "accept", "release"):
+            _call(invoke, operation, _args(), error="UNSUPPORTED_CAPABILITY")
+        approval.unlink()
+        assert invoke(discovery)[0] == 401
+    _write_private(approval, grant)
+    with _serve(config_path, secret, sock, idp, qualification=False, approved_edge=hosted):
+        if profile == "B0":
+            assert _call(invoke, "jai_create_engagement", create) == created
+            assert _call(invoke, "jai_submit_result", draft_args) == submitted
+            draft = _call(invoke, "jai_get_draft", _args({"job_id": job}, engagement=remote_engagement))
+            assert draft["data"]["content"] == "Remote fixture draft"
+            result = _call(invoke, "jai_resume", _args({"action": "validate", "job_id": job},
+                           engagement=remote_engagement, revision=2, key="validate"))
+            assert result["data"]["job"]["state"] == "RESULT_VALIDATED"
+        idp.now = config["listener_until"]
+        assert invoke(discovery)[0] == 401
 
 
 def test_governed_listener_admits_exact_release_enrolls_and_dispatches(

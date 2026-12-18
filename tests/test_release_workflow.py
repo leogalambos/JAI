@@ -537,6 +537,13 @@ def test_persistent_and_governed_workflow_candidates_are_reproducible_and_publis
     assert 'scripts/assemble_read_only_download.py --export-dir "$read_only"' in assemble
     assert 'scripts/prepare_release.py assemble' in assemble
     assert 'cp -- "$candidate/jai-$product-$RELEASE_VERSION.zip" "$dist/"' in assemble
+    subprocess.run(['bash', '-n', '-c', assemble], check=True)
+    assert 'python3 -m zipfile -e "$dist/$universal.zip" "$universal_source"' in assemble
+    assert 'for product in read-only persistent-workflow-management; do' in assemble
+    assert 'python3 -B "$source/.ai/setup/web/mcp_package.py" --root "$source" --product "$product"' in assemble
+    assert 'prepare-runtime --provider anthropic --surface claude-web' in assemble
+    assert '--output "$RUNNER_TEMP/jai-remote-$product"' in assemble
+    assert 'prepare-local --output "$RUNNER_TEMP/jai-local-$product"' in assemble
     public = workflow['jobs']['publish']
     assert public['needs'] == 'validate'
     publish = next(step['run'] for step in public['steps'] if 'gh release create' in step.get('run', ''))
@@ -544,6 +551,8 @@ def test_persistent_and_governed_workflow_candidates_are_reproducible_and_publis
     assert 'scripts/prepare_release.py" authorize' in publish
     assert '"${release_assets[@]}"' in publish
     assert '--draft' not in publish
+    assert 'local MCP clients' in publish and 'standard input/output (stdio)' in publish
+    assert 'Actual Claude client activation and connectivity remain' in publish
 
 
 def test_lite_commit_dependent_catalogue_pin_preserves_all_other_bytes():

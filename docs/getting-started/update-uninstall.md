@@ -5,7 +5,8 @@ start with [Updating to a new release](#updating-to-a-new-release). For the
 chat plugins and their export files, follow
 [JAI Lite Complete](#chatgpt-work-lite-exports),
 [JAI Lite Modular](#jai-lite-modular-exports),
-[read-only access in ChatGPT Work](#read-only-chatgpt-exports) or
+[read-only access in ChatGPT Work](#read-only-chatgpt-exports),
+[local and remote MCP connections](claude-mcp.md#update-and-remove) or
 [JAI Persistent Workflow Management](#persistent-workflow-management-exports).
 
 ## Updating to a new release
@@ -115,6 +116,18 @@ sh ./uninstall.sh --remove-chatgpt-persistent-workflow-management-export "$HOME/
 
 Cleanup removes checksum-matching export files. Stop the listener, revoke
 approval and manage state retention separately.
+
+## Local MCP client connections
+
+Close the client to stop the local server. Remove only the JAI server entry
+from the client's configuration and have the machine administrator withdraw
+the corresponding local deployment approval. Preserve any unrelated client
+entries and keep or delete the private JAI preparation directory and its
+state according to your retention requirements. To update, prepare the
+new release in a fresh directory, verify the product and obtain separate
+approval for the changed deployment. The
+[MCP connection guide](claude-mcp.md#update-and-remove) gives the provider
+steps and backup requirements for both local and remote connections.
 
 ## Model override strategy
 

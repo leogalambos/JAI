@@ -1,17 +1,23 @@
 # SPDX-License-Identifier: BSD-4-Clause
 # Copyright (c) 2026 Leo Galambos and the Egothor team
-"""Build and validate portable ChatGPT Work MCP distributions."""
+"""Build MCP distributions and prepare unbound local or remote connections."""
 
 import argparse
+import os
 from pathlib import Path
 import sys
+from tempfile import TemporaryDirectory
+
+# The portable router uses the alias normalizer from this same source tree.
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "runtime/tools"))
 
 from adapters import chatgpt
-from assurance import profiles
+from assurance import contracts, profiles
 import inventory
 import ir
 from mcp_b0 import registry
 import packaging_archive as archive
+import role_context_contract
 from routing import route
 
 
@@ -26,6 +32,7 @@ _MODULES = {
 _SCHEMA_INPUTS = (_WEB + "daemon/service.schema.json", _WEB + "ir.schema.json")
 _RUNTIME_INPUTS = tuple(_WEB + name for name in (
     "mcp_b0/read_probe.py", "mcp_b0/http.py", "mcp_b0/ingress.py", "mcp_b0/service.py",
+    "mcp_b0/sdk.py",
     "authentication/config.py", "authentication/ingress.py", "authentication/tunnel.py",
     "daemon/service.py", "daemon/store.py",
 ))
@@ -60,6 +67,21 @@ _WORKFLOW_TOOLS = frozenset({
     "jai_capabilities", "jai_route", "jai_get_contract", "jai_list_workflows", "jai_get_status", "jai_verify",
     "jai_create_engagement", "jai_get_draft", "jai_submit_result", "jai_resume", "jai_submit_receipt",
 })
+_REMOTE_MODULES = {
+    _WEB + "mcp_package.py": __file__,
+    _WEB + "inventory.py": inventory.__file__,
+    _WEB + "ir.py": ir.__file__,
+    _WEB + "assurance/contracts.py": contracts.__file__,
+    _WEB + "assurance/profiles.py": profiles.__file__,
+    _WEB + "mcp_b0/registry.py": registry.__file__,
+    _WEB + "routing/route.py": route.__file__,
+    ".ai/runtime/tools/role_context_contract.py": role_context_contract.__file__,
+}
+_CATALOGUE_TOOLS = {
+    "route.py": _WEB + "routing/route.py",
+    "ir.py": _WEB + "ir.py",
+    "role_context_contract.py": ".ai/runtime/tools/role_context_contract.py",
+}
 _WORKFLOW_RUNTIME_INPUTS = tuple(sorted({
     *_RUNTIME_INPUTS, *_SCHEMA_INPUTS,
     *(_WEB + name for name in (
@@ -137,6 +159,190 @@ remote tools or runtime setup. Use a qualified release for deployment.
 """
 
 
+def _profile_operations(matrix, profile):
+    workflow = profile == "B0"
+    operations = {key: row["scope"] for key, row in matrix["operations"].items()
+                  if row["profiles"][profile] == "offline-handler" and key in profiles.CEILINGS[profile]
+                  and "tool" in row and (key in _WORKFLOW_TOOLS if workflow else row["effect"] == "read")}
+    if workflow and operations.keys() != _WORKFLOW_TOOLS:
+        raise ValueError("the persistent workflow package requires the exact listener tool surface")
+    if profile == "B-read" and len(operations) != 7:
+        raise ValueError("the B-read package requires the seven authorized runtime tools")
+    return operations
+
+
+def _listener_template(declaration, output):
+    profile = declaration["profile"]
+    path = "/jai/read/mcp" if profile == "B-read" else "/jai/workflows/mcp"
+    return {
+        "schema_version": "jai-web-mcp-remote/1", "profile": profile,
+        "deployment": {
+            "schema_version": "jai-web-deployment/1", "auth_mode": "oauth", "exposure": "https-proxy",
+            "issuer": None, "introspection_endpoint": None, "introspection_client_id": None,
+            "resource": "https://mcp.example.invalid" + path, "bind": "127.0.0.1", "port": 18791,
+        },
+        "enrollment": {"subject": None, "client_id": None, "tenant": None},
+        "scope": declaration["scope"] | {"plan": None, "workspace": None, "host_version": None, "fixture": None},
+        "connection": {"id": None, "access_boundary_sha256": None},
+        "listener_until": None, "secret_until": None, "native": None, "product_receipt": None,
+        "idp_ca": None, "tls_certificate": None, "tls_key": None,
+        **{field: str(output / name) for field, name in declaration["local_runtime"].items()
+           if field.endswith("_directory")},
+    }
+
+
+def _local_listener_template(declaration, output):
+    return {
+        "schema_version": "jai-web-mcp-local/1", "profile": declaration["profile"],
+        "enrollment": {"subject": None, "client_id": None, "tenant": None},
+        "scope": declaration["scope"] | {"plan": "local", "workspace": None,
+                                         "host_version": "unobserved", "fixture": None},
+        "connection": {"id": None, "access_boundary_sha256": None},
+        "listener_until": None, "native": None, "product_receipt": None,
+        **{field: str(output / name) for field, name in declaration["local_runtime"].items()
+           if field.endswith("_directory")},
+    }
+
+
+def prepare_runtime(root, output, *, provider, surface, profile="B-read"):
+    """Prepare a fresh local runtime directory for an unbound remote connector.
+
+    Args:
+        root: Trusted complete source distribution or checkout.
+        output: New directory under an existing operator-controlled parent.
+        provider, surface: Explicit remote client adapter and product surface.
+        profile: Exact read-only or persistent workflow capability ceiling.
+    Returns:
+        SHA-256 of the deterministic connection declaration.
+    Raises:
+        ValueError, OSError: Unsupported target, stale input or unsafe output.
+    """
+    from adapters.remote import remote_connection_metadata
+
+    return _prepare_connection(root, output, remote_connection_metadata(provider, surface), profile)
+
+
+def prepare_local(root, output, *, profile="B-read", python=None):
+    """Prepare private unbound stdio runtime files and a client configuration snippet.
+
+    Args:
+        root: Trusted complete source distribution or checkout.
+        output: New directory under an existing operator-controlled parent.
+        profile: Exact read-only or persistent workflow capability ceiling.
+        python: Absolute path of the intended Python interpreter, or the running one.
+    Returns:
+        SHA-256 of the deterministic connection declaration.
+    Raises:
+        ValueError, OSError: Unsupported target, stale input or unsafe output.
+    """
+    executable = Path(sys.executable if python is None else python)
+    if not executable.is_absolute() or not executable.is_file() or not os.access(executable, os.X_OK):
+        raise ValueError("choose an absolute executable Python path")
+    client = {"provider": "local-mcp", "surface": "stdio", "registration": "local-client-configuration",
+              "transport": "stdio", "authentication": "local-stdio", "requires_remote_https": False}
+    return _prepare_connection(root, output, client, profile, python=executable)
+
+
+def _prepare_connection(root, output, client, profile, *, python=None):
+    from routing import compiler
+
+    if profile not in {"B-read", "B0"}:
+        raise ValueError("unsupported MCP capability profile")
+    local = client["transport"] == "stdio"
+    provider, surface = client["provider"], client["surface"]
+    output = Path(output).absolute()
+    output = output.parent.resolve(strict=True) / output.name
+    if os.path.lexists(output):
+        raise FileExistsError(output)
+
+    root = Path(root)
+    if output.is_relative_to(root.resolve()) and output.relative_to(root.resolve()).parts[0] not in {
+        "out", "build", "dist",
+    }:
+        raise ValueError("use a runtime directory outside the source tree or under out/, build/ or dist/")
+    running_web = Path(__file__).resolve().parent
+    modules = _REMOTE_MODULES | {_WEB + "routing/compiler.py": compiler.__file__}
+    if local:
+        modules[_WEB + "local_mcp.py"] = running_web / "local_mcp.py"
+    else:
+        from adapters.remote import REMOTE_ADAPTER_SOURCES
+
+        modules.update({_WEB + path: running_web / path for path in REMOTE_ADAPTER_SOURCES})
+    for path, module in modules.items():
+        if route._read(root, path, 1_048_576) != Path(module).read_bytes():
+            target = "local" if local else "remote"
+            raise ValueError(f"source tree differs from the running {target} preparation tool: {path}")
+    for path in _SCHEMA_INPUTS + (_WEB + "routing/route.schema.json", _WEB + "assurance/contract.schema.json"):
+        if route._read(root, path, route.MAX_BYTES) != route._read(Path(__file__).resolve().parents[3], path, route.MAX_BYTES):
+            raise ValueError(f"source tree differs from the running MCP schema: {path}")
+    snapshot = inventory.compile_inventory(root)
+    raw = ir.encode(snapshot)
+    source = snapshot["package"]["source_sha256"]
+    envelope = ir.encode({"schema_version": ir.MANIFEST_VERSION, "ir_sha256": ir._sha(raw),
+                          "source_sha256": source})
+    matrices = {
+        "schema_version": "jai-web-design-matrices/1", "canonical_source_sha256": source,
+        "profiles": profiles.profile_matrix(),
+        "commands": {surface: profiles.command_matrix(snapshot, {})},
+    }
+    tool_sources = {name: route._read(root, path, route.MAX_BYTES)
+                    for name, path in _CATALOGUE_TOOLS.items()}
+    files = compiler.build_plan(snapshot, ir_sha256=ir._sha(raw), matrices=matrices, tool_sources=tool_sources)
+    matrix = registry.tool_matrix()
+    operations = _profile_operations(matrix, profile)
+    declaration = {
+        "schema_version": "jai-web-mcp-connection-plan/1",
+        "client": client, "profile": profile, "release": snapshot["package"]["release"],
+        "connection": "unbound", "qualification": "UNQUALIFIED", "deployment_admission": "required",
+        "local_runtime": {
+            "entry_point": "local_mcp" if local else "workflow_listener", "mcp_api": matrix["api_version"],
+            "ir_directory": "ir", "catalogue_directory": "catalogue", "state_directory": "state",
+            "admitted_direct_versions": _RUNTIME_DEPENDENCIES,
+        },
+        "execution_carrier": None,
+        "scope": {"host": provider, "surface": surface, "source": source,
+                  "policy": snapshot["sources"][".ai/runtime/policy.json"]["sha256"],
+                  "artifact": ir._sha(files["manifest.json"]), "runtime": None, "carrier": None},
+        "operations": operations,
+        "tools": {name: matrix["operations"][name]["tool"] for name in operations},
+        "native_lifecycle_enrollment_required_for": ["jai_submit_receipt"] if profile == "B0" else [],
+    }
+    descriptor = ir.encode(declaration)
+    with TemporaryDirectory(prefix=".jai-mcp-runtime-", dir=output.parent) as temp:
+        stage = Path(temp) / "runtime"
+        stage.mkdir(mode=0o700)
+        ir_directory = stage / "ir"
+        ir_directory.mkdir(mode=0o700)
+        for name, data in (("canonical-ir.json", raw), ("ir-manifest.json", envelope)):
+            path = ir_directory / name
+            path.touch(mode=0o600)
+            path.write_bytes(data)
+        for name, data in files.items():
+            path = stage / "catalogue" / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(data)
+        (stage / "state").mkdir(mode=0o700)
+        (stage / "connection.json").write_bytes(descriptor)
+        (stage / "listener.template.json").touch(mode=0o600)
+        template = _local_listener_template if local else _listener_template
+        (stage / "listener.template.json").write_bytes(ir.encode(template(declaration, output)))
+        if local:
+            name = "jai-read-only" if profile == "B-read" else _WORKFLOW_NAME
+            config = {"mcpServers": {name: {"command": str(python), "args": [
+                "-I", "-B", str(root.resolve() / _WEB / "local_mcp.py"),
+                "--config", str(output / "listener.json"),
+            ]}}}
+            (stage / "client-config.json").touch(mode=0o600)
+            (stage / "client-config.json").write_bytes(ir.encode(config))
+        output.mkdir(mode=0o700)
+        try:
+            stage.replace(output)
+        except OSError:
+            output.rmdir()
+            raise
+    return ir._sha(descriptor)
+
+
 def package_plan(root, *, profile="B-read", governed_candidate=False):
     """Project the canonical inventory and MCP registry into one Work distribution.
 
@@ -180,13 +386,7 @@ def package_plan(root, *, profile="B-read", governed_candidate=False):
         if inputs[path] != route._read(Path(__file__).resolve().parents[3], path, route.MAX_BYTES):
             raise ValueError(f"source tree differs from the running MCP schema: {path}")
     matrix = registry.tool_matrix()
-    operations = {key: row["scope"] for key, row in matrix["operations"].items()
-                  if not governed and row["profiles"][profile] == "offline-handler" and key in profiles.CEILINGS[profile]
-                  and "tool" in row and (key in _WORKFLOW_TOOLS if workflow else row["effect"] == "read")}
-    if workflow and operations.keys() != _WORKFLOW_TOOLS:
-        raise ValueError("the persistent workflow package requires the exact listener tool surface")
-    if profile == "B-read" and len(operations) != 7:
-        raise ValueError("the B-read package requires the seven authorized runtime tools")
+    operations = {} if governed else _profile_operations(matrix, profile)
     policy_path = ".ai/runtime/policy.json"
     source_digests = {path: ir._sha(content) for path, content in inputs.items()}
     policy_digest = snapshot["sources"][policy_path]["sha256"]
@@ -223,7 +423,7 @@ def package_plan(root, *, profile="B-read", governed_candidate=False):
             "policy_sha256": policy_digest,
         })
         capabilities.update(
-            schema_version="jai-chatgpt-mcp-capabilities/3", release=_GOVERNED_PREVIEW_RELEASE,
+            schema_version="jai-chatgpt-mcp-capabilities/3", release=source["release"],
             source_release=source["release"],
             operations=operations, tools=tools, binding_contract_sha256=ir._sha(template),
             integration={"authentication": "private-tunnel-single-user", "deployment_admission": "required"},
@@ -234,7 +434,6 @@ def package_plan(root, *, profile="B-read", governed_candidate=False):
         description = "Request approved native work through an independently admitted JAI connection."
         omissions = ("live-connection", "deployment-admission", "authority-signing")
         kwargs = {"binding_template": template}
-        version = _GOVERNED_PREVIEW_RELEASE
     elif governed:
         capabilities.update(schema_version="jai-chatgpt-governed-preview/1", target_release=_GOVERNED_PREVIEW_RELEASE,
                             source_release=source["release"],
@@ -353,8 +552,6 @@ def main(argv=None):
     Returns:
         Zero on success, one on source, archive or binding rejection.
     """
-    import mcp_binding
-
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, required=True)
     products = {"read-only": "B-read", "persistent-workflow-management": "B0",
@@ -371,12 +568,26 @@ def main(argv=None):
             action.add_argument("--deployment-scope", type=Path, required=True)
             action.add_argument("--deployment-scope-sha256", required=True)
             action.add_argument("--runtime-manifest", type=Path, required=True)
+    runtime = actions.add_parser("prepare-runtime")
+    runtime.add_argument("--provider", required=True)
+    runtime.add_argument("--surface", required=True)
+    runtime.add_argument("--output", type=Path, required=True)
+    local_runtime = actions.add_parser("prepare-local")
+    local_runtime.add_argument("--output", type=Path, required=True)
+    local_runtime.add_argument("--python", type=Path)
     args = parser.parse_args(argv)
     profile = products[args.product]
     governed_candidate = args.product == "governed-workflow-execution"
     if profile == "B1" and not governed_candidate and args.action in {"bind", "verify-binding"}:
         parser.error("The offline governed workflow execution preview cannot be bound or activated.")
     try:
+        if args.action == "prepare-runtime":
+            print(prepare_runtime(args.root, args.output, provider=args.provider,
+                                  surface=args.surface, profile=profile))
+            return 0
+        if args.action == "prepare-local":
+            print(prepare_local(args.root, args.output, profile=profile, python=args.python))
+            return 0
         plan, adapter, options = package_plan(args.root, profile=profile, governed_candidate=governed_candidate)
         if args.action == "build":
             args.distribution.mkdir()
@@ -388,6 +599,8 @@ def main(argv=None):
         else:
             result = _verify(args.distribution, plan, adapter, options)
         if args.action in {"bind", "verify-binding"}:
+            import mcp_binding
+
             expected = mcp_binding.prepare(
                 result, args.observation, args.observation_sha256,
                 deployment_scope=args.deployment_scope, scope_sha256=args.deployment_scope_sha256,

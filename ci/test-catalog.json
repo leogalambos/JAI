@@ -166,6 +166,19 @@
       "tags": ["security"],
       "rationale": "Exercise a local TLS introspection responder and connect verified callers to existing web policy and daemon transactions."
     },
+    "tests/test_anthropic.py": {
+      "category": "unit",
+      "rationale": "Check the explicit Claude remote client declaration and reject unsupported provider surfaces."
+    },
+    "tests/test_remote.py": {
+      "category": "unit",
+      "rationale": "Check the shared remote client adapter resolver and reject unknown provider identities."
+    },
+    "tests/test_local_mcp.py": {
+      "category": "integration",
+      "tags": ["security"],
+      "rationale": "Exercise the pinned SDK over a local stdio subprocess, protected local admission, exact operation ceilings and durable recovery."
+    },
     "tests/test_web_authority.py": {
       "category": "integration",
       "tags": ["security"],
@@ -1274,6 +1287,9 @@
         "VERSION",
         ".ai/VERSION",
         ".ai/runtime/VERSION",
+        ".ai/runtime/_meta/release-manifest.json",
+        ".ai/runtime/content/evaluation-package.json",
+        "CHANGELOG.md",
         "scripts/versioning.py"
       ],
       "tests": [
@@ -1281,6 +1297,8 @@
         "tests/test_docs_contract.py",
         "tests/test_documentation_navigation.py",
         "tests/test_release_bundle.py",
+        "tests/test_supply_chain.py",
+        "tests/test_version_decoupling.py",
         "tests/test_prepare_lite_release.py",
         "tests/test_mcp_package.py",
         "tests/test_evaluation_package.py"
@@ -1292,6 +1310,7 @@
         "docs/examples/how-to-use-JAI/index.md",
         "docs/getting-started/deployment-notes.md",
         "docs/getting-started/deployment-options.md",
+        "docs/getting-started/claude-mcp.md",
         "docs/getting-started/quick-start.md",
         "docs/assets/javascripts/current-navigation.js",
         "docs/assets/stylesheets/enterprise.css",
@@ -1400,12 +1419,16 @@
         "tests/test_read_probe.py",
         "tests/test_web_mcp_b0.py",
         "tests/test_web_mcp_http.py",
+        "tests/test_web_mcp_receipt.py",
+        "tests/test_local_mcp.py",
         "tests/test_workflow_listener.py"
       ],
       "tests": [
         "tests/test_read_probe.py",
         "tests/test_web_mcp_b0.py",
         "tests/test_web_mcp_http.py",
+        "tests/test_web_mcp_receipt.py",
+        "tests/test_local_mcp.py",
         "tests/test_workflow_listener.py"
       ],
       "reason": "The MCP callback contracts depend on canonical selection, scoped deployment admission, assurance policy and durable daemon state."
@@ -1709,6 +1732,42 @@
         "tests/test_web_release_readiness.py"
       ],
       "reason": "MCP distributions and the governed preview project exact canonical and runtime inputs. Supported production binding joins a verified private host observation with the package and deployed dependencies."
+    },
+    {
+      "paths": [
+        ".ai/setup/web/adapters/anthropic.py",
+        ".ai/setup/web/adapters/remote.py",
+        ".ai/setup/web/mcp_package.py",
+        ".ai/setup/web/routing/compiler.py",
+        ".ai/setup/web/mcp_b0/registry.py",
+        "tests/test_anthropic.py",
+        "tests/test_remote.py"
+      ],
+      "tests": [
+        "tests/test_anthropic.py",
+        "tests/test_remote.py",
+        "tests/test_mcp_package.py",
+        "tests/test_workflow_listener.py",
+        "tests/test_release_bundle.py"
+      ],
+      "reason": "Remote connection metadata and canonical runtime preparation feed the admitted serving boundary and travel in the universal archive."
+    },
+    {
+      "paths": [
+        ".ai/setup/web/local_mcp.py",
+        ".ai/setup/web/mcp_b0/sdk.py",
+        ".ai/setup/web/mcp_package.py",
+        "tests/test_local_mcp.py"
+      ],
+      "tests": [
+        "tests/test_local_mcp.py",
+        "tests/test_mcp_package.py",
+        "tests/test_workflow_listener.py",
+        "tests/test_web_mcp_http.py",
+        "tests/test_release_bundle.py",
+        "tests/test_release_workflow.py"
+      ],
+      "reason": "Local stdio bootstrap and shared SDK callbacks join protected admission to canonical operations and source archive preparation."
     },
     {
       "paths": [

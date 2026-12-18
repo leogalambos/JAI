@@ -32,7 +32,7 @@
       "required": ["schema_version", "mode", "boundary_sha256"],
       "properties": {
         "schema_version": {"const": "jai-web-deployment-authentication/1"},
-        "mode": {"enum": ["oauth", "private-tunnel-single-user"]},
+        "mode": {"enum": ["oauth", "private-tunnel-single-user", "local-stdio"]},
         "boundary_sha256": {"$ref": "#/$defs/sha256"}
       }
     },

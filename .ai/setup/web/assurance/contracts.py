@@ -482,8 +482,12 @@ def evaluate(request, context, *, now, commands=None, receipt_relay=False, read_
 
         governed = (type(workflow_admission) is WorkflowAdmission and workflow_admission.profile == "B1"
                     and workflow_admission.qualification_sha256 is not None)
-        admitted_operations = _GOVERNED_ADMITTED_OPERATIONS if governed else _WORKFLOW_PROBE_OPERATIONS
-        expected_profile = "B1" if governed else "B0"
+        admitted_read = (type(workflow_admission) is WorkflowAdmission
+                       and (workflow_admission.remote or workflow_admission.local)
+                       and workflow_admission.profile == "B-read")
+        expected_profile = "B1" if governed else "B-read" if admitted_read else "B0"
+        admitted_operations = (_GOVERNED_ADMITTED_OPERATIONS if governed else
+                               CEILINGS["B-read"] if admitted_read else _WORKFLOW_PROBE_OPERATIONS)
         if (type(workflow_admission) is not WorkflowAdmission or workflow_admission.profile != expected_profile
                 or read_probe or workflow_probe or profile != expected_profile or action not in admitted_operations
                 or request["mode"] != "live" or request["origin"] != "ordinary"

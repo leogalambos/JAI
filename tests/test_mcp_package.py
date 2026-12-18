@@ -4,6 +4,8 @@
 
 from dataclasses import replace
 from io import BytesIO
+import os
+import subprocess
 import sys
 import stat
 from zipfile import ZipFile
@@ -57,6 +59,181 @@ def test_portable_package_projects_only_registered_read_operations(package):
         assert capabilities["connection"] == "unbound"
         assert sorted(capabilities["operations"]) == manifest["required_tools"]
         assert set(capabilities["operations"].values()) == {"artifact:read", "catalog:read", "engagement:read"}
+        assert capabilities["external_runtime"]["source_files"][".ai/setup/web/mcp_b0/sdk.py"] == ir._sha(
+            (WEB / "mcp_b0/sdk.py").read_bytes())
+
+
+@pytest.mark.parametrize(("profile", "surface", "path"), [
+    ("B-read", "claude-web", "/jai/read/mcp"),
+    ("B0", "claude-desktop", "/jai/workflows/mcp"),
+])
+def test_prepare_runtime_projects_registered_tools_and_private_operator_template(tmp_path, profile, surface, path):
+    from routing.route import Catalogue
+
+    output = tmp_path / "remote-runtime"
+    digest = mcp_package.prepare_runtime(ROOT, output, provider="anthropic", surface=surface, profile=profile)
+    raw = (output / "connection.json").read_bytes()
+    descriptor = ir._decode(raw)
+    expected = tool_matrix()["operations"]
+    plan = mcp_package.package_plan(ROOT, profile=profile)[0]
+    assert digest == ir._sha(raw)
+    assert descriptor["qualification"] == "UNQUALIFIED" and descriptor["connection"] == "unbound"
+    assert descriptor["execution_carrier"] is None
+    assert set(descriptor["operations"]) == set(descriptor["tools"]) == set(plan.required_tools)
+    assert descriptor["tools"] == {name: expected[name]["tool"] for name in plan.required_tools}
+    assert descriptor["operations"] == {name: expected[name]["scope"] for name in plan.required_tools}
+    assert output.stat().st_mode & 0o777 == 0o700
+    assert (output / "state").stat().st_mode & 0o777 == 0o700
+    assert not list((output / "state").iterdir())
+    assert (output / "listener.template.json").stat().st_mode & 0o777 == 0o600
+    assert (output / "ir/canonical-ir.json").stat().st_mode & 0o777 == 0o600
+    assert (output / "ir/ir-manifest.json").stat().st_mode & 0o777 == 0o600
+    config = ir._decode((output / "listener.template.json").read_bytes())
+    assert config["deployment"]["resource"] == "https://mcp.example.invalid" + path
+    assert config["enrollment"] == {"subject": None, "client_id": None, "tenant": None}
+    assert config["scope"]["fixture"] is None and config["product_receipt"] is None
+    scope = descriptor["scope"]
+    catalogue = Catalogue(output / "catalogue", scope["artifact"])
+    snapshot = ir.load((output / "ir/canonical-ir.json").read_bytes(),
+                       (output / "ir/ir-manifest.json").read_bytes())
+    assert scope["source"] == snapshot["package"]["source_sha256"]
+    assert catalogue.manifest["policy_sha256"] == scope["policy"]
+    assert set(catalogue.index["commands"]) == {surface}
+    assert set(output.iterdir()) == {output / name for name in
+                                    ("ir", "catalogue", "state", "connection.json", "listener.template.json")}
+    with pytest.raises(FileExistsError):
+        mcp_package.prepare_runtime(ROOT, output, provider="anthropic", surface=surface, profile=profile)
+    assert (output / "connection.json").read_bytes() == raw
+
+
+@pytest.mark.parametrize(("provider", "surface", "profile"), [
+    ("anthropic", "claude-web", "B1"),
+    ("unknown", "claude-web", "B-read"),
+    ("anthropic", "work", "B-read"),
+])
+def test_prepare_runtime_rejects_undeclared_targets_before_creating_output(tmp_path, provider, surface, profile):
+    output = tmp_path / "remote-runtime"
+    with pytest.raises(ValueError, match="unsupported"):
+        mcp_package.prepare_runtime(ROOT, output, provider=provider, surface=surface, profile=profile)
+    assert not output.exists()
+
+
+@pytest.mark.parametrize("source_path", [
+    ".ai/setup/web/adapters/anthropic.py",
+    ".ai/runtime/tools/role_context_contract.py",
+])
+def test_prepare_runtime_rejects_mismatched_projection_source(tmp_path, source_path):
+    root = _clone(ROOT, tmp_path / "source")
+    module = root / source_path
+    module.write_bytes(module.read_bytes() + b"\n# Unexpected projection source change.\n")
+    output = tmp_path / "runtime"
+    with pytest.raises(ValueError, match="running remote preparation tool"):
+        mcp_package.prepare_runtime(root, output, provider="anthropic", surface="claude-web")
+    assert not output.exists()
+
+
+def test_prepare_runtime_rejects_private_state_under_public_source(tmp_path):
+    root = tmp_path / "source"
+    root.mkdir()
+    output = root / "runtime"
+    with pytest.raises(ValueError, match="outside the source tree"):
+        mcp_package.prepare_runtime(root, output, provider="anthropic", surface="claude-web")
+    assert not output.exists()
+
+
+def test_prepare_runtime_cli_rebuilds_descriptor_from_universal_release_sources(tmp_path, capsys):
+    from adapters.remote import REMOTE_ADAPTER_SOURCES
+    from release_bundle import files
+
+    declared_sources = {ROOT / path for path in mcp_package._REMOTE_MODULES}
+    declared_sources.update(WEB / path for path in (*REMOTE_ADAPTER_SOURCES, "routing/compiler.py"))
+    assert declared_sources <= set(files(ROOT))
+    first, second = tmp_path / "first", tmp_path / "second"
+    args = ["--root", str(ROOT), "prepare-runtime", "--provider", "anthropic", "--surface", "claude-code"]
+    assert mcp_package.main([*args, "--output", str(first)]) == 0
+    environment = dict(os.environ)
+    environment.pop("PYTHONPATH", None)
+    result = subprocess.run([sys.executable, "-B", str(WEB / "mcp_package.py"),
+                             *args, "--output", str(second)], cwd=tmp_path, env=environment,
+                            capture_output=True, text=True, timeout=120)
+    assert result.returncode == 0, result.stderr
+    assert (first / "connection.json").read_bytes() == (second / "connection.json").read_bytes()
+    assert (first / "catalogue/manifest.json").read_bytes() == (second / "catalogue/manifest.json").read_bytes()
+    assert capsys.readouterr().out.strip() == result.stdout.strip() == ir._sha((first / "connection.json").read_bytes())
+
+
+@pytest.mark.parametrize("profile,name,count", [
+    ("B-read", "jai-read-only", 7),
+    ("B0", "jai-persistent-workflow-management", 11),
+])
+def test_prepare_local_projects_canonical_tools_and_unbound_client_config(tmp_path, profile, name, count):
+    from routing.route import Catalogue
+
+    existing = tmp_path / "claude_desktop_config.json"
+    existing.write_text('{"mcpServers":{"other":{"command":"example"}}}')
+    before = existing.read_bytes()
+    output = tmp_path / "local runtime"
+    digest = mcp_package.prepare_local(ROOT, output, profile=profile)
+    raw = (output / "connection.json").read_bytes()
+    descriptor = ir._decode(raw)
+    expected = tool_matrix()["operations"]
+    assert digest == ir._sha(raw)
+    assert descriptor["qualification"] == "UNQUALIFIED" and descriptor["connection"] == "unbound"
+    assert descriptor["client"]["transport"] == "stdio" and descriptor["execution_carrier"] is None
+    assert len(descriptor["operations"]) == count
+    assert descriptor["tools"] == {name: expected[name]["tool"] for name in descriptor["operations"]}
+    assert set(descriptor["operations"]) == set(mcp_package.package_plan(ROOT, profile=profile)[0].required_tools)
+    template = ir._decode((output / "listener.template.json").read_bytes())
+    assert template["schema_version"] == "jai-web-mcp-local/1"
+    assert template["scope"]["host"] == "local-mcp" and template["scope"]["surface"] == "stdio"
+    assert not {"deployment", "secret_until", "tls_certificate", "tls_key", "idp_ca"} & template.keys()
+    assert template["enrollment"] == {"subject": None, "client_id": None, "tenant": None}
+    assert template["native"] is None and template["product_receipt"] is None
+    assert set(Catalogue(output / "catalogue", descriptor["scope"]["artifact"]).index["commands"]) == {"stdio"}
+    assert ir._decode((output / "client-config.json").read_bytes()) == {"mcpServers": {name: {
+        "command": sys.executable, "args": ["-I", "-B", str(WEB / "local_mcp.py"),
+                                            "--config", str(output / "listener.json")],
+    }}}
+    assert output.stat().st_mode & 0o777 == 0o700
+    assert (output / "client-config.json").stat().st_mode & 0o777 == 0o600
+    assert (output / "listener.template.json").stat().st_mode & 0o777 == 0o600
+    assert not list((output / "state").iterdir()) and not (output / "listener.json").exists()
+    assert existing.read_bytes() == before
+    with pytest.raises(FileExistsError):
+        mcp_package.prepare_local(ROOT, output, profile=profile)
+    assert (output / "connection.json").read_bytes() == raw
+
+
+@pytest.mark.parametrize("profile,python", [("B1", None), ("B-read", "python"), ("B-read", "/missing/python")])
+def test_prepare_local_refuses_unsupported_profile_or_interpreter(tmp_path, profile, python):
+    output = tmp_path / "local-runtime"
+    with pytest.raises(ValueError):
+        mcp_package.prepare_local(ROOT, output, profile=profile, python=python)
+    assert not output.exists()
+
+
+def test_prepare_local_cli_from_outside_checkout_without_pythonpath(tmp_path):
+    from release_bundle import files
+
+    assert WEB / "local_mcp.py" in set(files(ROOT))
+    environment = dict(os.environ)
+    environment.pop("PYTHONPATH", None)
+    output = tmp_path / "local-runtime"
+    result = subprocess.run([sys.executable, "-B", str(WEB / "mcp_package.py"), "--root", str(ROOT),
+                             "prepare-local", "--output", str(output), "--python", sys.executable],
+                            cwd=tmp_path, env=environment, capture_output=True, text=True, timeout=120)
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip() == ir._sha((output / "connection.json").read_bytes())
+
+
+def test_prepare_local_rejects_mismatched_bootstrap_source(tmp_path):
+    root = _clone(ROOT, tmp_path / "source")
+    bootstrap = root / ".ai/setup/web/local_mcp.py"
+    bootstrap.write_bytes(bootstrap.read_bytes() + b"\n# Unexpected bootstrap change.\n")
+    output = tmp_path / "local-runtime"
+    with pytest.raises(ValueError, match="running local preparation tool"):
+        mcp_package.prepare_local(root, output)
+    assert not output.exists()
 
 
 def test_package_rebuild_in_relocated_source_ignores_private_inputs(tmp_path, monkeypatch):
@@ -165,6 +342,8 @@ def test_workflow_package_is_unbound_and_projects_only_the_listener(workflow_pac
         capabilities = ir._decode(packed.read(mcp_package.chatgpt.ChatGPTWorkflowAdapter.capability_path))
         assert capabilities["connection"] == "unbound"
         assert capabilities["external_runtime"]["entry_point"] == "workflow_listener"
+        assert capabilities["external_runtime"]["source_files"][".ai/setup/web/mcp_b0/sdk.py"] == ir._sha(
+            (WEB / "mcp_b0/sdk.py").read_bytes())
         assert capabilities["authority"]["purpose"] == "delivery-change"
         assert capabilities["integration"]["deployment_admission"] == "required"
         registered = tool_matrix()["operations"]
@@ -245,12 +424,15 @@ def test_governed_candidate_is_unbound_and_pins_exact_local_tool_and_binding_con
     assert package == archive.build(plan, adapter, **options)
     manifest = ir._decode(package.manifest)
     assert manifest["status"] == "PRODUCTION_CANDIDATE"
-    assert manifest["release"] == "26.12.4"
+    assert manifest["release"] == (ROOT / "VERSION").read_text().strip()
     assert manifest["qualification"] == "UNQUALIFIED" and manifest["assurance"]["effective_capabilities"] == []
     with ZipFile(BytesIO(package.archive)) as packed:
         assert ".app.json" not in packed.namelist()
         capabilities = ir._decode(packed.read(adapter.capability_path))
         template = ir._decode(packed.read(adapter.binding_path))
+        assert capabilities["release"] == capabilities["source_release"] == manifest["release"]
+        assert capabilities["external_runtime"]["source_files"][".ai/setup/web/mcp_b0/sdk.py"] == ir._sha(
+            (WEB / "mcp_b0/sdk.py").read_bytes())
         assert capabilities["tools"] == governed_tool_contracts()
         assert template["tool_schema_sha256"] == ir._sha(ir.encode(capabilities["tools"]))
         assert capabilities["connection"] == "unbound"
