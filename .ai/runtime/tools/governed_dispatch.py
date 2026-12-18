@@ -404,8 +404,8 @@ class Dispatcher:
                     if preference and preference['provider'] == provider else model['model_selector']),
                  'reasoning_effort': (execution_profiles.mapping(preference, assignment['responsibility'], workload, snapshot['models'])[1].get('reasoning_effort')
                     if preference and preference['provider'] == provider else model.get('reasoning_effort')),
-                 'supported': provider in {'json-process/1', 'codex', 'claude', 'openai-api'}
-                               and (provider == 'openai-api') == (snapshot['descriptor']['bootstrap']['provider'] == 'openai-api')}
+                 'supported': provider in {'json-process/1', 'codex', 'claude', 'openai-api', 'anthropic-api'}
+                               and routing.execution_route_allowed(provider, snapshot['descriptor']['bootstrap']['provider'])}
                 for provider, details in snapshot['models']['providers'].items()
                 for workload, model in details['classes'].items()]
         else:

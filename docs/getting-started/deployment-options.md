@@ -191,25 +191,35 @@ The AI chat client requests the work. The execution carrier is the software
 on the operator's Linux host that runs each specialist assignment. The
 administrator selects the carrier independently of the chat connection.
 Codex is the default carrier. The development implementation also supports
-Claude Code and direct OpenAI application programming interface (API) execution
-as separately configured carriers within the same governed service.
+Claude Code, direct OpenAI application programming interface (API) execution
+and direct Anthropic API execution as separately configured carriers within
+the same governed service.
 
 | Chat connection | Execution carrier choices |
 | --- | --- |
-| ChatGPT Work through its private single-operator connection | Codex (default), Claude Code or direct OpenAI API |
-| Claude through a separately authorized remote MCP connection | Codex (default), Claude Code or direct OpenAI API |
+| ChatGPT Work through its private single-operator connection | Codex (default), Claude Code, OpenAI API or Anthropic API |
+| Claude through a separately authorized remote MCP connection | Codex (default), Claude Code, OpenAI API or Anthropic API |
 | Authorized host operator enrolling and managing governed jobs | The same configured carrier |
 
 Each combination requires its own applicable connection and deployment
-approval. The Claude Code and direct OpenAI API carriers still require live
+approval. The Claude Code, OpenAI API and Anthropic API carriers still require live
 worker qualification. Native execution uses an eligible ChatGPT Codex sign-in
 or a Claude subscription sign-in with Claude Code enabled by the account or
-organization. Direct OpenAI API execution requires an explicitly enabled
-route with an authorized API project, a protected API key and a supported
-model accessible to that project. It is suitable for unattended jobs on a
+organization. Direct API execution requires an explicitly enabled route with an authorized
+OpenAI API project or Anthropic API workspace, a protected API key and a
+supported model accessible to that account. It is suitable for unattended jobs on a
 service host that has no native AI client installed or signed in. API inference
 uses the configured developer account's billing arrangements. The chat
 account, connection authorization and model account are independent.
+
+| Execution carrier | Required model access | Host configuration |
+| --- | --- | --- |
+| Codex | Eligible ChatGPT sign-in with Codex access. | Pinned Codex App Server, authorized native account, workspace and model registry. |
+| Claude Code | Authorized Claude subscription sign-in with Claude Code enabled. | Pinned Claude Code executable and backend, isolated native login and workspace, model registry. |
+| OpenAI API | API project, permitted model and separate API billing. | `openai-api` with explicit enablement, configured project, protected key, model registry and API limits. |
+| Anthropic API | API workspace, permitted model and separate API billing. | `anthropic-api` with explicit enablement, configured workspace ID, protected key, model registry and API limits. |
+
+Select the native or API option in the [governed execution configuration guide](../operations/governed-dispatch.md#managed-service-and-job-enrollment).
 
 The host runs the JAI backend and selected execution carrier and keeps the
 durable workflow record. The author and reviewer receive their own assignments
@@ -246,9 +256,9 @@ tested with an isolated connection fixture. Shared component evidence can
 support qualification of an unbound governed product and distribution.
 A specific deployment requires independent authorization for its exact
 connection, access boundary and runtime. The Claude Code carrier is a
-development implementation with offline verification. Actual worker
-execution and account compatibility have yet to be observed for both Claude
-Code and direct OpenAI API. Live connection
+development implementation with offline verification, as are both API carriers. Actual worker
+execution and account compatibility have yet to be observed for Claude Code
+and either direct API carrier. Live connection
 and invocation through each chat product also require separate evidence.
 The native setup remains usable independently.
 [Setup and activation](install.md#jai-governed-workflow-execution)
@@ -292,7 +302,7 @@ product implementation. Provider-specific options can arrive later.
 | JAI with read-only access (MCP) | ChatGPT Work, compatible local MCP clients and eligible Claude connectors. | 26.12.2 (ChatGPT Work), 26.12.5 (local/Claude routes) |
 | JAI Persistent Workflow Management | ChatGPT Work, eligible Claude connectors and compatible local MCP clients. | 26.12.3 (ChatGPT Work), 26.12.5 (local/Claude routes) |
 | JAI SABSA Draft | Target ChatGPT Work and compatible standalone skills hosts. | 26.12.5 development candidate |
-| JAI Governed Workflow Execution | ChatGPT Work, approved Claude connection or authorized host operator. Codex carrier (default), Claude Code and direct OpenAI API development carriers. | 26.12.4 (Codex route), development source (Claude and API routes) |
+| JAI Governed Workflow Execution | ChatGPT Work, approved Claude connection or authorized host operator. Codex carrier (default), Claude Code, OpenAI API and Anthropic API development carriers. | 26.12.4 (Codex route), development source (Claude and API routes) |
 | Native JAI for Codex and Claude Code | OpenAI Codex or Anthropic Claude Code. Governed worker qualification differs by carrier. | 26.10.4 (native), 26.11.0 (layered), 26.12.0 (dedicated governed SABSA) |
 
 {{ JAI_DEPLOYMENT_CONTROLS }}
@@ -306,7 +316,7 @@ product implementation. Provider-specific options can arrive later.
 | JAI with read-only access (MCP) | Live ChatGPT Work private single-operator read-only connection. Local and Claude-compatible protocol and permission checks offline. Client-specific activation and Claude remote use unobserved. |
 | JAI Persistent Workflow Management | Local recovery and native signed lifecycle update verified. ChatGPT product qualification reuses live private read-only connection evidence. Actual write calls, exact archive attachment and Claude operation remain unobserved. |
 | JAI SABSA Draft | Development packages and deterministic offline checks. Actual host reference access, draft chain, conflict pause, transfer and formal-release rejection remain to be observed. |
-| JAI Governed Workflow Execution | Accepted isolated Codex author/reviewer handoff and local managed integration evidence. Unbound product qualification separate from deployment admission. Actual chat invocation and Claude Code and OpenAI API worker execution remain unobserved. |
+| JAI Governed Workflow Execution | Accepted isolated Codex author/reviewer handoff and local managed integration evidence. Unbound product qualification separate from deployment admission. Actual chat invocation and Claude Code, OpenAI API and Anthropic API worker execution remain unobserved. |
 | Native JAI for Codex and Claude Code | Native Codex governed execution has live validation. Claude Code integration and development carrier have local checks with live governed execution pending. Setup, authority enrolment and workflow scope determine applicable controls. |
 
 ## Check access and costs before choosing
@@ -322,9 +332,9 @@ or connections. A developer account may be needed for separate permissions,
 such as managing the OpenAI tunnel. Usage through a developer application
 programming interface (API) can be billed separately from chat. The
 ChatGPT Work private read-only connection uses the developer platform to authenticate its
-tunnel and makes no model API calls. Direct OpenAI API execution is an explicitly
-enabled alternative for governed work. Its model requests are billed to the
-configured developer account or project. JAI does not automatically change
+tunnel and makes no model API calls. Direct OpenAI or Anthropic API execution is an explicitly enabled alternative
+for governed work. Its model requests are billed to the
+configured developer account, project or API workspace. JAI does not automatically change
 from native to API execution when a provider is unavailable. Budget separately for any server,
 storage or administrator time you provide.
 

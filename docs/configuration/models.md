@@ -141,6 +141,51 @@ separately in protected runtime configuration.
 · [GPT-6.2 Sol model details](https://developers.openai.com/api/docs/models/gpt-6.2-sol)
 · [Governed service API settings](../operations/governed-dispatch.md#direct-openai-api-worker-prerequisites).
 
+## Direct Anthropic API model routing
+
+Choose `anthropic-api` as the dedicated execution provider and enable it in the
+protected listener configuration. The MCP client, connection credentials and
+human authority are selected independently. Use the same model registry override
+mechanism as for OpenAI API. Configure exact Anthropic API model identifiers
+supporting Messages JSON Schema structured outputs, token counting and client
+tools. Select a model identifier returned unchanged by the API, rather than a
+moving alias resolved by the provider. For example, replace `AUTHORIZED_MODEL`
+below with the model identifier
+approved for the Anthropic API workspace and available from the current provider
+catalogue.
+
+```json
+{
+  "providers": {
+    "anthropic-api": {
+      "display_name": "Anthropic API",
+      "adapter": "anthropic-api",
+      "selection_strategy": "explicit-api-model",
+      "strategy_scope": "project-internal",
+      "classes": {
+        "light": {"model_selector": "AUTHORIZED_MODEL"},
+        "standard": {"model_selector": "AUTHORIZED_MODEL"},
+        "heavy": {"model_selector": "AUTHORIZED_MODEL"},
+        "research": {"model_selector": "AUTHORIZED_MODEL"}
+      }
+    }
+  }
+}
+```
+
+Set `carrier.model` to the same model or workload mapping. Use concrete primary
+mappings without inherited models or fallbacks. Omit `reasoning_effort` for the
+Anthropic API route and choose the default workload profile or an approved
+profile without an explicit effort setting. The Messages adapter disables
+extended thinking and leaves effort unset for this structured worker route.
+The exact model, API workspace
+and limits require separate admission. API access and model compatibility remain
+unobserved in the development implementation.
+
+[Anthropic model catalogue](https://platform.claude.com/docs/en/about-claude/models/overview)
+· [Structured outputs](https://platform.claude.com/docs/en/build-with-claude/structured-outputs)
+· [Governed service API settings](../operations/governed-dispatch.md#direct-anthropic-api-worker-prerequisites).
+
 ## Operator execution profiles
 
 Operators can select project model/effort preferences using `/jai-profile` in

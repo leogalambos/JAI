@@ -18,19 +18,20 @@ from daemon.store import LocalState
 from test_web_native_jobs import _binding, _document, NOW
 
 
-@pytest.fixture
-def metered(tmp_path):
+@pytest.fixture(params=[("openai-api", "openai-responses-api"), ("anthropic-api", "anthropic-messages-api")])
+def metered(tmp_path, request):
+    provider, carrier = request.param
     now = [NOW]
     ledger = Ledger(tmp_path / "ledger", clock=lambda: now[0])
     policy = BudgetPolicy.from_dict({
         "schema_version": "jai-carrier-budget-policy/1", "enabled": True,
-        "tenant": "tenant-a", "project": "authorized-api-project", "provider": "openai-api", "currency": "USD",
+        "tenant": "tenant-a", "project": "authorized-api-project", "provider": provider, "currency": "USD",
         "expires_at": NOW + 100, "max_job_micros": 100, "max_engagement_micros": 200,
         "max_day_micros": 300, "max_slots": 1, "max_tokens": 60, "max_seconds": 50,
         "max_attempts": 2, "backoff_seconds": 2,
     })
     price = Pricing.from_dict({
-        "schema_version": "jai-carrier-pricing/1", "provider": "openai-api", "model": "fixture-model",
+        "schema_version": "jai-carrier-pricing/1", "provider": provider, "model": "fixture-model",
         "workload": "standard", "currency": "USD", "source": "local-test-quote", "source_sha256": "a" * 64,
         "effective_at": NOW, "expires_at": NOW + 100,
         "rates_micros_per_million": {"input_tokens": 1_000_000, "output_tokens": 2_000_000, "request": 1_000_000},
@@ -40,7 +41,7 @@ def metered(tmp_path):
                               max_input_tokens=10, max_output_tokens=5)
     jobs = NativeJobs(LocalState(tmp_path / "state", governed_jobs=True), max_concurrent=1, clock=lambda: now[0])
     launch = _document(jobs.reserve(_binding(), expires_at=NOW + 20))
-    launch.update(carrier="openai-responses-api", model=launch["model"] | {"provider": "openai-api"})
+    launch.update(carrier=carrier, model=launch["model"] | {"provider": provider})
     launch["budget"] = account.launch_budget(launch["model"], context)
     key = Attempt("tenant-a", "owner", context.project_id, launch["carrier"], "engagement", "job-a", 1)
     return account, ledger, context, launch, key, jobs, now
@@ -72,8 +73,10 @@ def test_metered_api_reservation_and_exact_observed_usage(metered):
         account.claim(launch, context, lambda row: None, lease_until=NOW + 20)
     account.observe(launch, context, _observation(launch, final=False))
     assert _status(ledger, key, launch)["state"] == "pending"
-    final = _observation(launch, sequence=2, usage={"input_tokens": 8, "output_tokens": 3,
-                                                   "request": 1, "cached_input_tokens": 2})
+    usage = {"input_tokens": 8, "output_tokens": 3, "request": 1, "cached_input_tokens": 2}
+    if launch["model"]["provider"] == "anthropic-api":
+        usage.update(cache_write_tokens=1, cache_write_5m_tokens=1, cache_write_1h_tokens=0)
+    final = _observation(launch, sequence=2, usage=usage)
     account.observe(launch, context, final)
     account.observe(launch, context, final)
     result = _status(ledger, key, launch)

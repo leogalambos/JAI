@@ -407,10 +407,13 @@ def _carrier_settings(settings, *, provider_secret=None, clock=None):
     provider = settings.get("provider", "codex")
     routes = {"codex": (CodexLaunchContext, ("codex_home",), ()),
               "claude": (ClaudeLaunchContext, ("backend",), ("backend_sha256",))}
-    if provider == "openai-api":
+    if provider in ("openai-api", "anthropic-api"):
         from carrier.openai_api import OpenAILaunchContext
+        from carrier.anthropic_api import AnthropicLaunchContext
 
-        api_fields = ("project_id", "organization_id", "model", "max_requests", "max_tool_calls",
+        constructor, account_fields = (OpenAILaunchContext, ("project_id", "organization_id")) if provider == "openai-api" else (
+            AnthropicLaunchContext, ("workspace_id",))
+        api_fields = (*account_fields, "model", "max_requests", "max_tool_calls",
                       "max_input_tokens", "max_output_tokens", "max_rate_retries", "retry_backoff_seconds")
         ceilings = ("max_tokens", "max_reworks", "max_concurrent", "max_turn_seconds")
         required = set(api_fields + ceilings) | {"provider", "enabled", "workspace", "limits", "secret_until", "accounting"}
@@ -424,7 +427,7 @@ def _carrier_settings(settings, *, provider_secret=None, clock=None):
         values = {key: settings[key] for key in api_fields}
         if type(values["model"]) is dict:
             values["model"] = tuple(sorted(values["model"].items()))
-        context = OpenAILaunchContext(workspace=_path(settings, "workspace"), secret_store=provider_secret, **values)
+        context = constructor(workspace=_path(settings, "workspace"), secret_store=provider_secret, **values)
         if configured_accounting is not None:
             policy, prices = configured_accounting
             document = policy.document()
@@ -517,7 +520,7 @@ def _build_governed(config_path, config_raw, document, *, clock, admission_scope
           or (document["scope"].get("host"), document["scope"].get("surface")) != ("chatgpt", "work")):
         raise ValueError("dedicated private governed deployment required")
     settings = document["carrier"]
-    api = type(settings) is dict and settings.get("provider") == "openai-api"
+    api = type(settings) is dict and settings.get("provider") in ("openai-api", "anthropic-api")
     credential_stamp = None
     credentials = None
     if api:
@@ -578,7 +581,7 @@ def _build_governed(config_path, config_raw, document, *, clock, admission_scope
         product = validate_api_carrier_route(api_route, configuration_sha256=ir._sha(ir.encode(settings)),
                     carrier_sha256=scope["carrier"], runtime_sha256=runtime_pin, source_sha256=scope["source"],
                     policy_sha256=scope["policy"], tool_schema_sha256=ir._sha(ir.encode(governed_tool_contracts())),
-                    now=now, listener_until=until, remote=remote)
+                    now=now, listener_until=until, remote=remote, provider=provider)
         distribution_scope = api_route["distribution"]
         carrier_pin = api_route["witnesses"]["api_carrier"]
         authority_pin = api_route["witnesses"]["authority_parity"]

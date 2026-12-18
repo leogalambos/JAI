@@ -89,7 +89,7 @@ class Accumulator:
         Raises:
             ValueError: A label is unsafe or provider unsupported.
         """
-        if provider not in {'codex', 'claude', 'openai-api', 'unspecified'} or not isinstance(run_id, str) or not run_id:
+        if provider not in {'codex', 'claude', 'openai-api', 'anthropic-api', 'unspecified'} or not isinstance(run_id, str) or not run_id:
             raise ValueError('An actual run identity and native provider are required')
         self.run_id = hashlib.sha256(run_id.encode()).hexdigest()
         self.profile, self.provider = _label(profile), provider
@@ -241,7 +241,7 @@ def _validate_routing_row(row):
         choice = row[key]
         if not isinstance(choice, dict) or set(choice) != {'provider', 'workload_class', 'model_selector', 'reasoning_effort'}:
             raise ValueError('Closed requested routing choice required')
-        if choice['provider'] not in {'codex', 'claude', 'openai-api'}:
+        if choice['provider'] not in {'codex', 'claude', 'openai-api', 'anthropic-api'}:
             raise ValueError('Routing choice requires a supported native provider')
         for field in ('provider', 'workload_class', 'model_selector'):
             _label(choice[field])
@@ -300,7 +300,7 @@ def _validate(summary):
     _fingerprint(summary.get('config_version'))
     for field in ('profile', 'task_class', 'review_scope'):
         _label(summary[field])
-    if summary['provider'] not in {'codex', 'claude', 'openai-api', 'unspecified'} or summary['outcome'] not in _OUTCOMES:
+    if summary['provider'] not in {'codex', 'claude', 'openai-api', 'anthropic-api', 'unspecified'} or summary['outcome'] not in _OUTCOMES:
         raise ValueError('Unsupported summary provider or outcome')
     if any(not _nonnegative(summary[key]) for key in ('transactions', 'invocations', 'rework_rounds', 'findings', 'reviews', 'elapsed_ms')):
         raise ValueError('Aggregate counters must be nonnegative integers')

@@ -66,7 +66,7 @@ def _issue(state, message, origin, live):
         if common is not None and actual != common:
             raise lc.ERROR('P_SCOPE', 'Physical invocation members have incompatible controls or ownership')
         common = actual
-        if actual['provider'] not in {'codex', 'claude', 'openai-api'}:
+        if actual['provider'] not in {'codex', 'claude', 'openai-api', 'anthropic-api'}:
             raise lc.ERROR('P_SCOPE', 'Native invocation requires the actual selected native provider')
         allowance = state._execution_allowance(record['assignment'], message['issued_at_ms'])
         if any(item['metric'] != 'elapsed_ms' or item['unit'] != 'ms' for item in allowance):
@@ -78,7 +78,7 @@ def _issue(state, message, origin, live):
         for point in state._dependencies(assigned):
             points[lc.canonical(point)] = point
         contexts.append(member)
-    if common is not None and common['provider'] == 'openai-api' and len(contexts) != 1:
+    if common is not None and common['provider'] in {'openai-api', 'anthropic-api'} and len(contexts) != 1:
         raise lc.ERROR('P_SCOPE', 'Direct API invocations require one isolated worker context')
     if not contexts or bound <= 0:
         raise lc.ERROR('P_BUDGET', 'Physical invocation requires a positive shared finite allowance')
@@ -278,7 +278,7 @@ def _finish(state, message, origin, invocation, at, live):
     manifest = lc.loads(state._validation_bytes(invocation['manifest_blob_id'], live))
     capture = lc.loads(capture_raw)
     bound_selection_receipt = False
-    if invocation['provider'] in {'codex', 'claude', 'openai-api'} and invocation['phase'] == 'selection':
+    if invocation['provider'] in {'codex', 'claude', 'openai-api', 'anthropic-api'} and invocation['phase'] == 'selection':
         first_context = state.resolve(invocation['members'][0]['context'], 'context')
         binding = state.run_details[first_context['run_id']]['native']
         start = lc.loads(state._validation_bytes(binding['capture_blob_id'], live))
@@ -288,7 +288,7 @@ def _finish(state, message, origin, invocation, at, live):
     schemas, view = {}, {}
     structured_capture = (isinstance(capture, dict)
                           and capture.get('structured_output') == provider.STRUCTURED_OUTPUT)
-    if (structured_capture or bound_selection_receipt or invocation['provider'] in {'claude', 'openai-api'}
+    if (structured_capture or bound_selection_receipt or invocation['provider'] in {'claude', 'openai-api', 'anthropic-api'}
             or (invocation['provider'] == 'codex' and invocation['phase'] == 'work'
                 and invocation['responsibility'] in {'author', 'reviewer'})):
         view = lc.loads(state._validation_bytes(manifest['prompt_blob_id'], live))
@@ -338,16 +338,17 @@ def _finish(state, message, origin, invocation, at, live):
                     start = lc.loads(state._validation_bytes(binding['capture_blob_id'], live))['provider_observation']
                     carrier_fields = {'claude': ('pid', 'requested_session_id', 'requested_model', 'account_sha256'),
                                       'openai-api': ('first_response_id', 'requested_model', 'project_sha256'),
+                                      'anthropic-api': ('first_response_id', 'requested_model', 'project_sha256'),
                                       'codex': ('thread_id', 'turn_id')}
                     fields = ('structured_projection', 'output_schema_sha256') + carrier_fields[invocation['provider']]
                     if (not isinstance(start, dict)
                             or any(start.get(field) != capture.get(field) for field in fields)
-                            or (invocation['provider'] in {'claude', 'openai-api'}
+                            or (invocation['provider'] in {'claude', 'openai-api', 'anthropic-api'}
                                 and any(start.get(field) is None for field in fields))):
                         raise ValueError('Worker content capture differs from the original carrier start')
                 if schemas:
                     selection_contract = provider.selection_receipt_required(schemas[key])
-                    selection_projection = strict_projection or (invocation['provider'] in {'claude', 'openai-api'} and worker_projection)
+                    selection_projection = strict_projection or (invocation['provider'] in {'claude', 'openai-api', 'anthropic-api'} and worker_projection)
                     if bound_selection_receipt and (not selection_projection or not selection_contract):
                         raise ValueError(provider.STRUCTURED_ERROR + lc.canonical({
                             'path': '/', 'rule': 'selection-transport-mismatch', 'allowed': [],

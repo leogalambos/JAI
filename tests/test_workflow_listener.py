@@ -942,11 +942,13 @@ def test_managed_compositional_admission_is_exact_and_revocable(
     assert not idp.calls
 
 
-def test_api_carrier_settings_are_opt_in_closed_and_secret_separated(tmp_path):
+@pytest.mark.parametrize("provider", ["openai-api", "anthropic-api"])
+def test_api_carrier_settings_are_opt_in_closed_and_secret_separated(tmp_path, provider):
     """The API route requires independent protected credentials and explicit configuration."""
     from authentication.secrets import Purpose
     from workflow_listener import _carrier_settings, _provider_secret
     from carrier.openai_api import OpenAILaunchContext
+    from carrier.anthropic_api import AnthropicLaunchContext
 
     secret_file = tmp_path / 'fixture-provider-credential'
     secret_file.write_text('fixture-credential\n')
@@ -955,22 +957,25 @@ def test_api_carrier_settings_are_opt_in_closed_and_secret_separated(tmp_path):
     store = _provider_secret(secret_file, 200, now)
     assert store.get(Purpose.OAUTH_INTROSPECTION) is None
     assert store.get(Purpose.PROVIDER_API).value == 'fixture-credential'
-    settings = {'provider': 'openai-api', 'enabled': True, 'workspace': str(tmp_path),
-                'project_id': 'proj_fixture', 'organization_id': None,
+    account = {'project_id': 'proj_fixture', 'organization_id': None} if provider == 'openai-api' else {
+        'workspace_id': 'wrkspc_fixture'}
+    constructor = OpenAILaunchContext if provider == 'openai-api' else AnthropicLaunchContext
+    settings = {'provider': provider, 'enabled': True, 'workspace': str(tmp_path), **account,
                 'model': {name: 'model-fixture-' + name for name in ('light', 'standard', 'heavy', 'research')},
                 'max_requests': 8, 'max_tool_calls': 2, 'max_input_tokens': 1000, 'max_output_tokens': 800,
                 'max_rate_retries': 1, 'retry_backoff_seconds': 1, 'max_tokens': 5000,
                 'max_reworks': 1, 'max_concurrent': 1, 'max_turn_seconds': 60, 'limits': {},
                 'secret_until': 200, 'accounting': None}
     selected, context, limits = _carrier_settings(settings, provider_secret=store, clock=now)
-    assert selected == 'openai-api' and type(context) is OpenAILaunchContext
+    assert selected == provider and type(context) is constructor
     assert context.model_for('heavy') == 'model-fixture-heavy'
     assert limits.max_concurrent == 1 and 'fixture-credential' not in repr(context)
     with pytest.raises(ValueError):
         _carrier_settings(settings, clock=now)
     for changed in ({'enabled': False}, {'api_key': 'fixture'}, {'endpoint': 'https://other.invalid'},
                     {'secret_until': 100}, {'model': 'inherit'}, {'max_requests': 0},
-                    {'accounting': {'policy': {}}}, {'provider': 'codex'}):
+                    {'accounting': {'policy': {}}}, {'provider': 'codex'},
+                    {'provider': 'anthropic-api' if provider == 'openai-api' else 'openai-api'}):
         with pytest.raises(ValueError):
             _carrier_settings(settings | changed, provider_secret=store, clock=now)
     secret_file.chmod(0o644)
@@ -981,22 +986,24 @@ def test_api_carrier_settings_are_opt_in_closed_and_secret_separated(tmp_path):
         _provider_secret(secret_file, 100, now)
 
 
-def test_api_qualification_requires_independent_observed_exact_route_witnesses():
+@pytest.mark.parametrize("provider", ["openai-api", "anthropic-api"])
+def test_api_qualification_requires_independent_observed_exact_route_witnesses(provider):
     """A native capture or unobserved API result cannot qualify the API carrier."""
     from scoped_qualification import validate_api_carrier_route
     import ir
 
     pins = {key + '_sha256': ir._sha(key.encode()) for key in ('configuration', 'carrier', 'runtime',
                                                              'source', 'policy', 'tool_schema')}
-    scope = pins | {'now': 100, 'listener_until': 110, 'remote': True}
+    scope = pins | {'now': 100, 'listener_until': 110, 'remote': True, 'provider': provider}
     witnesses = {key: ir._sha(key.encode()) for key in ('api_carrier', 'governed_service',
         'capability_declaration', 'author_capture', 'reviewer_capture', 'bounded_execution', 'authority_parity',
         'mcp_transport', 'local_delta')}
-    record = {'schema_version': 'jai-web-api-carrier-route/1', 'provider': 'openai-api', 'status': 'PASS',
+    record = {'schema_version': 'jai-web-api-carrier-route/1', 'provider': provider, 'status': 'PASS',
               'provider_observation': 'LIVE_VERIFIED', **pins, 'witnesses': witnesses,
               'verified_at': 90, 'expires_at': 120, 'distribution': None}
     assert validate_api_carrier_route(record, **scope) == ir._sha(ir.encode(record))
     for changes in ({'provider_observation': 'NOT_OBSERVED'}, {'provider': 'codex'},
+                    {'provider': 'anthropic-api' if provider == 'openai-api' else 'openai-api'},
                     {'runtime_sha256': 'd' * 64}, {'status': 'BLOCKED'}, {'expires_at': 100},
                     {'witnesses': witnesses | {'reviewer_capture': witnesses['author_capture']}},
                     {'witnesses': {key: value for key, value in witnesses.items() if key != 'bounded_execution'}}):
@@ -1031,16 +1038,20 @@ def test_api_remote_product_keeps_mcp_observation_separate_from_api_qualificatio
 
 
 @pytest.mark.parametrize("metered", [False, True])
+@pytest.mark.parametrize("provider", ["openai-api", "anthropic-api"])
 def test_api_managed_listener_uses_common_jobs_and_qualified_route(probe, idp, admin_approval,
-                                                                monkeypatch, capsys, tmp_path, request, metered):
-    """Use a locally scripted Responses peer with separate API and client admission witnesses."""
+                                                                monkeypatch, capsys, tmp_path, request, metered, provider):
+    """Use locally scripted API responses with separate API and client admission witnesses."""
     import ir
     import operator_actions
     import workflow_listener as listener
     from authentication import workflow_admission
     from assurance.profiles import OPERATIONS
     from scoped_qualification import validate_api_carrier_route
-    from test_web_openai_carrier import ApiBoundary
+    if provider == 'anthropic-api':
+        from test_web_anthropic_carrier import AnthropicBoundary as ApiBoundary
+    else:
+        from test_web_openai_carrier import ApiBoundary
 
     base, config_path, oauth_secret, _, _ = probe
     worker_root = tmp_path / 'api-worker'
@@ -1066,19 +1077,20 @@ def test_api_managed_listener_uses_common_jobs_and_qualified_route(probe, idp, a
     monkeypatch.setattr(workflow_admission, '_REMOTE_GOVERNED_APPROVAL', admin_approval)
     engagement = 'b' * 32
     context = worker.context
-    settings = {'provider': 'openai-api', 'enabled': True, 'workspace': str(context.workspace),
-                'project_id': context.project_id, 'organization_id': context.organization_id,
+    account = {'project_id': context.project_id, 'organization_id': context.organization_id} if provider == 'openai-api' else {
+        'workspace_id': context.workspace_id}
+    settings = {'provider': provider, 'enabled': True, 'workspace': str(context.workspace), **account,
                 'model': dict(context.model), 'max_tokens': 5000, 'max_reworks': 3, 'max_concurrent': 1,
                 'max_turn_seconds': 90, 'secret_until': worker.now + 100, 'accounting': None, 'limits': {},
                 **{name: getattr(context, name) for name in ('max_requests', 'max_tool_calls', 'max_input_tokens',
                     'max_output_tokens', 'max_rate_retries', 'retry_backoff_seconds')}}
     if metered:
         settings['accounting'] = {'policy': {'schema_version': 'jai-carrier-budget-policy/1', 'enabled': True,
-            'tenant': 'tenant-a', 'project': context.project_id, 'provider': 'openai-api', 'currency': 'USD',
+            'tenant': 'tenant-a', 'project': context.project_id, 'provider': provider, 'currency': 'USD',
             'expires_at': worker.now + 100, 'max_job_micros': 20_000_000, 'max_engagement_micros': 20_000_000,
             'max_day_micros': 20_000_000, 'max_slots': 1, 'max_tokens': 5000, 'max_seconds': 90,
             'max_attempts': 3, 'backoff_seconds': 2}, 'prices': [
-                {'schema_version': 'jai-carrier-pricing/1', 'provider': 'openai-api', 'model': model,
+                {'schema_version': 'jai-carrier-pricing/1', 'provider': provider, 'model': model,
                  'workload': workload, 'currency': 'USD', 'source': 'fixture-quote', 'source_sha256': 'a' * 64,
                  'effective_at': worker.now - 1, 'expires_at': worker.now + 100,
                  'rates_micros_per_million': {'input_tokens': 1_000_000, 'output_tokens': 1_000_000}}
@@ -1096,16 +1108,18 @@ def test_api_managed_listener_uses_common_jobs_and_qualified_route(probe, idp, a
     runtime = listener.product_runtime_manifest(profile='B1')
     monkeypatch.setattr(listener, 'product_runtime_manifest', lambda *, profile='B0': runtime)
     runtime_pin = ir._sha(ir.encode(runtime))
-    assert {'.ai/setup/web/carrier/openai_api.py', '.ai/setup/web/carrier/api_accounting.py'} <= runtime['source_files'].keys()
+    assert {'.ai/setup/web/carrier/openai_api.py', '.ai/setup/web/carrier/api_runtime.py',
+            '.ai/setup/web/carrier/anthropic_api.py', '.ai/setup/web/carrier/api_accounting.py'} <= runtime['source_files'].keys()
     pins = {'configuration_sha256': ir._sha(ir.encode(settings)), 'carrier_sha256': worker.capability_pin,
             'runtime_sha256': runtime_pin, 'source_sha256': config['scope']['source'],
             'policy_sha256': config['scope']['policy'], 'tool_schema_sha256': ir._sha(ir.encode(listener.governed_tool_contracts()))}
     witnesses = {key: ir._sha(key.encode()) for key in ('api_carrier', 'governed_service', 'capability_declaration',
                  'author_capture', 'reviewer_capture', 'bounded_execution', 'authority_parity', 'local_delta', 'mcp_transport')}
-    route = {'schema_version': 'jai-web-api-carrier-route/1', 'provider': 'openai-api', 'status': 'PASS',
+    route = {'schema_version': 'jai-web-api-carrier-route/1', 'provider': provider, 'status': 'PASS',
              'provider_observation': 'LIVE_VERIFIED', **pins, 'witnesses': witnesses, 'distribution': None,
              'verified_at': worker.now - 1, 'expires_at': config['listener_until']}
-    product = validate_api_carrier_route(route, **pins, now=worker.now, listener_until=config['listener_until'], remote=True)
+    product = validate_api_carrier_route(route, **pins, now=worker.now, listener_until=config['listener_until'],
+                                         remote=True, provider=provider)
     product_scope = listener._remote_product_scope(config | {'profile': 'B1'}, runtime_pin, listener._GOVERNED_OPERATIONS)
     remote_product = _remote_receipt(product_scope)
     remote_product.update(schema_version='jai-web-remote-mcp-product/2', carrier_kind='api')
@@ -1121,6 +1135,11 @@ def test_api_managed_listener_uses_common_jobs_and_qualified_route(probe, idp, a
     args = ['--config', str(config_path), '--introspection-secret-file', str(oauth_secret),
             '--provider-api-secret-file', str(provider_secret)]
     _write_private(qualification, {'api-carrier-route': route | {'provider_observation': 'NOT_OBSERVED'}})
+    assert main(['admission-scope', *args], clock=now) == 2
+    assert not state_directory.exists() and not worker.requests
+    capsys.readouterr()
+    _write_private(qualification, {'api-carrier-route': route | {
+        'provider': 'anthropic-api' if provider == 'openai-api' else 'openai-api'}})
     assert main(['admission-scope', *args], clock=now) == 2
     assert not state_directory.exists() and not worker.requests
     capsys.readouterr()

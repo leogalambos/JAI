@@ -44,7 +44,7 @@ def _controls(profile, operations):
         "Professional architecture advice and ordinary drafts."
     )
     isolation = (
-        "Assignment-specific isolated contexts using Codex (default), Claude Code or direct OpenAI API "
+        "Assignment-specific isolated contexts using Codex (default), Claude Code, OpenAI API or Anthropic API "
         "(development routes require qualification)." if native else "Shared chat context."
     )
     review = (

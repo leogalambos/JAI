@@ -239,11 +239,11 @@ checked. See [managed governed dispatch](governed-dispatch.md).
 Keep the actual provider route and its availability distinct when
 reporting a blocked run.
 
-Direct OpenAI application programming interface (API) execution is an
-explicitly enabled development carrier of the same chat-connected governed
-service. It uses the managed host's protected API credentials and authorized
-project and model. It has no dependency on a native client process or native
-client sign-in. See [API configuration and qualification](governed-dispatch.md#direct-openai-api-worker-prerequisites).
+Direct OpenAI and Anthropic application programming interface (API) execution
+are explicitly enabled development carriers of the same chat-connected governed
+service. They use the managed host's protected API credentials, authorized
+API project or workspace and model. Neither route requires a native client
+process or native client sign-in. See [API configuration and qualification](governed-dispatch.md#direct-openai-api-worker-prerequisites).
 
 ## Restart and recovery
 
@@ -277,6 +277,11 @@ identifier within the operation's limits. A lost initial response may leave
 the request without a recoverable identity. In that case the job remains
 unresolved with its original reservation. A request correlation identifier
 helps investigate a lost response but does not confer request deduplication.
+Anthropic Messages returns synchronous responses. The service can recover a
+complete response recorded in the original durable observation. No documented
+retrieve or cancel operation for a synchronous message is used. Local
+cancellation fences further requests; incomplete or lost responses may retain
+the original reservation because the remote effect remains unknown.
 Reconcile the original job before asking for another assignment. The
 service retains existing accepted results and does not automatically route
 work through another provider.

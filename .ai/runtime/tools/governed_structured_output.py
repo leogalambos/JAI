@@ -17,6 +17,7 @@ _JSON_WIRE = 'json_text'
 WORKER_CONTENT = 'codex-worker-content/1'
 CLAUDE_WORKER_CONTENT = 'claude-worker-content/1'
 OPENAI_WORKER_CONTENT = 'openai-api-worker-content/1'
+ANTHROPIC_WORKER_CONTENT = 'anthropic-api-worker-content/1'
 CLAUDE_STRICT = 'claude-strict/1'
 _CONTENT_LISTS = {
     'author': ('evidence', 'limitations'),

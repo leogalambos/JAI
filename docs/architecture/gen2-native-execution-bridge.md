@@ -9,8 +9,8 @@ through the configured execution carrier. The authenticated Model Context
 Protocol (MCP) chat
 client, execution carrier, account and model routing are independently bound.
 The service selects Codex by default and supports an explicitly configured
-Claude Code carrier or direct OpenAI application programming interface (API)
-carrier in the development implementation. Direct API execution calls the
+Claude Code carrier and direct OpenAI or Anthropic application programming
+interface (API) carriers in the development implementation. Direct API execution calls the
 provider's inference service from the JAI backend without a native AI client.
 
 ## Shared professional contract
@@ -24,7 +24,7 @@ Managed carriers request schema-constrained returns. In the scoped
 author and reviewer content contracts, trusted host code generates technical
 identity and lineage fields and compiles the canonical result using the exact
 issued assignment, context and recorded provider response. The managed Claude
-Code and OpenAI API carriers additionally project scoped selection and other
+Code, OpenAI API and Anthropic API carriers additionally project scoped selection and other
 specialist work returns through this host binding. All phases retain their existing issued
 semantic contracts underneath these projections. For typed workflow material,
 the host supplies technical provenance only for a declared contract or the
@@ -64,14 +64,17 @@ and its observed result envelope. Local process termination can leave remote
 execution uncertain. Direct OpenAI API execution uses the Responses API and
 its response identity for bounded retrieval and cancellation of known
 background requests. A lost create response without a recoverable identity
-can leave remote execution unresolved. Recovery preserves the original claim and exact invocation
+can leave remote execution unresolved. Anthropic API uses the synchronous
+Messages API and a task-local message history for client tool continuations.
+The original response can be recovered when it was durably recorded; a lost
+response retains its uncertain disposition without replay. Recovery preserves the original claim and exact invocation
 binding. Accepted native results remain authoritative after service restart.
 
 Provider capabilities and effective sandbox permissions remain deployment
 dependencies. A shipped projection or readable instruction is not proof that a
 particular provider session has loaded it or executed professional work.
 
-The Claude Code and OpenAI API carriers' development verification uses offline
+The Claude Code, OpenAI API and Anthropic API carriers' development verification uses offline
 provider test doubles. Actual model execution, effective isolation and structured
 captures require separate authorized qualification for each carrier in its
 supported environment.

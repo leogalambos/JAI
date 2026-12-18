@@ -31,6 +31,11 @@ _KEY = "fixture-secret-never-transmitted"
 
 
 class ApiBoundary:
+    provider = "openai-api"
+    model = _MODEL
+    carrier_class = OpenAICarrier
+    context_class = OpenAILaunchContext
+
     def __init__(self, base, inventory, monkeypatch):
         self.base, self.inventory = base, inventory
         self.now = int(time.time())
@@ -46,19 +51,25 @@ class ApiBoundary:
         for path in (journal, workspace):
             path.mkdir(mode=0o700)
         models = base / "registry.json"
-        models.write_text(json.dumps({"providers": {"openai-api": {"adapter": "openai-api", "strategy_scope": "project-internal", "classes": {
-            name: {"model_selector": _MODEL} for name in ("light", "standard", "heavy", "research")
+        models.write_text(json.dumps({"providers": {self.provider: {"adapter": self.provider, "strategy_scope": "project-internal", "classes": {
+            name: {"model_selector": self.model} for name in ("light", "standard", "heavy", "research")
         }}}}))
         self.session, _ = layered.LayeredSession.create(journal, "api-fixture", b"Describe a synthetic backup service.",
-                                                        "openai-api", "backup", single_member=True,
+                                                        self.provider, "backup", single_member=True,
                                                         entry_question="what", model_config=models)
-        self.context = OpenAILaunchContext(workspace, "proj_fixture", None, _MODEL,
-                                           InjectedSecrets(lambda purpose: Secret(_KEY, self.now + 100)
-                                                           if purpose is Purpose.PROVIDER_API else None),
-                                           max_requests=32, max_tool_calls=8, max_input_tokens=3000, max_output_tokens=2000)
-        monkeypatch.setattr(OpenAILaunchContext, "peer", lambda context, clock: self)
-        monkeypatch.setattr(OpenAICarrier, "_wait", staticmethod(lambda deadline, permitted, duration: self.check_wait(permitted)))
+        self.context = self.make_context(workspace)
+        self.install_peer(monkeypatch)
+        monkeypatch.setattr(self.carrier_class, "_wait", staticmethod(lambda deadline, permitted, duration: self.check_wait(permitted)))
         self.new_job()
+
+    def make_context(self, workspace):
+        return OpenAILaunchContext(workspace, "proj_fixture", None, self.model,
+                                   InjectedSecrets(lambda purpose: Secret(_KEY, self.now + 100)
+                                                   if purpose is Purpose.PROVIDER_API else None),
+                                   max_requests=32, max_tool_calls=8, max_input_tokens=3000, max_output_tokens=2000)
+
+    def install_peer(self, monkeypatch):
+        monkeypatch.setattr(self.context_class, "peer", lambda context, clock: self)
 
     def check_wait(self, permitted):
         if not permitted():
@@ -93,7 +104,7 @@ class ApiBoundary:
         return NativeExecution(self.jobs, inventory=self.inventory, launch_context=self.context,
                                session_for=lambda _: self.session, max_tokens=5000, max_reworks=3,
                                authorize_job=lambda *_: True, request_for=request_for, assurance_for=facts,
-                               clock=lambda: self.now, execution_provider="openai-api", api_accounting=self.accounting)
+                               clock=lambda: self.now, execution_provider=self.provider, api_accounting=self.accounting)
 
     def new_job(self):
         self.turn = 0
@@ -158,7 +169,7 @@ class ApiBoundary:
             return self.response(identifier, status="queued")
         packet = self.prepared["members"][0]["packet"]
         if packet["execution"]["phase"] == "selection" and self.turn == 1:
-            result = _choice(packet, "openai-api")
+            result = _choice(packet, self.provider)
             call = {"type": "function_call", "name": native.TOOL, "call_id": "call_selection",
                     "arguments": json.dumps({"request": {"id": "prepare-roles", "operation": "prepare_selection",
                                                           "roles": result["specialties"]}})}
@@ -192,7 +203,7 @@ class ApiBoundary:
         packet = self.prepared["members"][0]["packet"]
         role = self.prepared["model_view"]["members"][0]["responsibility"]
         if packet["execution"]["phase"] == "selection":
-            result = _choice(packet, "openai-api")
+            result = _choice(packet, self.provider)
             result["selection_receipt"] = self.selection_receipt
             content = {key: value for key, value in result.items() if key not in {"member", "kind"}}
         elif role == "setter":
@@ -228,11 +239,11 @@ class ApiBoundary:
     def metered(self):
         self.ledger = Ledger(self.base / "api-ledger", clock=lambda: self.now)
         policy = BudgetPolicy.from_dict({"schema_version": "jai-carrier-budget-policy/1", "enabled": True,
-            "tenant": "test-tenant", "project": self.context.project_id, "provider": "openai-api", "currency": "USD",
+            "tenant": "test-tenant", "project": self.context.project_id, "provider": self.provider, "currency": "USD",
             "expires_at": self.now + 300, "max_job_micros": 10000, "max_engagement_micros": 30000,
             "max_day_micros": 30000, "max_slots": 1, "max_tokens": 5000, "max_seconds": 100,
             "max_attempts": 3, "backoff_seconds": 2})
-        prices = tuple(Pricing.from_dict({"schema_version": "jai-carrier-pricing/1", "provider": "openai-api", "model": _MODEL,
+        prices = tuple(Pricing.from_dict({"schema_version": "jai-carrier-pricing/1", "provider": self.provider, "model": self.model,
             "workload": workload, "currency": "USD", "source": "fixture-local-quote", "source_sha256": "a" * 64,
             "effective_at": self.now - 1, "expires_at": self.now + 300,
             "rates_micros_per_million": {"input_tokens": 1_000_000, "output_tokens": 1_000_000, "request": 1_000_000}})

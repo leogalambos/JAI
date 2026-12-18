@@ -68,7 +68,7 @@ def constraints_problems(rules):
 
 
 def _known(pair):
-    return (isinstance(pair, dict) and pair.get('provider') in {'codex', 'claude', 'openai-api'}
+    return (isinstance(pair, dict) and pair.get('provider') in {'codex', 'claude', 'openai-api', 'anthropic-api'}
             and isinstance(pair.get('model_selector'), str) and pair['model_selector'].strip().lower() not in _UNKNOWN
             and _IDENTIFIER.fullmatch(pair['model_selector']) is not None)
 
@@ -216,7 +216,7 @@ def _affected(state, rules, snapshot, specialties):
 
 def _model_pair(mapping, provider):
     transport = mapping.get('execution', {}).get('provider', provider)
-    if transport in {'codex', 'claude', 'openai-api'}:
+    if transport in {'codex', 'claude', 'openai-api', 'anthropic-api'}:
         # Native model execution is positively AI regardless of a conflicting
         # administrator label; registry validation also rejects such relabeling.
         return {'provider': transport, 'model_selector': mapping['model_selector'],

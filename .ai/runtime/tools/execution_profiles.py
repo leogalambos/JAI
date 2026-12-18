@@ -26,6 +26,7 @@ EFFORTS = {
     'codex': {'none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max', 'ultra'},
     'claude': {'low', 'medium', 'high', 'xhigh', 'max'},
     'openai-api': {'none', 'minimal', 'low', 'medium', 'high', 'xhigh'},
+    'anthropic-api': set(),
 }
 _NAME = re.compile(r'^[a-z][a-z0-9-]{0,63}$')
 _CONFIG_FIELDS = {'schema_version', 'execution_profile', 'context_policy', 'profiles', 'overrides', 'analytics'}

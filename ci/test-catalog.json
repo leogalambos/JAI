@@ -234,6 +234,11 @@
       "tags": ["security"],
       "rationale": "Exercise direct API structured results, independent review, scoped access and durable recovery through offline protocol fixtures."
     },
+    "tests/test_web_anthropic_carrier.py": {
+      "category": "integration",
+      "tags": ["security"],
+      "rationale": "Verify Messages API HTTP protocol, exact structured captures, scoped broker, observed usage and durable failure recovery offline."
+    },
     "tests/test_web_codex_carrier.py": {
       "category": "integration",
       "tags": ["security"],
@@ -1678,6 +1683,8 @@
     {
       "paths": [
         ".ai/setup/web/carrier/openai_api.py",
+        ".ai/setup/web/carrier/anthropic_api.py",
+        ".ai/setup/web/carrier/api_runtime.py",
         ".ai/setup/web/carrier/codex.py",
         ".ai/setup/web/carrier/native_execution.py",
         ".ai/setup/web/carrier/native_jobs.py",
@@ -1686,10 +1693,12 @@
         ".ai/runtime/tools/governed_native_provider.py",
         ".ai/runtime/tools/governed_invocations.py",
         ".ai/runtime/tools/governed_structured_output.py",
-        "tests/test_web_openai_carrier.py"
+        "tests/test_web_openai_carrier.py",
+        "tests/test_web_anthropic_carrier.py"
       ],
       "tests": [
         "tests/test_web_openai_carrier.py",
+        "tests/test_web_anthropic_carrier.py",
         "tests/test_web_api_accounting.py",
         "tests/test_workflow_listener.py"
       ],

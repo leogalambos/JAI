@@ -103,7 +103,8 @@ _GOVERNED_RUNTIME_INPUTS = tuple(sorted(set(_WORKFLOW_RUNTIME_INPUTS) | set(_GOV
     _WEB + "release_readiness.py",
     _WEB + "adapters/remote.py", _WEB + "adapters/anthropic.py",
     _WEB + "carrier/claude.py",
-    *(_WEB + "carrier/" + name for name in ("__init__.py", "budget.py", "ledger.py", "service.py", "synthetic.py", "openai_api.py", "api_accounting.py")),
+    *(_WEB + "carrier/" + name for name in ("__init__.py", "budget.py", "ledger.py", "service.py", "synthetic.py",
+                                           "openai_api.py", "anthropic_api.py", "api_runtime.py", "api_accounting.py")),
     *(".ai/runtime/tools/" + path for path in (
         "governed_invocations.py", "governed_layered.py", "governed_native.py", "governed_native_provider.py",
         "governed_semantic.py", "governed_structured_output.py", "governed_claude_transport.py",

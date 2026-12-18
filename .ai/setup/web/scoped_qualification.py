@@ -165,8 +165,9 @@ def validate_carrier_route(record, *, provider, configuration_sha256, carrier_sh
 
 
 def validate_api_carrier_route(record, *, configuration_sha256, carrier_sha256, runtime_sha256,
-                               source_sha256, policy_sha256, tool_schema_sha256, now, listener_until, remote):
-    """Require independent OpenAI API qualification for the exact configured route.
+                               source_sha256, policy_sha256, tool_schema_sha256, now, listener_until, remote,
+                               provider="openai-api"):
+    """Require independent API qualification for the exact configured route.
 
     Args:
         record: Independently accepted route declaration, with evidence kept by the owner.
@@ -179,12 +180,15 @@ def validate_api_carrier_route(record, *, configuration_sha256, carrier_sha256, 
         now: UTC seconds from the operator clock.
         listener_until: Exclusive end of the listener's approved operation.
         remote: True for an OAuth connection without a bound distribution artifact.
+        provider: Canonical configured API provider (OpenAI or Anthropic).
     Returns:
         Canonical receipt digest, after structural and identity validation.
     Raises:
         ValueError: Unobserved execution, missing witness or mismatched route.
     """
-    expected = {"schema_version": "jai-web-api-carrier-route/1", "provider": "openai-api",
+    if provider not in ("openai-api", "anthropic-api"):
+        raise ValueError("unsupported API carrier route")
+    expected = {"schema_version": "jai-web-api-carrier-route/1", "provider": provider,
                 "status": "PASS", "provider_observation": "LIVE_VERIFIED",
                 "configuration_sha256": configuration_sha256, "carrier_sha256": carrier_sha256,
                 "runtime_sha256": runtime_sha256, "source_sha256": source_sha256,

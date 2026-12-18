@@ -327,7 +327,7 @@ class LayeredSession(native.NativeSession):
                     and (not isinstance(sabsa_row_modes, dict)
                          or any(mode not in routing.SABSA_ROW_MODES for mode in sabsa_row_modes.values()))):
                 raise ValueError('SABSA supports deterministic and left-to-right row ordering')
-        if provider_name == 'openai-api':
+        if provider_name in {'openai-api', 'anthropic-api'}:
             single_member = True
         row_policy = lc._row_policy(
             sabsa_row_mode, question_dependencies, sabsa_row_modes,
@@ -1226,7 +1226,7 @@ def main(argv=None, *, sabsa=False, executable=False):
     if sabsa:
         start.set_defaults(provider='claude')
     else:
-        start.add_argument('--provider', choices=('codex', 'claude', 'openai-api'), required=True)
+        start.add_argument('--provider', choices=('codex', 'claude', 'openai-api', 'anthropic-api'), required=True)
     start.add_argument('--work-item', required=True)
     start.add_argument('--deadline-ms', type=int)
     start.add_argument('--limit-ms', type=int)
@@ -1324,7 +1324,7 @@ def main(argv=None, *, sabsa=False, executable=False):
             knowledge_scopes=tuple(operator.regular(path) for path in args.knowledge_scope),
             project_inputs=capture_project_inputs(args.input),
             authoring_contract=operator.regular(args.authoring_contract) if args.authoring_contract else None,
-            single_member=args.provider in {'claude', 'openai-api'}, sabsa=sabsa)
+            single_member=args.provider in {'claude', 'openai-api', 'anthropic-api'}, sabsa=sabsa)
         result = {'created': created, 'next': session.next(), 'checkpoint': session.checkpoint()}
     else:
         session = ClaudeLayeredSession.open(args.session, config)

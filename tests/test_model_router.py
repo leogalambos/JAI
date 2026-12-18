@@ -43,36 +43,41 @@ def test_canonical_agent_metadata_and_existing_public_self_test_remain_consisten
     assert 'FAIL' not in capsys.readouterr().out
 
 
-def test_explicit_api_route_uses_captured_model_mapping_without_fallback(tmp_path):
+@pytest.mark.parametrize("provider, projection", [
+    ('openai-api', 'OPENAI_WORKER_CONTENT'),
+    ('anthropic-api', 'ANTHROPIC_WORKER_CONTENT'),
+])
+def test_explicit_api_route_uses_captured_model_mapping_without_fallback(tmp_path, provider, projection):
     import governed_layered as layered
     import governed_structured_output as structured
     import model_router
 
-    entry = {'display_name': 'OpenAI API fixture', 'adapter': 'openai-api',
-             'selection_strategy': 'explicit-api-model', 'strategy_scope': 'project-internal',
-             'classes': {name: {'model_selector': 'fixture-model-' + name}
-                         for name in ('light', 'standard', 'heavy', 'research')}}
+    entries = {name: {'display_name': name + ' fixture', 'adapter': name,
+                      'selection_strategy': 'explicit-api-model', 'strategy_scope': 'project-internal',
+                      'classes': {workload: {'model_selector': 'fixture-model-' + workload}
+                                  for workload in ('light', 'standard', 'heavy', 'research')}}
+               for name in ('openai-api', 'anthropic-api')}
     override = tmp_path / 'registry.json'
-    override.write_text(json.dumps({'providers': {'openai-api': entry}}))
+    override.write_text(json.dumps({'providers': entries}))
     registry, _ = model_router.effective_registry(override)
-    assert model_router.resolve_snapshot(registry, 'openai-api', 'research')[0] == 'fixture-model-research'
+    assert model_router.resolve_snapshot(registry, provider, 'research')[0] == 'fixture-model-research'
     assert model_router.resolve_snapshot(registry, 'codex', 'standard')[0] == 'gpt-6.2-sol'
     for changed in ({'model_selector': 'inherit'}, {'fallbacks': [{'model_selector': 'other-model'}]},
                     {'api_key': 'fixture'}, {'execution': {'provider': 'codex'}}):
-        invalid = model_router.merge(registry, {'providers': {'openai-api': {'classes': {
+        invalid = model_router.merge(registry, {'providers': {provider: {'classes': {
             'light': changed}}}})
         assert model_router.validate_registry(invalid)
     session, _ = layered.LayeredSession.create(tmp_path / 'workflow', 'api-route', b'Explain backup.',
-                                               'openai-api', 'backup', model_config=override,
+                                               provider, 'backup', model_config=override,
                                                entry_question='what')
     offered = session.next()
     prepared = offered['prepared']
-    assert session.single_member and prepared['provider'] == 'openai-api'
+    assert session.single_member and prepared['provider'] == provider
     assert prepared['invocation']['tool'] == 'api-carrier-intent'
     assert prepared['invocation']['arguments']['model'] == 'fixture-model-light'
-    assert prepared['model_view']['return']['worker_projection'] == structured.OPENAI_WORKER_CONTENT
+    assert prepared['model_view']['return']['worker_projection'] == getattr(structured, projection)
     choices = prepared['members'][0]['packet']['execution']['availability']
-    assert {row['provider'] for row in choices if row['supported']} == {'openai-api'}
+    assert {row['provider'] for row in choices if row['supported']} == {provider}
     import governed_routing as routing
     import lifecycle
 
@@ -83,7 +88,48 @@ def test_explicit_api_route_uses_captured_model_mapping_without_fallback(tmp_pat
     foreign = {'action': 'select_execution', 'assignment': reference, 'specialties': ['software-engineer'],
                'provider': 'codex', 'workload_class': 'standard', 'model_selector': 'gpt-6.2-sol',
                'reason': 'Fixture attempt to cross execution boundaries.', 'authority_proof': None, 'previous': None}
-    with pytest.raises(lifecycle.ERROR, match='explicitly enrolled API route'):
-        routing.select_execution(assignment, snapshot, foreign)
+    for rejected_provider in {'codex', 'claude', *entries} - {provider}:
+        foreign['provider'] = rejected_provider
+        with pytest.raises(lifecycle.ERROR, match='explicitly enrolled API route'):
+            routing.select_execution(assignment, snapshot, foreign)
     reopened = layered.LayeredSession.open(session.locator)
     assert reopened.prepare(offered['invocation_id'])['invocation'] == prepared['invocation']
+
+
+def test_anthropic_registry_rejects_effort_and_credential_configuration(tmp_path):
+    import execution_profiles
+
+    registry = model_router.load(model_router.BASE)
+    with pytest.raises(ValueError, match='unsupported provider'):
+        model_router.resolve_snapshot(registry, 'anthropic-api', 'standard')
+    entry = {'display_name': 'Anthropic API fixture', 'adapter': 'anthropic-api',
+             'selection_strategy': 'explicit-api-model', 'strategy_scope': 'project-internal',
+             'classes': {name: {'model_selector': 'fixture-model'} for name in registry['workload_classes']}}
+    registry['providers']['anthropic-api'] = entry
+    assert model_router.validate_registry(registry) == []
+    for value in ('high', None):
+        altered = model_router.merge(registry, {'providers': {'anthropic-api': {'classes': {
+            'light': {'reasoning_effort': value}}}}})
+        assert any('reasoning_effort' in item for item in model_router.validate_registry(altered))
+    altered = model_router.merge(registry, {'providers': {'anthropic-api': {'api_key': 'fixture'}}})
+    assert model_router.validate_registry(altered)
+    assert execution_profiles.resolve(tmp_path, registry, 'anthropic-api', profile='workload')['provider'] == 'anthropic-api'
+    with pytest.raises(ValueError, match='unsupported reasoning_effort'):
+        execution_profiles.resolve(tmp_path, registry, 'anthropic-api', profile='standard')
+    preference = tmp_path / 'preferences.json'
+    preference.write_text(json.dumps({'schema_version': 1, 'profiles': {
+        'api-work': {'responsibilities': {'reviewer': {'workload_class': 'heavy'}}}}}))
+    snapshot = execution_profiles.resolve(tmp_path, registry, 'anthropic-api',
+                                          profile='api-work', user_config=preference)
+    assert snapshot['responsibilities']['reviewer']['workload_class'] == 'heavy'
+    assert execution_profiles.validate_snapshot(snapshot, registry) == []
+
+
+def test_direct_api_selection_cannot_cross_enrolled_route():
+    from governed_routing import execution_route_allowed
+
+    for api in model_router.DIRECT_API_PROVIDERS:
+        assert execution_route_allowed(api, api)
+        for foreign in {'codex', 'claude', 'json-process/1', *model_router.DIRECT_API_PROVIDERS} - {api}:
+            assert not execution_route_allowed(api, foreign)
+            assert not execution_route_allowed(foreign, api)

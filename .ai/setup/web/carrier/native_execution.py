@@ -12,11 +12,13 @@ from daemon.service import Principal
 from .codex import CodexCarrier, _invocation_digest
 from .claude import ClaudeCarrier
 from .openai_api import OpenAICarrier
+from .anthropic_api import AnthropicCarrier
 from .contracts import CarrierError, document_digest, job_handle
 from .native_jobs import NativeJob, NativeJobBinding, NativeJobs
 from .service import IssuedLaunch
 
-NATIVE_CARRIERS = {"codex": CodexCarrier, "claude": ClaudeCarrier, "openai-api": OpenAICarrier}
+NATIVE_CARRIERS = {"codex": CodexCarrier, "claude": ClaudeCarrier, "openai-api": OpenAICarrier,
+                   "anthropic-api": AnthropicCarrier}
 
 
 def _eligible(session, state, physical, *, claimed=False):
@@ -67,7 +69,7 @@ class NativeExecution:
         self._adapter = NATIVE_CARRIERS[execution_provider]
         if type(launch_context) is not self._adapter.context_type:
             raise CarrierError("INVALID_NATIVE_LAUNCH_CONTEXT")
-        if api_accounting is not None and execution_provider != "openai-api":
+        if api_accounting is not None and self._adapter.kind != "api":
             raise CarrierError("API_ACCOUNTING_REQUIRES_API_CARRIER")
         self._jobs = jobs
         self._session_for = session_for
@@ -150,7 +152,7 @@ class NativeExecution:
 
         def resolve(assurance_request):
             nonlocal eligibility_head
-            if self._provider == "openai-api":
+            if self._adapter.kind == "api":
                 # Recovery can perform a separately authorized provider cancel
                 # while observing the original job. Recheck that exact operation.
                 try:

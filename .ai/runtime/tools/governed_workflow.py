@@ -74,8 +74,8 @@ class Workflow:
                 'catalogue_blob_id': snapshot['descriptor']['catalogue_blob_id'],
                 'specialties': sorted(snapshot['instructions']),
                 'models': [{'provider': provider, 'workload_class': workload, 'model_selector': mapping['model_selector'],
-                            'supported': provider in {'json-process/1', 'codex', 'claude', 'openai-api'}
-                                         and (provider == 'openai-api') == (snapshot['descriptor']['bootstrap']['provider'] == 'openai-api')}
+                            'supported': provider in {'json-process/1', 'codex', 'claude', 'openai-api', 'anthropic-api'}
+                                         and routing.execution_route_allowed(provider, snapshot['descriptor']['bootstrap']['provider'])}
                            for provider, specification in snapshot['models']['providers'].items()
                            for workload, mapping in specification['classes'].items()]}
 

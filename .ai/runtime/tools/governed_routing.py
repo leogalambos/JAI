@@ -377,8 +377,8 @@ def _execution(models, choice, responsibility=None):
     if choice['provider'] in {'codex', 'claude'}:
         model['execution'] = {'provider': choice['provider'], 'transport': 'native-subagent'}
         return selector, model
-    if choice['provider'] == 'openai-api':
-        model['execution'] = {'provider': 'openai-api', 'transport': 'direct-api'}
+    if choice['provider'] in model_router.DIRECT_API_PROVIDERS:
+        model['execution'] = {'provider': choice['provider'], 'transport': 'direct-api'}
         return selector, model
     if choice['provider'] != 'json-process/1':
         raise lc.ERROR('P_PROOF', 'The captured provider has no implemented execution contract')
@@ -693,6 +693,21 @@ def _project_instructions(snapshot, specialties, assignment, workflow_selection,
     return instructions, excluded, entries
 
 
+def execution_route_allowed(provider, active):
+    """Return whether a selected provider stays within an enrolled execution route.
+
+    Args:
+        provider: Candidate provider from the captured model registry.
+        active: Provider pinned at bootstrap.
+    Returns:
+        Whether the candidate preserves exact direct API enrollment or the
+        established native/process selection semantics.
+    """
+    if provider in model_router.DIRECT_API_PROVIDERS or active in model_router.DIRECT_API_PROVIDERS:
+        return provider == active
+    return True
+
+
 def select_execution(assignment, snapshot, choice, *, workflow_selection=None, knowledge_scope=None):
     """Validate an entity's captured local professional choice, never a neighbor's.
 
@@ -712,7 +727,7 @@ def select_execution(assignment, snapshot, choice, *, workflow_selection=None, k
     if choice['action'] != 'select_execution' or choice['authority_proof'] is not None or not _text(choice['reason']):
         raise lc.ERROR('P_SCOPE', 'Only an explicit local professional choice is supported')
     active = snapshot['descriptor']['bootstrap']['provider']
-    if (choice['provider'] == 'openai-api') != (active == 'openai-api'):
+    if not execution_route_allowed(choice['provider'], active):
         raise lc.ERROR('P_SCOPE', 'Direct API execution requires the explicitly enrolled API route')
     specialties = choice['specialties']
     if (not isinstance(specialties, list) or not specialties or any(not _text(slug) for slug in specialties)

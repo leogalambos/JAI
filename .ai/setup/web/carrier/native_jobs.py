@@ -16,6 +16,7 @@ from ir import encode
 from .codex import CodexCarrier, JobLease
 from .claude import ClaudeCarrier
 from .openai_api import OpenAICarrier
+from .anthropic_api import AnthropicCarrier
 from .contracts import CarrierError, document_digest, job_handle, validate
 
 
@@ -278,7 +279,7 @@ class NativeJobs:
                        (_text(envelope), settlement, binding.job))
             return _find(db, binding)
 
-    def settle(self, binding: NativeJobBinding, carrier: CodexCarrier | ClaudeCarrier | OpenAICarrier) -> NativeJob:
+    def settle(self, binding: NativeJobBinding, carrier: CodexCarrier | ClaudeCarrier | OpenAICarrier | AnthropicCarrier) -> NativeJob:
         """Read exact terminal evidence from the native carrier and release capacity.
 
         Carrier observation and capture reads and local no-dispatch recovery run
@@ -317,7 +318,7 @@ class NativeJobs:
         settlement = {"observation": observation, "capture": capture}
         return self._project(job, settlement, outcome, observation)
 
-    def settle_unbound(self, binding: NativeJobBinding, carrier: CodexCarrier | ClaudeCarrier | OpenAICarrier, *, expired_only: bool) -> NativeJob:
+    def settle_unbound(self, binding: NativeJobBinding, carrier: CodexCarrier | ClaudeCarrier | OpenAICarrier | AnthropicCarrier, *, expired_only: bool) -> NativeJob:
         """Settle an unbound reservation only after verifying its exact local stop.
 
         The caller must hold current cancellation authorization. A provider
@@ -331,7 +332,7 @@ class NativeJobs:
         Returns:
             The current job, with a terminal projection when no dispatch is proved.
         """
-        if type(carrier) not in (CodexCarrier, ClaudeCarrier, OpenAICarrier) or carrier.invocation_sha256() != binding.invocation_sha256:
+        if type(carrier) not in (CodexCarrier, ClaudeCarrier, OpenAICarrier, AnthropicCarrier) or carrier.invocation_sha256() != binding.invocation_sha256:
             raise JobError("INTEGRITY_FAILURE", "NATIVE_OBSERVATION_MISMATCH")
         with _recover(), carrier.unbound_recovery() as confirm:
             # Keep the launch pin stable until Fabric's exact stop is committed.
@@ -352,7 +353,7 @@ class NativeJobs:
                            (_text(envelope), _text(settlement), binding.job))
                 return _find(db, binding)
 
-    def abandon(self, binding: NativeJobBinding, carrier: CodexCarrier | ClaudeCarrier | OpenAICarrier) -> NativeJob:
+    def abandon(self, binding: NativeJobBinding, carrier: CodexCarrier | ClaudeCarrier | OpenAICarrier | AnthropicCarrier) -> NativeJob:
         """Fence exact leased work and settle positively confirmed non-dispatch.
 
         The carrier checks current cancellation authority before the fence.
@@ -373,7 +374,7 @@ class NativeJobs:
 
     def _bound_job(self, binding, carrier):
         job = self.get(binding)
-        if (type(carrier) not in (CodexCarrier, ClaudeCarrier, OpenAICarrier) or job.launch is None
+        if (type(carrier) not in (CodexCarrier, ClaudeCarrier, OpenAICarrier, AnthropicCarrier) or job.launch is None
                 or job.launch["carrier"] != carrier.carrier_id
                 or carrier.invocation_sha256() != binding.invocation_sha256):
             raise JobError("INTEGRITY_FAILURE", "NATIVE_OBSERVATION_MISMATCH")

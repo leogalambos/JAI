@@ -254,6 +254,7 @@ def test_carrier_only_change_selects_exact_consumers_without_installer_helper_ca
         'tests/test_web_codex_carrier.py',
         # The direct API carrier reuses the scoped broker and canonical return.
         'tests/test_web_openai_carrier.py',
+        'tests/test_web_anthropic_carrier.py',
         'tests/test_web_api_accounting.py',
         'tests/test_model_router.py',
         # These modules import fixture modules that depend on the carrier at

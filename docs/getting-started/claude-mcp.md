@@ -20,10 +20,10 @@ human decision or dispatch governed specialist work. Native JAI workflows in
 Claude Code and Codex are available separately. The chat provider and the
 software that runs a specialist assignment are independent choices. The
 governed execution development implementation supports Codex, Claude Code
-and direct OpenAI API worker carriers selected through trusted service
-configuration. Direct API execution uses an authorized developer project and
+and direct OpenAI and Anthropic API worker carriers selected through trusted service
+configuration. Direct API execution uses an authorized developer project or API workspace and
 API key, independently of Claude's connection and account. Governed work
-requires its own deployment and authorization. The Claude Code and OpenAI API
+requires its own deployment and authorization. The Claude Code, OpenAI API and Anthropic API
 carriers and the live Claude governed connection still require separate
 observations.
 [Governed execution requirements](../operations/governed-dispatch.md#jai-governed-workflow-execution).
