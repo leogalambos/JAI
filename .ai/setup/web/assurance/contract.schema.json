@@ -429,6 +429,9 @@
             "not-applicable"
           ]
         },
+        "accounting": {
+          "enum": ["operational-only", "reserved"]
+        },
         "assignment": {
           "anyOf": [
             {

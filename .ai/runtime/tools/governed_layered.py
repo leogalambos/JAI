@@ -285,7 +285,7 @@ class LayeredSession(native.NativeSession):
             home: Workspace journal/enrollment directory, normally .fabric.
             engagement: Bounded nontraversing journal identity.
             task: Exact nonempty UTF-8 operator intent bytes.
-            provider_name: Active codex or claude session, never a model subprocess.
+            provider_name: Explicit native or direct API execution route; creates no model process.
             work_item: Explicit stable outcome identity.
             entry_question: Optional L1 question to run as one setter, author and review.
             result_spec: Optional compiled registered content specification for the L6 artifact.
@@ -327,6 +327,8 @@ class LayeredSession(native.NativeSession):
                     and (not isinstance(sabsa_row_modes, dict)
                          or any(mode not in routing.SABSA_ROW_MODES for mode in sabsa_row_modes.values()))):
                 raise ValueError('SABSA supports deterministic and left-to-right row ordering')
+        if provider_name == 'openai-api':
+            single_member = True
         row_policy = lc._row_policy(
             sabsa_row_mode, question_dependencies, sabsa_row_modes,
             include_sabsa_defaults=(authoring_contract is None or sabsa_row_mode is not None or sabsa_row_modes is not None))
@@ -1224,7 +1226,7 @@ def main(argv=None, *, sabsa=False, executable=False):
     if sabsa:
         start.set_defaults(provider='claude')
     else:
-        start.add_argument('--provider', choices=('codex', 'claude'), required=True)
+        start.add_argument('--provider', choices=('codex', 'claude', 'openai-api'), required=True)
     start.add_argument('--work-item', required=True)
     start.add_argument('--deadline-ms', type=int)
     start.add_argument('--limit-ms', type=int)
@@ -1322,7 +1324,7 @@ def main(argv=None, *, sabsa=False, executable=False):
             knowledge_scopes=tuple(operator.regular(path) for path in args.knowledge_scope),
             project_inputs=capture_project_inputs(args.input),
             authoring_contract=operator.regular(args.authoring_contract) if args.authoring_contract else None,
-            single_member=args.provider == 'claude', sabsa=sabsa)
+            single_member=args.provider in {'claude', 'openai-api'}, sabsa=sabsa)
         result = {'created': created, 'next': session.next(), 'checkpoint': session.checkpoint()}
     else:
         session = ClaudeLayeredSession.open(args.session, config)

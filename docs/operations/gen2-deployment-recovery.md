@@ -239,6 +239,12 @@ checked. See [managed governed dispatch](governed-dispatch.md).
 Keep the actual provider route and its availability distinct when
 reporting a blocked run.
 
+Direct OpenAI application programming interface (API) execution is an
+explicitly enabled development carrier of the same chat-connected governed
+service. It uses the managed host's protected API credentials and authorized
+project and model. It has no dependency on a native client process or native
+client sign-in. See [API configuration and qualification](governed-dispatch.md#direct-openai-api-worker-prerequisites).
+
 ## Restart and recovery
 
 The parent resumes governed SABSA work through its original transport and
@@ -263,6 +269,17 @@ uncertainty retains its reservation and requires reconciliation of the
 original invocation. Claude Code provider-level resumption has not been
 established for this carrier. Accepted results, independent review state
 and outstanding human authority requests stay in the native journal.
+
+The direct API carrier records the intent of each generation before sending
+the request. When OpenAI returns a response identifier, the service can
+retrieve or cancel the corresponding background response using that
+identifier within the operation's limits. A lost initial response may leave
+the request without a recoverable identity. In that case the job remains
+unresolved with its original reservation. A request correlation identifier
+helps investigate a lost response but does not confer request deduplication.
+Reconcile the original job before asking for another assignment. The
+service retains existing accepted results and does not automatically route
+work through another provider.
 
 === "Claude Code"
 

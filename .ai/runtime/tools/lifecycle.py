@@ -4250,7 +4250,7 @@ class State:
         if details is None or details['context'] != payload['run_context']:
             raise ERROR('P_STATE', 'Execution context has not been issued')
         if (details.get('invocation_id') in self.invocations
-                and self.invocations[details['invocation_id']]['provider'] in {'codex', 'claude'} and invocation is None
+                and self.invocations[details['invocation_id']]['provider'] in {'codex', 'claude', 'openai-api'} and invocation is None
                 and event in {'run_started', 'run_completed', 'run_cancelled'}):
             raise ERROR('P_SCOPE', 'Physical native members advance only through their exact invocation')
         profile = self._profile(message)

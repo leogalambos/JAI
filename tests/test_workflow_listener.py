@@ -940,3 +940,227 @@ def test_managed_compositional_admission_is_exact_and_revocable(
         idp.now = grant["approved_until"]
         assert invoke(discovery)[0] == 403
     assert not idp.calls
+
+
+def test_api_carrier_settings_are_opt_in_closed_and_secret_separated(tmp_path):
+    """The API route requires independent protected credentials and explicit configuration."""
+    from authentication.secrets import Purpose
+    from workflow_listener import _carrier_settings, _provider_secret
+    from carrier.openai_api import OpenAILaunchContext
+
+    secret_file = tmp_path / 'fixture-provider-credential'
+    secret_file.write_text('fixture-credential\n')
+    secret_file.chmod(0o600)
+    now = lambda: 100
+    store = _provider_secret(secret_file, 200, now)
+    assert store.get(Purpose.OAUTH_INTROSPECTION) is None
+    assert store.get(Purpose.PROVIDER_API).value == 'fixture-credential'
+    settings = {'provider': 'openai-api', 'enabled': True, 'workspace': str(tmp_path),
+                'project_id': 'proj_fixture', 'organization_id': None,
+                'model': {name: 'model-fixture-' + name for name in ('light', 'standard', 'heavy', 'research')},
+                'max_requests': 8, 'max_tool_calls': 2, 'max_input_tokens': 1000, 'max_output_tokens': 800,
+                'max_rate_retries': 1, 'retry_backoff_seconds': 1, 'max_tokens': 5000,
+                'max_reworks': 1, 'max_concurrent': 1, 'max_turn_seconds': 60, 'limits': {},
+                'secret_until': 200, 'accounting': None}
+    selected, context, limits = _carrier_settings(settings, provider_secret=store, clock=now)
+    assert selected == 'openai-api' and type(context) is OpenAILaunchContext
+    assert context.model_for('heavy') == 'model-fixture-heavy'
+    assert limits.max_concurrent == 1 and 'fixture-credential' not in repr(context)
+    with pytest.raises(ValueError):
+        _carrier_settings(settings, clock=now)
+    for changed in ({'enabled': False}, {'api_key': 'fixture'}, {'endpoint': 'https://other.invalid'},
+                    {'secret_until': 100}, {'model': 'inherit'}, {'max_requests': 0},
+                    {'accounting': {'policy': {}}}, {'provider': 'codex'}):
+        with pytest.raises(ValueError):
+            _carrier_settings(settings | changed, provider_secret=store, clock=now)
+    secret_file.chmod(0o644)
+    with pytest.raises(ValueError):
+        _provider_secret(secret_file, 200, now)
+    secret_file.chmod(0o600)
+    with pytest.raises(ValueError):
+        _provider_secret(secret_file, 100, now)
+
+
+def test_api_qualification_requires_independent_observed_exact_route_witnesses():
+    """A native capture or unobserved API result cannot qualify the API carrier."""
+    from scoped_qualification import validate_api_carrier_route
+    import ir
+
+    pins = {key + '_sha256': ir._sha(key.encode()) for key in ('configuration', 'carrier', 'runtime',
+                                                             'source', 'policy', 'tool_schema')}
+    scope = pins | {'now': 100, 'listener_until': 110, 'remote': True}
+    witnesses = {key: ir._sha(key.encode()) for key in ('api_carrier', 'governed_service',
+        'capability_declaration', 'author_capture', 'reviewer_capture', 'bounded_execution', 'authority_parity',
+        'mcp_transport', 'local_delta')}
+    record = {'schema_version': 'jai-web-api-carrier-route/1', 'provider': 'openai-api', 'status': 'PASS',
+              'provider_observation': 'LIVE_VERIFIED', **pins, 'witnesses': witnesses,
+              'verified_at': 90, 'expires_at': 120, 'distribution': None}
+    assert validate_api_carrier_route(record, **scope) == ir._sha(ir.encode(record))
+    for changes in ({'provider_observation': 'NOT_OBSERVED'}, {'provider': 'codex'},
+                    {'runtime_sha256': 'd' * 64}, {'status': 'BLOCKED'}, {'expires_at': 100},
+                    {'witnesses': witnesses | {'reviewer_capture': witnesses['author_capture']}},
+                    {'witnesses': {key: value for key, value in witnesses.items() if key != 'bounded_execution'}}):
+        with pytest.raises(ValueError):
+            validate_api_carrier_route(record | changes, **scope)
+    with pytest.raises(ValueError):
+        validate_api_carrier_route(None, **scope)
+    with pytest.raises(ValueError):
+        validate_api_carrier_route(record, **(scope | {'remote': False}))
+    distribution = {'artifact_sha256': 'a' * 64, 'binding_contract_sha256': 'b' * 64}
+    bound = record | {'distribution': distribution}
+    assert validate_api_carrier_route(bound, **(scope | {'remote': False})) == ir._sha(ir.encode(bound))
+
+
+def test_api_remote_product_keeps_mcp_observation_separate_from_api_qualification():
+    """The provider-specific MCP receipt cannot substitute for or claim actual API execution."""
+    from scoped_qualification import validate_remote_product
+    import ir
+
+    scope = {'kind': 'PRODUCT', 'profile': 'B1', 'host': 'claude', 'surface': 'web', 'auth_mode': 'oauth',
+             **{name + '_sha256': ir._sha(name.encode()) for name in ('source', 'runtime', 'tool_schema', 'policy')}}
+    witnesses = {name: ir._sha(name.encode()) for name in ('provider_documentation', 'local_delta', 'reused_common',
+                 'owner_decision', 'native_authority', 'governed_product', 'api_carrier')}
+    record = {'schema_version': 'jai-web-remote-mcp-product/2', 'carrier_kind': 'api', 'status': 'PASS',
+              'acceptance_route': 'COMPOSITIONAL', 'provider_compatibility': 'DOCUMENTED',
+              'provider_observation': 'NOT_OBSERVED', 'scope': scope, 'witnesses': witnesses}
+    assert validate_remote_product(record, scope, carrier_kind='api') == ir._sha(ir.encode(record))
+    with pytest.raises(ValueError):
+        validate_remote_product(record, scope)
+    with pytest.raises(ValueError):
+        validate_remote_product(record | {'provider_observation': 'LIVE_VERIFIED'}, scope, carrier_kind='api')
+
+
+@pytest.mark.parametrize("metered", [False, True])
+def test_api_managed_listener_uses_common_jobs_and_qualified_route(probe, idp, admin_approval,
+                                                                monkeypatch, capsys, tmp_path, request, metered):
+    """Use a locally scripted Responses peer with separate API and client admission witnesses."""
+    import ir
+    import operator_actions
+    import workflow_listener as listener
+    from authentication import workflow_admission
+    from assurance.profiles import OPERATIONS
+    from scoped_qualification import validate_api_carrier_route
+    from test_web_openai_carrier import ApiBoundary
+
+    base, config_path, oauth_secret, _, _ = probe
+    worker_root = tmp_path / 'api-worker'
+    worker_root.mkdir(mode=0o700)
+    worker = ApiBoundary(worker_root, request.getfixturevalue('inventory'), monkeypatch)
+    config = _configuration(base, config_path)
+    now = lambda: worker.now
+    provider_secret = tmp_path / 'provider-fixture-credential'
+    provider_secret.write_text('fixture-secret-never-transmitted\n')
+    provider_secret.chmod(0o600)
+    qualification = tmp_path / 'api-qualification.json'
+    receipt_path = tmp_path / 'api-remote-mcp.json'
+    state_directory = tmp_path / 'api-service-state'
+    trust = admin_approval.parent / 'api-public-trust'
+    trust.mkdir(mode=0o700)
+    trust_pins = {}
+    for purpose in listener._GOVERNED_PURPOSES:
+        path = trust / (purpose + '.json')
+        path.write_text(purpose)
+        path.chmod(0o600)
+        trust_pins[purpose] = sha256(path.read_bytes()).hexdigest()
+    monkeypatch.setattr(operator_actions, 'trust_path', lambda purpose=None: trust / (purpose + '.json'))
+    monkeypatch.setattr(workflow_admission, '_REMOTE_GOVERNED_APPROVAL', admin_approval)
+    engagement = 'b' * 32
+    context = worker.context
+    settings = {'provider': 'openai-api', 'enabled': True, 'workspace': str(context.workspace),
+                'project_id': context.project_id, 'organization_id': context.organization_id,
+                'model': dict(context.model), 'max_tokens': 5000, 'max_reworks': 3, 'max_concurrent': 1,
+                'max_turn_seconds': 90, 'secret_until': worker.now + 100, 'accounting': None, 'limits': {},
+                **{name: getattr(context, name) for name in ('max_requests', 'max_tool_calls', 'max_input_tokens',
+                    'max_output_tokens', 'max_rate_retries', 'retry_backoff_seconds')}}
+    if metered:
+        settings['accounting'] = {'policy': {'schema_version': 'jai-carrier-budget-policy/1', 'enabled': True,
+            'tenant': 'tenant-a', 'project': context.project_id, 'provider': 'openai-api', 'currency': 'USD',
+            'expires_at': worker.now + 100, 'max_job_micros': 20_000_000, 'max_engagement_micros': 20_000_000,
+            'max_day_micros': 20_000_000, 'max_slots': 1, 'max_tokens': 5000, 'max_seconds': 90,
+            'max_attempts': 3, 'backoff_seconds': 2}, 'prices': [
+                {'schema_version': 'jai-carrier-pricing/1', 'provider': 'openai-api', 'model': model,
+                 'workload': workload, 'currency': 'USD', 'source': 'fixture-quote', 'source_sha256': 'a' * 64,
+                 'effective_at': worker.now - 1, 'expires_at': worker.now + 100,
+                 'rates_micros_per_million': {'input_tokens': 1_000_000, 'output_tokens': 1_000_000}}
+                for workload, model in context.model]}
+    config.update(schema_version='jai-web-governed-remote/1', qualification=str(qualification),
+                  product_receipt=str(receipt_path), connection={'id': 'fixture-api-client', 'access_boundary_sha256': 'a' * 64},
+                  fixture_manifest=None, state_directory=str(state_directory), listener_until=worker.deadline + 5,
+                  secret_until=worker.deadline + 20, carrier=settings,
+                  native={'root': str(worker.session.store.path.parent), 'bindings': [{
+                      'engagement': engagement, 'native_id': worker.session.store.engagement,
+                      'ledger': worker.session.store.path.name, 'scope': 'default', 'trust_sha256': trust_pins,
+                      'session_sha256': sha256(worker.session.locator.read_bytes()).hexdigest()}]})
+    config['deployment']['resource'] = config['deployment']['resource'].replace('/jai/mcp', '/jai/governed/mcp')
+    config['scope'].update(host='anthropic', surface='claude-code', fixture='2' * 64, carrier=worker.capability_pin)
+    runtime = listener.product_runtime_manifest(profile='B1')
+    monkeypatch.setattr(listener, 'product_runtime_manifest', lambda *, profile='B0': runtime)
+    runtime_pin = ir._sha(ir.encode(runtime))
+    assert {'.ai/setup/web/carrier/openai_api.py', '.ai/setup/web/carrier/api_accounting.py'} <= runtime['source_files'].keys()
+    pins = {'configuration_sha256': ir._sha(ir.encode(settings)), 'carrier_sha256': worker.capability_pin,
+            'runtime_sha256': runtime_pin, 'source_sha256': config['scope']['source'],
+            'policy_sha256': config['scope']['policy'], 'tool_schema_sha256': ir._sha(ir.encode(listener.governed_tool_contracts()))}
+    witnesses = {key: ir._sha(key.encode()) for key in ('api_carrier', 'governed_service', 'capability_declaration',
+                 'author_capture', 'reviewer_capture', 'bounded_execution', 'authority_parity', 'local_delta', 'mcp_transport')}
+    route = {'schema_version': 'jai-web-api-carrier-route/1', 'provider': 'openai-api', 'status': 'PASS',
+             'provider_observation': 'LIVE_VERIFIED', **pins, 'witnesses': witnesses, 'distribution': None,
+             'verified_at': worker.now - 1, 'expires_at': config['listener_until']}
+    product = validate_api_carrier_route(route, **pins, now=worker.now, listener_until=config['listener_until'], remote=True)
+    product_scope = listener._remote_product_scope(config | {'profile': 'B1'}, runtime_pin, listener._GOVERNED_OPERATIONS)
+    remote_product = _remote_receipt(product_scope)
+    remote_product.update(schema_version='jai-web-remote-mcp-product/2', carrier_kind='api')
+    remote_product['witnesses'].pop('native_carrier')
+    remote_product['witnesses'].update(governed_product=product, api_carrier=witnesses['api_carrier'],
+                                       native_authority=witnesses['authority_parity'])
+    _write_private(receipt_path, remote_product)
+    idp.now = worker.now
+    idp.document.update(aud=config['deployment']['resource'], iat=worker.now - 1, nbf=worker.now - 1,
+                        exp=config['listener_until'] + 10,
+                        scope=' '.join({OPERATIONS[name].scope for name in listener._GOVERNED_OPERATIONS}))
+    _write_private(config_path, config)
+    args = ['--config', str(config_path), '--introspection-secret-file', str(oauth_secret),
+            '--provider-api-secret-file', str(provider_secret)]
+    _write_private(qualification, {'api-carrier-route': route | {'provider_observation': 'NOT_OBSERVED'}})
+    assert main(['admission-scope', *args], clock=now) == 2
+    assert not state_directory.exists() and not worker.requests
+    capsys.readouterr()
+    _write_private(qualification, {'api-carrier-route': route})
+    assert main(['admission-scope', *args], clock=now) == 0
+    target = json.loads(capsys.readouterr().out)
+    assert target['carrier_kind'] == 'api' and not state_directory.exists()
+    assert main(['doctor', *args], clock=now) == 2
+    capsys.readouterr()
+    grant = {key: target[key] for key in ('deployment_sha256', 'product_sha256', 'access_boundary_sha256',
+                                        'service_uid', 'qualification_sha256', 'carrier_kind', 'profile')}
+    grant.update(schema_version='jai-web-remote-governed-admission/1', decision='APPROVE',
+                 approved_from=worker.now, approved_until=config['listener_until'])
+    _write_private(admin_approval, {key: value for key, value in grant.items() if key != 'carrier_kind'})
+    assert main(['doctor', *args], clock=now) == 2
+    capsys.readouterr()
+    _write_private(admin_approval, grant)
+    _, issued = _build(config_path, oauth_secret, clock=now, approved_edge=False, provider_secret_path=provider_secret,
+                       job_action=('enroll', engagement, worker.binding.invocation, worker.deadline))
+    assert not worker.requests
+    assembled = {}
+    original_app = listener.create_app
+
+    def capture_app(deployment, auth, service, **options):
+        assembled.update(service=service)
+        return original_app(deployment, auth, service, **options)
+
+    monkeypatch.setattr(listener, 'create_app', capture_app)
+    assert main(['doctor', *args], clock=now) == 0
+    service = assembled['service']
+    token = 'Bearer synthetic-access-handle'
+    assert {entry['name'] for entry in service.list_tools(token)['data']['tools']} == set(listener.governed_tool_contracts())
+    job = _args({'job_id': issued['job_id'], 'revision': issued['revision']}, engagement=engagement)
+    assert service.call_tool(token, 'jai_dispatch', job | {'payload': job['payload'] | {'model': 'foreign'}})['status'] == 'error'
+    result = service.call_tool(token, 'jai_dispatch', job)
+    assert result['status'] == 'ok' and result['data']['capture_sha256'], result
+    dispatches = len(worker.requests)
+    assert (state_directory / 'carrier-budget.sqlite3').exists() == metered
+    assert service.call_tool(token, 'jai_dispatch', job)['data'] == result['data']
+    assert len(worker.requests) == dispatches
+    provider_secret.write_text('changed-credential\n')
+    assert service.call_tool(token, 'jai_dispatch', job)['status'] == 'error'
+    assert len(worker.requests) == dispatches

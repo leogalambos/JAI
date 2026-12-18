@@ -103,7 +103,7 @@ _GOVERNED_RUNTIME_INPUTS = tuple(sorted(set(_WORKFLOW_RUNTIME_INPUTS) | set(_GOV
     _WEB + "release_readiness.py",
     _WEB + "adapters/remote.py", _WEB + "adapters/anthropic.py",
     _WEB + "carrier/claude.py",
-    *(_WEB + "carrier/" + name for name in ("__init__.py", "budget.py", "ledger.py", "service.py", "synthetic.py")),
+    *(_WEB + "carrier/" + name for name in ("__init__.py", "budget.py", "ledger.py", "service.py", "synthetic.py", "openai_api.py", "api_accounting.py")),
     *(".ai/runtime/tools/" + path for path in (
         "governed_invocations.py", "governed_layered.py", "governed_native.py", "governed_native_provider.py",
         "governed_semantic.py", "governed_structured_output.py", "governed_claude_transport.py",
@@ -447,7 +447,7 @@ def package_plan(root, *, profile="B-read", governed_candidate=False):
         capabilities["external_runtime"]["entry_point"] = "workflow_listener"
         adapter_type = chatgpt.ChatGPTGovernedAdapter
         name, skill = _GOVERNED_NAME, _GOVERNED_SKILL
-        description = "Request approved native work through an independently admitted JAI connection."
+        description = "Request approved governed work through an independently admitted JAI connection."
         omissions = ("live-connection", "deployment-admission", "authority-signing")
         kwargs = {"binding_template": template}
     elif governed:

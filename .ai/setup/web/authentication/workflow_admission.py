@@ -77,6 +77,7 @@ class WorkflowAdmission:
     qualification_sha256: str | None = None
     remote: bool = False
     local: bool = False
+    carrier_kind: str = "native"
 
     def covers(self, scope, now):
         """Check exact assurance scope and exclusive approval window at UTC time ``now``."""
@@ -126,7 +127,7 @@ def _approval_bytes(profile, remote, local=False):
 
 
 def admit(scope, target_sha256, product_sha256, access_sha256, *, files, now, listener_until, profile="B0",
-          qualification_sha256=None, remote=False, local=False):
+          qualification_sha256=None, remote=False, local=False, carrier_kind="native"):
     """Load machine-admin approval for the exact target or raise on missing or invalid admission.
 
     Root provisioning is the human authority boundary. The attestation digest
@@ -145,6 +146,7 @@ def admit(scope, target_sha256, product_sha256, access_sha256, *, files, now, li
         qualification_sha256: Verified governed release qualification chain pin.
         remote: Use the independent OAuth connection admission anchor for the requested profile.
         local: Use the independent stdio process admission anchor for B-read or B0.
+        carrier_kind: Exact independently qualified B1 route kind. API requires a qualification pin.
     """
     profiles = ("B-read", "B0") if local else ("B-read", "B0", "B1") if remote else ("B0", "B1")
     if remote and local or profile not in profiles:
@@ -153,6 +155,8 @@ def admit(scope, target_sha256, product_sha256, access_sha256, *, files, now, li
             or len(qualification_sha256) != 64 or any(c not in "0123456789abcdef" for c in qualification_sha256)):
         raise ValueError("invalid governed qualification pin")
     governed = profile == "B1"
+    if carrier_kind not in ("native", "api") or (carrier_kind == "api" and (not governed or qualification_sha256 is None)):
+        raise ValueError("invalid qualified carrier kind")
     if remote and governed and qualification_sha256 is None:
         raise ValueError("remote governed deployment requires exact native qualification")
     raw = _approval_bytes(profile, remote, local)
@@ -166,6 +170,8 @@ def admit(scope, target_sha256, product_sha256, access_sha256, *, files, now, li
                 "service_uid": os.geteuid(), "decision": "APPROVE"}
     if qualification_sha256 is not None:
         expected["qualification_sha256"] = qualification_sha256
+    if carrier_kind == "api":
+        expected["carrier_kind"] = "api"
     if remote or local:
         expected["profile"] = profile
     if type(record) is not dict:
@@ -177,7 +183,7 @@ def admit(scope, target_sha256, product_sha256, access_sha256, *, files, now, li
             or not 0 <= start <= now < listener_until <= end <= start + 86_400):
         raise ValueError("administrative approval is stale or scoped to a different deployment")
     admitted = WorkflowAdmission(_sha(scope), sha256(raw).hexdigest(), start, end, files, profile,
-                                 qualification_sha256, remote, local)
+                                 qualification_sha256, remote, local, carrier_kind)
     if not admitted.current(now):
         raise ValueError("workflow deployment approval or inputs changed during startup")
     return admitted

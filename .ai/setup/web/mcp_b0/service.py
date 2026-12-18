@@ -216,7 +216,8 @@ class ToolService:
         request = {
             "schema_version": "jai-web-request/1", "id": proof["id"] if proof else uuid4().hex, "mode": "live",
             "profile": profile, "operation": target.operation, "purpose": OPERATIONS[target.operation].purpose,
-            "command": None, "carrier": "native" if profile == "B1" else "none", "origin": "ordinary",
+            "command": None, "carrier": (self._governed_admission.carrier_kind if profile == "B1"
+                                          and self._governed_admission is not None else "native" if profile == "B1" else "none"), "origin": "ordinary",
             "opt_in": False, "payload_sha256": payload_digest, **fields,
         }
         if proof:
@@ -249,7 +250,9 @@ class ToolService:
             admission = self._governed_admission
         decision = evaluate(request, context, now=now, receipt_relay=proof is not None,
                             read_probe_until=self._read_probe_until, workflow_probe_until=self._workflow_probe_until,
-                            workflow_admission=admission)
+                            workflow_admission=admission,
+                            defer_api_budget=(profile == "B1" and request["carrier"] == "api"
+                                              and target.operation == "jai_dispatch"))
         return decision["outcome"] == "allow"
 
     def _available(self, principal, profile):

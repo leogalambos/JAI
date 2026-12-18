@@ -19,10 +19,13 @@ Persistent Workflow Management cannot accept or release an artifact, sign a
 human decision or dispatch governed specialist work. Native JAI workflows in
 Claude Code and Codex are available separately. The chat provider and the
 software that runs a specialist assignment are independent choices. The
-governed execution development implementation supports Codex and Claude Code
-worker carriers selected through trusted service configuration. Governed work
-requires its own deployment and authorization. The Claude Code carrier and
-the live Claude governed connection still require separate observations.
+governed execution development implementation supports Codex, Claude Code
+and direct OpenAI API worker carriers selected through trusted service
+configuration. Direct API execution uses an authorized developer project and
+API key, independently of Claude's connection and account. Governed work
+requires its own deployment and authorization. The Claude Code and OpenAI API
+carriers and the live Claude governed connection still require separate
+observations.
 [Governed execution requirements](../operations/governed-dispatch.md#jai-governed-workflow-execution).
 
 ## Choose the simplest connection for your needs

@@ -193,7 +193,7 @@ class NativeSession:
             packet['manifest_hash'] = hashlib.sha256(lc.canonical(
                 {name: value for name, value in packet.items() if name != 'manifest_hash'})).hexdigest()
             peer.transferred = len(lc.canonical(packet)) + 1
-        if peer.execution['model']['execution'].get('provider') not in {'codex', 'claude'}:
+        if peer.execution['model']['execution'].get('provider') not in {'codex', 'claude', 'openai-api'}:
             raise dispatch.DispatchError('P_BACKEND', 'The physical invocation requires a native provider')
         peer.packet, peer.context_ref = packet, context_ref
         peer._running_context, peer._journal_seen = context_ref, peer._journal_hint()
@@ -566,7 +566,7 @@ class NativeSession:
         value, unattributable = None, None
         schemas, view = {}, {}
         structured_capture = capture.get('structured_output') == provider.STRUCTURED_OUTPUT
-        if structured_capture or physical['provider'] == 'claude' or (physical['provider'] == 'codex' and physical['phase'] == 'work'
+        if structured_capture or physical['provider'] in {'claude', 'openai-api'} or (physical['provider'] == 'codex' and physical['phase'] == 'work'
                                   and physical['responsibility'] in {'author', 'reviewer'}):
             manifest = lc.loads(self.store._blob(physical['manifest_blob_id']))
             view = lc.loads(self.store._blob(manifest['prompt_blob_id']))
@@ -745,7 +745,7 @@ def main(argv=None):
     parser.add_argument('--config')
     parser.add_argument('--task')
     parser.add_argument('--criteria')
-    parser.add_argument('--provider', choices=('codex', 'claude'))
+    parser.add_argument('--provider', choices=('codex', 'claude', 'openai-api'))
     parser.add_argument('--work-item')
     parser.add_argument('--deadline-ms', type=int)
     parser.add_argument('--limit-ms', type=int)

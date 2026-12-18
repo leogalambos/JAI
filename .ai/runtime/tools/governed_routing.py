@@ -377,6 +377,9 @@ def _execution(models, choice, responsibility=None):
     if choice['provider'] in {'codex', 'claude'}:
         model['execution'] = {'provider': choice['provider'], 'transport': 'native-subagent'}
         return selector, model
+    if choice['provider'] == 'openai-api':
+        model['execution'] = {'provider': 'openai-api', 'transport': 'direct-api'}
+        return selector, model
     if choice['provider'] != 'json-process/1':
         raise lc.ERROR('P_PROOF', 'The captured provider has no implemented execution contract')
     execution = model.get('execution')
@@ -708,6 +711,9 @@ def select_execution(assignment, snapshot, choice, *, workflow_selection=None, k
     _closed(choice, ('action', 'assignment', 'specialties', 'provider', 'workload_class', 'model_selector', 'reason', 'authority_proof', 'previous'))
     if choice['action'] != 'select_execution' or choice['authority_proof'] is not None or not _text(choice['reason']):
         raise lc.ERROR('P_SCOPE', 'Only an explicit local professional choice is supported')
+    active = snapshot['descriptor']['bootstrap']['provider']
+    if (choice['provider'] == 'openai-api') != (active == 'openai-api'):
+        raise lc.ERROR('P_SCOPE', 'Direct API execution requires the explicitly enrolled API route')
     specialties = choice['specialties']
     if (not isinstance(specialties, list) or not specialties or any(not _text(slug) for slug in specialties)
             or len(set(specialties)) != len(specialties)

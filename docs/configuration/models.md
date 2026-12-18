@@ -88,6 +88,59 @@ python3 ~/.ai/it-role-house/tools/provider_parity.py
 
 These should be part of any controlled enterprise upgrade.
 
+## Direct OpenAI API model routing
+
+The managed governed service can explicitly select a direct OpenAI application
+programming interface (API) execution carrier in the development implementation.
+Native Codex remains the default. API execution has its own provider key in the
+model registry, selected independently of the Model Context Protocol (MCP)
+client and its authentication. Configure the API model through the existing
+administrator-owned registry override and the protected service configuration.
+The deployment admits the exact model captured in each assignment.
+
+The following illustrative override configures the same concrete primary model
+for every supported workload class. Select an actual OpenAI API model identifier
+with the necessary Responses API, structured output, function calling, input
+token counting and background response support. GPT-6.2 Sol is listed in the
+provider catalogue as supporting the Responses API and structured outputs and
+function calling. Actual account access and compatibility must be established
+under separate qualification. The example grants no model execution authority.
+
+```json
+{
+  "providers": {
+    "openai-api": {
+      "display_name": "OpenAI API",
+      "adapter": "openai-api",
+      "selection_strategy": "explicit-api-model",
+      "strategy_scope": "project-internal",
+      "classes": {
+        "light": {"model_selector": "gpt-6.2-sol", "reasoning_effort": "low"},
+        "standard": {"model_selector": "gpt-6.2-sol", "reasoning_effort": "medium"},
+        "heavy": {"model_selector": "gpt-6.2-sol", "reasoning_effort": "high"},
+        "research": {"model_selector": "gpt-6.2-sol", "reasoning_effort": "xhigh"}
+      }
+    }
+  }
+}
+```
+
+Set the listener's `carrier.model` to that same authorized identifier. To
+authorize distinct models by workload, set `carrier.model` to an object
+with complete `light`, `standard`, `heavy` and `research` keys mapped to
+concrete model identifiers. Each mapping must agree with the captured
+registry for its workload. Use only concrete primary mappings for this
+carrier, with no inherited model or fallbacks. Captured role or profile
+preferences remain subject to the administrator's authorized mappings.
+A different API project, model mapping or route
+requires an explicitly configured and independently admitted service.
+The model registry contains routing information only. Store API credentials
+separately in protected runtime configuration.
+
+[OpenAI API model catalogue](https://developers.openai.com/api/docs/models)
+· [GPT-6.2 Sol model details](https://developers.openai.com/api/docs/models/gpt-6.2-sol)
+· [Governed service API settings](../operations/governed-dispatch.md#direct-openai-api-worker-prerequisites).
+
 ## Operator execution profiles
 
 Operators can select project model/effort preferences using `/jai-profile` in

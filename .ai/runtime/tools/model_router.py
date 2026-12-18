@@ -68,7 +68,7 @@ def _mapping_problems(provider, workload_class, mapping):
     kind = mapping.get("model_kind")
     if "model_kind" in mapping and (not isinstance(kind, str) or kind not in {"ai", "deterministic"}):
         problems.append(f"provider {provider}/{workload_class}: invalid model_kind")
-    if provider in {"codex", "claude"}:
+    if provider in {"codex", "claude", "openai-api"}:
         if kind == "deterministic":
             problems.append(f"provider {provider}/{workload_class}: native AI cannot be relabeled deterministic")
         if "model_provider" in mapping and mapping["model_provider"] != provider:
@@ -84,6 +84,9 @@ def _mapping_problems(provider, workload_class, mapping):
             problems.append(f"provider {provider}/{workload_class}: wrapped AI requires explicit model_provider and model_identity")
         if kind != "ai" and any(field in mapping for field in ("model_provider", "model_identity")):
             problems.append(f"provider {provider}/{workload_class}: backend model fields require an explicit AI declaration")
+    if provider == "openai-api" and (selector == "inherit" or mapping.get("fallbacks")
+            or set(mapping) - {"model_selector", "reasoning_effort", "fallbacks"}):
+        problems.append(f"provider {provider}/{workload_class}: explicit API model without fallback or process override required")
     for i, fallback in enumerate(mapping.get("fallbacks", [])):
         if not isinstance(fallback, dict) or not fallback.get("model_selector"):
             problems.append(f"provider {provider}/{workload_class}: fallback {i} missing model_selector")
@@ -121,6 +124,11 @@ def validate_registry(registry):
     if len({order for order, _ in orders}) != len(orders):
         problems.append("workload class complexity_order values must be unique")
     for provider, spec in providers.items():
+        if provider == "openai-api" and (not isinstance(spec, dict) or set(spec) - {
+                "display_name", "adapter", "selection_strategy", "strategy_scope", "classes", "native_controls"}
+                or spec.get("adapter") != "openai-api"):
+            problems.append("OpenAI API registry entry requires the explicit route and model settings")
+            continue
         if spec.get("strategy_scope") != "project-internal":
             problems.append(f"provider {provider}: strategy_scope must be project-internal")
         mapped = spec.get("classes", {})

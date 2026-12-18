@@ -16,6 +16,7 @@ _CANONICAL_ONLY = {'$schema', 'title', 'uniqueItems', 'allOf'}
 _JSON_WIRE = 'json_text'
 WORKER_CONTENT = 'codex-worker-content/1'
 CLAUDE_WORKER_CONTENT = 'claude-worker-content/1'
+OPENAI_WORKER_CONTENT = 'openai-api-worker-content/1'
 CLAUDE_STRICT = 'claude-strict/1'
 _CONTENT_LISTS = {
     'author': ('evidence', 'limitations'),
@@ -167,7 +168,7 @@ def worker_content_schema(canonical, role):
 
 
 def claude_content_schema(canonical, kind):
-    """Remove host-owned identities from any scoped Claude singleton return.
+    """Remove host-owned identities from any scoped singleton structured return.
 
     Args:
         canonical: The exact prepared member schema used for native admission.

@@ -52,6 +52,8 @@ def validate(kind, value):
     if kind == "evidence":
         _validate_evidence(value)
     elif kind == "context":
+        if "accounting" in value["carrier"] and value["carrier"]["kind"] != "api":
+            raise ValueError("API accounting requires the API carrier")
         if set(value["capability_state"]) - set(CAPABILITIES):
             raise ValueError("unknown capability state")
         if not set(value["configured_profiles"]) <= set(value["design_profiles"]):
@@ -322,6 +324,8 @@ def _budget(request, context, now):
     budget = context["budget"]
     if not context["api_enabled"]:
         return "API_DISABLED"
+    if context["carrier"].get("accounting") == "operational-only":
+        return None if budget is None else "BUDGET_BINDING_MISMATCH"
     if (not budget or not budget["authorized"] or not budget["reserved"] or not budget["estimated_tokens"]
             or budget["request_sha256"] != request_digest(request) or now >= budget["expires_at"]):
         return "BUDGET_NOT_READY"
@@ -338,11 +342,13 @@ def _capabilities(request, context, operation):
     if operation.authority:
         required |= {"receipt-verification"}
     if request["profile"] == "B1" and context["carrier"]["kind"] == "api":
-        required |= {"api-dispatch", "budget-readiness"}
+        required |= {"api-dispatch"}
+        if context["carrier"].get("accounting") != "operational-only":
+            required |= {"budget-readiness"}
     return required
 
 
-def _live_checks(request, context, operation, now, receipt_relay, probe_reason):
+def _live_checks(request, context, operation, now, receipt_relay, probe_reason, defer_api_budget=False):
     profile, action, scope = request["profile"], request["operation"], context["scope"]
     if profile not in context["configured_profiles"]:
         return "blocked", "PROFILE_NOT_CONFIGURED", (), (), ()
@@ -366,7 +372,8 @@ def _live_checks(request, context, operation, now, receipt_relay, probe_reason):
         if carrier["kind"] == "api":
             if not context["api_enabled"]:
                 return "blocked", "API_DISABLED", ("api-dispatch",), (), ()
-            if operation.effect == "dispatch" and (reason := _budget(request, context, now)):
+            if (operation.effect == "dispatch" and not defer_api_budget
+                    and (reason := _budget(request, context, now))):
                 return "blocked", reason, ("budget-readiness",), (), ()
     elif request["carrier"] != "none":
         return "deny", "UNEXPECTED_CARRIER", (), (), ()
@@ -417,7 +424,7 @@ _GOVERNED_ADMITTED_OPERATIONS = frozenset({
 
 
 def evaluate(request, context, *, now, commands=None, receipt_relay=False, read_probe_until=None,
-             workflow_probe_until=None, workflow_admission=None):
+             workflow_probe_until=None, workflow_admission=None, defer_api_budget=False):
     """Evaluate an exact operation over trusted server context. Never executes it.
 
     Args:
@@ -437,6 +444,8 @@ def evaluate(request, context, *, now, commands=None, receipt_relay=False, read_
         workflow_admission: Trusted in-process managed listener admission. The
             exact deployment, scope, window and local revocation remain checked.
             No LIVE_VERIFIED evidence is created.
+        defer_api_budget: Trusted managed job ingress preliminary decision, before
+            the coordinator reserves the exact launch. Never set in launch authorization.
     Returns:
         Structured allow, deny, blocked or deferred decision, including scope,
         unmet evidence, optional explicit alternatives and request provenance.
@@ -492,12 +501,15 @@ def evaluate(request, context, *, now, commands=None, receipt_relay=False, read_
                 or read_probe or workflow_probe or profile != expected_profile or action not in admitted_operations
                 or request["mode"] != "live" or request["origin"] != "ordinary"
                 or command is not None or bool(operation.authority) != receipt_relay
-                or governed and (context["carrier"]["kind"] != "native"
+                or governed and (context["carrier"]["kind"] != workflow_admission.carrier_kind
                                  or (not workflow_admission.remote and
                                      (context["scope"]["host"], context["scope"]["surface"]) != ("chatgpt", "work"))
                                  or not workflow_admission.current(now))
                 or not workflow_admission.covers(context["scope"], now)):
             return decide("deny", "DEPLOYMENT_ADMISSION_REQUIRED")
+    if defer_api_budget and (workflow_admission is None or workflow_admission.carrier_kind != "api"
+                             or action != "jai_dispatch" or receipt_relay):
+        return decide("deny", "DEPLOYMENT_ADMISSION_REQUIRED")
     if receipt_relay and (not operation.authority or request["mode"] != "live" or command is not None):
         return decide("deny", "UNSUPPORTED_OPERATION")
     if operation.purpose != request["purpose"]:
@@ -523,7 +535,7 @@ def evaluate(request, context, *, now, commands=None, receipt_relay=False, read_
     probe_reason = ("FEASIBILITY_READ" if read_probe else "FEASIBILITY_WORKFLOW" if workflow_probe else
                     "DEPLOYMENT_ADMITTED" if workflow_admission is not None else None)
     outcome, reason, required, effective, evidence = _live_checks(
-        request, context, operation, now, receipt_relay, probe_reason)
+        request, context, operation, now, receipt_relay, probe_reason, defer_api_budget)
     trust = None
     if outcome == "allow":
         if profile == "C":

@@ -25,6 +25,7 @@ CONTEXT_POLICIES = {'isolated-handoffs', 'task-isolated', 'manual'}
 EFFORTS = {
     'codex': {'none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max', 'ultra'},
     'claude': {'low', 'medium', 'high', 'xhigh', 'max'},
+    'openai-api': {'none', 'minimal', 'low', 'medium', 'high', 'xhigh'},
 }
 _NAME = re.compile(r'^[a-z][a-z0-9-]{0,63}$')
 _CONFIG_FIELDS = {'schema_version', 'execution_profile', 'context_policy', 'profiles', 'overrides', 'analytics'}
@@ -235,7 +236,7 @@ def resolve(project, registry, provider, profile=None, user_config=None, context
     Args:
         project: Existing project root whose `.jai` configuration is read once.
         registry: Explicit validated model registry, never loaded from ambient state.
-        provider: Active native provider, `codex` or `claude`.
+        provider: Explicit configured execution provider.
         profile: Optional explicit per-run profile or workload mode; takes precedence
             without writing. Workload selection preserves the current context policy.
         user_config: Optional user preferences file instead of the XDG default.

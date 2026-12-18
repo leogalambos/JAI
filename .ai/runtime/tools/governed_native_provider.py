@@ -185,7 +185,7 @@ def bootstrap(store, task_bytes, criteria_bytes, provider, work_item, limits,
         store: Sole empty engagement Store; existing history is never replaced.
         task_bytes: Exact nonempty UTF-8 user request bytes.
         criteria_bytes: Exact nonempty UTF-8 operator acceptance criteria bytes.
-        provider: Active session, codex or claude; no client is launched.
+        provider: Explicit native or direct API route; no client is launched.
         work_item: Stable explicit outcome identity, not a staffing choice.
         limits: Optional aggregate elapsed_ms/ms bounds; [] imposes no task cap.
         deadline_ms: Explicit future aggregate stop, or None for no global deadline.
@@ -217,7 +217,7 @@ def bootstrap(store, task_bytes, criteria_bytes, provider, work_item, limits,
             existing engagement, or rejection by the unchanged bootstrap boundary.
     """
     now = int(time.time() * 1000)
-    if (provider not in {'codex', 'claude'} or not work_item or not human_id
+    if (provider not in {'codex', 'claude', 'openai-api'} or not work_item or not human_id
             or deadline_ms is not None and (type(deadline_ms) is not int or deadline_ms <= now)):
         raise ValueError('Explicit active provider, identities and future deadline required')
     for raw in (task_bytes, criteria_bytes):
@@ -457,16 +457,25 @@ def _operator_projections(execution, responsibility, provider, models, workload)
         ceilings.append(ceiling)
         sources[name] = source, ceiling
     common_tools = set.intersection(*ceilings)
+    if provider == 'openai-api':
+        common_tools &= {'Read', 'Grep', 'Glob'}
     for name, specialties in groups.items():
         source, tools = sources[name]
         contract = copy.deepcopy(contracts.get(name))
         if contract is not None:
             contract['workload_class'] = workload
-        projection = (provider_projection.render_codex_skill(source, 'agent', name, models, workload_class=workload, tool_ceiling=common_tools)
-            if provider == 'codex' else provider_projection.render_claude_agent(source, models, workload_class=workload, tool_ceiling=common_tools))
+        if provider == 'openai-api':
+            _, instructions = provider_projection.split_frontmatter(source.read_text(encoding='utf-8'))
+            projection = instructions.encode('utf-8')
+            provider_config = None
+        else:
+            projection = (provider_projection.render_codex_skill(source, 'agent', name, models, workload_class=workload, tool_ceiling=common_tools)
+                          if provider == 'codex' else provider_projection.render_claude_agent(source, models, workload_class=workload, tool_ceiling=common_tools))
+            provider_config = (agent_runtime.provider_config(contract, provider, registry=models, tool_ceiling=common_tools)
+                               if contract is not None else None)
         operators.append({'agent': name, 'specialties': specialties,
             'source_tools': sorted(tools), 'projection': projection.decode('utf-8'),
-            'provider_config': agent_runtime.provider_config(contract, provider, registry=models, tool_ceiling=common_tools) if contract is not None else None,
+            'provider_config': provider_config,
             'contract_status': 'registered-contract' if contract is not None else 'canonical-source-only'})
     operations = set(execution.get('allowed_operations', ['read', 'propose']))
     if responsibility in {'reviewer', 'integration_reviewer', 'receiver', 'measurement'}:
@@ -649,12 +658,12 @@ def bind_worker_content(value, invocation, capture, view, schemas):
     Raises:
         ValueError: A projection, structure or professional block prevents admission.
     """
-    from governed_structured_output import (CLAUDE_WORKER_CONTENT, WORKER_CONTENT, claude_content_schema,
+    from governed_structured_output import (CLAUDE_WORKER_CONTENT, OPENAI_WORKER_CONTENT, WORKER_CONTENT, claude_content_schema,
                                            worker_content_schema, normalize_codex_return)
 
     projection = view.get('return', {}).get('worker_projection')
     observed = capture.get('structured_projection') if isinstance(capture, dict) else None
-    if projection is None and observed not in {WORKER_CONTENT, CLAUDE_WORKER_CONTENT}:
+    if projection is None and observed not in {WORKER_CONTENT, CLAUDE_WORKER_CONTENT, OPENAI_WORKER_CONTENT}:
         return value
 
     def reject(rule, diagnostic):
@@ -662,7 +671,7 @@ def bind_worker_content(value, invocation, capture, view, schemas):
             'path': '/work', 'rule': rule, 'allowed': [], 'diagnostic': diagnostic}).decode())
 
     role = 'selection' if invocation['phase'] == 'selection' else invocation['responsibility']
-    expected = {'codex': WORKER_CONTENT, 'claude': CLAUDE_WORKER_CONTENT}.get(invocation['provider'])
+    expected = {'codex': WORKER_CONTENT, 'claude': CLAUDE_WORKER_CONTENT, 'openai-api': OPENAI_WORKER_CONTENT}.get(invocation['provider'])
     if (expected is None or projection != expected or observed != expected
             or capture.get('structured_output') != STRUCTURED_OUTPUT
             or (invocation['provider'] == 'codex' and (invocation['phase'] != 'work'
@@ -672,7 +681,7 @@ def bind_worker_content(value, invocation, capture, view, schemas):
     member, = invocation['members']
     key = member['member_key']
     canonical = schemas[key]
-    schema = (claude_content_schema(canonical, role) if invocation['provider'] == 'claude'
+    schema = (claude_content_schema(canonical, role) if invocation['provider'] in {'claude', 'openai-api'}
               else worker_content_schema(canonical, role))
     if capture.get('output_schema_sha256') != hashlib.sha256(lc.canonical(schema)).hexdigest():
         reject('projection-mismatch', 'The captured provider schema differs from the issued worker contract.')
@@ -684,7 +693,7 @@ def bind_worker_content(value, invocation, capture, view, schemas):
 
     result_id = 'worker-result:' + hashlib.sha256(lc.canonical([
         invocation['invocation_id'], member['assignment'], member['context'], key])).hexdigest()
-    if invocation['provider'] == 'claude' and role not in {'author', 'reviewer'}:
+    if invocation['provider'] in {'claude', 'openai-api'} and role not in {'author', 'reviewer'}:
         result = {**work, 'member': key}
         if role == 'selection':
             result['kind'] = 'selection'
@@ -716,18 +725,19 @@ def bind_worker_content(value, invocation, capture, view, schemas):
             if 'criterion_id' in finding else finding
             for index, finding in enumerate(result['findings'])
         ]
-    if invocation['provider'] == 'claude':
+    if invocation['provider'] in {'claude', 'openai-api'}:
         _bind_content_materials(result, view)
     return {'format': STRUCTURED_OUTPUT, 'results': [result]}
 
 
 def _worker_content_view(session, view, role, provider):
-    from governed_structured_output import CLAUDE_WORKER_CONTENT, WORKER_CONTENT, worker_content_schema
+    from governed_structured_output import CLAUDE_WORKER_CONTENT, OPENAI_WORKER_CONTENT, WORKER_CONTENT, worker_content_schema
     member, = view['members']
-    if provider == 'claude' and role not in {'author', 'reviewer'}:
+    worker_projection = {'claude': CLAUDE_WORKER_CONTENT, 'openai-api': OPENAI_WORKER_CONTENT, 'codex': WORKER_CONTENT}[provider]
+    if provider in {'claude', 'openai-api'} and role not in {'author', 'reviewer'}:
         member['mandatory'] = [rule.replace(' and the actual role semantic contract', '') for rule in member['mandatory']
                                if 'Return the actual semantic envelope' not in rule]
-        view['return'] = {'worker_projection': CLAUDE_WORKER_CONTENT,
+        view['return'] = {'worker_projection': worker_projection,
             'rule': 'Return one work object matching the exact issued output schema. '
                     'For work, choose an allowed kind for the actual professional outcome. '
                     'The host supplies the member, logical identifiers and canonical envelope. '
@@ -750,7 +760,7 @@ def _worker_content_view(session, view, role, provider):
         and not ('work_essentials' in member['resources'] and 'role semantic contract before work' in rule)
     ]
     view['return'] = {
-        'worker_projection': (CLAUDE_WORKER_CONTENT if provider == 'claude' else WORKER_CONTENT), 'example': wire_example, 'blocker_example': blocker_example,
+        'worker_projection': worker_projection, 'example': wire_example, 'blocker_example': blocker_example,
         'rule': 'Return one work object containing your actual professional content. '
                 'The example illustrates shape only. Never copy its answer or verdict. '
                 'Use null for an empty collection. The host supplies the member, role, logical identifiers '
@@ -1209,7 +1219,8 @@ def _delivery_resources(session, run, assignment, profile, response_contract, op
         definition['properties']['related'] = relationships
     if kind == 'selection':
         availability = packet['execution']['availability']
-        if getattr(session, '_worker_content_enabled', False):
+        if (getattr(session, '_worker_content_enabled', False)
+                or run.execution['model']['execution']['provider'] == 'openai-api'):
             active = run.execution['model']['execution']['provider']
             choices = []
             for entry in availability:
@@ -1226,8 +1237,9 @@ def _delivery_resources(session, run, assignment, profile, response_contract, op
         properties.pop('previous', None)
         choices = properties['specialties']
         codex = (run.execution['model']['execution']['provider'] == 'codex'
-                 or (run.execution['model']['execution']['provider'] == 'claude'
-                     and getattr(session, '_worker_content_enabled', False)))
+                 or (run.execution['model']['execution']['provider'] in {'claude', 'openai-api'}
+                     and (getattr(session, '_worker_content_enabled', False)
+                          or run.execution['model']['execution']['provider'] == 'openai-api')))
         if scoped is not None:
             choices['items'] = {'enum': sorted(instructions)} if instructions else False
             choices['maxItems'] = 1
@@ -1669,7 +1681,8 @@ def prepare(session, invocation):
             raise lc.ERROR('P_CONTEXT', 'Unpinned physical dispatch requires reconciliation')
         members, deliveries, views, operators = [], [], [], set()
         worker_content = False
-        content_return = (getattr(session, '_worker_content_enabled', False) and physical['provider'] == 'claude'
+        scoped_content = getattr(session, '_worker_content_enabled', False) or physical['provider'] == 'openai-api'
+        content_return = (scoped_content and physical['provider'] in {'claude', 'openai-api'}
                           and len(physical['members']) == 1)
         for member in physical['members']:
             run = session._run(member['context'])
@@ -1679,11 +1692,11 @@ def prepare(session, invocation):
             contract = _response_contract(run.packet, assignment, profile)
             models = execution['snapshot']['models']
             rejected = state._structured_failures(member['assignment'], execution['phase'])
-            if (getattr(session, '_worker_content_enabled', False) and physical['provider'] in {'codex', 'claude'}
+            if (scoped_content and physical['provider'] in {'codex', 'claude', 'openai-api'}
                     and len(physical['members']) == 1 and execution['phase'] == 'work'
                     and assignment['responsibility'] in {'author', 'reviewer'}):
                 workflow = run.packet['execution'].get('workflow_selection', {}).get('binding', {})
-                worker_content = (physical['provider'] == 'claude' or (
+                worker_content = (physical['provider'] in {'claude', 'openai-api'} or (
                     assignment['owner']['work_kind'] == 'question' and not rejected
                     and not run.packet.get('repair_basis')
                     and 'contracts' not in workflow.get('contract', {})))
@@ -1726,7 +1739,7 @@ def prepare(session, invocation):
                     try:
                         prior_envelope = json.loads(raw)
                         if ((worker_content or content_return) and len(old_call['members']) == 1
-                                and old_call['provider'] == 'claude' and set(prior_envelope) == {'work'}):
+                                and old_call['provider'] in {'claude', 'openai-api'} and set(prior_envelope) == {'work'}):
                             prior_result = prior_envelope['work']
                         else:
                             prior_result, = [item for item in prior_envelope['results']
@@ -1823,7 +1836,7 @@ def prepare(session, invocation):
     if 'worker_projection' in view['return']:
         from governed_structured_output import claude_content_schema, worker_content_schema
         kind = 'selection' if physical['phase'] == 'selection' else physical['responsibility']
-        project = claude_content_schema if physical['provider'] == 'claude' else worker_content_schema
+        project = claude_content_schema if physical['provider'] in {'claude', 'openai-api'} else worker_content_schema
         worker_schema = {'worker_content_schema': project(canonical_schema, kind)}
     return {'invocation_id': invocation, 'provider': provider, 'members': members,
         'output_schema': canonical_schema, **worker_schema,
@@ -1840,7 +1853,7 @@ def prepare(session, invocation):
         'host_delivery': {
             'manifest_blob_id': manifest['delivery_manifest_blob_id'], 'prompt_blob_id': manifest['prompt_blob_id']},
         'generic_agent': view['operator_agents'][0] if len(view['operator_agents']) == 1 else None,
-        'invocation': {'tool': 'collaboration.spawn_agent' if provider == 'codex' else 'native-agent-intent',
+        'invocation': {'tool': {'codex': 'collaboration.spawn_agent', 'claude': 'native-agent-intent', 'openai-api': 'api-carrier-intent'}[provider],
                        'arguments': arguments},
         'model_observation': {'requested': selector, 'reasoning_effort': selected.get('reasoning_effort'),
                               'observed': None},

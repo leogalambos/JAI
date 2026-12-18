@@ -91,7 +91,7 @@ def validate(kind: str, value: dict) -> dict:
     if kind == "observation":
         outcome, failure, usage, bill = (value[key] for key in ("outcome", "failure", "usage", "billed_micros"))
         allowed_failures = {
-            "running": {None}, "completed": {None}, "failed": {"unavailable", "unknown", "deadline"},
+            "running": {None}, "completed": {None}, "failed": {"unavailable", "unknown", "deadline", "rate-limited", "credit-exhausted"},
             "cancelled": {"cancelled", "deadline"}, "not-dispatched": {"deadline", "cancelled"},
             "unresolved": {"credit-exhausted", "rate-limited", "unavailable", "unknown", "deadline"},
         }
@@ -235,12 +235,15 @@ def authorize(request: dict, context: dict, launch: dict, capabilities: dict, in
             or context["carrier"]["assignment"] != launch["assignment"]["version_id"]
             or context["actor"]["subject"] != launch["caller"] or capabilities["carrier"] != launch["carrier"]):
         raise CarrierError("ISSUED_SCOPE_MISMATCH")
-    kind = "api" if launch["budget"]["mode"] == "metered-api" else "native"
+    kind = "native" if launch["budget"]["mode"] == "native-local" else "api"
     if context["carrier"]["kind"] != kind or capabilities["kind"] != kind:
         raise CarrierError("CARRIER_MISMATCH")
-    if kind == "api" and operation == "jai_dispatch" and (
-            context["budget"]["pricing_sha256"] != launch["budget"]["pricing_sha256"]):
-        raise CarrierError("BUDGET_BINDING_MISMATCH")
+    if kind == "api" and operation == "jai_dispatch":
+        operational_only = context["carrier"].get("accounting") == "operational-only"
+        if (operational_only != (launch["budget"]["mode"] == "api-local")
+                or (not operational_only and (context["budget"] is None
+                    or context["budget"]["pricing_sha256"] != launch["budget"]["pricing_sha256"]))):
+            raise CarrierError("BUDGET_BINDING_MISMATCH")
     if not _REQUIRED_SUPPORT <= set(capabilities["supports"]):
         raise CarrierError("CARRIER_CAPABILITY_UNAVAILABLE")
     if launch["model"] not in capabilities["models"]:

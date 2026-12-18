@@ -303,6 +303,9 @@
                 "policy_sha256": {
                   "$ref": "#/$defs/sha256"
                 },
+                "allowance_sha256": {
+                  "$ref": "#/$defs/sha256"
+                },
                 "pricing_sha256": {
                   "$ref": "#/$defs/sha256"
                 },
@@ -322,7 +325,7 @@
               "type": "object",
               "properties": {
                 "mode": {
-                  "const": "native-local"
+                  "enum": ["native-local", "api-local"]
                 },
                 "allowance_sha256": {
                   "$ref": "#/$defs/sha256"

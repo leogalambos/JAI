@@ -444,3 +444,21 @@ def test_closed_schema_unknown_profile_and_synthetic_provider_without_sdks():
     )
     subprocess.run([sys.executable, "-B", "-c", probe], cwd=WEB,
                    input=json.dumps([request, context, NOW]), text=True, check=True)
+
+
+def test_operational_api_accounting_is_explicit_and_never_waives_existing_reservation():
+    request, context = _scenario('B1', 'jai_dispatch', carrier='api')
+    context['api_enabled'] = True
+    assert evaluate(request, context, now=NOW)['reason'] == 'BUDGET_NOT_READY'
+    context['carrier']['accounting'] = 'operational-only'
+    context['capability_state'].pop('budget-readiness')
+    context['evidence'] = [row for row in context['evidence'] if row['capability'] != 'budget-readiness']
+    assert evaluate(request, context, now=NOW)['outcome'] == 'allow'
+    assert evaluate(request, context, now=NOW, defer_api_budget=True)['outcome'] == 'deny'
+    _budget(request, context)
+    assert evaluate(request, context, now=NOW)['reason'] == 'BUDGET_BINDING_MISMATCH'
+    context['carrier']['accounting'] = 'reserved'
+    assert evaluate(request, context, now=NOW)['outcome'] == 'blocked'
+    native_request, native_context = _scenario('B1', 'jai_dispatch', carrier='native')
+    native_context['carrier']['accounting'] = 'operational-only'
+    assert evaluate(native_request, native_context, now=NOW)['reason'] == 'INVALID_CONTEXT'

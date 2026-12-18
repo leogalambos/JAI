@@ -11,11 +11,12 @@ from daemon.service import Principal
 
 from .codex import CodexCarrier, _invocation_digest
 from .claude import ClaudeCarrier
+from .openai_api import OpenAICarrier
 from .contracts import CarrierError, document_digest, job_handle
 from .native_jobs import NativeJob, NativeJobBinding, NativeJobs
 from .service import IssuedLaunch
 
-NATIVE_CARRIERS = {"codex": CodexCarrier, "claude": ClaudeCarrier}
+NATIVE_CARRIERS = {"codex": CodexCarrier, "claude": ClaudeCarrier, "openai-api": OpenAICarrier}
 
 
 def _eligible(session, state, physical, *, claimed=False):
@@ -41,7 +42,7 @@ class NativeExecution:
 
     def __init__(self, jobs: NativeJobs, *, inventory, launch_context, session_for,
                  max_tokens, max_reworks, authorize_job, request_for, assurance_for,
-                 clock, limits=None, workflow_admission=None, execution_provider="codex"):
+                 clock, limits=None, workflow_admission=None, execution_provider="codex", api_accounting=None):
         """Bind one operator-selected native route and trusted policy callbacks.
 
         Args:
@@ -57,7 +58,8 @@ class NativeExecution:
             clock: Trusted integral UTC clock shared with job policy.
             limits: Optional host-selected physical execution ceilings.
             workflow_admission: Exact independently approved governed deployment for managed serving.
-            execution_provider: Native provider selected by trusted deployment configuration.
+            execution_provider: Provider selected by trusted deployment configuration.
+            api_accounting: Optional explicit API monetary reservation service.
         """
         if type(execution_provider) is not str or execution_provider not in NATIVE_CARRIERS:
             raise CarrierError("INVALID_NATIVE_EXECUTION_PROVIDER")
@@ -65,6 +67,8 @@ class NativeExecution:
         self._adapter = NATIVE_CARRIERS[execution_provider]
         if type(launch_context) is not self._adapter.context_type:
             raise CarrierError("INVALID_NATIVE_LAUNCH_CONTEXT")
+        if api_accounting is not None and execution_provider != "openai-api":
+            raise CarrierError("API_ACCOUNTING_REQUIRES_API_CARRIER")
         self._jobs = jobs
         self._session_for = session_for
         self._authorize_job = authorize_job
@@ -73,7 +77,7 @@ class NativeExecution:
         self._assurance_for = assurance_for
         self._workflow_admission = workflow_admission
         self._carrier_options = dict(inventory=inventory, launch_context=launch_context, max_tokens=max_tokens,
-                                     max_reworks=max_reworks, clock=clock, limits=limits)
+                                     max_reworks=max_reworks, clock=clock, limits=limits, api_accounting=api_accounting)
 
     def _admit(self, operation, binding):
         if (self._workflow_admission is not None and not self._workflow_admission.current(self._clock())
@@ -146,6 +150,13 @@ class NativeExecution:
 
         def resolve(assurance_request):
             nonlocal eligibility_head
+            if self._provider == "openai-api":
+                # Recovery can perform a separately authorized provider cancel
+                # while observing the original job. Recheck that exact operation.
+                try:
+                    self._admit(assurance_request["operation"], binding)
+                except JobError as error:
+                    raise CarrierError(error.reason) from None
             launch = issued_launch()
             if self._workflow_admission is not None and assurance_request["operation"] == "jai_dispatch":
                 state, physical = session._invocation(binding.invocation)

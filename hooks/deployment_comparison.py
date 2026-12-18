@@ -30,7 +30,7 @@ def _controls(profile, operations):
     authority = {"jai_submit_receipt", "apply_authority"} <= operations
     formal = {"accept", "release"} <= operations
     persistence = (
-        "Durable native jobs and records on host. Portable source evidence." if native else
+        "Durable governed jobs and records on host for the selected carrier. Portable source evidence." if native else
         "Durable drafts on host across restarts. Stored state stays with the approved service." if durable else
         "Portable JSON draft checkpoint across sessions or providers." if checkpoint else
         "Inspect approved existing state. No checkpoint writing." if read else
@@ -43,9 +43,12 @@ def _controls(profile, operations):
         "Read available architecture records." if read else
         "Professional architecture advice and ordinary drafts."
     )
-    isolation = "Assignment-specific isolated native contexts." if native else "Shared chat context."
+    isolation = (
+        "Assignment-specific isolated contexts using Codex (default), Claude Code or direct OpenAI API "
+        "(development routes require qualification)." if native else "Shared chat context."
+    )
     review = (
-        "Independent native author/reviewer assignments." if independent else
+        "Independent author/reviewer assignments under the selected execution carrier." if independent else
         "Inspect existing review records where permitted." if read and not durable else
         "Advisory review only."
     )

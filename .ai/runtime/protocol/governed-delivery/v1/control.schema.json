@@ -32,7 +32,8 @@
         "provider": {
           "enum": [
             "codex",
-            "claude"
+            "claude",
+            "openai-api"
           ]
         },
         "handle": {
@@ -468,7 +469,8 @@
         "provider": {
           "enum": [
             "codex",
-            "claude"
+            "claude",
+            "openai-api"
           ]
         },
         "handle": {

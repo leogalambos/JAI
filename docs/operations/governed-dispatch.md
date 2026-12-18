@@ -11,7 +11,7 @@ with chat advice, read-only access and persistent draft management.
 
 ### Host and worker boundaries
 
-The JAI backend and native worker processes operate on a Linux host the
+The JAI backend and configured execution carrier operate on a Linux host the
 operator manages. The backend keeps the workflow history and checks the
 operator's identity and permissions for each request. The authenticated AI
 chat client requests jobs through MCP. The execution carrier on the host
@@ -26,10 +26,11 @@ context.
 The reviewer reads the candidate and supporting evidence without permission
 to modify them. The native runtime ties the structured result to the issued
 assignment using digests, which are fingerprints of the exact context and
-invocation bytes. Both carriers use schema-constrained returns. The scoped
+invocation bytes. Managed carriers use schema-constrained returns. The scoped
 author and reviewer content contracts let the worker return substantive work
 while trusted host code supplies the technical identities and compiles the
-canonical result envelope. The managed Claude Code carrier extends this
+canonical result envelope. The managed Claude Code and direct OpenAI API
+carriers extend this
 content-return approach to its selection and other work phases, preserving
 the underlying issued semantic contracts and validation. JAI retains original provider responses and exact capture
 lineage in the private engagement record. An ordinary chat message remains
@@ -38,7 +39,7 @@ recorded execution intent and current job state are designed to let the
 backend reconcile interrupted or cancelled work without starting it twice
 or admitting the same result twice.
 
-Managed native workers return professional content within the issued
+Managed workers return professional content within the issued
 structured contract and use the read-only member resource broker. Work
 requiring a direct workspace write or another effect beyond that boundary
 needs its applicable separately authorized native workflow or a domain-level
@@ -65,6 +66,18 @@ bound to that assignment and the trusted deployment. Native worker execution
 uses the explicitly configured route without automatic provider or metered
 API fallback.
 
+The direct OpenAI application programming interface (API) carrier is a
+development alternative for service-hosted execution where native AI clients
+and interactive native sign-ins are unnecessary. It calls OpenAI's Responses
+API from the backend using the authorized API project and model. The same
+governed service handles issuing work, job management, professional validation,
+review and human decisions across all three carriers. Choose direct API
+execution when a centrally configured developer project and explicit model
+request and token limits suit the workload. API usage is billed separately
+from ordinary ChatGPT or Claude subscription usage, subject to the actual API
+account's billing arrangements. The carrier requires explicit enablement and
+its own qualification.
+
 Using JAI may consume provider usage allowances or incur charges. The user
 or administrator manages the provider subscription, credits, automatic
 replenishment, billing settings and spending limits, and monitors actual
@@ -84,6 +97,16 @@ usage, the host can use those observations as an operational ceiling.
 Provider reports can arrive after a turn has used more tokens than the
 ceiling. Operational limits do not guarantee a specific financial cost.
 
+The direct API route adds bounded HTTP request counts, resource-broker call
+counts, input token counts and provider output token limits. The host checks
+input token counts before generation and observes provider usage after
+generation. The output ceiling is sent to the provider as a request limit.
+Polling, token-count and retry requests also use the request allowance.
+An observed usage count is telemetry. The optional local budget policy
+reserves a conservative estimated amount using an administrator-configured
+price snapshot and execution bounds. The reservation and observed usage
+cannot establish the provider's final bill.
+
 When the provider rate-limits work, reports exhausted usage or becomes
 unavailable, JAI keeps the saved workflow state and accepted results.
 Retain the original job, its workflow state and its recorded execution
@@ -96,9 +119,15 @@ the observed result envelope. A local timeout or cancellation can leave
 remote execution uncertain, retaining its original job reservation until
 the disposition can be verified. Recovery retains accepted results and
 outstanding human decisions across service restarts.
-Provider output that exceeds the host capture bound is preserved as a marked
-truncated observation, and the invocation remains uncertain pending
-reconciliation.
+Direct OpenAI API execution records the durable intent before sending a
+generation request. The Responses API background response ID permits
+retrieval and cancellation when the host has recorded that ID. A lost
+request response without a known ID remains unresolved. The host can retry
+an explicitly rejected rate-limited request within its finite retry and
+backoff limits. An ambiguous generation request is never resent automatically.
+Provider output that exceeds the host capture bound produces a recorded
+size-limit failure. If its execution outcome cannot be established, the
+invocation remains uncertain pending reconciliation.
 [Deployment and recovery](gen2-deployment-recovery.md#restart-and-recovery).
 
 ### Managed service and job enrollment
@@ -117,10 +146,11 @@ Management connections retain their own capability limits.
 The protected configuration identifies the native journal and session
 locator for each enrolled engagement, including the locator's SHA-256
 digest and the three distinct public authority keyring digests. It identifies
-the selected carrier executable and its digest, interface version,
-authorized account digest, isolated working directories and the finite
-job, token, attempt and rework limits. Credentials remain with the existing
-authenticated native installation. The deployment admission is separate
+the selected carrier and its authorized account, isolated working context
+and the finite job, token, attempt and rework limits. Native carriers pin the
+worker executable and observable native account boundary. Direct API
+execution identifies the authorized project and model and obtains credentials
+from protected runtime configuration. The deployment admission is separate
 from the unbound distribution and expires at its approved deadline.
 
 The accepted isolated native author and reviewer captures used Codex App
@@ -146,15 +176,15 @@ has the following additional requirements.
 | --- | --- |
 | `qualification` | Absolute private path to the exact verified qualification bundle, including the current release-gate evidence. |
 | `binding_path` | Private `binding.json` generated by the common binding utility. Use null for the initial scope preflight. |
-| `scope` | Actual eligible workspace and plan, source and policy pins, catalogue pin, local qualification evidence digest, and the configured native carrier capability digest. |
+| `scope` | Actual eligible workspace and plan, source and policy pins, catalogue pin, local qualification evidence digest, and the configured execution carrier capability digest. |
 | `native` | Protected journal root and enrolled bindings. Each binding identifies the native session and ledger, service engagement, use scope, `session_sha256` and a `trust_sha256` map for `delivery-change`, `delivery-accept` and `delivery-release`. |
-| `carrier` | Trusted execution provider, executable and account pins, isolated local directories and operational ceilings. See the carrier settings below. |
+| `carrier` | Trusted execution provider, account and model binding, workspace and operational ceilings. Native settings additionally identify the executable. |
 
-Each `carrier` configuration supplies these common settings.
+The native `carrier` configurations supply these settings.
 
 | Setting | Content |
 | --- | --- |
-| `provider` | `codex` or `claude`. Omission retains the original Codex default. |
+| `provider` | `codex` or `claude` for native execution. Omission retains the original Codex default. |
 | `binary`, `binary_sha256`, `interface_version` | Absolute installed executable path, SHA-256 digest and exact supported interface version. |
 | `account_sha256` | Digest of the authorized, provider-observed native account boundary. |
 | `home`, `workspace` | Private host directories as required by the carrier. Use a separate empty workspace. |
@@ -251,6 +281,109 @@ observation in the qualification environment.
 · [Authentication](https://code.claude.com/docs/en/authentication)
 · [Managed settings](https://code.claude.com/docs/en/managed-settings).
 
+#### Direct OpenAI API worker prerequisites
+
+The direct API carrier uses OpenAI's Responses API over HTTPS (encrypted
+Hypertext Transfer Protocol) with structured JSON Schema output and
+host-controlled function calls. It runs in the JAI service process on the
+operator's host. OpenAI runs inference on its model service. The carrier
+requires no installed or authenticated native AI client.
+
+The operator provisions a project-specific API key with permission for the
+selected supported model, using OpenAI's supported API project and key
+management. The administrator owns the choice of project, organization,
+credentials, model, access permissions and billing settings. Choose a model
+from the provider's current API catalogue that supports structured output,
+function calling, background responses and input token counting.
+Confirm access and compatibility in a separately authorized qualification.
+Use the exact model identifier in both the carrier configuration and its
+captured model-registry mapping. See the [API model registry setup](../configuration/models.md#direct-openai-api-model-routing).
+
+The protected listener configuration supplies these API-specific `carrier`
+fields in place of the native executable and account settings above.
+
+| Setting | Content |
+| --- | --- |
+| `provider`, `enabled` | Select `openai-api` and explicitly set `enabled: true`. The original default is Codex. |
+| `project_id`, `organization_id` | Exact authorized OpenAI project ID and optional organization ID (null when omitted). |
+| `model` | Exact model identifier for every workload, or an object mapping all four workload classes (`light`, `standard`, `heavy`, `research`) to specific authorized models. Each mapping must match the captured registry. |
+| `workspace` | Absolute private local workspace directory. |
+| `secret_until` | Exclusive UTC epoch-second expiry of the injected API credential. |
+| `max_requests`, `max_tool_calls` | Host-enforced request and scoped resource call ceilings per invocation. |
+| `max_input_tokens`, `max_output_tokens` | Aggregate input and output token allowances per invocation. The host checks input counts and sends the remaining output limit to OpenAI. |
+| `max_rate_retries`, `retry_backoff_seconds` | Finite explicit retry allowance and backoff for known rate-limit rejection. |
+| `max_tokens`, `max_reworks`, `max_concurrent`, `max_turn_seconds`, `limits` | Existing observed-token, rework, service-wide concurrency, elapsed time, invocation and attempt ceilings. |
+| `accounting` | Required setting. Null selects operational limits without monetary reservations. An object contains the budget `policy` and an array of `prices` for explicitly enabled accounting. |
+
+Use the protected `--provider-api-secret-file PATH` listener option to supply
+the API key. Keep the key file outside the engagement storage, worker
+workspace, configuration and source tree. Give the service user read access
+while restricting all other access. Put the key in the file using a secure
+secret-provisioning process and keep its contents out of shell arguments,
+command history, manifests and qualification records. The API key remains
+separate from any private tunnel credential, OAuth introspection secret or
+human signing key. The host sets supported API authentication and project
+headers for the fixed OpenAI endpoint. Workers receive only their authorized
+context and resource-call interface.
+
+For each assignment the carrier starts a fresh Responses sequence. Function
+calls are checked by the existing scoped host broker for the exact invocation.
+Every author and reviewer has a distinct sequence and independently entitled
+resources. Continuations for tool outputs use only the current assignment's
+response chain. No unrestricted shell, filesystem, network or general MCP
+tools are presented to the model. The response schema constrains returned
+professional content; the host compiles and validates the canonical result.
+A provider success response may still be quarantined by the existing JAI
+validators for missing, incompatible or unauthorized content.
+
+The carrier uses Responses API background mode with `store: true` so the
+host can retrieve and cancel a response by ID and pass the current assignment's
+response identity to a tool continuation. OpenAI documents temporary retention
+for background polling and a default application-state retention period of at
+least 30 days when response storage is enabled. Verify the selected API
+project's applicable data handling settings and the assignment's information
+classification before qualification. Retain the response and request identities
+in private execution evidence. [OpenAI API data controls](https://developers.openai.com/api/docs/guides/your-data#v1responses). Request correlation identifiers help investigate
+interrupted dispatch and do not provide documented generation deduplication.
+
+Optional local monetary accounting uses explicitly supplied, time-bounded
+pricing and budget documents with the authorized tenant, project, provider
+and model. The policy sets financial reservations and related execution
+ceilings. Local reservation costs depend on the administrator's supplied
+rates and configured execution bounds. Actual usage observations are
+retained independently. Check the real provider's account billing and
+usage dashboard for spending, credits and automatic replenishment. The
+carrier needs no access to a billing dashboard to run.
+
+With accounting enabled, use the following closed documents inside
+`carrier.accounting`. Monetary amounts are integer US dollar (USD)
+micros (one million micros equal one US dollar). Quote rates are micros
+per million units. All expiry and effective timestamps are UTC epoch seconds.
+
+| Document | Required fields |
+| --- | --- |
+| `policy`, schema version `jai-carrier-budget-policy/1` | `schema_version`, `enabled`, `tenant`, `project`, `provider` (`openai-api`), `currency` (`USD`), `expires_at`, `max_job_micros`, `max_engagement_micros`, `max_day_micros`, `max_slots`, `max_tokens`, `max_seconds`, `max_attempts`, `backoff_seconds`. |
+| Each `prices` entry, schema version `jai-carrier-pricing/1` | `schema_version`, `provider` (`openai-api`), `model`, `workload` (the registered workload class), `currency` (`USD`), `source`, `source_sha256`, `effective_at`, `expires_at`, `rates_micros_per_million`. |
+
+Supply a current conservative price quote for every admitted model and
+workload combination. Provide `input_tokens` and `output_tokens` rates and,
+optionally, a `request` rate in `rates_micros_per_million` for local attempted
+HTTP exchanges, including token counts, polling and explicit rejections.
+Cached input and reasoning usage can be included in the conservative
+total-token rates.
+Unknown usage keeps a reservation unresolved where the service cannot settle
+it safely. The local ledger applies the approved caps and reservations; its
+estimate is independent of the actual provider bill. JAI has no built-in
+automatically updated provider prices.
+
+[OpenAI API quickstart](https://developers.openai.com/api/docs/quickstart)
+· [Models](https://developers.openai.com/api/docs/models)
+· [Structured outputs](https://developers.openai.com/api/docs/guides/structured-outputs)
+· [Function calling](https://developers.openai.com/api/docs/guides/function-calling)
+· [Background mode and cancellation](https://developers.openai.com/api/docs/guides/background)
+· [API usage dashboard](https://platform.openai.com/usage)
+· [Billing settings](https://platform.openai.com/settings/organization/billing/overview).
+
 #### Connection admission and job handling
 
 Use an empty `evidence` list and null `fixture_manifest` for managed
@@ -271,6 +404,24 @@ private deployment retains its existing qualification and binding contract.
 The verified records must cover the selected deployment's actual runtime.
 Historical qualification evidence remains applicable to verified unchanged
 components, while a changed runtime requires its corresponding current records.
+
+The direct OpenAI API carrier also requires independently accepted
+provider-specific evidence of actual capture and governed integration, including
+applicable operational and optional accounting limits, before production
+admission. The qualification bundle's `api-carrier-route` record uses schema
+`jai-web-api-carrier-route/1`, provider `openai-api`, status `PASS`, and
+provider observation `LIVE_VERIFIED`. It binds the exact configuration, carrier
+capability, runtime, source, applicable policy and governed tool schema SHA-256
+digests. Its witnesses cover the independently reviewed API carrier, governed
+service, capability declaration, author and reviewer captures, bounded
+execution, authority parity, local integration changes and MCP transport. The
+qualification has explicit `verified_at` and `expires_at` UTC timestamps.
+For a remote OAuth route, `distribution` is null. For the private tunnel route,
+`distribution` binds the exact artifact and binding contract digests. The
+separate machine administrator's deployment approval identifies the carrier
+kind as `api`. This development implementation supplies no actual OpenAI API
+execution evidence. Configuring an API key and setting the enablement
+flag alone cannot authorize production dispatch.
 
 For remote access by a registered Claude client, select configuration schema
 `jai-web-governed-remote/1` and the governed resource path. Use the existing
@@ -294,12 +445,12 @@ Choose the actual registered client surface when preparing another supported
 connection. `product-scope --config PATH` emits the expected remote product
 scope for independent review. The separate remote product receipt binds
 the exact registered client and scope to the verified governed product,
-native carrier and native authority evidence. Its local integration evidence
-and actual client observation are recorded independently. The remote managed
-service reuses the common existing governed product and distribution
-qualification chain, including its release-gate evidence, as component
-evidence, together with the exact native
-carrier route and separate remote client product receipts. Use the receipt's
+selected carrier and native authority evidence. Its local integration evidence
+and actual client observation are recorded independently. Native routes reuse
+the applicable existing governed product and distribution qualification chain.
+For the API route, the remote product receipt uses schema
+`jai-web-remote-mcp-product/2` and `carrier_kind: "api"`, and binds the separately
+qualified API carrier witness. Use the receipt's
 accepted local integration digest in the deployment scope. A private
 ChatGPT registration observation cannot authorize a Claude connection.
 
@@ -326,7 +477,7 @@ For the original ChatGPT Work private connection:
   window. Keep write access with the administrator.
 
 For the separately authorized remote OAuth governed connection, pass the
-private `--introspection-secret-file PATH` to `admission-scope`, `doctor`,
+  private `--introspection-secret-file PATH` to `admission-scope`, `doctor`,
 `serve`, `enroll` and `reconcile`. Use `--approved-edge` for an independently
 approved external HTTPS edge. The remote governed admission has its own
 administrator-controlled file `/etc/jai/remote-mcp-governed-admission.json`
@@ -334,6 +485,12 @@ and schema `jai-web-remote-governed-admission/1`. It uses the same approval
 pins and time window described above, together with the exact governed
 profile from `product-scope`. The admission covers this specific OAuth
 client, execution carrier, account and runtime.
+
+For direct OpenAI API execution, supply the separate protected
+`--provider-api-secret-file PATH` option to `admission-scope`, `doctor`,
+`serve`, `enroll` and `reconcile` in addition to connection-specific
+settings. `runtime-manifest` and `product-scope` are offline scope inspection
+commands and need no API credentials.
 
 For both connections:
 
@@ -391,6 +548,7 @@ not yet been measured for the optimized presentation.
 | Compositionally accepted | The 26.12.4 Linux release candidate combines the accepted native captures, compatible transport and authority evidence, locally verified governed service and exact reproducible unbound package and binding mechanism. Software distribution publication is bound to the reviewed source commit and release tag. |
 | Deployment-specific | Remote governed discovery, invocation and attachment have not been observed on an authorized customer deployment. Product and distribution qualification may use applicable verified component evidence. Operation requires separate authorization for the exact deployment. |
 | Claude Code development carrier | Local tests use scripted CLI responses, distinct issued author and reviewer contexts, canonical result validation, scoped broker requests and durable job recovery. Actual Claude Code subscription execution, structured author and reviewer captures, and deployed native isolation remain unobserved (NOT_OBSERVED). Existing accepted Codex evidence applies to its observed environment. |
+| Direct OpenAI API development carrier | Offline protocol fixtures exercise the structured content and host-controlled resource boundary. Actual provider requests, model and account compatibility, accepted author and independent reviewer captures and provider-reported usage remain unobserved (NOT_OBSERVED). Production admission requires separate applicable qualification. |
 | Governed remote OAuth development connection | Local tests cover protected listener discovery, the separate client and carrier selection, admitted job dispatch and rejected unauthorized requests with a scripted worker. Each actual Claude or ChatGPT client connection remains subject to its own compatibility and qualification evidence. |
 
 #### Future Claude Code carrier qualification
@@ -418,6 +576,34 @@ non-model account check alone cannot establish actual native execution.
 Once this evidence is independently reviewed, use the existing bounded
 deployment admission process to authorize the exact carrier and connection.
 Live compatibility of each chat client must be qualified separately.
+
+#### Future OpenAI API carrier qualification
+
+Obtain separate owner authorization for a bounded synthetic author and
+conditional independent reviewer handoff on an explicitly configured API
+project and model. Prepare the assignments using the existing workflow
+controller and host-enrolled job management, with one concurrent job, a finite
+pair deadline, one permitted attempt per assignment, finite request, tool and
+token ceilings and zero rework. The owner selects the actual limits before
+the first authenticated API request. Any required separate selection assignment
+must fall within the explicitly approved total invocation allowance.
+
+Retain the actual request and response identities, scoped input and schema
+bindings, tool authorization observations, provider usage when supplied,
+configured operational limits and original structured response captures in
+private evidence. If local monetary accounting is enabled, retain the approved
+price and policy pins, conservative reservations and observed use. Use the
+existing validators to establish actual acceptance of the author candidate
+before issuing its independent reviewer. The reviewer must receive that
+exact candidate and entitled evidence in a fresh read-only context. Verify
+the actual reviewer result against the issued review contract and preserve
+the human decision boundary. A missing or ambiguous response remains bound
+to its original attempt and requires safe reconciliation.
+
+Independently review this evidence and the applicable locally verified
+integration delta before approving an actual deployment. A successful API
+request, mock response or local cost estimate cannot substitute for accepted
+actual governed author and reviewer results.
 
 Use the [native installation guide](../getting-started/install.md) for governed
 work today. The local-process adapter below serves a separate host use case.

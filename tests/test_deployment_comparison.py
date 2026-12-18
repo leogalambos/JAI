@@ -32,6 +32,8 @@ def test_rendered_matrix_includes_every_product_with_distinct_draft_assurance():
     assert "| JAI Lite Complete | Save chat drafts manually." in rendered
     assert "| JAI Persistent Workflow Management | Verify and relay signed native lifecycle decisions" in rendered
     assert "| JAI Governed Workflow Execution | Verify signed lifecycle, acceptance and release" in rendered
+    assert "| JAI Governed Workflow Execution | Assignment-specific isolated contexts using Codex (default), Claude Code or direct OpenAI API" in rendered
+    assert "| OpenAI API |" not in rendered
     assert "| JAI with read-only access (MCP) | Inspect permitted authority records." in rendered
     assert all(line.count("|") <= 4 for line in rendered.splitlines() if line.startswith("|"))
 

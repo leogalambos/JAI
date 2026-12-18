@@ -224,6 +224,16 @@
       "category": "integration",
       "rationale": "Exercise monetary bounds and durable usage reconciliation against concurrent local transactions and interrupted dispatch."
     },
+    "tests/test_web_api_accounting.py": {
+      "category": "integration",
+      "tags": ["security"],
+      "rationale": "Verify optional API reservations and exact usage settlement against the durable governed job contract."
+    },
+    "tests/test_web_openai_carrier.py": {
+      "category": "integration",
+      "tags": ["security"],
+      "rationale": "Exercise direct API structured results, independent review, scoped access and durable recovery through offline protocol fixtures."
+    },
     "tests/test_web_codex_carrier.py": {
       "category": "integration",
       "tags": ["security"],
@@ -1337,6 +1347,7 @@
     {
       "paths": [
         "docs/architecture/gen2-native-execution-bridge.md",
+        "docs/configuration/models.md",
         "docs/examples/how-to-use-JAI/index.md",
         "docs/getting-started/deployment-notes.md",
         "docs/getting-started/deployment-options.md",
@@ -1663,6 +1674,38 @@
         "tests/test_web_carrier_budget.py"
       ],
       "reason": "Carrier admission and accounting consume the exact assurance, inventory and native mapping contracts and share dispatch reservations."
+    },
+    {
+      "paths": [
+        ".ai/setup/web/carrier/openai_api.py",
+        ".ai/setup/web/carrier/codex.py",
+        ".ai/setup/web/carrier/native_execution.py",
+        ".ai/setup/web/carrier/native_jobs.py",
+        ".ai/setup/web/carrier/contract.schema.json",
+        ".ai/setup/web/workflow_listener.py",
+        ".ai/runtime/tools/governed_native_provider.py",
+        ".ai/runtime/tools/governed_invocations.py",
+        ".ai/runtime/tools/governed_structured_output.py",
+        "tests/test_web_openai_carrier.py"
+      ],
+      "tests": [
+        "tests/test_web_openai_carrier.py",
+        "tests/test_web_api_accounting.py",
+        "tests/test_workflow_listener.py"
+      ],
+      "reason": "Direct API scoped context and structured capture share durable job admission and runtime contracts."
+    },
+    {
+      "paths": [
+        ".ai/setup/web/carrier/api_accounting.py",
+        ".ai/setup/web/carrier/native_jobs.py",
+        ".ai/setup/web/carrier/contract.schema.json",
+        "tests/test_web_api_accounting.py"
+      ],
+      "tests": [
+        "tests/test_web_api_accounting.py"
+      ],
+      "reason": "Optional API accounting reuses exact launch and job contracts."
     },
     {
       "paths": [

@@ -159,6 +159,8 @@ class NativeCarrierBase:
     capture is a reference to native evidence and confers no authority.
     """
 
+    kind = "native"
+
     def __init__(self, *, session: LayeredSession, invocation: str, launch_context,
                  inventory: dict, read_job: Callable[[], JobLease], lease_token: str,
                  max_tokens: int, max_reworks: int, expires_at: int,
@@ -166,11 +168,13 @@ class NativeCarrierBase:
                  resolve: Callable[[dict], IssuedLaunch | None] | None = None,
                  request: Callable[[str], dict] | None = None,
                  qualification: Qualification | None = None, clock: Callable[[], int] | None = None,
-                 limits: NativeExecutionLimits | None = None):
+                 limits: NativeExecutionLimits | None = None, api_accounting=None):
         """Enroll the trusted session, lease, finite allowance and authorization source.
 
         The clock returns current UTC epoch seconds. A fixture may inject a
-        clock and scripted App Server transport without access to an account.
+        clock and scripted carrier transport without access to an account.
+        `api_accounting` optionally binds the explicit metered reservation
+        service for an API adapter; native routes reject it.
         """
         if (not isinstance(session, LayeredSession) or not session.single_member
                 or type(launch_context) is not self.context_type
@@ -196,6 +200,9 @@ class NativeCarrierBase:
                     or session.store.path.is_relative_to(launch_context.workspace)
                     or launch_context.workspace == root):
                 raise CarrierError("QUALIFICATION_ISOLATION_REQUIRED")
+        if api_accounting is not None and self.kind != "api":
+            raise CarrierError("API_ACCOUNTING_REQUIRES_API_CARRIER")
+        self._api_accounting = api_accounting
         self._session = session
         self._invocation = invocation
         self._context = launch_context
@@ -240,10 +247,10 @@ class NativeCarrierBase:
         self._receipt = self._directory / (native_identity + ".json")
 
     def capabilities(self) -> dict:
-        """Describe only the exact pinned native model and read-only broker."""
+        """Describe the exact pinned model, carrier kind and read-only broker."""
         return validate("capabilities", {
             "schema_version": "jai-web-carrier-capabilities/1", "carrier": self.carrier_id,
-            "kind": "native", "provenance": "declared",
+            "kind": self.kind, "provenance": "declared",
             "models": [dict(self._model)], "tools": [dict(tool) for tool in self.tools],
             "supports": ["isolated-context", "readonly-review", "reconcile", "capture"],
         })
@@ -253,6 +260,22 @@ class NativeCarrierBase:
         return _digest({"invocation": self._invocation, "deadline_ms": self._initial["deadline_ms"],
                         "bound_ms": self._initial["bound_ms"], "expires_at": self._expires_at,
                         "max_tokens": self._max_tokens, "max_reworks": self._max_reworks})
+
+    def _launch_budget(self):
+        if self._api_accounting is not None:
+            return self._api_accounting.launch_budget(self._model, self._context) | {
+                "allowance_sha256": self.allowance_sha256()}
+        mode = "api-local" if self.kind == "api" else "native-local"
+        return {"mode": mode, "allowance_sha256": self.allowance_sha256()}
+
+    def record_accounting(self, launch, observation=None, *, no_dispatch=None):
+        """Record exact authorized observations in the optional accounting ledger.
+
+        The coordinator calls this before releasing a job's capacity. Native
+        carriers and operational-only API execution have no monetary ledger.
+        """
+        if self._api_accounting is not None:
+            self._api_accounting.observe(launch, self._context, observation, no_dispatch=no_dispatch)
 
     def invocation_sha256(self) -> str:
         """Pin an exact native identity and its original immutable invocation controls."""
@@ -293,11 +316,11 @@ class NativeCarrierBase:
             "model": dict(self._model), "permissions": {
                 "workspace": "read-only", "tools": [dict(tool) for tool in self.tools],
             },
-            "deadline": deadline, "budget": {"mode": "native-local", "allowance_sha256": self.allowance_sha256()},
+            "deadline": deadline, "budget": self._launch_budget(),
         })
         return launch, prompt
 
-    def _authorize(self, launch, operation):
+    def _authorize(self, launch, operation, *, budget=None, prospective=False):
         pin = document_digest("launch", launch)
         if self._qualification is not None:
             if (pin != self._qualification.launch_sha256
@@ -309,7 +332,10 @@ class NativeCarrierBase:
         if type(issued) is not IssuedLaunch or issued.launch_sha256 != pin:
             raise CarrierError("UNISSUED_LAUNCH")
         # The evaluator expects the original facts. This adapter does not generate evidence.
-        authorize(request, issued.context, launch, self.capabilities(), self._inventory,
+        facts = issued.context
+        if self._api_accounting is not None and operation == "jai_dispatch":
+            facts = facts | {"budget": self._api_accounting.proof(request, launch, self._context, budget=budget, prospective=prospective)}
+        authorize(request, facts, launch, self.capabilities(), self._inventory,
                   issued_sha256=pin, operation=operation, now=self._clock(),
                   workflow_admission=issued.workflow_admission)
 
@@ -327,11 +353,13 @@ class NativeCarrierBase:
             raise CarrierError("NATIVE_LEASE_STALE")
         return state["lease_expires"]
 
-    def _permitted(self, launch, cutoff, job=None):
+    def _permitted(self, launch, cutoff, job=None, *, effect=True):
         try:
             if self._clock() >= min(cutoff, launch["deadline"], self._expires_at) or self._read(self._cancel) is not None:
                 return False
             self._lease(launch, job)
+            if self._api_accounting is not None and effect:
+                self._api_accounting.current(launch, self._context)
             self._authorize(launch, "jai_dispatch")
             return True
         except (ValueError, KeyError, TypeError, OSError):
@@ -342,7 +370,7 @@ class NativeCarrierBase:
         # The local daemon host holds its exact job row stable during the native commit.
         # The short carrier fence also orders the explicit carrier cancellation.
         with lc.store_lock(self._fence, wait=True), self._hold_job() as job:
-            yield type(job) is JobLease and self._permitted(launch, cutoff, job)
+            yield type(job) is JobLease and self._permitted(launch, cutoff, job, effect=False)
 
     def _prepared(self):
         return self._session.prepare(self._invocation)
@@ -361,7 +389,7 @@ class NativeCarrierBase:
                 or launch["protocol"] != protocol_pins(self._inventory)
                 or launch["model"] != self._model
                 or launch["invocation_sha256"] != self.invocation_sha256()
-                or launch["budget"] != {"mode": "native-local", "allowance_sha256": self.allowance_sha256()}
+                or launch["budget"] != self._launch_budget()
                 or launch["permissions"] != {"workspace": "read-only", "tools": self.tools}
                 or any(effect["destination_handle"] is not None or effect["tool_policy"] is not None
                        for effect in self._initial["tool_controls"]["effects"])
@@ -416,7 +444,7 @@ class NativeCarrierBase:
 
         Args:
             handle: Stable carrier key for the exact launch.
-            launch: Strict carrier launch envelope for an issued Codex singleton.
+            launch: Strict carrier launch envelope for the issued singleton.
             isolated_context: Exact prepared UTF-8 bytes from the native Store.
             permit_until: UTC cutoff supplied by the scope authorizer.
         Returns:
@@ -428,7 +456,7 @@ class NativeCarrierBase:
         launch = deepcopy(validate("launch", launch))
         if handle != job_handle(launch) or type(permit_until) is not int:
             raise CarrierError("NATIVE_HANDLE_MISMATCH")
-        self._authorize(launch, "jai_dispatch")
+        self._authorize(launch, "jai_dispatch", prospective=True)
         with native._driver_lock(self._directory):
             previous = self._read(self._intent)
             if previous is not None:
@@ -451,10 +479,25 @@ class NativeCarrierBase:
             row = {"handle": handle, "launch": launch, "host_sha256": self._binding_pin(),
                    "cutoff": cutoff, "prompt_id": prepared["host_delivery"]["prompt_blob_id"]}
             deadline = time.monotonic() + max(0, cutoff - self._clock())
+            if self._api_accounting is not None:
+                now = self._clock()
+                cutoff = min(cutoff, now + 300, (now // 86_400 + 1) * 86_400)
+                row["cutoff"] = cutoff
+                deadline = time.monotonic() + max(0, cutoff - now)
             with self._launch_peer(deadline) as rpc:
                 if self._clock() >= cutoff:
                     raise CarrierError("NATIVE_ALLOWANCE_EXHAUSTED")
                 native._save(self._intent, row | {"intent_sha256": _digest(row)})
+                if self._api_accounting is not None:
+                    # A crash during reservation or intent claim can recover the
+                    # original carrier intent without sending any new request.
+                    def authorize_budget(budget):
+                        self._authorize(launch, "jai_dispatch", budget=budget)
+
+                    self._api_accounting.reserve(launch, self._context, authorize_budget)
+                    claimed = self._api_accounting.claim(launch, self._context, authorize_budget, lease_until=cutoff)
+                    if claimed != cutoff:
+                        raise CarrierError("API_ACCOUNTING_CUTOFF_MISMATCH")
                 self._drive(row, deadline=deadline, recovery_only=False, prepared=prepared, rpc=rpc)
             return self._observation(row)
 
@@ -622,7 +665,7 @@ class NativeCarrierBase:
         return False
 
     def status(self, handle: str) -> dict | None:
-        """Read a scoped observation without opening an App Server process.
+        """Read a scoped observation without opening a provider connection.
 
         Args:
             handle: Stable carrier key within this adapter's enrolled scope.

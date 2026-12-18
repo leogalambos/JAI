@@ -15,6 +15,7 @@ from ir import encode
 
 from .codex import CodexCarrier, JobLease
 from .claude import ClaudeCarrier
+from .openai_api import OpenAICarrier
 from .contracts import CarrierError, document_digest, job_handle, validate
 
 
@@ -238,8 +239,7 @@ class NativeJobs:
             launch: Closed carrier document built from the issued native context.
         """
         launch = json.loads(_text(validate("launch", launch)))
-        if (launch["budget"]["mode"] != "native-local" or any(
-                launch[key] != getattr(binding, key) for key in _LAUNCH_FIELDS)):
+        if any(launch[key] != getattr(binding, key) for key in _LAUNCH_FIELDS):
             raise JobError("INVALID_INPUT", "NATIVE_JOB_SCOPE_MISMATCH")
         with self._state.transaction(write=True) as db:
             job = _find(db, binding)
@@ -278,7 +278,7 @@ class NativeJobs:
                        (_text(envelope), settlement, binding.job))
             return _find(db, binding)
 
-    def settle(self, binding: NativeJobBinding, carrier: CodexCarrier | ClaudeCarrier) -> NativeJob:
+    def settle(self, binding: NativeJobBinding, carrier: CodexCarrier | ClaudeCarrier | OpenAICarrier) -> NativeJob:
         """Read exact terminal evidence from the native carrier and release capacity.
 
         Carrier observation and capture reads and local no-dispatch recovery run
@@ -297,8 +297,10 @@ class NativeJobs:
         with _recover():
             proof = carrier.confirmed_no_dispatch(handle)
         if proof is not None:
+            carrier.record_accounting(job.launch, no_dispatch=proof)
             return self._settle_no_dispatch(job, proof)
         observation = carrier.status(handle)
+        carrier.record_accounting(job.launch, observation)
         if observation is None or observation["outcome"] in {"running", "unresolved"}:
             raise JobError("JOB_PENDING", "NATIVE_OBSERVATION_PENDING")
         observation = json.loads(_text(validate("observation", observation)))
@@ -315,7 +317,7 @@ class NativeJobs:
         settlement = {"observation": observation, "capture": capture}
         return self._project(job, settlement, outcome, observation)
 
-    def settle_unbound(self, binding: NativeJobBinding, carrier: CodexCarrier | ClaudeCarrier, *, expired_only: bool) -> NativeJob:
+    def settle_unbound(self, binding: NativeJobBinding, carrier: CodexCarrier | ClaudeCarrier | OpenAICarrier, *, expired_only: bool) -> NativeJob:
         """Settle an unbound reservation only after verifying its exact local stop.
 
         The caller must hold current cancellation authorization. A provider
@@ -329,7 +331,7 @@ class NativeJobs:
         Returns:
             The current job, with a terminal projection when no dispatch is proved.
         """
-        if type(carrier) not in (CodexCarrier, ClaudeCarrier) or carrier.invocation_sha256() != binding.invocation_sha256:
+        if type(carrier) not in (CodexCarrier, ClaudeCarrier, OpenAICarrier) or carrier.invocation_sha256() != binding.invocation_sha256:
             raise JobError("INTEGRITY_FAILURE", "NATIVE_OBSERVATION_MISMATCH")
         with _recover(), carrier.unbound_recovery() as confirm:
             # Keep the launch pin stable until Fabric's exact stop is committed.
@@ -350,7 +352,7 @@ class NativeJobs:
                            (_text(envelope), _text(settlement), binding.job))
                 return _find(db, binding)
 
-    def abandon(self, binding: NativeJobBinding, carrier: CodexCarrier | ClaudeCarrier) -> NativeJob:
+    def abandon(self, binding: NativeJobBinding, carrier: CodexCarrier | ClaudeCarrier | OpenAICarrier) -> NativeJob:
         """Fence exact leased work and settle positively confirmed non-dispatch.
 
         The carrier checks current cancellation authority before the fence.
@@ -366,11 +368,12 @@ class NativeJobs:
             proof = carrier.abandon_unstarted(job.launch, fence=lambda: self.fence(binding).carrier_lease())
         if proof is None:
             raise JobError("JOB_PENDING", "NATIVE_OBSERVATION_PENDING")
+        carrier.record_accounting(job.launch, no_dispatch=proof)
         return self._settle_no_dispatch(job, proof)
 
     def _bound_job(self, binding, carrier):
         job = self.get(binding)
-        if (type(carrier) not in (CodexCarrier, ClaudeCarrier) or job.launch is None
+        if (type(carrier) not in (CodexCarrier, ClaudeCarrier, OpenAICarrier) or job.launch is None
                 or job.launch["carrier"] != carrier.carrier_id
                 or carrier.invocation_sha256() != binding.invocation_sha256):
             raise JobError("INTEGRITY_FAILURE", "NATIVE_OBSERVATION_MISMATCH")

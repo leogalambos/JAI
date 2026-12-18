@@ -395,8 +395,8 @@ def _governed_qualification(records, runtime, scope, *, now, listener_until):
     return pins["mcp-host-support"], distribution_scope, pins["native-carrier"]
 
 
-def _carrier_settings(settings):
-    """Resolve one explicit native execution route from protected deployment settings."""
+def _carrier_settings(settings, *, provider_secret=None, clock=None):
+    """Resolve an explicitly selected execution route from protected deployment settings."""
     from carrier.codex import CodexLaunchContext
     from carrier.claude import ClaudeLaunchContext
     from carrier.native_limits import NativeExecutionLimits
@@ -407,6 +407,36 @@ def _carrier_settings(settings):
     provider = settings.get("provider", "codex")
     routes = {"codex": (CodexLaunchContext, ("codex_home",), ()),
               "claude": (ClaudeLaunchContext, ("backend",), ("backend_sha256",))}
+    if provider == "openai-api":
+        from carrier.openai_api import OpenAILaunchContext
+
+        api_fields = ("project_id", "organization_id", "model", "max_requests", "max_tool_calls",
+                      "max_input_tokens", "max_output_tokens", "max_rate_retries", "retry_backoff_seconds")
+        ceilings = ("max_tokens", "max_reworks", "max_concurrent", "max_turn_seconds")
+        required = set(api_fields + ceilings) | {"provider", "enabled", "workspace", "limits", "secret_until", "accounting"}
+        if (set(settings) != required or settings["enabled"] is not True or provider_secret is None or clock is None
+                or type(settings["secret_until"]) is not int or clock() >= settings["secret_until"]
+                or any(type(settings[key]) is not int or settings[key] < (0 if key == "max_reworks" else 1)
+                       for key in ceilings)
+                or settings["max_turn_seconds"] > MAX_LEASE_SECONDS or settings["max_concurrent"] > 64):
+            raise ValueError("explicit enabled API carrier and finite operator-selected controls required")
+        configured_accounting = _api_accounting_settings(settings["accounting"])
+        values = {key: settings[key] for key in api_fields}
+        if type(values["model"]) is dict:
+            values["model"] = tuple(sorted(values["model"].items()))
+        context = OpenAILaunchContext(workspace=_path(settings, "workspace"), secret_store=provider_secret, **values)
+        if configured_accounting is not None:
+            policy, prices = configured_accounting
+            document = policy.document()
+            if document["provider"] != provider or document["project"] != context.project_id:
+                raise ValueError("API accounting policy differs from the authorized project")
+            for price in prices:
+                quote = price.document()
+                if quote["provider"] != provider or quote["model"] != dict(context.model).get(quote["workload"]):
+                    raise ValueError("API price snapshot differs from the authorized model")
+        return provider, context, NativeExecutionLimits(**settings["limits"])
+    if provider_secret is not None:
+        raise ValueError("API credentials require the explicitly enabled API carrier")
     if type(provider) is not str or provider not in routes:
         raise ValueError("unsupported native execution provider")
     constructor, provider_paths, provider_pins = routes[provider]
@@ -425,14 +455,38 @@ def _carrier_settings(settings):
     return provider, launch_context, limits
 
 
+def _api_accounting_settings(accounting):
+    from carrier.budget import BudgetPolicy, Pricing
+
+    if accounting is None:
+        return None
+    if type(accounting) is not dict or set(accounting) != {"policy", "prices"} or type(accounting["prices"]) is not list:
+        raise ValueError("explicit API accounting policy and prices required")
+    if not accounting["prices"]:
+        raise ValueError("API accounting requires at least one price snapshot")
+    return BudgetPolicy.from_dict(accounting["policy"]), tuple(Pricing.from_dict(price) for price in accounting["prices"])
+
+
+def _provider_secret(path, expires_at, clock):
+    from authentication.secrets import InjectedSecrets, Purpose, Secret
+
+    if path is None or type(expires_at) is not int or clock() >= expires_at:
+        raise ValueError("current protected API credential required")
+    raw = _private_bytes(path, 513).decode("ascii").removesuffix("\n")
+    if not 1 <= len(raw) <= 512 or any(not 33 <= ord(char) <= 126 for char in raw):
+        raise ValueError("invalid protected API credential")
+    secret = Secret(raw, expires_at)
+    return InjectedSecrets(lambda purpose: secret if purpose is Purpose.PROVIDER_API else None)
+
+
 def _build_governed(config_path, config_raw, document, *, clock, admission_scope, job_action=None,
-                    secret_path=None, approved_edge=False):
-    """Configure a protected listener for one separately admitted native execution route."""
+                    secret_path=None, approved_edge=False, provider_secret_path=None):
+    """Configure a protected listener for one separately admitted execution route."""
     from carrier.native_execution import NativeExecution
     from carrier.native_jobs import NativeJobs
     from daemon.jobs import JobError
     from governed_layered import LayeredSession
-    from scoped_qualification import validate_carrier_route, validate_remote_product
+    from scoped_qualification import validate_api_carrier_route, validate_carrier_route, validate_remote_product
 
     remote = document["schema_version"] == _GOVERNED_REMOTE_SCHEMA
     fields = _FIELDS | {"qualification", "carrier"}
@@ -463,11 +517,29 @@ def _build_governed(config_path, config_raw, document, *, clock, admission_scope
           or (document["scope"].get("host"), document["scope"].get("surface")) != ("chatgpt", "work")):
         raise ValueError("dedicated private governed deployment required")
     settings = document["carrier"]
-    provider, launch_context, limits = _carrier_settings(settings)
+    api = type(settings) is dict and settings.get("provider") == "openai-api"
+    credential_stamp = None
+    credentials = None
+    if api:
+        if settings.get("enabled") is not True or provider_secret_path is None:
+            raise ValueError("explicitly enabled API carrier and provider credential required")
+        provider_secret_path = provider_secret_path.absolute()
+        if (secret_path is not None and provider_secret_path == secret_path.absolute()
+                or type(settings.get("secret_until")) is not int or settings["secret_until"] < until):
+            raise ValueError("independent current provider API credential required")
+        credential_stamp = file_stamp(provider_secret_path)
+        credentials = _provider_secret(provider_secret_path, settings["secret_until"], clock)
+        if file_stamp(provider_secret_path) != credential_stamp:
+            raise ValueError("provider credential changed during startup")
+    elif provider_secret_path is not None:
+        raise ValueError("API credential supplied without enabled API carrier")
+    provider, launch_context, limits = _carrier_settings(settings, provider_secret=credentials, clock=clock)
 
     files = []
     if _pinned_bytes(config_path, 262_144, files) != config_raw:
         raise ValueError("governed configuration changed during startup")
+    if credential_stamp is not None:
+        files.append((provider_secret_path, credential_stamp))
     monitored = [_path(document, key) for key in ("tls_certificate", "tls_key")]
     if remote:
         monitored.append(secret_path.absolute())
@@ -498,25 +570,41 @@ def _build_governed(config_path, config_raw, document, *, clock, admission_scope
     if type(records) is not dict:
         raise ValueError("complete governed qualification chain required")
     route = records.pop("carrier-route", None)
-    product, distribution_scope, native_carrier_pin = _governed_qualification(
-        records, runtime, scope, now=now, listener_until=until)
-    if remote or provider != "codex" or route is not None:
-        validate_carrier_route(route, provider=provider, configuration_sha256=ir._sha(ir.encode(settings)),
-                               carrier_sha256=scope["carrier"], native_carrier_sha256=native_carrier_pin)
+    api_route = records.pop("api-carrier-route", None)
     qualification_pin = ir._sha(qualification_raw)
+    if api:
+        if route is not None or records:
+            raise ValueError("native route evidence cannot qualify API dispatch")
+        product = validate_api_carrier_route(api_route, configuration_sha256=ir._sha(ir.encode(settings)),
+                    carrier_sha256=scope["carrier"], runtime_sha256=runtime_pin, source_sha256=scope["source"],
+                    policy_sha256=scope["policy"], tool_schema_sha256=ir._sha(ir.encode(governed_tool_contracts())),
+                    now=now, listener_until=until, remote=remote)
+        distribution_scope = api_route["distribution"]
+        carrier_pin = api_route["witnesses"]["api_carrier"]
+        authority_pin = api_route["witnesses"]["authority_parity"]
+        fixture_pin = api_route["witnesses"]["local_delta"]
+    else:
+        if api_route is not None:
+            raise ValueError("API qualification does not cover native execution")
+        product, distribution_scope, carrier_pin = _governed_qualification(
+            records, runtime, scope, now=now, listener_until=until)
+        authority_pin = records["mcp-host-support"]["witnesses"]["native_authority"]
+        fixture_pin = records["mcp-host-support"]["witnesses"]["local_delta"]
+        if remote or provider != "codex" or route is not None:
+            validate_carrier_route(route, provider=provider, configuration_sha256=ir._sha(ir.encode(settings)),
+                                   carrier_sha256=scope["carrier"], native_carrier_sha256=carrier_pin)
     if remote:
         product_scope = _remote_product_scope(document | {"profile": "B1"}, runtime_pin, _GOVERNED_OPERATIONS)
         product_record = ir._decode(_pinned_bytes(_path(document, "product_receipt"), 16_384, files))
-        remote_product = validate_remote_product(product_record, product_scope)
+        remote_product = validate_remote_product(product_record, product_scope, carrier_kind="api" if api else "native")
         witnesses = product_record["witnesses"]
-        if (witnesses["governed_product"] != product or witnesses["native_carrier"] != native_carrier_pin
-                or witnesses["native_authority"] != records["mcp-host-support"]["witnesses"]["native_authority"]):
-            raise ValueError("remote governed product lacks exact native qualification lineage")
+        if (witnesses["governed_product"] != product
+                or witnesses["api_carrier" if api else "native_carrier"] != carrier_pin
+                or witnesses["native_authority"] != authority_pin):
+            raise ValueError("remote governed product lacks exact carrier and authority qualification lineage")
         qualification_pin = ir._sha(ir.encode([qualification_pin, remote_product]))
         product = remote_product
         fixture_pin = witnesses["local_delta"]
-    else:
-        fixture_pin = records["mcp-host-support"]["witnesses"]["local_delta"]
     if scope["fixture"] != fixture_pin:
         raise ValueError("governed assurance scope must identify the accepted local product evidence")
     native_root = _path(document["native"], "root")
@@ -547,6 +635,8 @@ def _build_governed(config_path, config_raw, document, *, clock, admission_scope
                   "runtime_sha256": runtime_pin, "qualification_sha256": qualification_pin}
         if remote:
             result["profile"] = "B1"
+        if api:
+            result["carrier_kind"] = "api"
         return None, result
 
     directory = _path(document, "ir_directory")
@@ -566,11 +656,13 @@ def _build_governed(config_path, config_raw, document, *, clock, admission_scope
     verifier = Path(openssl_executable())
     if _sha_file(verifier) != runtime["native_verifier_sha256"]:
         raise ValueError("installed native verifier changed")
-    files.extend((path, file_stamp(path)) for path in (verifier, launch_context.binary))
+    files.append((verifier, file_stamp(verifier)))
+    if not api:
+        files.append((launch_context.binary, file_stamp(launch_context.binary)))
     # Validate executable provenance and isolated local paths before any provider process or account access.
     if provider == "codex":
         launch_context.peer()
-    else:
+    elif provider == "claude":
         files.append((launch_context.backend, file_stamp(launch_context.backend)))
         launch_context.validate_local()
         # The scoped broker starts a fresh process for every worker. Bind those
@@ -608,7 +700,8 @@ def _build_governed(config_path, config_raw, document, *, clock, admission_scope
         if any(path.is_relative_to(launch_context.home) for path in protected):
             raise ValueError("native Claude login directory contains protected deployment resources")
     admission = admit(scope, target, product, access, files=tuple(files),
-                      now=now, listener_until=until, profile="B1", qualification_sha256=qualification_pin, remote=remote)
+                      now=now, listener_until=until, profile="B1", qualification_sha256=qualification_pin, remote=remote,
+                      carrier_kind="api" if api else "native")
     auth = _AdmittedOAuth(auth, admission, clock) if remote else _AdmittedTransport(auth, admission, clock)
     if (state_directory / _FIXTURE_MARKER).exists():
         raise ValueError("fixture state cannot serve production jobs")
@@ -617,13 +710,29 @@ def _build_governed(config_path, config_raw, document, *, clock, admission_scope
     operator = document["enrollment"]
     allowed = _GOVERNED_OPERATIONS | {"apply_authority", "accept", "release"}
     capabilities = PROFILE_REQUIREMENTS["B1"].union(*(OPERATIONS[name].capabilities for name in allowed))
+    carrier_kind = "api" if api else "native"
+    carrier_facts = {"kind": carrier_kind, "configuration": "configured", "assignment": None}
+    accounting = None
+    if api:
+        capabilities = capabilities | {"api-dispatch"}
+        configured_accounting = _api_accounting_settings(settings["accounting"])
+        carrier_facts["accounting"] = "reserved" if configured_accounting is not None else "operational-only"
+        if configured_accounting is not None:
+            from carrier.api_accounting import ApiAccounting
+            from carrier.ledger import Ledger
+
+            policy, prices = configured_accounting
+            if policy.document()["tenant"] != operator["tenant"]:
+                raise ValueError("API accounting policy differs from the enrolled tenant")
+            capabilities = capabilities | {"budget-readiness"}
+            accounting = ApiAccounting(Ledger(state_directory, clock=clock), policy, prices)
     assurance = {"schema_version": "jai-web-context/1", "scope": scope, "disposition": "active",
                  "design_profiles": ["B1"], "configured_profiles": ["B1"], "actor": None,
                  "policy": {"allowed": False, "guard": "not-required", "digest": scope["policy"]},
-                 "carrier": {"kind": "native", "configuration": "configured", "assignment": None},
+                 "carrier": carrier_facts,
                  "capability_state": dict.fromkeys(capabilities, _AVAILABLE), "evidence": [],
                  "native_request_sha256": None, "authority": None, "endorsements": [], "budget": None,
-                 "draft_enabled": False, "api_enabled": False}
+                 "draft_enabled": False, "api_enabled": api}
     validate("context", assurance)
     session_cache = local()
 
@@ -661,7 +770,7 @@ def _build_governed(config_path, config_raw, document, *, clock, admission_scope
                 "profile": "B1", "operation": operation, "purpose": OPERATIONS[operation].purpose,
                 "tenant": binding.tenant, "engagement": binding.engagement, "object": binding.object,
                 "revision": binding.revision, "payload_sha256": launch_pin, "origin": "ordinary",
-                "carrier": "native", "command": None, "opt_in": True}
+                "carrier": carrier_kind, "command": None, "opt_in": True}
 
     def facts(assignment, authorized):
         return assurance | {"carrier": assurance["carrier"] | {"assignment": assignment},
@@ -677,7 +786,8 @@ def _build_governed(config_path, config_raw, document, *, clock, admission_scope
     execution = NativeExecution(jobs, inventory=inventory, launch_context=launch_context, session_for=session_for,
                                 max_tokens=settings["max_tokens"], max_reworks=settings["max_reworks"],
                                 authorize_job=permitted, request_for=request_for, assurance_for=assurance_for,
-                                clock=clock, limits=limits, workflow_admission=admission, execution_provider=provider)
+                                clock=clock, limits=limits, workflow_admission=admission, execution_provider=provider,
+                                api_accounting=accounting)
 
     def context(principal, target):
         if target.engagement == "catalog":
@@ -891,12 +1001,14 @@ def _build_remote(config_path, config_raw, document, secret_path, *, clock, appr
 
 
 def _build(config_path, secret_path, *, clock, approved_edge, qualification_fixture=False,
-           admission_scope=False, job_action=None):
+           admission_scope=False, job_action=None, provider_secret_path=None):
     files = []
     config_raw = _private_bytes(config_path, 262_144)
     document = json.loads(config_raw, object_pairs_hook=_pairs, parse_constant=_invalid_constant)
     if type(document) is not dict or type(document.get("scope")) is not dict:
         raise ValueError("invalid workflow configuration")
+    if provider_secret_path is not None and document.get("schema_version") not in ("jai-web-governed-workflow/1", _GOVERNED_REMOTE_SCHEMA):
+        raise ValueError("API credentials require the governed execution service")
     if document.get("schema_version") == _REMOTE_SCHEMA:
         if qualification_fixture or job_action is not None:
             raise ValueError("remote MCP deployment requires separate admission")
@@ -909,7 +1021,8 @@ def _build(config_path, secret_path, *, clock, approved_edge, qualification_fixt
             raise ValueError("governed activation requires separate deployment admission")
         return _build_governed(config_path, config_raw, document, clock=clock,
                                admission_scope=admission_scope, job_action=job_action,
-                               secret_path=secret_path, approved_edge=approved_edge)
+                               secret_path=secret_path, approved_edge=approved_edge,
+                               provider_secret_path=provider_secret_path)
     if job_action is not None:
         raise ValueError("native job commands require the governed profile")
     deployment = Deployment.from_json(ir.encode(document["deployment"]))
@@ -1073,6 +1186,7 @@ def main(argv: list[str] | None = None, *, clock=lambda: int(time.time())) -> in
                                              "enroll", "reconcile"))
     parser.add_argument("--config", type=Path, required=True)
     parser.add_argument("--introspection-secret-file", type=Path)
+    parser.add_argument("--provider-api-secret-file", type=Path)
     parser.add_argument("--approved-edge", action="store_true")
     parser.add_argument("--qualification-fixture", action="store_true")
     parser.add_argument("--engagement-id")
@@ -1115,7 +1229,8 @@ def main(argv: list[str] | None = None, *, clock=lambda: int(time.time())) -> in
             return 0
         listener, scope = _build(args.config.absolute(), args.introspection_secret_file, clock=clock,
                                  approved_edge=args.approved_edge, qualification_fixture=args.qualification_fixture,
-                                 admission_scope=args.command == "admission-scope", job_action=job_action)
+                                 admission_scope=args.command == "admission-scope", job_action=job_action,
+                                 provider_secret_path=args.provider_api_secret_file)
     except (ImportError, OSError, ValueError, TypeError, KeyError, RecursionError, sqlite3.Error):
         print("PERSISTENT_WORKFLOW_STARTUP_REFUSED", flush=True)
         return 2

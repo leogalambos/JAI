@@ -101,7 +101,7 @@ def validate_completion(record):
     return sha256(encode(record)).hexdigest()
 
 
-def validate_remote_product(record, expected_scope):
+def validate_remote_product(record, expected_scope, *, carrier_kind="native"):
     """Validate separately accepted documented and locally tested MCP product evidence.
 
     The administrator must verify evidence provenance before approving a deployment.
@@ -110,6 +110,7 @@ def validate_remote_product(record, expected_scope):
     Args:
         record: Decoded remote MCP product acceptance receipt.
         expected_scope: Server-calculated exact provider, profile and product pins.
+        carrier_kind: Exact independently qualified B1 carrier route kind.
     Returns:
         Canonical receipt SHA-256 digest.
     Raises:
@@ -126,8 +127,13 @@ def validate_remote_product(record, expected_scope):
     witnesses = {"provider_documentation", "local_delta", "reused_common", "owner_decision"}
     if expected_scope["profile"] in ("B0", "B1"):
         witnesses.add("native_authority")
-    if expected_scope["profile"] == "B1":
+    if carrier_kind == "api" and expected_scope["profile"] == "B1":
+        fixed.update(schema_version="jai-web-remote-mcp-product/2", carrier_kind="api")
+        witnesses.update({"governed_product", "api_carrier"})
+    elif carrier_kind == "native" and expected_scope["profile"] == "B1":
         witnesses.update({"governed_product", "native_carrier"})
+    elif carrier_kind != "native":
+        raise ValueError("unsupported remote product carrier kind")
     if (type(record) is not dict or record.keys() != fixed.keys() | {"scope", "witnesses"}
             or any(record[key] != value for key, value in fixed.items())
             or record["scope"] != expected_scope or type(record["witnesses"]) is not dict
@@ -155,6 +161,51 @@ def validate_carrier_route(record, *, provider, configuration_sha256, carrier_sh
     pins = {"configuration_sha256", "carrier_sha256", "native_carrier_sha256"}
     if record != expected or provider not in ("codex", "claude") or not _digests(expected, pins):
         raise ValueError("exact observed native carrier route required")
+    return sha256(encode(record)).hexdigest()
+
+
+def validate_api_carrier_route(record, *, configuration_sha256, carrier_sha256, runtime_sha256,
+                               source_sha256, policy_sha256, tool_schema_sha256, now, listener_until, remote):
+    """Require independent OpenAI API qualification for the exact configured route.
+
+    Args:
+        record: Independently accepted route declaration, with evidence kept by the owner.
+        configuration_sha256: Digest of exact deployment carrier and limit settings.
+        carrier_sha256: Digest of the authorized API capability declaration.
+        runtime_sha256: Digest of exact serving runtime.
+        source_sha256: Exact canonical product source digest.
+        policy_sha256: Exact applicable policy digest.
+        tool_schema_sha256: Digest of the common governed MCP contract.
+        now: UTC seconds from the operator clock.
+        listener_until: Exclusive end of the listener's approved operation.
+        remote: True for an OAuth connection without a bound distribution artifact.
+    Returns:
+        Canonical receipt digest, after structural and identity validation.
+    Raises:
+        ValueError: Unobserved execution, missing witness or mismatched route.
+    """
+    expected = {"schema_version": "jai-web-api-carrier-route/1", "provider": "openai-api",
+                "status": "PASS", "provider_observation": "LIVE_VERIFIED",
+                "configuration_sha256": configuration_sha256, "carrier_sha256": carrier_sha256,
+                "runtime_sha256": runtime_sha256, "source_sha256": source_sha256,
+                "policy_sha256": policy_sha256, "tool_schema_sha256": tool_schema_sha256}
+    pins = {"configuration_sha256", "carrier_sha256", "runtime_sha256", "source_sha256",
+            "policy_sha256", "tool_schema_sha256"}
+    witnesses = {"api_carrier", "governed_service", "capability_declaration", "author_capture",
+                 "reviewer_capture", "bounded_execution", "authority_parity", "local_delta", "mcp_transport"}
+    if (type(record) is not dict or set(record) != set(expected) | {"witnesses", "distribution", "verified_at", "expires_at"}
+            or any(record[key] != value for key, value in expected.items()) or not _digests(expected, pins)
+            or type(record["witnesses"]) is not dict or set(record["witnesses"]) != witnesses
+            or not _digests(record["witnesses"], witnesses)
+            or record["witnesses"]["author_capture"] == record["witnesses"]["reviewer_capture"]
+            or type(record["verified_at"]) is not int or type(record["expires_at"]) is not int
+            or not record["verified_at"] <= now < listener_until <= record["expires_at"]):
+        raise ValueError("exact current independently observed API carrier route required")
+    distribution = record["distribution"]
+    distribution_pins = {"artifact_sha256", "binding_contract_sha256"}
+    if (remote and distribution is not None or not remote and (type(distribution) is not dict
+            or set(distribution) != distribution_pins or not _digests(distribution, distribution_pins))):
+        raise ValueError("API qualification must match the configured MCP binding")
     return sha256(encode(record)).hexdigest()
 
 

@@ -579,9 +579,9 @@ An isolated native Codex author and an independent reviewer have completed a
 handoff with both results accepted by the native validator. Local tests
 cover managed startup, persistent jobs, operator authorization, bounded
 Codex worker execution and purpose-separated receipt authorization.
-The development implementation adds a Claude Code carrier using the same
+The development implementation adds Claude Code and direct OpenAI API carriers using the same
 durable jobs, native result validation and human authority mechanisms.
-Actual Claude Code worker execution still requires separate qualification.
+Actual Claude Code and OpenAI API worker execution still require separate qualification.
 The [native setup](#install-and-start-your-first-session) remains available
 independently.
 
@@ -634,9 +634,13 @@ The original deployment uses an eligible ChatGPT Work workspace and private
 connection for the authorized operator. The development implementation also
 supports separately admitted Claude remote connections. The JAI backend on
 the operator's Linux host stores workflow state and runs the administrator's
-selected execution carrier, Codex or Claude Code, using the enrolled native
-account and configured model. The MCP client choice and worker account are
-configured independently. Configure operational limits and enroll the
+selected execution carrier using the enrolled account and configured model.
+Codex remains the default. Claude Code uses its approved native client and
+account. Direct OpenAI API execution is an explicitly enabled development
+alternative using a protected API key for the authorized project and model.
+It requires no installed or signed-in Codex or Claude Code client. The
+Model Context Protocol (MCP) client, connection authentication and worker
+account are configured independently. Configure operational limits and enroll the
 protected human signer for the decisions the workflow requires. Offline
 installation or export and live activation are separate operations.
 [Operator requirements](../operations/governed-dispatch.md#jai-governed-workflow-execution)
@@ -650,7 +654,9 @@ operator. Local startup and the integrated dispatch boundary have been
 verified with an isolated fixture. Actual customer connections and remote
 governed invocation remain deployment-specific. The existing actual Codex
 capture evidence applies to its observed environment. Claude Code needs its
-own native capture and isolation evidence before production operation.
+own native capture and isolation evidence before production operation. Direct
+OpenAI API execution needs its own actual accepted author and independent
+reviewer captures and applicable bounded execution qualification.
 Any new live model qualification run requires its own owner authorization
 for the worker and test scope.
 
