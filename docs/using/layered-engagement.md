@@ -122,13 +122,14 @@ new review finding names one exact assigned criterion in `criterion_id`.
 Use separate findings when an observation concerns several criteria. Gen2
 checks the exact candidate, criteria version and assignment during admission.
 
-On the Claude path, JAI checks the target installation for per-turn structured
-output before dispatch. It prefers a verified native delegation interface.
-The confined CLI fallback requires an explicit model, a qualified Linux
-isolation backend and a single prepared member. If neither interface can be
-verified, JAI reports the interface, version, model and cause and pauses before
-dispatch. A lost start or completion observation requires reconciliation of
-the exact invocation before another route can be used.
+On the Claude path, JAI checks the selected interface for per-turn structured
+output before dispatch. Native delegation is the default. Operators may
+explicitly select the confined CLI with `--claude-route print` on start and
+resume. That route requires an explicit model, inherited Claude API
+credentials, a qualified Linux isolation backend and a single prepared member.
+If the selected interface cannot be verified, JAI reports the interface,
+available version, model and cause and pauses before dispatch. A lost start
+or completion observation requires reconciliation of the exact invocation.
 
 ## Revisions and escalation
 

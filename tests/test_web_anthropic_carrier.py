@@ -3,6 +3,7 @@
 """Offline Messages API HTTP fixtures through durable jobs and native validation."""
 
 from dataclasses import replace
+from hashlib import sha256
 import json
 import time
 
@@ -10,7 +11,7 @@ import httpx2
 import pytest
 from jsonschema import Draft202012Validator
 
-from test_web_openai_carrier import ApiBoundary, inventory, _KEY, _choice, layered, native
+from test_web_openai_carrier import ApiBoundary, inventory, _KEY, _choice, layered, native, _late_terminal_recovery
 from authentication.secrets import InjectedSecrets, Purpose, Secret
 from carrier.anthropic_api import AnthropicCarrier, AnthropicLaunchContext, _MessagesPeer, _usage
 from carrier.api_runtime import _ProviderFailure
@@ -102,11 +103,13 @@ class AnthropicBoundary(ApiBoundary):
         if self.mode in {"refusal", "max_tokens", "pause_turn"}:
             return self.message([{"type": "text", "text": "Not an accepted structured output"}], stop=self.mode)
         if packet["execution"]["phase"] == "selection":
-            if self.turn == 1:
+            if self.turn == 1 and self.mode != "missing-preparation":
                 result = _choice(packet, self.provider)
                 return self.tool({"id": "prepare-roles", "operation": "prepare_selection", "roles": result["specialties"]})
-            result = body["messages"][-1]["content"][0]
-            self.selection_receipt = json.loads(json.loads(result["content"])[0])["selection_receipt"]
+            if self.turn > 1:
+                result = body["messages"][-1]["content"][0]
+                self.selection_receipt = json.loads(json.loads(result["content"])[0]).get("selection_receipt")
+                assert self.selection_receipt is None
         elif self.prepared["model_view"]["members"][0]["responsibility"] == "reviewer":
             if self.turn > 1:
                 result = body["messages"][-1]["content"][0]
@@ -162,6 +165,16 @@ def anthropic(tmp_path, inventory, monkeypatch):
     return AnthropicBoundary(tmp_path, inventory, monkeypatch)
 
 
+def test_selection_without_observed_preparation_is_rejected(anthropic):
+    anthropic.mode = 'missing-preparation'
+    result = anthropic.dispatch()
+    assert result.settlement['observation']['outcome'] == 'failed'
+    assert anthropic.session.status(anthropic.binding.invocation)['members'][0]['state'] == 'quarantined'
+    requests = list(anthropic.requests)
+    assert anthropic.reopen().reconcile(anthropic.binding).settlement == result.settlement
+    assert anthropic.requests == requests
+
+
 def test_exact_author_and_independent_reviewer(anthropic):
     anthropic.reach_author()
     author_binding = anthropic.binding
@@ -193,6 +206,11 @@ def test_exact_author_and_independent_reviewer(anthropic):
     state = anthropic.session.store.read()
     subject = packet["assessment_basis"]["subject"]
     author_physical = state.invocations[author_binding.invocation]
+    actual_grammar = next(body['output_config']['format']['schema'] for operation, body in anthropic.requests
+                          if operation == 'create' and body['messages'][0]['content'] ==
+                          anthropic.session.prepare(author_binding.invocation)['invocation']['arguments']['prompt'])
+    capture = json.loads(anthropic.session.store._blob(author_physical['capture_blob_id']))
+    assert capture['provider_schema_sha256'] == sha256(native.lc.canonical(actual_grammar)).hexdigest()
     assert state.provenance[subject["version_id"]]["context"] == author_physical["members"][0]["context"]
     assert json.loads(anthropic.session.store._blob(state.resolve(subject)["material"][0]))["ratio"] == 0.5
 
@@ -286,6 +304,11 @@ def test_exact_observation_replays_after_crash_with_accounting(anthropic, monkey
     assert anthropic.requests == original
     row = anthropic.ledger.status(anthropic.account_key(job.launch), input_sha256=document_digest("launch", job.launch))
     assert row["state"] == "settled" and row["estimated_micros"] == 62
+
+
+@pytest.mark.parametrize("metered", [False, True])
+def test_terminal_observation_after_physical_deadline_settles_without_admission(anthropic, monkeypatch, metered):
+    assert _late_terminal_recovery(anthropic, monkeypatch, metered).settlement["capture"] is None
 
 
 def test_protected_credentials_and_rejected_http_operations(tmp_path, monkeypatch):

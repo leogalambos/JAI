@@ -5234,6 +5234,11 @@ class State:
                 self.native_handles[(effect['binding']['provider'], effect['binding']['handle'])] = {
                     'run_id': effect['run_id'], 'identity': effect['identity']}
                 self._native_packet_facts[effect['run_id']] = _freeze(effect['packet_facts'])
+            elif op == 'native-terminal-observed':
+                # The exact provider identity is spent even though the expired
+                # invocation cannot gain a native start or semantic binding.
+                self.native_handles[(effect['provider'], effect['handle'])] = {
+                    'run_id': effect['run_id'], 'identity': effect['identity']}
             elif op in {'broker-intent', 'broker-ack'}:
                 details = _edit_entry(self.run_details, effect['run_id'],
                                       lists=('broker_allowed_blobs',) if effect.get('allowed_blobs') else ())

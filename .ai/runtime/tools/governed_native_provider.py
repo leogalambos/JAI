@@ -13,7 +13,7 @@ from __future__ import annotations
 import base64
 import copy
 import json
-from jsonschema import Draft202012Validator
+from jsonschema import Draft202012Validator, Draft7Validator
 import hashlib
 import json
 import time
@@ -23,6 +23,7 @@ from pathlib import Path
 import agent_runtime
 import governed_delivery as wire
 import governed_routing as routing
+from governed_structured_output import ASSIGNED_REVIEWED_ANSWERS
 from governed_telemetry import observe
 import lifecycle as lc
 import model_router
@@ -378,9 +379,6 @@ def bootstrap(store, task_bytes, criteria_bytes, provider, work_item, limits,
             'config': config}
 
 
-ASSIGNED_REVIEWED_ANSWERS = 'assigned-reviewed-answers'
-
-
 def assigned_reviewed_answers(assignment):
     """Return the six exact input refs for an ordinary layered integrator, or None.
 
@@ -658,12 +656,15 @@ def bind_worker_content(value, invocation, capture, view, schemas):
     Raises:
         ValueError: A projection, structure or professional block prevents admission.
     """
-    from governed_structured_output import (ANTHROPIC_WORKER_CONTENT, CLAUDE_WORKER_CONTENT, OPENAI_WORKER_CONTENT, WORKER_CONTENT, claude_content_schema,
-                                           worker_content_schema, normalize_codex_return)
+    from governed_structured_output import (ANTHROPIC_WIRE_CONTENT, ANTHROPIC_WORKER_CONTENT, CLAUDE_SCOPED_CONTENT,
+        CLAUDE_WORKER_CONTENT, CODEX_SCOPED_CONTENT, HOST_SELECTION_PROJECTIONS, OPENAI_SCOPED_CONTENT,
+        OPENAI_WORKER_CONTENT, WORKER_CONTENT, anthropic_grammar, claude_content_schema, claude_draft7_schema,
+        normalize_codex_return)
 
     projection = view.get('return', {}).get('worker_projection')
     observed = capture.get('structured_projection') if isinstance(capture, dict) else None
-    if projection is None and observed not in {WORKER_CONTENT, CLAUDE_WORKER_CONTENT, OPENAI_WORKER_CONTENT, ANTHROPIC_WORKER_CONTENT}:
+    if projection is None and observed not in {WORKER_CONTENT, CLAUDE_WORKER_CONTENT, OPENAI_WORKER_CONTENT,
+                                                ANTHROPIC_WORKER_CONTENT, *HOST_SELECTION_PROJECTIONS}:
         return value
 
     def reject(rule, diagnostic):
@@ -671,21 +672,29 @@ def bind_worker_content(value, invocation, capture, view, schemas):
             'path': '/work', 'rule': rule, 'allowed': [], 'diagnostic': diagnostic}).decode())
 
     role = 'selection' if invocation['phase'] == 'selection' else invocation['responsibility']
-    expected = {'codex': WORKER_CONTENT, 'claude': CLAUDE_WORKER_CONTENT, 'openai-api': OPENAI_WORKER_CONTENT, 'anthropic-api': ANTHROPIC_WORKER_CONTENT}.get(invocation['provider'])
-    if (expected is None or projection != expected or observed != expected
+    expected = {'codex': {WORKER_CONTENT} if role in {'author', 'reviewer'} else {CODEX_SCOPED_CONTENT},
+                'claude': {CLAUDE_WORKER_CONTENT, CLAUDE_SCOPED_CONTENT},
+                'openai-api': {OPENAI_WORKER_CONTENT, OPENAI_SCOPED_CONTENT} if role not in {'author', 'reviewer'} else {OPENAI_WORKER_CONTENT},
+                'anthropic-api': {ANTHROPIC_WORKER_CONTENT, ANTHROPIC_WIRE_CONTENT}}.get(invocation['provider'], set())
+    if (projection not in expected or observed != projection
             or capture.get('structured_output') != STRUCTURED_OUTPUT
-            or (invocation['provider'] == 'codex' and (invocation['phase'] != 'work'
-                                                     or role not in {'author', 'reviewer'}))
             or len(invocation['members']) != 1):
         reject('projection-mismatch', 'The capture must use its exact prepared scoped worker projection.')
     member, = invocation['members']
     key = member['member_key']
     canonical = schemas[key]
-    schema = (claude_content_schema(canonical, role) if invocation['provider'] in {'claude', 'openai-api', 'anthropic-api'}
-              else worker_content_schema(canonical, role))
+    bind_selection = projection in HOST_SELECTION_PROJECTIONS and role == 'selection'
+    schema = claude_content_schema(canonical, role, bind_selection_receipt=bind_selection,
+                                   bind_assigned_answers=projection in HOST_SELECTION_PROJECTIONS)
+    if projection == CLAUDE_SCOPED_CONTENT:
+        schema = claude_draft7_schema(schema)
     if capture.get('output_schema_sha256') != hashlib.sha256(lc.canonical(schema)).hexdigest():
         reject('projection-mismatch', 'The captured provider schema differs from the issued worker contract.')
-    if not Draft202012Validator(schema).is_valid(value):
+    if projection == ANTHROPIC_WIRE_CONTENT and capture.get('provider_schema_sha256') != hashlib.sha256(
+            lc.canonical(anthropic_grammar(schema))).hexdigest():
+        reject('projection-mismatch', 'The captured Messages grammar differs from the issued worker projection.')
+    validator = Draft7Validator if projection == CLAUDE_SCOPED_CONTENT else Draft202012Validator
+    if not validator(schema).is_valid(value):
         reject('worker-content-schema', 'The provider response does not match the issued worker content schema.')
     work = normalize_codex_return(value, canonical)['work']
     if 'blocked_reason' in work:
@@ -693,13 +702,25 @@ def bind_worker_content(value, invocation, capture, view, schemas):
 
     result_id = 'worker-result:' + hashlib.sha256(lc.canonical([
         invocation['invocation_id'], member['assignment'], member['context'], key])).hexdigest()
-    if invocation['provider'] in {'claude', 'openai-api', 'anthropic-api'} and role not in {'author', 'reviewer'}:
+    if role not in {'author', 'reviewer'}:
         result = {**work, 'member': key}
         if role == 'selection':
             result['kind'] = 'selection'
+            if bind_selection and selection_receipt_required(canonical):
+                # The native journal checks the complete preparation digest,
+                # exact role set and every successful instruction read. A
+                # repeated model copy of its prefix adds no further proof.
+                preparation = capture.get('selection_preparation')
+                receipt = preparation.get('receipt') if isinstance(preparation, dict) else None
+                if not isinstance(receipt, str):
+                    reject('selection-receipt-missing', 'Prepare the complete set of specialties before returning the choice.')
+                result['selection_receipt'] = receipt[:selection_receipt_length(canonical)]
         definition = canonical['properties']['results']['items']
         shapes = [definition] if definition.get('type') == 'object' else definition['anyOf']
         shape, = [arm for arm in shapes if arm['properties']['kind'].get('const') == result['kind']]
+        if (projection in HOST_SELECTION_PROJECTIONS and result['kind'] == 'integrator'
+                and shape['properties'].get('answers', {}).get('const') == ASSIGNED_REVIEWED_ANSWERS):
+            result['answers'] = ASSIGNED_REVIEWED_ANSWERS
         if 'logical_id' in shape['properties']:
             result['logical_id'] = result_id
         if 'criteria_source' in result:
@@ -725,23 +746,33 @@ def bind_worker_content(value, invocation, capture, view, schemas):
             if 'criterion_id' in finding else finding
             for index, finding in enumerate(result['findings'])
         ]
-    if invocation['provider'] in {'claude', 'openai-api', 'anthropic-api'}:
-        _bind_content_materials(result, view)
+    _bind_content_materials(result, view)
     return {'format': STRUCTURED_OUTPUT, 'results': [result]}
 
 
 def _worker_content_view(session, view, role, provider):
-    from governed_structured_output import ANTHROPIC_WORKER_CONTENT, CLAUDE_WORKER_CONTENT, OPENAI_WORKER_CONTENT, WORKER_CONTENT, worker_content_schema
+    from governed_structured_output import (ANTHROPIC_WIRE_CONTENT, CLAUDE_SCOPED_CONTENT,
+        CODEX_SCOPED_CONTENT, HOST_SELECTION_PROJECTIONS, OPENAI_SCOPED_CONTENT, OPENAI_WORKER_CONTENT,
+        WORKER_CONTENT, worker_content_schema)
     member, = view['members']
-    worker_projection = {'claude': CLAUDE_WORKER_CONTENT, 'openai-api': OPENAI_WORKER_CONTENT, 'anthropic-api': ANTHROPIC_WORKER_CONTENT, 'codex': WORKER_CONTENT}[provider]
-    if provider in {'claude', 'openai-api', 'anthropic-api'} and role not in {'author', 'reviewer'}:
+    worker_projection = {'claude': CLAUDE_SCOPED_CONTENT,
+                         'openai-api': OPENAI_SCOPED_CONTENT if role not in {'author', 'reviewer'} else OPENAI_WORKER_CONTENT,
+                         'anthropic-api': ANTHROPIC_WIRE_CONTENT,
+                         'codex': WORKER_CONTENT if role in {'author', 'reviewer'} else CODEX_SCOPED_CONTENT}[provider]
+    if role not in {'author', 'reviewer'}:
         member['mandatory'] = [rule.replace(' and the actual role semantic contract', '') for rule in member['mandatory']
                                if 'Return the actual semantic envelope' not in rule]
         view['return'] = {'worker_projection': worker_projection,
             'rule': 'Return one work object matching the exact issued output schema. '
                     'For work, choose an allowed kind for the actual professional outcome. '
                     'The host supplies the member, logical identifiers and canonical envelope. '
-                    'Do not invent missing work, evidence or authority.'}
+                    'Do not invent missing work, evidence or authority.'
+                    + (' Prepare the complete selected specialty set and return the actual choice; '
+                       'the host binds the observed selection receipt.' if worker_projection in HOST_SELECTION_PROJECTIONS and role == 'selection' else '')
+                    + (' Include your concise conclusion and the actual material under review.' if role == 'integrator' else '')
+                    + (' If only the selected integration review is missing, return information_required and one '
+                       'finding marked missing_evidence: integration_review. Other findings remain unmarked.'
+                       if role == 'receiver' else '')}
         return
     example = ({'materials': [{'text': 'Your professional answer.'}], 'display_summary': 'Your conclusion.',
                 'evidence': None, 'limitations': None} if role == 'author' else
@@ -1523,10 +1554,11 @@ def _delivery_resources(session, run, assignment, profile, response_contract, op
     if content_return and kind in {'author', 'reviewer', 'integration_reviewer'}:
         required_outputs = workforce_body.get('required_workflow_outputs', {})
         context_manifest = required_outputs.get('context_manifest') or procedure_body.get('context_manifest')
-        if context_manifest is not None:
+        contracts = [item['id'] for item in required_outputs.get('contract_set', {}).get('contracts', [])]
+        reviewed = list(procedure_body.get('reviewed_semantic_hashes', {}).values())
+        if context_manifest is not None and (contracts or reviewed):
             material_binding = {'context_manifest': context_manifest,
-                                'contracts': [item['id'] for item in required_outputs.get('contract_set', {}).get('contracts', [])],
-                                'reviewed_semantic_hashes': list(procedure_body.get('reviewed_semantic_hashes', {}).values())}
+                                'contracts': contracts, 'reviewed_semantic_hashes': reviewed}
     manifest = {'context': packet['context'], 'manifest_hash': packet['manifest_hash'],
                 'resources': list(resources.values())}
     manifest_blob = store.put_blob(lc.canonical(manifest))
@@ -1569,8 +1601,9 @@ def _delivery_resources(session, run, assignment, profile, response_contract, op
                'State what could not be assessed and why.']
               if kind in {'reviewer', 'integration_reviewer'} else []),
             *(['Read each question contribution in inputs.reviewed_answers before integrating it. '
-               'Return answers as "' + ASSIGNED_REVIEWED_ANSWERS + '". JAI binds the exact assigned versions. '
-               'Use related only for additional relationships.']
+               + ('The host binds the exact assigned versions. ' if content_return else
+                  'Return answers as "' + ASSIGNED_REVIEWED_ANSWERS + '". JAI binds the exact assigned versions. ')
+               + 'Use related only for additional relationships.']
               if bound_answers else []),
             *(['Read the procedure resource for the exact current context_manifest. '
                'For semantic review, use its reviewed_semantic_hashes and subject_producer for the actual subject.']
@@ -1682,7 +1715,7 @@ def prepare(session, invocation):
         members, deliveries, views, operators = [], [], [], set()
         worker_content = False
         scoped_content = getattr(session, '_worker_content_enabled', False) or physical['provider'] in {'openai-api', 'anthropic-api'}
-        content_return = (scoped_content and physical['provider'] in {'claude', 'openai-api', 'anthropic-api'}
+        content_return = (scoped_content and physical['provider'] in {'codex', 'claude', 'openai-api', 'anthropic-api'}
                           and len(physical['members']) == 1)
         for member in physical['members']:
             run = session._run(member['context'])
@@ -1695,6 +1728,8 @@ def prepare(session, invocation):
             if (scoped_content and physical['provider'] in {'codex', 'claude', 'openai-api', 'anthropic-api'}
                     and len(physical['members']) == 1 and execution['phase'] == 'work'
                     and assignment['responsibility'] in {'author', 'reviewer'}):
+                # The content-only conversion also covers typed materials and
+                # repairs, but these still need their specific delivery resources.
                 workflow = run.packet['execution'].get('workflow_selection', {}).get('binding', {})
                 worker_content = (physical['provider'] in {'claude', 'openai-api', 'anthropic-api'} or (
                     assignment['owner']['work_kind'] == 'question' and not rejected
@@ -1730,8 +1765,10 @@ def prepare(session, invocation):
                 if selection_proof_failure:
                     member_view['mandatory'].append(
                         'Select afresh from the exact eligible professional catalogue. Search or navigate '
-                        'for eligible slugs, call prepare_selection for the full choice, and confirm the '
-                        'current turn receipt. The rejected choice supplies no valid staffing or read proof.')
+                        'for eligible slugs and call prepare_selection for the full choice. '
+                        + ('The host binds the current turn receipt. ' if content_return
+                           else 'Confirm the current turn receipt. ')
+                        + 'The rejected choice supplies no valid staffing or read proof.')
                 else:
                     old_call = state.invocations[prior['invocation_id']]
                     old_member = next(item for item in old_call['members'] if item['context'] == prior['context'])
@@ -1739,7 +1776,7 @@ def prepare(session, invocation):
                     try:
                         prior_envelope = json.loads(raw)
                         if ((worker_content or content_return) and len(old_call['members']) == 1
-                                and old_call['provider'] in {'claude', 'openai-api', 'anthropic-api'} and set(prior_envelope) == {'work'}):
+                                and old_call['provider'] in {'codex', 'claude', 'openai-api', 'anthropic-api'} and set(prior_envelope) == {'work'}):
                             prior_result = prior_envelope['work']
                         else:
                             prior_result, = [item for item in prior_envelope['results']
@@ -1834,10 +1871,14 @@ def prepare(session, invocation):
     canonical_schema = _output_schema(session, view)
     worker_schema = {}
     if 'worker_projection' in view['return']:
-        from governed_structured_output import claude_content_schema, worker_content_schema
+        from governed_structured_output import CLAUDE_SCOPED_CONTENT, HOST_SELECTION_PROJECTIONS, claude_content_schema, claude_draft7_schema
         kind = 'selection' if physical['phase'] == 'selection' else physical['responsibility']
-        project = claude_content_schema if physical['provider'] in {'claude', 'openai-api', 'anthropic-api'} else worker_content_schema
-        worker_schema = {'worker_content_schema': project(canonical_schema, kind)}
+        schema = claude_content_schema(canonical_schema, kind,
+            bind_selection_receipt=view['return']['worker_projection'] in HOST_SELECTION_PROJECTIONS and kind == 'selection',
+            bind_assigned_answers=view['return']['worker_projection'] in HOST_SELECTION_PROJECTIONS)
+        if view['return']['worker_projection'] == CLAUDE_SCOPED_CONTENT:
+            schema = claude_draft7_schema(schema)
+        worker_schema = {'worker_content_schema': schema}
     return {'invocation_id': invocation, 'provider': provider, 'members': members,
         'output_schema': canonical_schema, **worker_schema,
         'routing_observations': observations,

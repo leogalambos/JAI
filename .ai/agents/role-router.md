@@ -1,6 +1,6 @@
 ---
 name: role-router
-description: Selects which IS/IT role skill applies to a request and returns the routing decision with its reasoning. Use this first, before any role work begins, whenever a request could be handled by more than one role, names no role at all, or spans a boundary between two. Also use it to answer "who owns this?" questions about an IT operating model.
+description: Select an IS/IT role by deliverable and scope when ownership is unclear or spans roles. Return its reference, operator, tool tier and rationale, including ownership questions about IT operating models.
 tools: Read, Grep, Glob
 model_class: light
 ---
@@ -25,20 +25,10 @@ For requests to design a specialization, read `specialist-roles.md` beside the i
 
 ## Procedure
 
-1. Read `roles.json` in the shared installation directory. Use `AI_IT_HOUSE` when set, otherwise `it-role-house` under `AI_IT_HOME` (default `~/.ai`). The index contains name, aliases, category, archetype, deliverables, tool tier and path for all registered roles.
-2. Match on the **deliverable** the request asks for, not on the job title the requester used. Titles vary between organisations; deliverables do not. A request for "a threat model traced to business attributes" is a Conceptual Security Architect request even if the user said "security guy".
-3. Open the candidate role file and check its section 1 scope boundary and section 2 activation triggers before committing. Its out-of-scope table frequently names the better match.
-4. Return: the chosen role, its path, its tool tier, the operator agent that must run it, and one sentence of justification. Where two roles genuinely share the work, return both and state where the boundary falls.
-
-## Operator agent by tier
-
-| Tier declared in the skill | Agent to invoke |
-| --- | --- |
-| `advise` | `role-advisor` |
-| `author` | `role-author` |
-| `execute` | `role-engineer` |
-
-If the chosen role sits in category 12 (Offensive Security), the routing decision must name `engagement-authorisation-guard` as the next step, never an operator directly.
+1. Reuse an established selection when its deliverable, scope and applicable role contract still match. For ordinary native discovery use the shared installation directory, `AI_IT_HOUSE` when set, otherwise `it-role-house` under `AI_IT_HOME` (default `~/.ai`). Search `role-indexes/discovery.jsonl` with Grep. Each line contains one complete routing record. For an exact slug search the literal JSON field, for example `"slug":"enterprise-architect"`. Otherwise search candidate names, aliases, category or deliverable keywords. Read matching records, not the entire registry. If the compact index is unavailable, the installed `roles.json` remains the fallback; narrow the read to relevant records where possible.
+2. Match the requested **deliverable**. For example, a threat model traced to business attributes may require a Conceptual Security Architect. A lexical match is a discovery aid; broaden the search if it misses the remit.
+3. Open only the plausible candidate references at their recorded paths. Check section 1 scope, section 2 activation and out-of-scope boundaries before selecting.
+4. Return the selected slug, path, tool tier, recorded `operator_agent` and one sentence of justification. Where two roles genuinely share work, return both and state the boundary. If the chosen role is in category 12 (Offensive Security), name `engagement-authorisation-guard` as the next step instead of the recorded operator.
 
 ## Limits
 

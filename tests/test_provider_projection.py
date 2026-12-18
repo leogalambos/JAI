@@ -20,7 +20,7 @@ def test_installer_reexports_same_shared_renderers_and_preserves_role_bodies():
     assert installer.render_claude_agent is projection.render_claude_agent
     assert installer.render_codex_skill is projection.render_codex_skill
     registry = json.loads((ROOT / '.ai/runtime/models/model-registry.json').read_bytes())
-    for name in ('role-router', 'role-author', 'role-engineer', 'role-advisor'):
+    for name in ('role-router', 'role-author', 'role-engineer', 'role-advisor', 'gate-auditor', 'codebase-reviewer'):
         source = ROOT / '.ai/agents' / (name + '.md')
         fm, body = projection.split_frontmatter(source.read_text())
         claude = projection.render_claude_agent(source, registry).decode()

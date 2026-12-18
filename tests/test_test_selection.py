@@ -78,6 +78,16 @@ def test_impact_explicit_resource_rules_add_to_import_consumers(tmp_path):
 
 
 @pytest.mark.integration
+def test_interaction_documentation_selects_public_contract_and_navigation_checks():
+    catalog = selection.load_catalog(ROOT)
+    for path in ('docs/architecture/hierarchical-role-discovery.md', 'docs/using/layered-engagement.md'):
+        selected, reason = selection.select_impacted(ROOT, catalog, [path])
+        assert {'tests/test_docs_contract.py', 'tests/test_documentation_navigation.py',
+                'tests/test_jai_pages_and_release.py'} <= set(selected)
+        assert 'Unknown impact' not in reason
+
+
+@pytest.mark.integration
 def test_changed_paths_capture_staged_unstaged_untracked_and_bad_revision(tmp_path):
     subprocess.run(['git', 'init', '-q', str(tmp_path)], check=True)
     (tmp_path / 'first.py').write_text('before')

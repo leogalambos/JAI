@@ -40,8 +40,9 @@ and select the `jai-sabsa-draft` skill explicitly in a new conversation.
 For the existing provider upload procedures, see [JAI Lite Modular](jai-lite-modular.md).
 The skill and its references must be accessible to your chat. A compatible
 host with access to Markdown references can follow the text-only workflow.
-Optional Python tooling can check structured data if the host offers script
-execution. You can use the chat workflow without installing a validator,
+Optional Python tooling can initialize the checkpoint, calculate eligible
+steps, select cell context, update draft state and check its integrity if
+the host offers script and file access. You can use the chat workflow without installing a validator,
 server, local execution carrier or signing tools or obtaining an API key.
 
 Check the [provider account and permission requirements](provider-access.md)
@@ -73,6 +74,15 @@ Review the proposed scope and selected standard versions. The assistant
 should show a compact progress index for the 36 cells and identify the
 eligible next work. Keep the summary short and store detailed candidates and
 evidence separately when your chat can handle files.
+
+With local script execution, the assistant can send only the engagement
+metadata and professional phase result to the packaged checkpoint script.
+It supplies cell revisions, dependency pins, statuses and checksums from
+validated state. The assistant can then request progress or the exact cell
+context from the saved checkpoint instead of reproducing the entire state
+in the conversation. These operations are covered by offline tests. Actual
+execution within a chat host remains unobserved, and professional review
+remains advisory.
 
 ## Develop individual cells
 

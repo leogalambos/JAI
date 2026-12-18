@@ -621,30 +621,67 @@ def _read_portable(path):
     return raw
 
 
+def _checkpoint_operation(operation, checkpoint, matrix, payload):
+    if operation == 'seal':
+        return export_checkpoint(checkpoint, matrix)
+    if operation == 'native-evidence':
+        return ir.encode(native_evidence(checkpoint, matrix))
+    if operation == 'progress':
+        return ir.encode(progress_index(checkpoint, matrix))
+    if operation == 'cell-context':
+        _require(isinstance(payload, dict) and 'cell_id' in payload
+                 and set(payload) <= {'cell_id', 'predecessor_ids'}, 'Invalid cell context selection')
+        return ir.encode(cell_context(checkpoint, matrix, **payload))
+    if operation == 'step':
+        _fields(payload, 'cell_id action payload', 'phase selection')
+        result = apply_step(checkpoint, matrix, **payload)
+    elif operation == 'integrate-row':
+        _fields(payload, 'layer summary', 'row handoff')
+        result = integrate_row(checkpoint, matrix, **payload)
+    elif operation == 'update-inputs':
+        _fields(payload, 'standards evidence', 'input selection')
+        result = update_inputs(checkpoint, matrix, **payload)
+    else:
+        raise ValueError('Unknown checkpoint operation')
+    return export_checkpoint(result, matrix)
+
+
 def main(argv=None):
-    """Validate, checksum or extract evidence from an explicit local draft JSON file.
+    """Initialize, inspect, advance or export explicit local advisory draft JSON.
 
     Args:
-        argv: Optional arguments selecting the operation, matrix and checkpoint paths.
+        argv: Optional arguments selecting an operation, matrix and input paths,
+            with a bounded JSON payload file for a phase or scoped read.
     Returns:
         Zero for a successful operation; errors exit nonzero without changing the input.
     """
     parser = argparse.ArgumentParser(description=__doc__,
                                      epilog='Use the matching matrix from a trusted, externally verified package. '
                                             'This tool checks structure and integrity, not matrix authenticity or authority.')
-    parser.add_argument('operation', choices=('validate', 'seal', 'native-evidence'))
+    payload_operations = ('cell-context', 'step', 'integrate-row', 'update-inputs')
+    parser.add_argument('operation', choices=('init', 'validate', 'seal', 'native-evidence', 'progress', *payload_operations))
     parser.add_argument('matrix', type=Path)
-    parser.add_argument('checkpoint', type=Path)
+    parser.add_argument('input', type=Path, help='Initialization metadata for init; otherwise an existing checkpoint')
+    parser.add_argument('--payload', type=Path, help='JSON selection or phase content for cell-context, step, integrate-row or update-inputs')
     parser.add_argument('--user-reviewed-unverified', action='store_true')
     args = parser.parse_args(argv)
     try:
+        _require((args.operation in payload_operations) == (args.payload is not None),
+                 'Supply --payload exactly for a scoped read or state update')
         matrix = _decode_checkpoint(_read_portable(args.matrix))
-        raw = _read_portable(args.checkpoint)
-        if args.operation == 'validate':
+        raw = _read_portable(args.input)
+        if args.operation == 'init':
+            metadata = _decode_checkpoint(raw)
+            _require(isinstance(metadata, dict) and 'engagement' in metadata and
+                     set(metadata) <= {'engagement', 'standards', 'evidence', 'provenance'},
+                     'Invalid initialization metadata')
+            output = export_checkpoint(new_checkpoint(matrix, **metadata), matrix)
+        elif args.operation == 'validate':
             output = ir.encode(validate_checkpoint(_decode_checkpoint(raw), matrix))
         else:
             checkpoint = import_checkpoint(raw, matrix, user_reviewed_unverified=args.user_reviewed_unverified)
-            output = export_checkpoint(checkpoint, matrix) if args.operation == 'seal' else ir.encode(native_evidence(checkpoint, matrix))
+            payload = _decode_checkpoint(_read_portable(args.payload)) if args.payload else None
+            output = _checkpoint_operation(args.operation, checkpoint, matrix, payload)
         print(output.decode('utf-8'), end='')
     except (ValueError, OSError) as error:
         parser.exit(1, f'Draft input rejected: {error}\n')

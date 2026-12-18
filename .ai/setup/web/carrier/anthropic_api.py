@@ -3,12 +3,14 @@
 """Anthropic Messages API protocol for isolated governed worker invocations."""
 
 from dataclasses import dataclass, field
+from hashlib import sha256
 from pathlib import Path
 import re
 
 from authentication.secrets import SecretStore
 from .api_runtime import ApiCarrierBase, ApiContext, ApiPeer, _ProviderFailure, _COUNTER_LIMIT
 from .native_base import native
+from governed_structured_output import ANTHROPIC_WIRE_CONTENT, HOST_SELECTION_PROJECTIONS, anthropic_grammar as _grammar
 
 
 CARRIER = "anthropic-messages-api"
@@ -131,38 +133,6 @@ def _usage(response):
     return counts
 
 
-# Anthropic's grammar excludes several bounds and supports only a subset
-# of regular expressions. Keep exact constraints in the pinned worker schema
-# and validate that schema at native admission.
-_LOCAL_CONSTRAINTS = {"minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "multipleOf",
-                      "minLength", "maxLength", "maxItems", "uniqueItems", "pattern"}
-
-
-def _grammar(schema):
-    """Translate only schema positions, retaining closed types and exact value enums."""
-    result = {}
-    for key, value in schema.items():
-        if key in _LOCAL_CONSTRAINTS:
-            continue
-        if key in {"properties", "$defs"}:
-            result[key] = {name: _grammar(shape) for name, shape in value.items()}
-        elif key in {"anyOf", "allOf"}:
-            result[key] = [_grammar(shape) for shape in value]
-        elif key == "items":
-            result[key] = _grammar(value)
-        elif key == "minItems":
-            result[key] = min(value, 1)
-        else:
-            result[key] = value
-    local = {key: value for key, value in schema.items() if key in _LOCAL_CONSTRAINTS}
-    if schema.get("minItems", 0) > 1:
-        local["minItems"] = schema["minItems"]
-    if local:
-        constraints = ", ".join(f"{key}={value}" for key, value in local.items())
-        result["description"] = (result.get("description", "") + " Host-validated constraints: " + constraints).strip()
-    return result
-
-
 class AnthropicCarrier(ApiCarrierBase):
     """Execute a singleton over Messages with local, assignment-only continuation history.
 
@@ -184,6 +154,13 @@ class AnthropicCarrier(ApiCarrierBase):
     usage_categories = ("cached_input_tokens", "cache_write_tokens", "cache_write_5m_tokens",
                         "cache_write_1h_tokens", "reasoning_tokens")
     _usage = staticmethod(_usage)
+
+    def _start_capture(self, first_response_id):
+        capture = super()._start_capture(first_response_id)
+        if capture['structured_projection'] == ANTHROPIC_WIRE_CONTENT:
+            grammar = _grammar(self._prepared()['worker_content_schema'])
+            capture['provider_schema_sha256'] = sha256(native.lc.canonical(grammar)).hexdigest()
+        return capture
 
     def _response_status(self, response):
         stop = response.get("stop_reason")
@@ -227,7 +204,9 @@ class AnthropicCarrier(ApiCarrierBase):
 
     def _body(self, receipt, input_value, previous_id=None):
         prepared = self._prepared()
-        tool = native._tool(scoped=True, selection=self._initial["phase"] == "selection")
+        selection = self._initial["phase"] == "selection"
+        tool = native._tool(scoped=True, selection=selection, host_selection_receipt=selection
+            and prepared["model_view"]["return"]["worker_projection"] in HOST_SELECTION_PROJECTIONS)
         return {"model": self._model["model"], "messages": input_value,
                 "system": "Perform only the issued worker task. Use the scoped broker for entitled resources; return the exact structured work content.",
                 "output_config": {"format": {"type": "json_schema", "schema": _grammar(prepared["worker_content_schema"])}},

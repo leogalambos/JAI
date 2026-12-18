@@ -290,6 +290,22 @@ def _project_role_library(pkg, providers, ai_house, claude_home, codex_home, out
             outputs[destination] += discovery.encode('utf-8')
 
 
+def _project_role_discovery(ai_house, outputs, modes):
+    # Derive search records from the effective installed registry, including composed roles.
+    registry = outputs.get(str(ai_house / 'roles.json'))
+    if registry is None:
+        return
+    fields = ('slug', 'name', 'category', 'category_index', 'archetype', 'aliases', 'mission',
+              'primary_deliverables', 'tool_tier', 'operator_agent', 'path')
+    rows = sorted(json.loads(registry)['roles'], key=lambda row: row['slug'])
+    destination = str(ai_house / 'role-indexes/discovery.jsonl')
+    outputs[destination] = ''.join(
+        json.dumps({field: row[field] for field in fields}, ensure_ascii=False,
+                   separators=(',', ':')) + '\n' for row in rows
+    ).encode('utf-8')
+    modes[destination] = 0o644
+
+
 def desired_outputs(pkg,providers,ai_house,claude_home,codex_home,model_registry):
     """Prepare owned regular installation outputs from a valid source package.
 
@@ -361,6 +377,7 @@ def desired_outputs(pkg,providers,ai_house,claude_home,codex_home,model_registry
             name=p.stem; dest=codex_home/'skills'/('workflow-'+name)/'SKILL.md'
             out[str(dest)]=render_codex_skill(p,'command',name,model_registry); modes[str(dest)]=0o644
     _project_role_library(pkg, providers, ai_house, claude_home, codex_home, out, modes)
+    _project_role_discovery(ai_house, out, modes)
     # Generated common manifest used by the live-tree guard.
     rels=[]
     for path in out:

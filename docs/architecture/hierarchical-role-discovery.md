@@ -74,10 +74,17 @@ automatic traversal of every catalogue entry.
 An operator can name the IBM QRadar SIEM Integration Specialist or request
 `qradar-siem-specialist`. The same applies to
 `java-software-engineering-specialist`. In direct use, the category and the
-router can find the name or alias in the installed
-`~/.ai/it-role-house/roles.json` and open the reference recorded for that role.
+router can search the installed `~/.ai/it-role-house/role-indexes/discovery.jsonl`
+and open the reference recorded for that role. The installer derives one
+compact searchable record per role from the effective composed registry,
+including its recorded operator and tool tier. A literal slug search returns
+the matching record through the router's existing read-only search tools.
+The full `roles.json` remains available for more detailed exploration.
 Use the slug when names or aliases overlap. The router checks the requested
 deliverable, scope boundary and activation criteria before selecting it.
+The category passes the selected role and applicable gate verdict block to
+the authorized operator for deterministic coverage validation. Gate evidence,
+professional review and applicable human decisions remain separate checks.
 
 In managed selection, the returned specialty must use the exact catalogue
 `row.slug`. The runtime checks that the slug occurs in the captured instruction
@@ -93,7 +100,10 @@ can limit which roles may be selected for an assignment.
 
 When an operator describes the work instead of naming a role, the direct role
 router uses the requested deliverable and professional scope to choose
-candidates. It can inspect the installed JSON catalogue and role references.
+candidates. It searches compact discovery records by names, aliases,
+deliverables and categories, then checks the relevant role references.
+It can reuse a previously established role while its contract and scope remain
+applicable. Search results still require professional judgment on role fit.
 The composed distribution also contains exact-slug and facet indexes. Their
 presence does not imply that every host or workflow runs an automatic search
 against them. The host and router can use permitted local tools to inspect

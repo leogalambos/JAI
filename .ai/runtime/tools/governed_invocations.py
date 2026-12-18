@@ -9,11 +9,13 @@ from __future__ import annotations
 
 import copy
 import json
+import re
 
 import lifecycle as lc
 
 
 DEADLINE_STOP_REASON = 'Confirmed native deadline without a result'
+LATE_API_TERMINAL_REASON = 'Confirmed API terminal observation after physical start deadline'
 
 
 def is_deadline_stop(capture):
@@ -288,9 +290,7 @@ def _finish(state, message, origin, invocation, at, live):
     schemas, view = {}, {}
     structured_capture = (isinstance(capture, dict)
                           and capture.get('structured_output') == provider.STRUCTURED_OUTPUT)
-    if (structured_capture or bound_selection_receipt or invocation['provider'] in {'claude', 'openai-api', 'anthropic-api'}
-            or (invocation['provider'] == 'codex' and invocation['phase'] == 'work'
-                and invocation['responsibility'] in {'author', 'reviewer'})):
+    if structured_capture or bound_selection_receipt or invocation['provider'] in {'codex', 'claude', 'openai-api', 'anthropic-api'}:
         view = lc.loads(state._validation_bytes(manifest['prompt_blob_id'], live))
     if structured_capture or bound_selection_receipt:
         schemas = provider.member_output_schemas(view, lambda digest: state._validation_bytes(digest, live))
@@ -334,6 +334,7 @@ def _finish(state, message, origin, invocation, at, live):
                 if content_error:
                     raise ValueError(content_error)
                 if worker_projection:
+                    from governed_structured_output import ANTHROPIC_WIRE_CONTENT
                     binding = details['native']
                     start = lc.loads(state._validation_bytes(binding['capture_blob_id'], live))['provider_observation']
                     carrier_fields = {'claude': ('pid', 'requested_session_id', 'requested_model', 'account_sha256'),
@@ -341,6 +342,8 @@ def _finish(state, message, origin, invocation, at, live):
                                       'anthropic-api': ('first_response_id', 'requested_model', 'project_sha256'),
                                       'codex': ('thread_id', 'turn_id')}
                     fields = ('structured_projection', 'output_schema_sha256') + carrier_fields[invocation['provider']]
+                    if worker_projection == ANTHROPIC_WIRE_CONTENT:
+                        fields += ('provider_schema_sha256',)
                     if (not isinstance(start, dict)
                             or any(start.get(field) != capture.get(field) for field in fields)
                             or (invocation['provider'] in {'claude', 'openai-api', 'anthropic-api'}
@@ -348,7 +351,7 @@ def _finish(state, message, origin, invocation, at, live):
                         raise ValueError('Worker content capture differs from the original carrier start')
                 if schemas:
                     selection_contract = provider.selection_receipt_required(schemas[key])
-                    selection_projection = strict_projection or (invocation['provider'] in {'claude', 'openai-api', 'anthropic-api'} and worker_projection)
+                    selection_projection = strict_projection or bool(worker_projection)
                     if bound_selection_receipt and (not selection_projection or not selection_contract):
                         raise ValueError(provider.STRUCTURED_ERROR + lc.canonical({
                             'path': '/', 'rule': 'selection-transport-mismatch', 'allowed': [],
@@ -422,6 +425,55 @@ def _finish(state, message, origin, invocation, at, live):
     return effects
 
 
+def _late_api_terminal(state, invocation, payload, observation, live):
+    """Verify a late terminal receipt against the original pre-request claim.
+
+    A terminal observation cannot create a retrospective run start or a
+    semantic result. Reserve its actual provider identity against reuse.
+    """
+    routes = {'openai-api': ('openai-responses-api', 'openai-response:', 'resp_'),
+              'anthropic-api': ('anthropic-messages-api', 'anthropic-message:', 'msg_')}
+    route = routes.get(invocation['provider'])
+    if (route is None or invocation['state'] != 'uncertain' or 'started_at_ms' in invocation
+            or invocation.get('handle') is not None or len(invocation['members']) != 1
+            or not invocation.get('uncertain_at_ms', invocation['deadline_ms']) < invocation['deadline_ms'] <= payload['observed_at_ms']
+            or not isinstance(observation, dict) or observation.get('state') != 'terminated-before-bind'):
+        raise lc.ERROR('P_CONTEXT', 'Late API terminal observation requires the expired exact pre-request claim')
+    transport, handle_prefix, response_prefix = route
+    proof = observation.get('late_api_terminal')
+    if not isinstance(proof, dict) or set(proof) != {'scope_binding', 'observation_blob_id', 'response_id'}:
+        raise lc.ERROR('P_ORIGIN', 'Late API terminal observation lacks its exact raw response proof')
+    handle, response_id, blob_id = proof['scope_binding'], proof['response_id'], proof['observation_blob_id']
+    claim = _parse_semantic(state._validation_bytes(invocation['capture_blob_id'], live))
+    if (not isinstance(handle, str) or not re.fullmatch(r'[a-f0-9]{64}', handle)
+            or claim != {'state': 'uncertain', 'transport': transport, 'scope_binding': handle,
+                         'phase': 'authorized-dispatch-exposure'}
+            or observation.get('transport') != transport
+            or not isinstance(response_id, str) or not re.fullmatch(response_prefix + r'[A-Za-z0-9_-]{1,128}', response_id)
+            or observation.get('first_response_id') != response_id or observation.get('response_ids') != [response_id]
+            or not isinstance(blob_id, str) or not re.fullmatch(r'[a-f0-9]{64}', blob_id)
+            or not isinstance(observation.get('observations'), list)
+            or blob_id not in observation.get('observations', [])):
+        raise lc.ERROR('P_ORIGIN', 'Late API terminal observation differs from the exact claim or response')
+    raw = _parse_semantic(state._validation_bytes(blob_id, live))
+    if not isinstance(raw, dict) or raw.get('id') != response_id:
+        raise lc.ERROR('P_ORIGIN', 'Late API terminal raw response identity differs')
+    if invocation['provider'] == 'openai-api':
+        terminal = (raw.get('object') == 'response' and raw.get('status') in ('completed', 'failed', 'incomplete', 'cancelled')
+                    and raw.get('previous_response_id') is None)
+    else:
+        terminal = (raw.get('type') == 'message' and raw.get('role') == 'assistant'
+                    and raw.get('stop_reason') in ('end_turn', 'tool_use', 'max_tokens', 'refusal', 'stop_sequence',
+                                                  'pause_turn', 'model_context_window_exceeded'))
+    provider_handle = handle_prefix + response_id
+    if not terminal or (invocation['provider'], provider_handle) in state.native_handles:
+        raise lc.ERROR('P_ORIGIN', 'Late API response is not a new exact terminal observation')
+    member, = invocation['members']
+    run_id = state.resolve(member['context'], 'context')['run_id']
+    return {'op': 'native-terminal-observed', 'provider': invocation['provider'], 'handle': provider_handle,
+            'run_id': run_id, 'identity': payload['capture_blob_id']}
+
+
 def _cancel(state, message, invocation, live):
     if invocation['state'] not in {'issued', 'prepared', 'running', 'uncertain'}:
         raise lc.ERROR('P_STATE', 'A terminal physical invocation cannot be cancelled')
@@ -433,12 +485,17 @@ def _cancel(state, message, invocation, live):
         observation = {}
     confirmed = (observation.get('state') == 'terminated' if 'started_at_ms' in invocation
                  else observation.get('state') == 'not-dispatched') if isinstance(observation, dict) else False
+    late_terminal = payload['reason'] == LATE_API_TERMINAL_REASON
+    effects = []
+    if late_terminal:
+        effects.append(_late_api_terminal(state, invocation, payload, observation, live))
+        confirmed = True
     if not confirmed:
         return [{'op': 'invocation-update', 'invocation_id': invocation['invocation_id'],
             'value': {'state': 'uncertain', 'capture_blob_id': payload['capture_blob_id'],
                       'uncertain_at_ms': payload['observed_at_ms'], 'reason': payload['reason']}}]
-    elapsed = max(0, payload['observed_at_ms'] - invocation.get('started_at_ms', payload['observed_at_ms']))
-    effects = []
+    began = invocation['uncertain_at_ms'] if late_terminal else invocation.get('started_at_ms', payload['observed_at_ms'])
+    elapsed = max(0, payload['observed_at_ms'] - began)
     for member in invocation['members']:
         context = state.resolve(member['context'], 'context')
         details = state.run_details[context['run_id']]

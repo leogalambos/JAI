@@ -102,6 +102,9 @@ def test_both_target_layouts_and_manifest_integrity(packages):
         entry = next(raw.decode() for path, raw in members.items() if path.endswith('/SKILL.md'))
         assert 'explicitly selects JAI SABSA Draft' in entry
         assert draft._MARK in entry and 'UNSUPPORTED_CAPABILITY' in entry
+        checkpoint = next(raw.decode() for path, raw in members.items() if path.endswith('/references/checkpoint.md'))
+        assert 'cell-context references/matrix.json' in checkpoint and 'step references/matrix.json' in checkpoint
+        assert 'On text-only start' in checkpoint and 'null checksum' in checkpoint
         assert not any('restricted-standards' in path for path in members)
 
 

@@ -15,7 +15,7 @@ You check gate compliance. You are the second pair of eyes, so you never author 
 2. Run the bundled checker against the producer's gate-check block:
 
    ```bash
-   python3 scripts/check_gates.py --skill <path-to-SKILL.md> <gate-check-file>
+   python3 <path-to-category>/scripts/check_gates.py --skill <exact-role-reference-file> <gate-check-file>
    ```
 
    The script reads the gate list out of the skill file, so only its output enters context.

@@ -101,7 +101,8 @@ class SubscriptionPeer(AppServer):
 class Boundary:
     """Hold an actual native singleton plus a controlled local daemon lease and assurance resolver."""
 
-    def __init__(self, base, inventory, monkeypatch, *, reviewer=False, worker_content=False):
+    def __init__(self, base, inventory, monkeypatch, *, reviewer=False, worker_content=False,
+                 scoped_selection=False):
         self.base = base
         self.inventory = inventory
         self.now = int(time.time())
@@ -118,7 +119,7 @@ class Boundary:
                 _finish_offered(self.session, self.session.next())
         else:
             self.session = _layer_session(self.ledger, single_member=True, aggregate_limit_ms=None)
-        if worker_content:
+        if worker_content or scoped_selection:
             self.session.enable_worker_content()
         offered = self.session.next()
         self.invocation = offered["invocation_id"]
@@ -213,6 +214,33 @@ class Boundary:
 @pytest.fixture
 def bound(tmp_path, inventory, monkeypatch):
     return Boundary(tmp_path, inventory, monkeypatch)
+
+
+@pytest.mark.parametrize('preparation, expected', [('matching', 'returned'), ('missing', 'quarantined'),
+                                                   ('different', 'quarantined')])
+def test_scoped_selection_binds_host_identity_and_replays(tmp_path, inventory, monkeypatch, preparation, expected):
+    boundary = Boundary(tmp_path, inventory, monkeypatch, scoped_selection=True)
+    prepared = boundary.prepared
+    output = prepared['worker_content_schema']
+    from jsonschema import Draft202012Validator
+    work = json.loads(boundary.peer.raw)['results'][0]
+    work.pop('member')
+    work.pop('kind')
+    assert Draft202012Validator(output).is_valid({'work': work})
+    assert not Draft202012Validator(output).is_valid({'work': {**work, 'member': 'foreign'}})
+    assert not Draft202012Validator(output).is_valid({'work': {**work, 'selection_receipt': '0' * 16}})
+    assert 'member_semantic_contract' not in prepared['model_view']['return']['rule']
+    boundary.peer.raw = boundary.peer.final['text'] = json.dumps({'work': work})
+    if preparation == 'missing':
+        boundary.peer.prepare_roles = None
+    elif preparation == 'different':
+        boundary.peer.prepare_roles = ['requirements-engineer']
+    assert boundary.start()['outcome'] == ('completed' if expected == 'returned' else 'failed')
+    receipt = native.read_scoped_receipt(boundary.adapter._directory, boundary.invocation, boundary.handle)
+    assert json.loads(receipt['raw'])['work']['specialties'] == work['specialties']
+    session = type(boundary.session).open(boundary.session.locator)
+    assert session.status(boundary.invocation)['members'][0]['state'] == expected
+    assert session.prepare(boundary.invocation)['worker_content_schema'] == output
 
 
 @pytest.mark.parametrize("role, outcome", [

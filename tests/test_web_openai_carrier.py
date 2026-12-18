@@ -3,11 +3,11 @@
 """Offline Responses API protocol fixtures over durable jobs and native validation."""
 
 from dataclasses import replace
+from copy import deepcopy
 import json
 from pathlib import Path
 import sys
 import time
-from types import SimpleNamespace
 
 import pytest
 from jsonschema import Draft202012Validator
@@ -23,6 +23,7 @@ from carrier.ledger import Attempt, Ledger
 from carrier.native_execution import NativeExecution
 from carrier.native_base import NativeCarrierBase
 from carrier.native_jobs import NativeJobs
+from daemon.jobs import JobError
 from carrier.openai_api import OpenAICarrier, OpenAILaunchContext, _ProviderFailure, _ResponsesPeer, _usage
 from daemon.store import LocalState
 from test_governed_native_batches import _choice, _role_result, layered
@@ -47,8 +48,10 @@ class ApiBoundary:
         self.previous = {}
         self.created = 0
         self.turn = 0
+        self.selection_receipt = None
         self.enabled = True
         self.allow_cancel = True
+        self.allow_status = True
         self.accounting = None
         journal, workspace = base / "journal", base / "workspace"
         for path in (journal, workspace):
@@ -92,7 +95,8 @@ class ApiBoundary:
             result["api_enabled"] = self.enabled
             if self.accounting is None:
                 result["carrier"]["accounting"] = "operational-only"
-            if request["operation"] == "jai_cancel_job" and not self.allow_cancel:
+            if ((request["operation"] == "jai_cancel_job" and not self.allow_cancel)
+                    or (request["operation"] == "jai_job_status" and not self.allow_status)):
                 result["policy"]["allowed"] = False
             result["actor"].update({key: request[key] for key in ("tenant", "engagement", "object", "revision")})
             result["scope"].update(source=self.inventory["package"]["source_sha256"],
@@ -173,15 +177,16 @@ class ApiBoundary:
         if self.mode == "recover":
             return self.response(identifier, status="queued")
         packet = self.prepared["members"][0]["packet"]
-        if packet["execution"]["phase"] == "selection" and self.turn == 1:
+        if packet["execution"]["phase"] == "selection" and self.turn == 1 and self.mode != "missing-preparation":
             result = _choice(packet, self.provider)
             call = {"type": "function_call", "name": native.TOOL, "call_id": "call_selection",
                     "arguments": json.dumps({"request": {"id": "prepare-roles", "operation": "prepare_selection",
                                                           "roles": result["specialties"]}})}
             return self.response(identifier, output=[call])
-        if packet["execution"]["phase"] == "selection":
+        if packet["execution"]["phase"] == "selection" and self.turn > 1:
             output = json.loads(body["input"][0]["output"])
-            self.selection_receipt = json.loads(output[0])["selection_receipt"]
+            self.selection_receipt = json.loads(output[0]).get("selection_receipt")
+            assert self.selection_receipt is None
         role = self.prepared["model_view"]["members"][0]["responsibility"]
         if role == "reviewer" and packet["execution"]["phase"] == "work" and self.turn <= 3:
             # Exact resource read, foreign resource, and forbidden mutation.
@@ -209,7 +214,8 @@ class ApiBoundary:
         role = self.prepared["model_view"]["members"][0]["responsibility"]
         if packet["execution"]["phase"] == "selection":
             result = _choice(packet, self.provider)
-            result["selection_receipt"] = self.selection_receipt
+            if self.selection_receipt is not None:
+                result["selection_receipt"] = self.selection_receipt
             content = {key: value for key, value in result.items() if key not in {"member", "kind"}}
         elif role == "setter":
             content = {key: value for key, value in _role_result(self.session, packet).items()
@@ -272,6 +278,16 @@ class ApiBoundary:
 @pytest.fixture
 def api(tmp_path, inventory, monkeypatch):
     return ApiBoundary(tmp_path, inventory, monkeypatch)
+
+
+def test_selection_without_observed_preparation_is_rejected(api):
+    api.mode = 'missing-preparation'
+    result = api.dispatch()
+    assert result.settlement['observation']['outcome'] == 'failed'
+    assert api.session.status(api.binding.invocation)['members'][0]['state'] == 'quarantined'
+    requests = list(api.requests)
+    assert api.reopen().reconcile(api.binding).settlement == result.settlement
+    assert api.requests == requests
 
 
 def test_exact_author_and_independent_reviewer(api):
@@ -371,6 +387,26 @@ def test_cumulative_usage_beyond_safe_integer_range_is_unknown(api):
     usage = {"input_tokens": counter - 1, "output_tokens": 1, "total_tokens": counter}
     receipt = {"usage_by_response": {"resp_a": usage, "resp_b": usage}, "requests": [{}, {}]}
     assert carrier._totals(receipt) is None
+
+
+def test_openai_cache_write_observations_preserve_disjoint_counts(api):
+    response = {"usage": {"input_tokens": 12000, "output_tokens": 200, "total_tokens": 12200,
+                          "input_tokens_details": {"cached_tokens": 4000, "cache_write_tokens": 7000,
+                              "cache_write_tokens_details": {"ttl_30m_tokens": 3000, "ttl_12h_tokens": 4000}}}}
+    usage = _usage(response)
+    assert usage["cache_write_tokens"] == 7000
+    assert usage["cache_write_30m_tokens"] == 3000 and usage["cache_write_12h_tokens"] == 4000
+    assert usage["input_tokens"] == 12000 and usage["cached_input_tokens"] == 4000
+    _, carrier = api.controller._carrier(api.jobs.get(api.binding))
+    receipt = {"usage_by_response": {"resp_a": usage, "resp_b": usage}, "requests": [{}, {}]}
+    assert carrier._totals(receipt)["cache_write_tokens"] == 14000
+    details = response["usage"]["input_tokens_details"]
+    details["cache_write_tokens_details"]["ttl_12h_tokens"] = 5000
+    assert "cache_write_12h_tokens" not in _usage(response)
+    details["cache_write_tokens"] = 9000
+    assert "cache_write_tokens" not in _usage(response)
+    del details["cache_write_tokens"]
+    assert "cache_write_tokens" not in _usage(response)
 
 
 def test_immutable_capabilities_reuse_returns_independent_snapshot(api, monkeypatch):
@@ -561,9 +597,10 @@ def test_crash_replays_exact_known_result_under_original_lease(api, monkeypatch,
         assert row["state"] == "settled" and row["estimated_micros"] == 62
 
 
-@pytest.mark.parametrize("metered", [False, True])
-def test_terminal_observation_after_physical_deadline_requires_reconciliation(api, monkeypatch, metered):
+def _late_terminal_recovery(api, monkeypatch, metered, *, tamper=None, provider_failure=None):
     api.reach_author()
+    if provider_failure is not None:
+        api.mode = provider_failure
     if metered:
         api.metered()
 
@@ -571,31 +608,101 @@ def test_terminal_observation_after_physical_deadline_requires_reconciliation(ap
         raise RuntimeError("crash before binding the observed response")
 
     with monkeypatch.context() as transient:
-        transient.setattr(OpenAICarrier, "_observe_response", crash)
+        transient.setattr(api.carrier_class, "_observe_response", crash)
         with pytest.raises(RuntimeError, match="crash before binding"):
             api.dispatch()
     requests = list(api.requests)
     _, physical = api.session._invocation(api.binding.invocation)
     api.now = physical["deadline_ms"] // 1000 + 1
-    monkeypatch.setattr(api_runtime, "time", SimpleNamespace(time=lambda: api.now, monotonic=time.monotonic))
+    monkeypatch.setattr(time, "time", lambda: api.now)
     api.session = layered.LayeredSession.open(api.session.locator)
-    recovered = api.reopen().reconcile(api.binding)
-    assert recovered.settlement is None
-    assert recovered.envelope["reconcile_required"]
+    cold = api.reopen()
+    if tamper == "status-denied":
+        api.allow_status = False
+        api.allow_cancel = False
+        with pytest.raises(CarrierError):
+            cold.reconcile(api.binding)
+        assert api.jobs.get(api.binding).settlement is None
+        assert api.session.status(api.binding.invocation)["state"] == "uncertain"
+        with pytest.raises(JobError, match="JOB_PENDING"):
+            api.jobs.reserve(replace(api.binding, job="next", invocation_sha256="f" * 64), expires_at=api.now + 10)
+        api.allow_status = True  # A confirmed terminal can now be observed without a provider cancellation.
+    elif tamper is not None:
+        stop = api.session.stop
+
+        def altered_stop(invocation, capture):
+            assert capture["state"] == "terminated-before-bind"
+            changed = deepcopy(capture)
+            proof = changed["late_api_terminal"]
+            if tamper == "scope":
+                proof["scope_binding"] = "f" * 64
+            else:
+                raw = json.loads(api.session.store._blob(proof["observation_blob_id"]))
+                raw["status"] = "queued"
+                proof["observation_blob_id"] = api.session.store.put_blob(json.dumps(raw).encode())
+                changed["observations"].append(proof["observation_blob_id"])
+            return stop(invocation, changed)
+
+        with monkeypatch.context() as transient:
+            transient.setattr(api.session, "stop", altered_stop)
+            with pytest.raises(ValueError, match="Late API"):
+                cold.reconcile(api.binding)
+        assert api.jobs.get(api.binding).settlement is None
+        assert api.session.status(api.binding.invocation)["state"] == "uncertain"
+        with pytest.raises(JobError, match="JOB_PENDING"):
+            api.jobs.reserve(replace(api.binding, job="next", invocation_sha256="f" * 64), expires_at=api.now + 10)
+    recovered = cold.reconcile(api.binding)
+    assert recovered.settlement is not None
+    assert recovered.envelope["state"] == ("CANCELLED" if provider_failure is None else "FAILED")
+    assert not recovered.envelope["reconcile_required"]
     _, carrier = api.controller._carrier(recovered)
     assert isinstance(carrier, NativeCarrierBase)
     handle = job_handle(recovered.launch)
     observation = carrier.status(handle)
-    assert observation["outcome"] == "unresolved"
-    assert observation["usage"]["total_tokens"] == 60 and not observation["usage_final"]
+    assert (observation["outcome"], observation["failure"]) == (
+        ("cancelled", "deadline") if provider_failure is None else ("failed", "unknown"))
+    assert observation["usage"]["total_tokens"] == 60 and observation["usage_final"]
     assert carrier.capture(handle) is None
+    assert not carrier.requires_reconciliation(handle)
+    assert recovered.settlement["capture"] is None
+    state, physical = api.session._invocation(api.binding.invocation)
+    assert physical["state"] == "cancelled" and "started_at_ms" not in physical and physical.get("handle") is None
+    assert "raw_return_blob_id" not in physical
+    native_capture = json.loads(api.session.store._blob(physical["capture_blob_id"]))
+    assert native_capture["reason"] == (provider_failure or "deadline")
+    proof = native_capture["late_api_terminal"]
+    provider_handle = carrier.handle_prefix + proof["response_id"]
+    run_id = state.native_handles[(api.provider, provider_handle)]["run_id"]
+    assert state.run_states[run_id] == "cancelled" and "native" not in state.run_details[run_id]
+    assert json.loads(api.session.store._blob(proof["observation_blob_id"]))["id"] == proof["response_id"]
+    replayed = layered.LayeredSession.open(api.session.locator).store.read()
+    assert replayed.native_handles == state.native_handles and replayed.head == state.head
+    assert cold.reconcile(api.binding) == recovered
+    assert api.session.store.read().head == state.head
+    api.jobs.reserve(replace(api.binding, job="next", invocation_sha256="f" * 64), expires_at=api.now + 10)
     assert api.requests == requests
     if metered:
         row = api.ledger.status(api.account_key(recovered.launch), input_sha256=document_digest("launch", recovered.launch))
-        assert row["state"] == "pending" and row["reserved_micros"] > 0
+        assert row["state"] == "settled"
         assert row["usage"] == {"input_tokens": 40, "output_tokens": 20, "request": 2}
         carrier.record_accounting(recovered.launch, observation)
         assert api.ledger.status(api.account_key(recovered.launch), input_sha256=document_digest("launch", recovered.launch)) == row
+    return recovered
+
+
+@pytest.mark.parametrize("metered", [False, True])
+def test_terminal_observation_after_physical_deadline_settles_without_admission(api, monkeypatch, metered):
+    assert _late_terminal_recovery(api, monkeypatch, metered).settlement["capture"] is None
+
+
+@pytest.mark.parametrize("tamper", ["scope", "non-terminal-response", "status-denied"])
+def test_late_terminal_capacity_requires_exact_native_claim_and_terminal_response(api, monkeypatch, tamper):
+    assert _late_terminal_recovery(api, monkeypatch, False, tamper=tamper).settlement["capture"] is None
+
+
+def test_late_terminal_preserves_provider_failure_disposition(api, monkeypatch):
+    recovered = _late_terminal_recovery(api, monkeypatch, False, provider_failure="model-mismatch")
+    assert recovered.settlement["observation"]["outcome"] == "failed"
 
 
 def test_missing_credential_closes_exact_metered_intent_without_network(api, monkeypatch):

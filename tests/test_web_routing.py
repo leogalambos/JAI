@@ -105,6 +105,8 @@ def test_shortlist_boundaries(catalogue):
     rows = catalogue.shortlist("test", category=category)["result"]["candidates"]
     assert rows and all(category in row["categories"] for row in rows)
     assert catalogue.shortlist("irrelevant", role_override="enterprise-architect")["result"]["candidates"][0]["id"] == "enterprise-architect"
+    normalized = catalogue.shortlist("  ＥＮＴＥＲＰＲＩＳＥ　ＡＲＣＨＩＴＥＣＴ  ")
+    assert [row["id"] for row in normalized["result"]["candidates"]] == ["enterprise-architect"]
     _error("INVALID_ID", catalogue.shortlist, "enterprise", role_override="Enterprise Architect")
     _error("INVALID_QUERY", catalogue.shortlist, "enterprise", limit=6)
     for query in ("$(touch sentinel)", "`touch sentinel`", "https://example.test", "a" * 513, "\udcff", "a\0b"):
@@ -171,6 +173,29 @@ def test_workflow_and_ownership(catalogue, inputs):
     assert len(ir.encode(result)) <= route.DEFAULT_BYTES
     _error("INVALID_ID", catalogue.context, "workflow", workflow, step=0)
     _error("INVALID_ID", catalogue.context, "workflow", workflow, step=1, variant="../../path")
+
+
+def test_variant_context_includes_only_its_actual_draft_producer(catalogue):
+    roles = catalogue.index["entries"]["role"]
+    result = catalogue.context("workflow", "design-to-operational-readiness", step=1, variant="aws-assessment")
+    paths = [file["path"] for file in result["result"]["files"]]
+    assert result["status"] == "DRAFT_ONLY"
+    assert result["result"]["variant_targets"]["producer_role"]["id"] == "cloud-architect"
+    assert roles["cloud-architect"]["reference"] in paths
+    assert roles["solution-architect"]["reference"] not in paths
+    assert roles["security-assurance-and-measurement-architect"]["reference"] not in paths
+    knowledge = roles["cloud-architect"]["knowledge"]
+    part = next(entry for entry in knowledge if entry["delivery"] == "optional")
+    assert set(part["files"]).isdisjoint(paths)
+    scope = {name: values[0] for name, values in part["scope"].items()}
+    selected = catalogue.context("workflow", "design-to-operational-readiness", step=1,
+                                 variant="aws-assessment", scope=scope, sections=[part["id"]],
+                                 limit_bytes=route.MAX_BYTES)
+    assert set(part["files"]) <= {file["path"] for file in selected["result"]["files"]}
+    _error("UNSUPPORTED_CAPABILITY", catalogue.context, "workflow", "design-to-operational-readiness",
+           step=1, variant="aws-assessment", sections=[part["id"]])
+    _error("CONTEXT_OVERFLOW", catalogue.context, "workflow", "design-to-operational-readiness",
+           step=1, variant="aws-assessment", limit_bytes=1000)
 
 
 def test_guard_and_design_ceilings(catalogue, inputs):

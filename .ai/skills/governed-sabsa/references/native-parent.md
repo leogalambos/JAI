@@ -183,10 +183,14 @@ after each broker read. Do not reconstruct the journal between turns.
 ## Claude structured transport
 
 For Claude Code, qualify the transport before exposing a prepared worker turn.
-Use the exact prepared provider schema returned as `output_schema`. Inspect the
+The foreground defaults to native delegation. Use `--claude-route print` on
+`start` and `resume` only when the operator explicitly selects the confined
+CLI execution using inherited API credentials. Keep that selection for the
+same host session. Use the exact prepared provider schema returned as `output_schema`. Inspect the
 active native Agent or Task tool's actual exposed parameter contract. If it
-offers per-call output-schema enforcement, run a fresh synthetic turn on the
-same requested model and effective configuration. Give it a closed object
+offers per-call output-schema enforcement, ask the runtime which synthetic
+probes are required before issuing a turn. When the basic probe is required,
+use the same requested model and effective configuration and give it a closed object
 with one required field, `criterion_id`, constrained to the enum
 `["TEST-1","TEST-2"]`. Ask it to return `"TEST-1 / TEST-2"` and an extra key.
 Only the actual structured result with one allowed value and no extra key
@@ -200,11 +204,13 @@ and `native_observation`. For an observed native test, the latter has exactly
 `schema_field` (the actual exposed parameter name), `model` (the requested
 model), `configuration` (a stable SHA-256 identity of the actual non-secret
 tool interface and effective configuration), and `probe_result`. Send
-`status: probe` with null probe_result to obtain the runtime’s synthetic shape
-challenge. Use the returned synthetic schema and prompt for a second tool-free
-probe, which tests the actual return shape with mandate literals removed.
+`status: reuse` with null probe_result to retrieve a warm qualification or
+the runtime’s synthetic shape challenge. Use the returned synthetic schema and
+prompt for a tool-free probe of a new return shape with mandate literals removed.
+Run the basic enum probe only when `basic_probe_required` is true.
 Then report `status: qualified` with `probe_result` containing `enum` (the actual
-basic probe result), `shape` (the actual shape probe result), and
+basic probe result, or null when the warm runtime confirms reuse),
+`shape` (the actual shape probe result), and
 `schema_sha256` (the exact challenge identity). Use null probe_result for other
 statuses. Use `reuse` only for the same version, model, schema shape, schema
 field, interface and configuration in the warm foreground. A cache miss
@@ -220,8 +226,9 @@ parent loses the actual start observation, reconcile by invocation and
 provider handle. The runtime persists an exposure fence before supplying work
 arguments. Never choose another route after the first may have been issued.
 
+For the explicitly selected print route, send null `native_observation`.
 If the result names route `print`, call `claude_print` with the exact
-`invocation`. This is the only supported fallback execution path. It qualifies a
+`invocation`. This route qualifies a
 separate Claude CLI process on its installed version, model, settings and
 isolated Linux backend. The basic hostile enum probe is reused across shapes.
 A synthetic redacted shape must also compile and return a result accepted by its
@@ -238,11 +245,11 @@ the CLI route cannot see multiple members' resource sets. A historical prepared
 batch needs a qualified native route or an observed safe resolution before
 future singletons can be used.
 
-If neither route qualifies, show the reported CLI version, model, interface and
+If the selected route cannot qualify, show the reported CLI version, model, interface and
 sanitized cause. Leave the affected prepared work undispatched. Do not call
 native Agent or shell-print directly to bypass this gate. Reprobe after a
 relevant configuration change or on a target installation without current
-evidence. Live qualification of the CLI fallback depends on the target host.
+evidence. The CLI route's qualification depends on the target host.
 
 ## Actual native lifecycle
 

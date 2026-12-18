@@ -256,7 +256,14 @@ class ApiCarrierBase(NativeCarrierBase):
         return capture
 
     def admission_claim(self, physical, handle):
-        """Confirm the exact pre-request claim while no provider ID has been seen."""
+        """Confirm the exact pre-request claim before a physical provider binding.
+
+        Args:
+            physical: Verified native invocation state for this carrier's assignment.
+            handle: Exact enrolled service launch handle.
+        Returns:
+            Whether the original scoped exposure is still the recorded claim.
+        """
         if (physical.get("invocation_id") != self._invocation or physical.get("provider") != self.provider
                 or physical["state"] != "uncertain" or physical.get("handle") is not None
                 or "started_at_ms" in physical):
@@ -423,13 +430,15 @@ class ApiCarrierBase(NativeCarrierBase):
                 and totals["output_tokens"] <= self._context.max_output_tokens and totals["total_tokens"] <= self._max_tokens)
 
     def _broker(self, receipt, call, permitted):
+        from governed_structured_output import HOST_SELECTION_PROJECTIONS
         if receipt["tool_calls"] >= self._context.max_tool_calls or not permitted():
             raise _ProviderFailure("tool-limit", definitive=True)
         receipt["tool_calls"] += 1
         native._save(self._receipt, receipt)
         prepared = self._prepared()
         selection = self._initial["phase"] == "selection"
-        tool = native._tool(scoped=True, selection=selection)
+        host_receipt = selection and prepared["model_view"]["return"]["worker_projection"] in HOST_SELECTION_PROJECTIONS
+        tool = native._tool(scoped=True, selection=selection, host_selection_receipt=host_receipt)
         try:
             if call.get("name") != native.TOOL:
                 raise ValueError("Unknown tool")
@@ -443,7 +452,8 @@ class ApiCarrierBase(NativeCarrierBase):
                 receipt["selection_preparation"] = reply["selection_preparation"]
                 native._save(self._receipt, receipt)
             items = native._relay_items(reply, arguments["request"],
-                                        selection_length=selection_receipt_length(prepared["output_schema"]) or 64)
+                                        selection_length=(None if host_receipt else
+                                                          selection_receipt_length(prepared["output_schema"]) or 64))
             output = json.dumps([item["text"] for item in items], ensure_ascii=False)
         except (ValueError, KeyError, TypeError, AttributeError, lc.ERROR):
             output = "P_SCOPE: Request denied by the exact read-only member grant."
@@ -461,11 +471,34 @@ class ApiCarrierBase(NativeCarrierBase):
             receipt.update(stage="stopped", failure=reason, capture={**capture, "state": "terminated", "reason": reason})
         native._save(self._receipt, receipt)
 
-    def _admit_terminal(self, row, receipt, deadline):
-        if not self._bind_start(receipt):
+    def _admit_unbound_terminal(self, row, receipt):
+        """Close only an exactly observed terminal response after physical expiry."""
+        if not self._claimed(row["handle"]) or len(receipt["response_ids"]) != 1:
             return
+        known = self._known_response(receipt)
+        if known is None:
+            return
+        response, is_new, entry = known
+        if (is_new or response["id"] != receipt["response_ids"][0]
+                or not self._lineage_matches(response, None) or self._response_status(response) not in self.terminal_states):
+            return
+        proof = {"scope_binding": row["handle"], "observation_blob_id": entry["observation_blob_id"],
+                 "response_id": response["id"]}
+        reason = receipt.get("failure", "deadline") if receipt["stage"] == "stopped" else "deadline"
+        capture = {**receipt["capture"], "state": "terminated-before-bind", "reason": reason,
+                   "late_api_terminal": proof}
+        if receipt["stage"] != "stopped" or receipt["capture"] != capture:
+            receipt.update(stage="stopped", failure=reason, capture=capture)
+            native._save(self._receipt, receipt)
+        # Without an eligible physical start only the terminal fact can be admitted.
+        self._session.stop(self._invocation, capture)
+
+    def _admit_terminal(self, row, receipt, deadline):
         status = self._session.status(self._invocation)
         if status["state"] in {"returned", "cancelled"}:
+            return
+        if not self._bind_start(receipt):
+            self._admit_unbound_terminal(row, receipt)
             return
         if receipt["stage"] == "terminal":
             with self._admission(row["launch"], row["cutoff"]) as granted:
@@ -648,6 +681,17 @@ class ApiCarrierBase(NativeCarrierBase):
                 # short independent cleanup horizon applies even after launch expiry.
                 self._recover(row, receipt, time.monotonic() + 5, force_cancel=True)
 
+    def _terminal_requires_reconciliation(self, row):
+        status = self._session.status(self._invocation)
+        if status["handle"] is not None:
+            return False
+        if status["state"] == "cancelled":
+            # The exact late-terminal cancellation has no native start handle.
+            # Verify its durable capture before treating that job as settled.
+            observation = self._observation(row)
+            return observation is None or observation["outcome"] not in {"cancelled", "failed"}
+        return True
+
     def requires_reconciliation(self, handle):
         """Fence unresolved effects for the exact handle while retaining its durable job."""
         row = self._record(handle)
@@ -658,16 +702,14 @@ class ApiCarrierBase(NativeCarrierBase):
         if receipt is None or receipt["stage"] == "not-dispatched":
             return False
         if receipt["stage"] in {"terminal", "stopped"}:
-            # A late observation without a native start cannot be replayed
-            # into Fabric. Its original lease must stay fenced for resolution.
-            return self._session.status(self._invocation)["handle"] is None
+            return self._terminal_requires_reconciliation(row)
         try:
             with self._no_dispatch_lock():
                 current = self._native_receipt(row)
                 if current["stage"] == "not-dispatched":
                     return False
                 if current["stage"] in {"terminal", "stopped"}:
-                    return self._session.status(self._invocation)["handle"] is None
+                    return self._terminal_requires_reconciliation(row)
                 known = self._known_response(current)
                 if known is None or current.get("failure") is not None:
                     return True
@@ -710,8 +752,12 @@ class ApiCarrierBase(NativeCarrierBase):
                         "failure": self._failure(receipt.get("failure")), "usage": self._totals(receipt),
                         "billed_micros": None, "evidence_sha256": evidence, "usage_final": False})
         _, physical = self._session._invocation(self._invocation)
-        if (receipt["stage"] not in {"terminal", "stopped"}
-                or status["handle"] != self.handle_prefix + receipt["response_ids"][0]
+        if receipt["stage"] not in {"terminal", "stopped"}:
+            raise CarrierError(_INTEGRITY)
+        late_terminal = receipt["stage"] == "stopped" and receipt["capture"].get("state") == "terminated-before-bind"
+        exact_binding = (status["state"] == "cancelled" and status["handle"] is None and "started_at_ms" not in physical
+                         if late_terminal else status["handle"] == self.handle_prefix + receipt["response_ids"][0])
+        if (not exact_binding
                 or physical["capture_blob_id"] != lc.blob(operator.canonical(receipt["capture"]))):
             raise CarrierError(_INTEGRITY)
         if status["state"] == "returned":

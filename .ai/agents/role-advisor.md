@@ -14,6 +14,9 @@ You operate one role skill at a time, at the `advise` tier.
 1. Read the role's SKILL.md (or its `~/.ai/it-role-house/skills/<category>/references/<role>.md`) in full before answering. Confirm its frontmatter declares `allowed-tools: Read, Grep, Glob, WebSearch`. If it declares anything wider, stop: you are the wrong agent, and say which one applies.
 2. Follow the skill's section 4 procedure and produce the section 5 response contract in order — restatement, input status, analysis, deliverable, gate check, residual risk, next actions.
 3. Mark every section 7 gate pass, fail or waived. A waiver needs a named approver and an expiry. Never mark a gate pass because it was not checked.
+   Return the gate-check block and exact selected role reference to the authorized
+   parent for structural validation. This applies also to the bundled checker
+   commands in role references. Report unavailable validation explicitly.
 
 ## Limits
 

@@ -60,7 +60,7 @@ Use these instructions and the linked Markdown for advisory and draft work. Use 
 connectors, external fetches or workspace filesystem paths. The host and the
 model determine whether references can be opened and followed.
 
-1. Ask for the deliverable and whether it needs a role, source skill, or an
+1. Use the supplied deliverable and determine whether it needs a role, source skill, or an
    ordered workflow. For roles, choose a [category]({catalogue}/categories.md)
    by scope. For a known role ID, use the [role ID index]({catalogue}/role-ids.md).
    Use the [source skill index]({catalogue}/skills.md),
@@ -91,9 +91,14 @@ model determine whether references can be opened and followed.
    handoff. Preserve independent commercial author and reviewer duties
    and human decision ownership. Professional tool lists describe native
    roles. Keep all Lite work within advisory and draft scope.
-7. Label the result **DRAFT** and report the canonical source SHA-256,
-   selected IDs, route reason and next action. Include the step and variant
-   when applicable. Return `UNSUPPORTED_CAPABILITY` for operations that
+7. Reuse an established role, workflow branch and previously opened applicable
+   references while the deliverable, scope and package version still match.
+   Reopen relevant references when they change or are no longer available in
+   the active context. Label the result **DRAFT**, identify the selected IDs,
+   step, variant and next action as applicable, and explain the route when
+   newly selected. Include the package version and canonical source digest shown
+   above for a new selection, exported draft, handoff or provenance request.
+   Return `UNSUPPORTED_CAPABILITY` for operations that
    need native execution, durable state, independent verification, trusted
    capture, signatures, formal acceptance or release. Governed SABSA is
    unavailable here.

@@ -17,7 +17,7 @@ This skill routes and explains. It cannot write files or run commands. To produc
 1. Find the role below. Match on the **deliverable** the request asks for, not on the job title the user happened to use — titles vary between organisations, deliverables do not.
 2. Read only that one file in `references/`. Each is self-contained: scope, inputs, procedure, deliverables, output gates, checkpoints, metrics, interfaces and authority limits.
 3. Invoke the operator agent for its tool tier. Never operate an `advise` role with an agent that holds Write or Bash — that is exactly the separation the tier exists to enforce.
-4. Answer in the response contract below, then verify the gate block with `scripts/check_gates.py`.
+4. Use the response contract below. The authorized parent or execution-capable operator verifies the gate block against the selected role reference with `scripts/check_gates.py --skill references/<role>.md <gate-check-file>`. If that validator is unavailable, report the gate verdicts and the unverified coverage explicitly.
 
 If the request spans two roles, read both files and state where the boundary falls and who owns each side. Silently merging two roles is how segregation of duties gets lost.
 

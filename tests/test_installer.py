@@ -558,6 +558,40 @@ def test_specialist_role_guide_is_shared_by_installed_routers(tmp_path):
         assert b'AI_IT_HOUSE' in outputs[str(router)]
 
 
+def test_read_only_category_projections_leave_gate_validation_with_authorized_operator(tmp_path):
+    registry = json.loads((ROOT / '.ai/runtime/models/model-registry.json').read_text())
+    house, claude, codex = (tmp_path / name for name in ('house', 'claude', 'codex'))
+    outputs, _ = installer.desired_outputs(ROOT, ['claude', 'codex'], house, claude, codex, registry)
+    for source in (ROOT / '.ai/skills').glob('it-roles-*/SKILL.md'):
+        for home in (claude, codex):
+            raw = outputs[str(home / 'skills' / source.parent.name / 'SKILL.md')]
+            assert b'authorized parent or execution-capable operator verifies the gate block' in raw
+            assert b'--skill references/<role>.md <gate-check-file>' in raw
+            assert b'Answer in the response contract below, then verify' not in raw
+
+
+def test_native_router_searches_compact_complete_discovery_rows(tmp_path):
+    registry = json.loads((ROOT / '.ai/runtime/models/model-registry.json').read_text())
+    house, claude, codex = (tmp_path / name for name in ('house', 'claude', 'codex'))
+    outputs, modes = installer.desired_outputs(ROOT, ['claude', 'codex'], house, claude, codex, registry)
+    catalogue = json.loads(outputs[str(house / 'roles.json')])['roles']
+    index = str(house / 'role-indexes/discovery.jsonl')
+    raw = outputs[index]
+    rows = [json.loads(line) for line in raw.splitlines()]
+    fields = ('slug', 'name', 'category', 'category_index', 'archetype', 'aliases', 'mission',
+              'primary_deliverables', 'tool_tier', 'operator_agent', 'path')
+    assert rows == [{key: role[key] for key in fields} for role in sorted(catalogue, key=lambda row: row['slug'])]
+    assert all(str(house / row['path']) in outputs for row in rows)
+    assert modes[index] == 0o644
+    assert b'role-indexes/discovery.jsonl\n' in outputs[str(house / 'MANIFEST')]
+    for router in (claude / 'agents/role-router.md', codex / 'skills/agent-role-router/SKILL.md'):
+        assert b'role-indexes/discovery.jsonl' in outputs[str(router)]
+    for slug in ('qradar-siem-specialist', 'codebase-reviewer', 'penetration-tester-web-application'):
+        matches = [line for line in raw.splitlines() if f'"slug":"{slug}"'.encode() in line]
+        assert len(matches) == 1
+        assert json.loads(matches[0])['slug'] == slug
+
+
 def test_assessment_workflow_and_method_manifest_are_installed_for_both_providers(tmp_path):
     registry = json.loads((ROOT / '.ai/runtime/models/model-registry.json').read_text())
     house, claude, codex = (tmp_path / name for name in ('house', 'claude', 'codex'))

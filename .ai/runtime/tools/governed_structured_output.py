@@ -15,10 +15,17 @@ _DIALECT = {'type', '$ref', '$defs', 'description', 'properties', 'required',
 _CANONICAL_ONLY = {'$schema', 'title', 'uniqueItems', 'allOf'}
 _JSON_WIRE = 'json_text'
 WORKER_CONTENT = 'codex-worker-content/1'
+CODEX_SCOPED_CONTENT = 'codex-scoped-content/1'
 CLAUDE_WORKER_CONTENT = 'claude-worker-content/1'
+CLAUDE_SCOPED_CONTENT = 'claude-scoped-content/1'
 OPENAI_WORKER_CONTENT = 'openai-api-worker-content/1'
+OPENAI_SCOPED_CONTENT = 'openai-api-scoped-content/1'
 ANTHROPIC_WORKER_CONTENT = 'anthropic-api-worker-content/1'
+ANTHROPIC_WIRE_CONTENT = 'anthropic-api-worker-content/2'
 CLAUDE_STRICT = 'claude-strict/1'
+HOST_SELECTION_PROJECTIONS = {CODEX_SCOPED_CONTENT, CLAUDE_SCOPED_CONTENT,
+                              OPENAI_SCOPED_CONTENT, ANTHROPIC_WIRE_CONTENT}
+ASSIGNED_REVIEWED_ANSWERS = 'assigned-reviewed-answers'
 _CONTENT_LISTS = {
     'author': ('evidence', 'limitations'),
     'reviewer': ('findings', 'conditions'),
@@ -168,12 +175,16 @@ def worker_content_schema(canonical, role):
     return project_codex_schema(envelope)
 
 
-def claude_content_schema(canonical, kind):
+def claude_content_schema(canonical, kind, *, bind_selection_receipt=False, bind_assigned_answers=False):
     """Remove host-owned identities from any scoped singleton structured return.
 
     Args:
         canonical: The exact prepared member schema used for native admission.
         kind: Issued selection or work responsibility.
+        bind_selection_receipt: Omit the technical confirmation when native
+            admission binds it from the exact observed broker preparation.
+        bind_assigned_answers: Omit the fixed six-answer selector when the
+            prepared canonical schema binds all six exact versions itself.
     Returns:
         Closed strict work content schema, preserving professional action choices.
     """
@@ -190,12 +201,119 @@ def claude_content_schema(canonical, kind):
     # The selected kind is fixed by the issued scope. Work can still choose
     # a legitimate ordinary-owner action or an explicit domain blocker.
     for arm in ([content] if content.get('type') == 'object' else content['anyOf']):
-        without_identity(arm, {'member', 'logical_id', *({'kind'} if kind == 'selection' else ())})
+        names = {'member', 'logical_id', *({'kind'} if kind == 'selection' else ())}
+        if kind == 'selection' and bind_selection_receipt:
+            names.add('selection_receipt')
+        if (kind == 'integrator' and bind_assigned_answers
+                and arm['properties'].get('answers', {}).get('const') == ASSIGNED_REVIEWED_ANSWERS):
+            names.add('answers')
+        without_identity(arm, names)
     for name, definition in definitions.items():
         if name.endswith(('__finding', '__owned_criteria')):
             without_identity(definition, {'logical_id'})
     return project_codex_schema({'type': 'object', 'additionalProperties': False, 'required': ['work'],
                                  '$defs': definitions, 'properties': {'work': content}})
+
+
+def claude_draft7_schema(schema):
+    """Translate the maintained singleton schema into Claude CLI's draft-07 dialect.
+
+    Args:
+        schema: A local-reference-only canonical or structured singleton schema.
+    Returns:
+        A new draft-07 schema with renamed definitions and exact local pointers.
+    Raises:
+        ValueError: A schema construct or reference has no maintained lossless conversion.
+    """
+    newer = {'prefixItems', 'minContains', 'maxContains', 'dependentRequired', 'dependentSchemas',
+             'unevaluatedProperties', 'unevaluatedItems', '$dynamicRef', '$dynamicAnchor', '$anchor',
+             '$recursiveRef', '$recursiveAnchor', '$vocabulary'}
+
+    def convert(shape, *, root=False):
+        if isinstance(shape, bool):
+            return shape
+        if not isinstance(shape, dict):
+            raise ValueError('Claude draft-07 requires an object or boolean schema position')
+        unsupported = newer & shape.keys()
+        if not root and '$id' in shape:
+            unsupported.add('$id')
+        if unsupported or ('$defs' in shape and 'definitions' in shape):
+            raise ValueError('Unsupported Claude draft-07 keyword: ' + sorted(unsupported or {'$defs'})[0])
+        if '$ref' in shape:
+            reference = shape['$ref']
+            parts = reference.split('/') if isinstance(reference, str) else []
+            if (len(parts) != 3 or parts[0] != '#' or parts[1] not in {'$defs', 'definitions'} or not parts[2]):
+                raise ValueError('Claude draft-07 requires a local JSON Pointer to a top-level definition')
+            annotations = {'$ref', '$comment', 'title', 'description', 'default', 'examples', 'readOnly', 'writeOnly'}
+            if set(shape) - annotations:
+                # Draft-07 ignores assertion siblings of $ref. Reject a shape
+                # requiring that newer-dialect intersection rather than lose it.
+                raise ValueError('Claude draft-07 cannot retain assertion siblings of $ref')
+        result = {}
+        for key, value in shape.items():
+            if key == '$schema':
+                continue
+            if key in {'$defs', 'definitions', 'properties', 'patternProperties'}:
+                result['definitions' if key == '$defs' else key] = {name: convert(child) for name, child in value.items()}
+            elif key == '$ref' and value.startswith('#/$defs/'):
+                result[key] = '#/definitions/' + value.removeprefix('#/$defs/')
+            elif key in {'allOf', 'anyOf', 'oneOf'} or (key == 'items' and isinstance(value, list)):
+                result[key] = [convert(child) for child in value]
+            elif key == 'dependencies':
+                result[key] = {name: deepcopy(child) if isinstance(child, list) else convert(child)
+                               for name, child in value.items()}
+            elif key in {'items', 'additionalItems', 'additionalProperties', 'propertyNames', 'contains', 'if', 'then', 'else', 'not'}:
+                result[key] = convert(value)
+            else:
+                result[key] = deepcopy(value)
+        return result
+
+    converted = convert(schema, root=True)
+    if '$schema' in schema:
+        converted['$schema'] = 'http://json-schema.org/draft-07/schema#'
+    return converted
+
+
+# Anthropic's supported grammar excludes these constraints; the local worker
+# schema and ordinary canonical admission still enforce them.
+_ANTHROPIC_LOCAL_CONSTRAINTS = {'minimum', 'maximum', 'exclusiveMinimum', 'exclusiveMaximum',
+                                'multipleOf', 'minLength', 'maxLength', 'maxItems', 'uniqueItems', 'pattern'}
+
+
+def anthropic_grammar(schema):
+    """Return the actual Messages API schema derived from a pinned worker schema.
+
+    Args:
+        schema: Closed structured output or tool-input schema with local bounds.
+    Returns:
+        A new schema preserving supported grammar constraints and explaining
+        bounds that require exact local validation after provider receipt.
+    Raises:
+        ValueError: A passed schema position is not a schema object.
+    """
+    if not isinstance(schema, dict):
+        raise ValueError('Anthropic grammar requires a schema object')
+    result = {}
+    for key, value in schema.items():
+        if key in _ANTHROPIC_LOCAL_CONSTRAINTS:
+            continue
+        if key in {'properties', '$defs'}:
+            result[key] = {name: anthropic_grammar(shape) for name, shape in value.items()}
+        elif key in {'anyOf', 'allOf'}:
+            result[key] = [anthropic_grammar(shape) for shape in value]
+        elif key == 'items':
+            result[key] = anthropic_grammar(value)
+        elif key == 'minItems':
+            result[key] = min(value, 1)
+        else:
+            result[key] = value
+    local = {key: value for key, value in schema.items() if key in _ANTHROPIC_LOCAL_CONSTRAINTS}
+    if schema.get('minItems', 0) > 1:
+        local['minItems'] = schema['minItems']
+    if local:
+        constraints = ', '.join(f'{key}={value}' for key, value in local.items())
+        result['description'] = (result.get('description', '') + ' Host-validated constraints: ' + constraints).strip()
+    return result
 
 
 def normalize_codex_return(value, schema):

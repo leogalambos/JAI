@@ -245,7 +245,8 @@ class AppServer:
             value = json.loads(self.raw)
             receipt = self.confirm_selection(metadata['selection_receipt'])
             if receipt is not None:
-                value['results'][0]['selection_receipt'] = receipt
+                selection = value['work'] if 'work' in value else value['results'][0]
+                selection['selection_receipt'] = receipt
             self.raw = json.dumps(value, ensure_ascii=False)
             self.final['text'] = self.raw
 
@@ -1584,7 +1585,8 @@ def test_time_slice_expiring_during_worker_setup_does_not_start_turn(ready, monk
     assert notices[-1]['status'] == 'slice-paused'
 
 
-def test_recover_lost_worker_only_with_exact_owned_exit(ready):
+@pytest.mark.parametrize('legacy_stopped', [False, True])
+def test_local_worker_exit_cannot_replace_provider_terminal_evidence(ready, legacy_stopped):
     session, offered, directory = ready
     invocation = offered['invocation_id']
     peer = ParallelServer(directory, session)
@@ -1600,8 +1602,31 @@ def test_recover_lost_worker_only_with_exact_owned_exit(ready):
 
     carrier._save(directory / ('exit-' + identifier + '.json'),
                   {'instance_id': identifier, 'returncode': -9})
-    result = carrier.carry(session, invocation, replacement, directory)
-    assert result['diagnostic']['category'] == 'carrierExited'
+    if legacy_stopped:
+        # Older code could persist this receipt before the native stop was committed.
+        live.receipt.update(stage='stopped', capture={
+            'transport': 'codex-app-server', 'thread_id': live.receipt['thread'],
+            'turn_id': live.receipt['turn'], 'turn_status': 'transport-exited', 'state': 'terminated',
+            'host_process_exit': {'instance_id': identifier, 'returncode': -9},
+            'provider_error': {'category': 'carrierExited'}})
+        carrier._save(live.path, live.receipt)
+    with pytest.raises(carrier.InvocationError, match='provider outcome remains unconfirmed'):
+        carrier.carry(session, invocation, replacement, directory)
+    reopened = layered.LayeredSession.open(session.locator)
+    notices = []
+    assert carrier.drive_parallel(reopened, replacement, directory, 1, notices.append) == 2
+    assert notices[-1]['status'] == 'reconcile'
+    assert notices[-1]['invocations'] == [invocation]
+    assert reopened.status(invocation)['state'] == 'running'
+    assert reopened.next()['status'] == 'reconcile'
+    assert all(call.args[0] == 'thread/read' for call in replacement.call.call_args_list)
+
+    # A later exact terminal provider observation can close the original turn.
+    peer.calls[live.receipt['thread']]['history']['status'] = 'interrupted'
+    result = carrier.carry(reopened, invocation, peer, directory)
+    assert result['status'] == 'cancelled'
+    assert result['diagnostic']['turn_status'] == 'interrupted'
+    assert peer.methods.count('turn/start') == 1
     assert session.status(invocation)['state'] == 'cancelled'
     assert session.next()['invocation_id'] != invocation
 
@@ -1729,10 +1754,16 @@ def test_parallel_driver_preserves_confirmation_boundary_on_expiry(ready, monkey
     delayed_timeout = False
     delayed_notice = False
     delayed_denial = False
+    expired_final = None
     original_receive = rpc.receive
 
     def receive(deadline):
-        nonlocal offset, delayed_timeout, delayed_notice, delayed_denial
+        nonlocal offset, delayed_timeout, delayed_notice, delayed_denial, expired_final
+        if confirmation == 'absent' and rpc.interrupts and expired_final is None:
+            turn = rpc.calls['thread-1']['history']
+            expired_final = turn['items'].pop()
+            return {'method': 'item/completed', 'params': {
+                'threadId': 'thread-1', 'turnId': turn['id'], 'item': expired_final}}
         if confirmation == 'delayed' and rpc.interrupts and not delayed_timeout:
             delayed_timeout = True
             offset = max(offset, deadline - real_time())
@@ -1805,6 +1836,7 @@ def test_parallel_driver_preserves_confirmation_boundary_on_expiry(ready, monkey
         assert results[-1]['status'] == 'reconcile'
         assert results[-1]['invocations'] == results[-1]['expired_invocations'] == [first['invocation_id']]
         assert live_turns[0].receipt['expired'] is True
+        assert json.loads(live_turns[0].path.read_text())['expired_final_item'] == expired_final
         rpc.calls['thread-1']['history']['status'] = 'interrupted'
         resumed = layered.LayeredSession.open(session.locator)
         monkeypatch.setattr(resumed, 'next', lambda **kwargs: {'status': 'waiting'})
@@ -1812,6 +1844,8 @@ def test_parallel_driver_preserves_confirmation_boundary_on_expiry(ready, monkey
         assert carrier.drive_parallel(resumed, rpc, directory, 2, resumed_notices.append) == 0
         assert resumed.status(first['invocation_id'])['state'] == 'cancelled'
         assert resumed_notices[0]['diagnostic']['category'] == 'deadlineExpired'
+        receipt = json.loads(live_turns[0].path.read_text())
+        assert receipt['raw'] == expired_final['text'] and receipt['capture']['item_id'] == expired_final['id']
         assert rpc.methods.count('turn/start') == 2
         return
     third = session.status(rpc.calls['thread-3']['invocation'])
@@ -1831,9 +1865,15 @@ def test_expiry_capture_distinguishes_interruption_with_observed_output(ready, f
     terminal = {**turn, 'status': 'interrupted', 'items': turn['items'] if final_observed else turn['items'][:1]}
     result = carrier._stop_observed(session, live.invocation, live.receipt, live.path, terminal, expired=True)
     assert result['status'] == 'cancelled'
-    capture = json.loads(live.path.read_text())['capture']
+    receipt = json.loads(live.path.read_text())
+    capture = receipt['capture']
     assert capture['provider_reason'] == 'deadline-expired'
     assert capture['output_observed'] is final_observed
+    if final_observed:
+        assert receipt['raw'] == turn['items'][-1]['text']
+        assert capture['item_id'] == turn['items'][-1]['id']
+    else:
+        assert 'raw' not in receipt
 
 
 @pytest.mark.parametrize('limit', [1, 2])

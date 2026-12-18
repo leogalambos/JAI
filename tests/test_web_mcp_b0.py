@@ -762,3 +762,16 @@ def test_guarded_contract_and_empty_route_remain_advisory(local):
     empty = service.call_tool("reader", "jai_route", _args({"query": "qzxvwxyzabc", "mode": "role"}))
     assert empty["data"]["result"]["candidates"] == []
     assert empty["next_actions"] == ["refine-route-query"]
+
+
+def test_read_contract_returns_effective_advisory_producer_in_same_response(local):
+    service = _service(local)
+    result = service.call_tool("reader", "jai_get_contract", _args({
+        "kind": "workflow", "id": "design-to-operational-readiness", "step": 1,
+        "variant": "aws-assessment"}))
+    assert result["status"] == "ok", result["error"]
+    assert result["data"]["status"] == "DRAFT_ONLY"
+    paths = {file["path"] for file in result["data"]["files"]}
+    assert "references/role/cloud-architect.md" in paths
+    assert "references/role/solution-architect.md" not in paths
+    assert "references/role/security-assurance-and-measurement-architect.md" not in paths

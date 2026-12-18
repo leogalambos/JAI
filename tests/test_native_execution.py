@@ -150,6 +150,52 @@ def test_native_execution_cancels_preflight_failure_using_exact_local_proof(boun
     assert bound.peer.methods == []
 
 
+@pytest.mark.parametrize("case", ["denied", "authorized", "prior-receipt"])
+def test_reconcile_expired_bound_launch_without_intent(bound, tmp_path, case):
+    binding, reopen = _fixture(
+        bound, tmp_path, admit=lambda operation, job: operation != "jai_cancel_job" or case != "denied",
+    )
+    jobs, execution = reopen()
+    deadline = bound.launch["deadline"]
+    next_binding = replace(binding, job="next", invocation_sha256="f" * 64)
+    bound.peer.account_error = native.CarrierError("scripted preflight failure")
+    with pytest.raises(CarrierError, match="NATIVE_PROVIDER_UNAVAILABLE"):
+        execution.dispatch(binding, deadline=deadline)
+    original = jobs.get(binding)
+    assert original.launch is not None
+    assert execution.reconcile(binding) == original
+    if case == "prior-receipt":
+        _, carrier = execution._carrier(original)
+        native._save(carrier._receipt, {"possible": "native effect"})
+
+    bound.now = deadline
+    bound.session = type(bound.session).open(bound.session.locator)
+    jobs, cold = reopen()
+    if case == "authorized":
+        settled = cold.reconcile(binding)
+        assert settled.envelope["state"] == "CANCELLED"
+        assert settled.settlement["no_dispatch"]
+        assert settled.settlement["capture"] is None
+        assert bound.session.status(binding.invocation)["state"] == "cancelled"
+        head = bound.session.store.read().head
+        assert cold.reconcile(binding) == settled
+        assert bound.session.store.read().head == head
+        assert jobs.reserve(next_binding, expires_at=deadline + 10).settlement is None
+    elif case == "denied":
+        with pytest.raises(JobError, match="FORBIDDEN"):
+            cold.reconcile(binding)
+        assert jobs.get(binding).settlement is None
+        with pytest.raises(JobError, match="JOB_PENDING"):
+            jobs.reserve(next_binding, expires_at=deadline + 10)
+    else:
+        pending = cold.reconcile(binding)
+        assert pending.envelope["reconcile_required"] and pending.settlement is None
+        assert bound.session.status(binding.invocation)["state"] == "prepared"
+        with pytest.raises(JobError, match="JOB_PENDING"):
+            jobs.reserve(next_binding, expires_at=deadline + 10)
+    assert bound.peer.methods == []
+
+
 def test_native_execution_cancels_launch_bound_concurrently(bound, tmp_path, monkeypatch):
     binding, reopen = _fixture(bound, tmp_path, admit=lambda operation, job: True)
     jobs, execution = reopen()

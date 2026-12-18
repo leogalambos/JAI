@@ -17,7 +17,7 @@ from .native_base import lc, operator, native, LayeredSession
 from governed_claude_transport import (ClaudeLaunchContext, parse_subscription_result, subscription_schema,
                                        _BROKER_MAX_CALLS)
 from governed_native_provider import STRUCTURED_OUTPUT
-from governed_structured_output import CLAUDE_WORKER_CONTENT, CLAUDE_STRICT
+from governed_structured_output import CLAUDE_STRICT
 from model_router import resolve_snapshot
 
 
@@ -232,7 +232,8 @@ class ClaudeCarrier(NativeCarrierBase):
         native._save(self._receipt, receipt)
         self._replay_no_dispatch(receipt)
 
-    def _mark_ambiguous(self, receipt, *, raw=None, returncode=None, diagnostic=None, tool_calls=None, stdout_truncated=False, stderr_truncated=False):
+    def _mark_ambiguous(self, receipt, *, raw=None, returncode=None, diagnostic=None, tool_calls=None,
+                        stdout_truncated=False, stderr_truncated=False, fenced=None):
         if receipt["stage"] != "ambiguous" or raw is not None:
             receipt["stage"] = "ambiguous"
             if raw is not None:
@@ -241,6 +242,8 @@ class ClaudeCarrier(NativeCarrierBase):
                 receipt["tool_calls"] = tool_calls
                 receipt["stdout_truncated"] = stdout_truncated
                 receipt["stderr_truncated"] = stderr_truncated
+                if fenced is not None:
+                    receipt["fenced"] = fenced
                 if diagnostic:
                     receipt["diagnostic_blob_id"] = self._session.store.put_blob(diagnostic)
             native._save(self._receipt, receipt)
@@ -249,7 +252,7 @@ class ClaudeCarrier(NativeCarrierBase):
             if "start" not in receipt or status["handle"] != receipt["native_handle"]:
                 raise CarrierError(_INTEGRITY)
             observation = {key: receipt[key] for key in ("provider_result_blob_id", "diagnostic_blob_id", "exit_code",
-                                                        "tool_calls", "stdout_truncated", "stderr_truncated") if key in receipt}
+                                                        "tool_calls", "stdout_truncated", "stderr_truncated", "fenced") if key in receipt}
             self._session.stop(self._invocation, {**receipt["start"], **observation, "state": "uncertain"})
 
     def _drive(self, row, *, deadline, recovery_only, prepared=None, rpc=None):
@@ -289,8 +292,8 @@ class ClaudeCarrier(NativeCarrierBase):
                 raise CarrierError(_INTEGRITY)
             start = {**capture, "binary": str(self._context.binary), "backend": str(self._context.backend),
                      "structured_output": STRUCTURED_OUTPUT,
-                     "structured_projection": (CLAUDE_WORKER_CONTENT if "worker_content_schema" in prepared
-                                               else CLAUDE_STRICT), "output_schema_sha256": schema_pin}
+                     "structured_projection": prepared["model_view"]["return"].get("worker_projection", CLAUDE_STRICT),
+                     "output_schema_sha256": schema_pin}
             if self._initial["phase"] == "selection":
                 from governed_native_provider import selection_receipt_required
                 if selection_receipt_required(prepared["output_schema"]):
@@ -311,20 +314,20 @@ class ClaudeCarrier(NativeCarrierBase):
             return
         if result.state != "terminal" or "start" not in receipt:
             self._mark_ambiguous(receipt, raw=result.raw, returncode=result.returncode, diagnostic=result.stderr, tool_calls=result.tool_calls,
-                                 stdout_truncated=result.stdout_truncated, stderr_truncated=result.stderr_truncated)
+                                 stdout_truncated=result.stdout_truncated, stderr_truncated=result.stderr_truncated, fenced=result.fenced)
             return
         try:
             observed = parse_subscription_result(result.raw)
         except (ValueError, UnicodeError):
             self._mark_ambiguous(receipt, raw=result.raw, returncode=result.returncode, diagnostic=result.stderr, tool_calls=result.tool_calls,
-                                 stdout_truncated=result.stdout_truncated, stderr_truncated=result.stderr_truncated)
+                                 stdout_truncated=result.stdout_truncated, stderr_truncated=result.stderr_truncated, fenced=result.fenced)
             return
         if (observed.get("session_id") != receipt["start"]["requested_session_id"]
                 or type(observed.get("is_error")) is not bool or not isinstance(observed.get("subtype"), str)
                 or type(result.tool_calls) is not int or not 0 <= result.tool_calls <= _BROKER_MAX_CALLS
                 or result.stdout_truncated or result.stderr_truncated):
             self._mark_ambiguous(receipt, raw=result.raw, returncode=result.returncode, diagnostic=result.stderr, tool_calls=result.tool_calls,
-                                 stdout_truncated=result.stdout_truncated, stderr_truncated=result.stderr_truncated)
+                                 stdout_truncated=result.stdout_truncated, stderr_truncated=result.stderr_truncated, fenced=result.fenced)
             return
         blob = self._session.store.put_blob(result.raw)
         capture = {**receipt["start"], "session_id": observed["session_id"], "exit_code": result.returncode,
@@ -336,6 +339,8 @@ class ClaudeCarrier(NativeCarrierBase):
             capture["selection_preparation"] = result.selection_preparation
         receipt.update(stage="terminal", provider_result_blob_id=blob, exit_code=result.returncode, capture=capture,
                        usage=_usage(observed))
+        if result.fenced is not None:
+            receipt["fenced"] = result.fenced
         native._save(self._receipt, receipt)
         self._admit_terminal(row, receipt, deadline)
 

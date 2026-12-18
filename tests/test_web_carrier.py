@@ -6,6 +6,7 @@ from copy import deepcopy
 from hashlib import sha256
 import json
 from pathlib import Path
+import subprocess
 import sys
 
 import pytest
@@ -29,6 +30,13 @@ from test_web_assurance import NOW, _scenario, _sha
 _WORKER = b"Isolated synthetic worker input. Ambient conversation and mock secret are excluded."
 _LIMITS = {"input_tokens": 7, "output_tokens": 10, "cached_input_tokens": 3, "request": 1}
 _ACTUAL = {"input_tokens": 3, "output_tokens": 5, "cached_input_tokens": 2, "request": 1}
+
+
+def test_carrier_registry_bootstraps_native_runtime_from_web_entry_path():
+    script = (f"import sys; sys.path.insert(0, {str(ROOT / '.ai/setup/web')!r}); "
+              "from carrier.registry import CARRIERS; print(','.join(sorted(CARRIERS)))")
+    result = subprocess.run([sys.executable, '-I', '-c', script], capture_output=True, check=True, text=True)
+    assert result.stdout.strip() == 'anthropic-api,claude,codex,openai-api'
 
 
 @pytest.fixture(scope="module")

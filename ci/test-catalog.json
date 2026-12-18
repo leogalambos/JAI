@@ -1356,6 +1356,7 @@
     {
       "paths": [
         "docs/architecture/gen2-native-execution-bridge.md",
+        "docs/architecture/hierarchical-role-discovery.md",
         "docs/configuration/models.md",
         "docs/examples/how-to-use-JAI/index.md",
         "docs/getting-started/deployment-notes.md",
@@ -1376,6 +1377,7 @@
         "docs/reference/inventory.md",
         "docs/runtime-reference/current-help.md",
         "docs/using/concepts-and-tour.md",
+        "docs/using/layered-engagement.md",
         "docs/using/workflows.md",
         "docs/using/usage-modes.md"
       ],

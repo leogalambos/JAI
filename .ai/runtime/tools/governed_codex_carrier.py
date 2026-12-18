@@ -395,8 +395,8 @@ def read_scoped_receipt(directory, invocation, binding):
     return receipt
 
 
-@lru_cache(maxsize=3)
-def _tool(*, scoped=False, selection=False):
+@lru_cache(maxsize=4)
+def _tool(*, scoped=False, selection=False, host_selection_receipt=False):
     """Expose the maintained nonterminal broker request shapes with local references resolved."""
     schema = json.loads((wire.PACKAGE / 'broker-request.schema.json').read_bytes())
     common = json.loads((wire.PACKAGE / 'common.schema.json').read_bytes())['$defs']
@@ -434,8 +434,10 @@ def _tool(*, scoped=False, selection=False):
         requests = [item for item in requests if item['properties']['operation']['const'] in allowed]
     return {'type': 'function', 'name': TOOL,
             'description': 'Relay a closed JAI request. For read include id, operation=read and the exact handle. '
-                       'In selection, confirm specialties and selection_receipt from a successful '
-                       'prepare_selection reply before submitting the result.',
+                       + ('During selection prepare the complete specialty set before returning it; the host binds its proof.'
+                          if host_selection_receipt else
+                          'In selection, confirm specialties and selection_receipt from a successful '
+                          'prepare_selection reply before submitting the result.'),
             'inputSchema': {'type': 'object', 'properties': {'request': {'anyOf': requests}},
                             'required': ['request'], 'additionalProperties': False}}
 
@@ -461,7 +463,8 @@ def worker_thread(rpc, deadline, model=None, *, observe=None, scoped=False, effo
         InvocationError: Worker isolation or absence of ambient MCP is unconfirmed.
     """
     params = {'cwd': str(rpc.directory), 'approvalPolicy': 'never', 'sandbox': 'read-only',
-              'environments': [], 'dynamicTools': [_tool(scoped=scoped, selection=selection)], 'baseInstructions': (
+              'environments': [], 'dynamicTools': [_tool(scoped=scoped, selection=selection,
+                                                          host_selection_receipt=selection and worker_content)], 'baseInstructions': (
                   'Follow the exact JAI task. Request resources only via jai_member_broker. '
                   'The host binds the sole member; omit member_key from tool calls. '
                   'For reads use request={id: a unique nonempty string, operation: read, handle: the exact handle}. '
@@ -483,8 +486,10 @@ def worker_thread(rpc, deadline, model=None, *, observe=None, scoped=False, effo
                   '{"request":{"id":"prepare-1","operation":"prepare_selection","roles":["<exact candidate slug>"]}}. '
                   'Replace the placeholder and list every intended specialty in this call. '
                   'Wait for the reply and read its exact instruction content items. Copy its selection_ready '
-                  'slugs in specialties and copy selection_receipt when the member contract requires it. '
-                  'If you change specialties, prepare the revised list before answering. '
+                  'slugs in specialties. '
+                  + ('The host binds the receipt for those exact specialties. ' if worker_content else
+                     'Copy selection_receipt when the member contract requires it. ')
+                  + 'If you change specialties, prepare the revised list before answering. '
                   'If preparation is rejected, use the feedback to find exact matches before finishing. '
                     if selection or not worker_content else
                      'Use work_essentials when present, then read the exact selected professional instructions '
@@ -616,8 +621,9 @@ def _relay_items(reply, request, *, selection_length=64):
     """Relay the broker receipt and its exact instruction or resource content."""
     if request.get('operation') == 'prepare_selection':
         metadata = {'id': reply['id'], 'ok': True, 'selection_ready': reply['roles'],
-                    'selection_receipt': reply['selection_preparation']['receipt'][:selection_length],
                     'instruction_content_items': dict(zip(reply['roles'], range(1, len(reply['roles']) + 1)))}
+        if selection_length is not None:
+            metadata['selection_receipt'] = reply['selection_preparation']['receipt'][:selection_length]
         texts = [_encode(metadata).decode('utf-8')]
         texts.extend(base64.b64decode(item['result']['data'], validate=True).decode('utf-8')
                      for item in reply['instructions'])
@@ -644,8 +650,8 @@ def _bind(session, invocation, receipt):
         capture = {'transport': 'codex-app-server', 'thread_id': receipt['thread'], 'turn_id': receipt['turn']}
         if 'output_schema_sha256' in receipt:
             capture['output_schema_sha256'] = receipt['output_schema_sha256']
-        if receipt.get('structured_projection') == structured.WORKER_CONTENT:
-            capture['structured_projection'] = structured.WORKER_CONTENT
+        if receipt.get('structured_projection') in {structured.WORKER_CONTENT, structured.CODEX_SCOPED_CONTENT}:
+            capture['structured_projection'] = receipt['structured_projection']
         if 'role_selection' in receipt:
             capture['role_selection'] = receipt['role_selection']
         session.start(invocation, 'codex', _handle(receipt), capture)
@@ -672,7 +678,7 @@ def _finish(session, invocation, receipt, path, items, usage, *, control=None):
     if 'output_schema_sha256' in receipt:
         receipt['capture']['structured_output'] = 'jai.semantic-return/1'
         receipt['capture']['structured_projection'] = receipt.get('structured_projection', 'codex-strict/1')
-        if receipt.get('structured_projection') == structured.WORKER_CONTENT:
+        if receipt.get('structured_projection') in {structured.WORKER_CONTENT, structured.CODEX_SCOPED_CONTENT}:
             receipt['capture']['output_schema_sha256'] = receipt['output_schema_sha256']
     if 'selection_preparation' in receipt:
         receipt['capture']['selection_preparation'] = receipt['selection_preparation']
@@ -752,12 +758,13 @@ def _stop_observed(session, invocation, receipt, path, turn, *, expired=False, i
                    'state': 'terminated', 'provider_error': diagnostic})
     if receipt.get('app_server_usage') is not None:
         receipt['capture']['app_server_usage'] = receipt['app_server_usage']
-    if 'scope_binding' in receipt:
-        finals = [item for item in (items or turn.get('items', [])) if _is_final_answer(item)]
-        if len(finals) == 1 and isinstance(finals[0].get('id'), str) and isinstance(finals[0].get('text'), str):
-            final = finals[0]
-            receipt['raw'] = final['text']
-            receipt['capture'].update(item_id=final['id'], output_observed=True)
+    finals = [item for item in (items or turn.get('items', [])) if _is_final_answer(item)]
+    if not finals and isinstance(receipt.get('expired_final_item'), dict):
+        finals = [receipt['expired_final_item']]
+    if len(finals) == 1 and isinstance(finals[0].get('id'), str) and isinstance(finals[0].get('text'), str):
+        final = finals[0]
+        receipt['raw'] = final['text']
+        receipt['capture'].update(item_id=final['id'], output_observed=True)
     if expired:
         receipt['capture'].update(provider_reason='deadline-expired',
             output_observed=(turn['status'] == 'completed' or receipt.get('expired_output_observed', False)
@@ -1132,7 +1139,9 @@ def _frame(session, rpc, live, frame, observed=None):
                     raise lc.ERROR('P_SCOPE', 'The scoped broker only relays admitted read operations')
             result = _response(session, live.invocation, live.member, params)
             reply = {'success': True, 'contentItems': _relay_items(
-                result, params['arguments']['request'], selection_length=receipt.get('selection_receipt_length', 64))}
+                result, params['arguments']['request'], selection_length=(None
+                    if receipt.get('structured_projection') == structured.CODEX_SCOPED_CONTENT
+                    else receipt.get('selection_receipt_length', 64)))}
             if 'selection_preparation' in result:
                 receipt['selection_preparation'] = result['selection_preparation']
                 _save(live.path, receipt)
@@ -1528,6 +1537,7 @@ def carry(session, invocation, rpc, directory, *, route=None, announce=None, may
     if prepared['invocation_id'] != invocation:
         raise InvocationError('Scheduler presentation differs from the issued invocation')
     worker_schema = prepared.get('worker_content_schema')
+    worker_projection = prepared['model_view']['return'].get('worker_projection')
     if worker_schema is not None and control is None:
         raise InvocationError('Worker content requires the scoped Codex carrier')
     args = prepared['invocation']['arguments']
@@ -1560,13 +1570,20 @@ def carry(session, invocation, rpc, directory, *, route=None, announce=None, may
     if control is not None and receipt and receipt['stage'] == 'not-dispatched':
         return _replay_no_dispatch(session, invocation, receipt)
     if receipt is not None and (
-        receipt.get('structured_projection') != (structured.WORKER_CONTENT if worker_schema is not None else None)
+        receipt.get('structured_projection') != worker_projection
         or (worker_schema is not None
             and receipt.get('output_schema_sha256') != hashlib.sha256(lc.canonical(worker_schema)).hexdigest())
     ):
         raise InvocationError('Existing carrier receipt differs from the pinned worker projection')
     if receipt and receipt['stage'] == 'stopped':
-        return _replay_stop(session, invocation, receipt)
+        if (receipt['capture'].get('turn_status') == 'transport-exited'
+                and status['state'] != 'cancelled'):
+            # A legacy, uncommitted local exit receipt still lacks a terminal
+            # provider observation. Keep committed history intact and recover
+            # the exact turn before applying a new stop.
+            receipt = {**receipt, 'stage': 'bound'}
+        else:
+            return _replay_stop(session, invocation, receipt)
     if receipt and receipt['stage'] == 'terminal':
         _bind(session, invocation, receipt)
         if control is not None:
@@ -1577,20 +1594,13 @@ def carry(session, invocation, rpc, directory, *, route=None, announce=None, may
             announce('recover', _activity_member(session, prepared))
         try:
             return _recover(session, invocation, receipt, path, rpc, prompt, time.monotonic() + 30, control=control)
-        except InvocationError:
+        except InvocationError as error:
             if control is not None:
                 raise
             proof = _observed_exit(directory, receipt)
-            if (proof is None or receipt['stage'] != 'bound' or status['state'] != 'running'
-                    or status['handle'] != _handle(receipt)
-                    or status['members'][0]['pending_requests']):
-                raise
-            receipt.update(stage='stopped', capture={
-                'transport': 'codex-app-server', 'thread_id': receipt['thread'], 'turn_id': receipt['turn'],
-                'turn_status': 'transport-exited', 'state': 'terminated', 'host_process_exit': proof,
-                'provider_error': {'category': 'carrierExited'}})
-            _save(path, receipt)
-            return _replay_stop(session, invocation, receipt)
+            if proof is not None:
+                raise InvocationError('App Server process exited; provider outcome remains unconfirmed') from error
+            raise
     if recovery_only:
         raise InvocationError('Scoped recovery has no durable sent turn to observe')
     if control is not None and receipt is not None:
@@ -1646,7 +1656,7 @@ def carry(session, invocation, rpc, directory, *, route=None, announce=None, may
         receipt = {'invocation': invocation, 'prompt_id': prompt_id, 'thread': thread['thread']['id'], 'stage': 'staged'}
         receipt['output_schema_sha256'] = hashlib.sha256(lc.canonical(output_schema)).hexdigest()
         if worker_schema is not None:
-            receipt['structured_projection'] = structured.WORKER_CONTENT
+            receipt['structured_projection'] = worker_projection
         receipt['app_server_model'] = args.get('model') or 'inherit'
         if control is not None:
             receipt.update(scope_binding=binding, observed_model=thread['model'],
@@ -1774,6 +1784,7 @@ def drive_parallel(session, rpc, directory, limit, publish, *, announce=None, de
         live.receipt['expired'] = True
         if live.items:
             live.receipt['expired_output_observed'] = True
+            live.receipt['expired_final_item'] = live.items[0]
         _save(live.path, live.receipt)
         expired[key] = live
         pending_interrupt[key] = live.control_deadline
@@ -1814,6 +1825,9 @@ def drive_parallel(session, rpc, directory, limit, publish, *, announce=None, de
                 account_usage(live)
             elif method == 'item/completed' and _is_final_answer(params['item']):
                 live.receipt['expired_output_observed'] = True
+                # The terminal history can omit streamed items; retain the
+                # observed answer privately even if the driver restarts.
+                live.receipt.setdefault('expired_final_item', params['item'])
                 _save(live.path, live.receipt)
             elif method == 'item/tool/call' and 'id' in frame:
                 deadline = min(now + INTERRUPT_SECONDS,
@@ -1893,7 +1907,7 @@ def drive_parallel(session, rpc, directory, limit, publish, *, announce=None, de
                 continue
             report(invocation, result)
             if (result['status'] != 'returned'
-                    and result.get('diagnostic', {}).get('category') not in {'deadlineExpired', 'carrierExited'}
+                    and result.get('diagnostic', {}).get('category') != 'deadlineExpired'
                     and not pause_for_schema_rejection(invocation, result)):
                 blocked.append(invocation)
 

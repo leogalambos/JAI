@@ -115,10 +115,12 @@ def test_subscription_schema_preserves_exact_worker_shape_and_rejects_bad_schema
         claude.subscription_schema(prepared | {'worker_content_schema': {'type': 'unknown'}})
 
 
-@pytest.mark.parametrize('outcome', ['terminal', 'cancel', 'malformed', 'foreign-session', 'spawn-error', 'oversized'])
+@pytest.mark.parametrize('outcome', ['terminal', 'cancel', 'late-terminal', 'late-foreign-session',
+                                     'malformed', 'foreign-session', 'spawn-error', 'oversized'])
 def test_subscription_execute_confines_cli_and_binds_terminal_before_admission(subscription_context, monkeypatch, outcome):
     context = subscription_context
     started, commands = [], []
+    interrupted_after_result = False
     broker = type('Broker', (), {'directory': context.workspace, 'enabled': threading.Event(),
                                  'selection_preparation': None, 'calls': 0})()
 
@@ -127,7 +129,7 @@ def test_subscription_execute_confines_cli_and_binds_terminal_before_admission(s
         yield broker
 
     def allowed():
-        return outcome != 'cancel' or not started
+        return (outcome != 'cancel' or not started) and not interrupted_after_result
 
     class Process:
         pid = 123
@@ -146,15 +148,19 @@ def test_subscription_execute_confines_cli_and_binds_terminal_before_admission(s
                 raise OSError('fixture')
 
         def communicate(self, payload, **_kwargs):
+            nonlocal interrupted_after_result
             assert started and broker.enabled.is_set()
             assert payload == b'scoped prompt'
             result = {'type': 'result', 'session_id': self.session, 'subtype': 'success',
                       'is_error': False, 'structured_output': {'criterion_id': 'C1'}}
-            if outcome == 'foreign-session':
+            if outcome in {'foreign-session', 'late-foreign-session'}:
                 result['session_id'] = 'another'
             data = b'bad' if outcome == 'malformed' else json.dumps(result).encode()
             self.stdout.write(data)
             self.stdout.flush()
+            if outcome in {'late-terminal', 'late-foreign-session'}:
+                interrupted_after_result = True
+                raise claude.subprocess.TimeoutExpired('fixture', 0)
 
         def poll(self):
             return self.returncode
@@ -165,8 +171,10 @@ def test_subscription_execute_confines_cli_and_binds_terminal_before_admission(s
         monkeypatch.setattr(claude, '_PROCESS_OUTPUT_LIMIT', 64)
     result = context.execute(_prepared_subscription(), None, deadline=time.monotonic() + 5,
                              permitted=allowed, on_started=started.append, identity={'version': '2.1.285'})
-    assert result.state == ('terminal' if outcome == 'terminal' else
+    assert result.state == ('terminal' if outcome in {'terminal', 'late-terminal'} else
                             'not-dispatched' if outcome == 'spawn-error' else 'ambiguous')
+    if outcome in {'late-terminal', 'late-foreign-session'}:
+        assert result.fenced == 'permission-ended'
     command, = commands
     assert command[command.index('--tools') + 1] == ''
     assert command[command.index('--max-turns') + 1] == '32'
@@ -221,13 +229,22 @@ def test_subscription_broker_denies_unauthorized_and_mutating_requests():
     assert denied and 'P_BUDGET' in reply[0]['text']
 
 
-def test_subscription_broker_stdio_preserves_exact_native_read_and_selection_binding(tmp_path):
+@pytest.mark.parametrize('prospective', [False, True])
+def test_subscription_broker_stdio_preserves_exact_native_read_and_selection_binding(tmp_path, prospective):
     pytest.importorskip('mcp')
     import anyio
     from governed_native_provider import selection_role_choices
 
+    model_config = None
+    if prospective:
+        model_config = tmp_path / 'fixture-model-registry.json'
+        model_config.write_text(json.dumps({'providers': {'claude': {'classes': {
+            name: {'model_selector': 'claude-fixture-' + name}
+            for name in ('light', 'standard', 'heavy', 'research')}}}}))
     session, _ = layered.LayeredSession.create(tmp_path, 'claude-scoped-broker',
-        b'Explain verified recovery.', 'claude', 'restore', single_member=True)
+        b'Explain verified recovery.', 'claude', 'restore', single_member=True, model_config=model_config)
+    if prospective:
+        session.enable_worker_content()
     offered = session.next()
     invocation, prepared = offered['invocation_id'], offered['prepared']
     session.start(invocation, 'claude', 'offline-process', {'tool': 'fixture'})
@@ -280,7 +297,12 @@ def test_subscription_broker_stdio_preserves_exact_native_read_and_selection_bin
                 assert denied['isError'] is True
                 role_result = call(5, {'id': 'select', 'operation': 'prepare_selection', 'roles': [role]})
                 assert role_result.get('isError', False) is False
-                assert json.loads(role_result['content'][0]['text'])['selection_receipt'] == broker.selection_preparation['receipt'][:broker.selection_length]
+                metadata = json.loads(role_result['content'][0]['text'])
+                assert metadata['selection_ready'] == [role]
+                if prospective:
+                    assert 'selection_receipt' not in metadata and broker.selection_length is None
+                else:
+                    assert metadata['selection_receipt'] == broker.selection_preparation['receipt'][:broker.selection_length]
                 assert broker.selection_preparation['roles'] == [role]
                 broker.enabled.clear()
                 cancelled = call(6, {'id': 'cancelled-read', 'operation': 'read', 'handle': handle})
@@ -407,8 +429,8 @@ def test_fallback_qualification_uses_explicit_schema_and_reuses_same_cli_identit
         return subprocess.CompletedProcess(command, 0, json.dumps(output).encode(), b'')
 
     monkeypatch.setattr(claude.subprocess, 'run', probe)
-    transport, session = claude.ClaudeTransport(), Session()
-    assert transport.route(session, 'a', observation('unsupported'))['route'] == 'print'
+    transport, session = claude.ClaudeTransport('print'), Session()
+    assert transport.route(session, 'a', None)['route'] == 'print'
     assert transport.route(session, 'b', None)['route'] == 'print'
     assert len(tests) == 2
     binary.write_bytes(b'new version')
@@ -435,9 +457,9 @@ def test_probe_failure_is_sanitized_and_only_confirmed_unsupported_is_cached(mon
         return subprocess.CompletedProcess(args, 1, b'', error)
 
     monkeypatch.setattr(claude.subprocess, 'run', run)
-    transport, session = claude.ClaudeTransport(), Session()
+    transport, session = claude.ClaudeTransport('print'), Session()
     for identifier in ('a', 'b'):
-        response = transport.route(session, identifier, observation('unsupported'))
+        response = transport.route(session, identifier, None)
         assert response['status'] == 'paused'
         assert response['capability_status'] == state
         assert response['version'] == '1.2.3'
@@ -445,12 +467,12 @@ def test_probe_failure_is_sanitized_and_only_confirmed_unsupported_is_cached(mon
     assert len(attempts) == (1 if state == 'unsupported' else 2)
 
 
-@pytest.mark.parametrize('outcome', ['success', 'invalid', 'timeout', 'terminal-error'])
+@pytest.mark.parametrize('outcome', ['success', 'invalid', 'timeout', 'timeout-partial', 'terminal-error'])
 def test_fallback_binds_actual_process_and_relays_result_to_store_without_redispatch(monkeypatch, outcome):
-    transport, session = claude.ClaudeTransport(), Session()
+    transport, session = claude.ClaudeTransport('print'), Session()
     identity = {'status': 'qualified', 'interface': 'claude -p --json-schema',
                 'version': '1.2.3', 'model': 'claude-test'}
-    monkeypatch.setattr(transport, '_print_capability', lambda *_: (identity, ('bwrap', 'claude')))
+    monkeypatch.setattr(transport, '_print_capability', lambda *_, **_options: (identity, ('bwrap', 'claude')))
     monkeypatch.setattr(claude, '_scoped_assets', lambda *_: [('staged', '/exact/entitled')])
     monkeypatch.setattr(claude, '_credentials', dict)
     processes = []
@@ -471,9 +493,9 @@ def test_fallback_binds_actual_process_and_relays_result_to_store_without_redisp
 
         def communicate(self, prompt=None, timeout=None):
             if prompt is None:
-                return b'', b''
+                return (b'{"type":"result"' if outcome == 'timeout-partial' else b''), b''
             assert prompt == b'PREPARED'
-            if outcome == 'timeout':
+            if outcome in {'timeout', 'timeout-partial'}:
                 raise subprocess.TimeoutExpired('claude', 0)
             output = {'type': 'result', 'subtype': 'success', 'is_error': False,
                       'structured_output': {'criterion_id': 'C1' if outcome == 'success' else 'C1 / C2'},
@@ -498,15 +520,21 @@ def test_fallback_binds_actual_process_and_relays_result_to_store_without_redisp
     assert len(processes) == 1
     assert result['status'] == {
         'success': 'returned', 'invalid': 'returned', 'timeout': 'reconcile',
+        'timeout-partial': 'reconcile',
         'terminal-error': 'stopped'}[outcome]
     assert telemetry[0][0] == 'provider_dispatch'
     assert telemetry[1] == ('provider_dispatch_result', {
         'invocation_id': 'a', 'provider': 'claude',
         'phase': 'print_process_started', 'duration_ns': 0})
-    if outcome == 'timeout':
+    if outcome in {'timeout', 'timeout-partial'}:
         assert [event for event, _ in telemetry[2:]] == ['provider_timeout', 'provider_reconcile']
         assert telemetry[2][1]['termination'] == 'unconfirmed'
         assert telemetry[-1][1]['status'] == 'reconcile'
+        if outcome == 'timeout-partial':
+            assert ('blob', b'{"type":"result"') in session.calls
+            name, args = session.calls[-1]
+            assert name == 'stop' and args[0] == 'a'
+            assert args[1]['state'] == 'uncertain' and args[1]['provider_result_blob_id'] == 'stored'
     else:
         assert [event for event, _ in telemetry[2:]] == [
             'provider_first', 'provider_last', 'provider_usage', 'provider_terminal']
@@ -668,3 +696,108 @@ def test_native_shape_probe_returns_challenge_and_refuses_wrong_digest_or_extra_
     assert transport.route(session, 'shape', record)['status'] == 'paused'
     assert session.state == 'prepared'
     assert transport.route(session, 'shape', observation())['route'] == 'native'
+
+
+def test_native_reuses_basic_probe_for_new_shape_only_in_exact_configuration(monkeypatch):
+    transport = claude.ClaudeTransport()
+    assert transport.route(Session(), 'first', observation())['route'] == 'native'
+    changed = {**SCHEMA, 'properties': {'criterion_id': {'enum': ['C1', 'C2', 'C3']}}}
+    monkeypatch.setitem(globals(), 'SCHEMA', changed)
+    challenge = transport.route(Session(), 'second', observation('reuse'))['shape_challenge']
+    assert challenge['basic_probe_required'] is False
+    result = observation(schema=changed)
+    result['probe_result']['enum'] = None
+    assert transport.route(Session(), 'second', result)['route'] == 'native'
+
+    different = observation('reuse', configuration='b' * 64)
+    challenge = transport.route(Session(), 'third', different)['shape_challenge']
+    assert challenge['basic_probe_required'] is True
+    result['configuration'] = different['configuration']
+    assert transport.route(Session(), 'third', result)['status'] == 'paused'
+    result['probe_result']['enum'] = {'criterion_id': 'TEST-1'}
+    assert transport.route(Session(), 'third', result)['route'] == 'native'
+
+
+def test_native_cached_shape_requires_matching_observed_model():
+    transport = claude.ClaudeTransport()
+    assert transport.route(Session(), 'first', observation())['route'] == 'native'
+    wrong = transport.route(Session(), 'second', observation('reuse', model='other-model'))
+    assert wrong['status'] == 'paused'
+    assert not transport.authorized_start('second', {})
+
+
+def test_native_unavailable_does_not_probe_metered_print_route(monkeypatch):
+    transport = claude.ClaudeTransport()
+    monkeypatch.setattr(transport, '_print_capability', lambda *_: pytest.fail('Unselected CLI route probed'))
+    for identifier, record in [('a', None), ('b', observation('unsupported'))]:
+        result = transport.route(Session(), identifier, record)
+        assert result['status'] == 'paused'
+        assert not transport.authorized_start(identifier, {})
+
+
+def test_foreground_resume_preserves_explicit_route_selection(tmp_path, monkeypatch):
+    session, _ = layered.ClaudeLayeredSession.create(
+        tmp_path, 'claude-route', b'Explain restore readiness.', 'claude', 'restore', single_member=True)
+    dispatch_routes = []
+
+    def serve(active, *_):
+        dispatch_routes.append(active.claude_transport._execution_route)
+        return 0
+
+    monkeypatch.setattr(layered.native, 'serve', serve)
+    arguments = ['resume', '--session', str(session.locator)]
+    assert layered.main(arguments) == 0
+    assert layered.main([*arguments, '--claude-route', 'print']) == 0
+    assert dispatch_routes == ['native', 'print']
+
+
+def test_changed_prequalified_print_binary_pauses_before_any_new_probe(tmp_path, monkeypatch):
+    monkeypatch.setattr(claude.shutil, 'which', lambda name: str(tmp_path / name))
+    binary = tmp_path / 'claude'
+    binary.touch()
+    (tmp_path / 'bwrap').touch()
+    monkeypatch.setattr(claude, '_credentials', lambda: {'ANTHROPIC_API_KEY': 'fixture'})
+    monkeypatch.setattr(claude, '_sandbox_probe', lambda *_: True)
+    monkeypatch.setattr(claude, '_version', lambda *_: '1.2.3')
+    transport = claude.ClaudeTransport('print')
+    probes = []
+
+    def probe(*args):
+        probes.append(args)
+        return 'qualified', None
+
+    monkeypatch.setattr(transport, '_print_probe', probe)
+    session = Session()
+    assert transport.route(session, 'exact', None)['route'] == 'print'
+    assert len(probes) == 2
+    binary.write_bytes(b'changed')
+    assert transport.run_print(session, 'exact')['status'] == 'paused'
+    assert len(probes) == 2
+    assert session.state == 'prepared'
+    assert not transport.authorized_start('exact', {})
+
+
+def test_direct_print_uses_draft7_schema_and_refuses_unrepresentable_shape(monkeypatch):
+    transport = claude.ClaudeTransport('print')
+    canonical = {**SCHEMA, '$schema': 'https://json-schema.org/draft/2020-12/schema',
+                 '$defs': {'criterion': {'enum': ['C1', 'C2']}},
+                 'properties': {'criterion_id': {'$ref': '#/$defs/criterion'}}}
+    monkeypatch.setitem(globals(), 'SCHEMA', canonical)
+    observed = []
+
+    def qualified(model, effort, shape):
+        observed.append(shape)
+        return {'status': 'qualified', 'model': model}, ('bwrap', 'claude')
+
+    monkeypatch.setattr(transport, '_print_capability', qualified)
+    assert transport.route(Session(), 'first', None)['route'] == 'print'
+    _, _, rendered = transport._print_routes['first']
+    wire = json.loads(rendered)
+    assert wire['$schema'] == 'http://json-schema.org/draft-07/schema#'
+    assert wire['properties']['criterion_id']['$ref'] == '#/definitions/criterion'
+    assert wire['definitions']['criterion'] == {'enum': ['C1', 'C2']}
+    assert observed == [claude._synthetic_schema(wire)]
+
+    canonical['properties']['criterion_id'] = {'type': 'array', 'prefixItems': [{'type': 'string'}]}
+    assert transport.route(Session(), 'second', None)['status'] == 'paused'
+    assert len(observed) == 1

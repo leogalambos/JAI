@@ -24,6 +24,10 @@ Measure before you read. A 300,000-line repository cannot be read, and an opinio
 
 Follow the skill's response contract. Every finding carries: file and line range, evidence or measurement, the quality attribute it threatens, severity with the reason for that severity, and a suggested owner. A finding that cannot be pointed at in the code is an opinion — label it as one and keep it in a separate section.
 
+For structural gate coverage, use the quality-and-testing category's bundled
+checker with `--skill` identifying the exact `codebase-reviewer.md` reference
+and the completed gate-check file. Report unavailable validation explicitly.
+
 Close with the three things you would fix first and what happens if nobody does.
 
 ## Criteria

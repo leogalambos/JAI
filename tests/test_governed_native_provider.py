@@ -133,6 +133,52 @@ def test_projected_json_material_rejects_invalid_bytes_at_the_field():
         provider.validate_member_output({'results': [result]}, 'member:0', schema, codex_projection=True)
 
 
+def test_anthropic_grammar_preserves_supported_shape_and_explains_local_limits():
+    from governed_structured_output import anthropic_grammar
+
+    source = {'type': 'object', 'additionalProperties': False, 'required': ['items'],
+              'properties': {'items': {'type': 'array', 'minItems': 2, 'maxItems': 4,
+                                       'items': {'type': 'string', 'pattern': r'\S', 'maxLength': 12}}}}
+    projected = anthropic_grammar(source)
+    items = projected['properties']['items']
+    assert items['minItems'] == 1 and 'maxItems' not in items
+    assert 'minItems=2' in items['description'] and 'maxItems=4' in items['description']
+    assert items['items']['type'] == 'string' and 'pattern' not in items['items']
+    assert source['properties']['items']['minItems'] == 2
+    assert anthropic_grammar({'type': 'array', 'minItems': 0, 'items': {'type': 'null'}})['minItems'] == 0
+    with pytest.raises(ValueError, match='schema object'):
+        anthropic_grammar(False)
+
+
+def test_claude_draft7_schema_converts_local_definitions_without_changing_content():
+    from governed_structured_output import claude_draft7_schema
+    from jsonschema import Draft7Validator
+
+    source = {'$schema': 'https://json-schema.org/draft/2020-12/schema',
+              'type': 'object', 'additionalProperties': False, 'required': ['item'],
+              '$defs': {'item': {'type': 'string', 'pattern': r'\S'}},
+              'properties': {'item': {'$ref': '#/$defs/item'}, '$defs': {'type': 'null'}}}
+    result = claude_draft7_schema(source)
+    Draft7Validator.check_schema(result)
+    assert result['$schema'] == 'http://json-schema.org/draft-07/schema#'
+    assert result['properties']['item']['$ref'] == '#/definitions/item'
+    assert result['properties']['$defs'] == {'type': 'null'}
+    assert result['definitions'] == source['$defs']
+    assert Draft7Validator(result).is_valid({'item': 'actual'})
+    assert not Draft7Validator(result).is_valid({'item': ''})
+    assert claude_draft7_schema({'type': 'object'}) == {'type': 'object'}
+    with pytest.raises(ValueError, match='prefixItems'):
+        claude_draft7_schema({'type': 'array', 'prefixItems': [{'type': 'string'}]})
+    with pytest.raises(ValueError, match='assertion siblings'):
+        claude_draft7_schema({'$ref': '#/$defs/item', 'maxLength': 3})
+    with pytest.raises(ValueError, match='local JSON Pointer'):
+        claude_draft7_schema({'$ref': 'foreign.schema.json#/$defs/item'})
+    with pytest.raises(ValueError, match='top-level definition'):
+        claude_draft7_schema({'$ref': '#/$defs/item/$defs/nested'})
+    with pytest.raises(ValueError, match=r'\$id'):
+        claude_draft7_schema({'properties': {'item': {'$id': 'https://example.test/item', 'type': 'string'}}})
+
+
 def test_prepared_setter_rejects_unassigned_requirement_alias(tmp_path):
     from governed_structured_output import project_codex_schema
     from jsonschema import Draft202012Validator
@@ -521,6 +567,42 @@ def test_bind_worker_content_rejects_mismatched_projection_and_lost_metadata(tmp
     with pytest.raises(ValueError, match='worker-content-schema'):
         bind_worker_content({'work': {**value['work'], 'member': 'foreign'}}, invocation, capture,
                             prepared['model_view'], schemas)
+
+
+@pytest.mark.parametrize('foreign_id', [False, True])
+def test_scoped_codex_setter_binds_identity_through_journal_replay(tmp_path, foreign_id):
+    import hashlib
+    from test_governed_native_batches import _finish_offered, _role_result, layered
+    from jsonschema import Draft202012Validator
+
+    session, _ = layered.LayeredSession.create(tmp_path, 'setter-content',
+        b'Describe a synthetic backup service.', 'codex', 'backup', single_member=True, entry_question='what')
+    _finish_offered(session, session.next())
+    session.enable_worker_content()
+    offered = session.next()
+    prepared = offered['prepared']
+    invocation = offered['invocation_id']
+    schema = prepared['worker_content_schema']
+    packet = prepared['members'][0]['packet']
+    work = _role_result(session, packet)
+    assert work['kind'] == 'setter'
+    work.pop('member')
+    work.pop('logical_id')
+    assert Draft202012Validator(schema).is_valid({'work': work})
+    if foreign_id:
+        work['logical_id'] = 'unissued'
+    capture = {'thread_id': 'thread-fixture', 'turn_id': 'turn-fixture',
+               'structured_projection': prepared['model_view']['return']['worker_projection'],
+               'output_schema_sha256': hashlib.sha256(lc.canonical(schema)).hexdigest()}
+    session.start(invocation, 'codex', 'thread-fixture/turn-fixture', capture)
+    raw = json.dumps({'work': work})
+    session.complete(invocation, raw, {**capture, 'structured_output': provider.STRUCTURED_OUTPUT})
+    reopened = layered.LayeredSession.open(session.locator)
+    state = reopened.store.read()
+    assert state.invocations[invocation]['raw_return_blob_id'] == lc.blob(raw.encode())
+    assert reopened.prepare(invocation)['worker_content_schema'] == schema
+    expected = 'quarantined' if foreign_id else 'returned'
+    assert reopened.status(invocation)['members'][0]['state'] == expected
 
 
 def test_essential_work_preserves_exact_small_material_and_defers_large_or_binary():

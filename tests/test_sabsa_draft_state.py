@@ -237,6 +237,80 @@ def test_cli_validates_separate_session_and_seals_after_confirmation(tmp_path, c
     assert json.loads(result.stdout)['checksum'] == 'verified'
 
 
+def test_cli_initialization_progress_and_scoped_phase_updates(tmp_path, matrix):
+    matrix_file = tmp_path / 'matrix.json'
+    matrix_file.write_bytes(ir.encode(matrix))
+    initialization = tmp_path / 'initial.json'
+    engagement = {'id': 'engagement-1', 'scope': 'Payment service', 'context': 'Retail banking'}
+    initialization.write_bytes(ir.encode({'engagement': engagement}))
+    command = [sys.executable, str(WEB / 'sabsa_draft_state.py')]
+    initial = subprocess.run(command + ['init', str(matrix_file), str(initialization)],
+                             capture_output=True, check=True).stdout
+    assert initial == draft.export_checkpoint(draft.new_checkpoint(matrix, engagement), matrix)
+    state_file = tmp_path / 'state.json'
+    state_file.write_bytes(initial)
+    payload_file = tmp_path / 'payload.json'
+
+    def run(operation, payload=None, *, valid=True):
+        args = [operation, str(matrix_file), str(state_file)]
+        if payload is not None:
+            payload_file.write_bytes(ir.encode(payload))
+            args += ['--payload', str(payload_file)]
+        result = subprocess.run(command + args, capture_output=True, check=valid)
+        if valid:
+            return json.loads(result.stdout)
+        assert result.returncode != 0 and not result.stdout
+
+    progress = run('progress')
+    assert progress['cells']['L1.why']['next'] == 'setter'
+    assert progress['cells']['L1.how']['next'] is None
+    body = {'criteria': ['Trace the business rationale'], 'standard_ids': [], 'evidence_ids': []}
+    run('step', {'cell_id': 'L1.how', 'action': 'setter', 'payload': body}, valid=False)
+    assert state_file.read_bytes() == initial
+    result = run('step', {'cell_id': 'L1.why', 'action': 'setter', 'payload': body})
+    state_file.write_bytes(ir.encode(result))
+    assert result['cells']['L1.why']['revision'] == 1
+    assert result['cells']['L1.what']['revision'] == 0
+    context = run('cell-context', {'cell_id': 'L1.why'})
+    assert context['cell_id'] == 'L1.why' and context['draft']['criteria'] == body['criteria']
+    assert 'cells' not in context and 'checksum' not in context
+    assert run('progress')['cells']['L1.why']['next'] == 'author'
+    run('step', {'cell_id': 'L1.why', 'action': 'author', 'payload': {'candidate': ''}}, valid=False)
+    assert json.loads(state_file.read_bytes()) == result
+    state_file.write_bytes(ir.encode(result | {'checksum': None}))
+    run('progress', valid=False)
+
+
+def test_cli_integrates_only_reviewed_row_and_reuses_unchanged_inputs(tmp_path, checkpoint, matrix):
+    matrix_file, state_file, payload_file = (tmp_path / name for name in ('matrix.json', 'state.json', 'payload.json'))
+    matrix_file.write_bytes(ir.encode(matrix))
+    state_file.write_bytes(draft.export_checkpoint(checkpoint, matrix))
+    command = [sys.executable, str(WEB / 'sabsa_draft_state.py')]
+
+    def run(operation, payload, *, valid=True):
+        payload_file.write_bytes(ir.encode(payload))
+        return subprocess.run(command + [operation, str(matrix_file), str(state_file), '--payload', str(payload_file)],
+                              capture_output=True, check=valid)
+
+    row_payload = {'layer': 1, 'summary': 'Integrated first-layer architecture draft'}
+    assert run('integrate-row', row_payload, valid=False).returncode != 0
+    updated = process(checkpoint, matrix, 'L1.why', standard_ids=['std'])
+    for key in ('L1.what', 'L1.how', 'L1.who', 'L1.where', 'L1.when'):
+        updated = process(updated, matrix, key)
+    state_file.write_bytes(draft.export_checkpoint(updated, matrix))
+    integrated = run('integrate-row', row_payload).stdout
+    state_file.write_bytes(integrated)
+    state = json.loads(integrated)
+    assert state['row_handoffs']['L1']['revisions']['L1.why'] == state['cells']['L1.why']['revision']
+    inputs = {'standards': state['standards'], 'evidence': state['evidence']}
+    assert run('update-inputs', inputs).stdout == integrated
+    inputs['evidence']['doc']['version'] = '2'
+    changed = json.loads(run('update-inputs', inputs).stdout)
+    assert changed['cells']['L1.why']['status'] == 'stale'
+    assert changed['cells']['L1.what'] == state['cells']['L1.what']
+    assert changed['row_handoffs'] == {}
+    assert state_file.read_bytes() == integrated
+
 
 @pytest.mark.parametrize("oversized_input", ["matrix", "checkpoint"])
 def test_cli_bounds_file_reads_even_if_input_size_changes(tmp_path, checkpoint, matrix, monkeypatch, capsys,

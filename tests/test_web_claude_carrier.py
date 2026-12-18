@@ -159,10 +159,10 @@ class Boundary:
         selection = None
         if packet["execution"]["phase"] == "selection":
             result = _choice(packet, "claude")
-            reply = native._response(session, invocation, member["member_key"], {"tool": native.TOOL, "arguments": {
-                "request": {"id": "prepare-roles", "operation": "prepare_selection", "roles": result["specialties"]}}})
-            selection = reply["selection_preparation"]
-            result["selection_receipt"] = selection["receipt"][:16]
+            if self.mode != 'missing-preparation':
+                reply = native._response(session, invocation, member["member_key"], {"tool": native.TOOL, "arguments": {
+                    "request": {"id": "prepare-roles", "operation": "prepare_selection", "roles": result["specialties"]}}})
+                selection = reply["selection_preparation"]
             output = {"work": {key: value for key, value in result.items() if key not in {"member", "kind"}}}
         elif role == "setter":
             result = _role_result(session, packet)
@@ -195,10 +195,14 @@ class Boundary:
         elif self.mode == "ambiguous":
             self.controller.cancel(self.binding)
             assert not permitted()
-            return ClaudeProcessResult("ambiguous", b'{"partial":', -9, stderr=b"partial diagnostic", stdout_truncated=True)
+            return ClaudeProcessResult("ambiguous", b'{"partial":', -9, stderr=b"partial diagnostic", stdout_truncated=True,
+                                       fenced="permission-ended")
         elif self.mode == "expired":
             self.now = self.deadline
             assert not permitted()
+        elif self.mode == "interrupted-terminal":
+            assert permitted()  # A later authorization check alone cannot clear an earlier interruption.
+            return ClaudeProcessResult("terminal", json.dumps(outcome).encode(), 0, selection, fenced="permission-ended")
         return ClaudeProcessResult("terminal", json.dumps(outcome).encode(), 0, selection)
 
     def dispatch(self):
@@ -248,7 +252,7 @@ def test_exact_content_author_to_independent_reviewer_and_restart(boundary):
 
 @pytest.mark.parametrize("mode,outcome", [("bad-content", "failed"), ("token-limit", "failed"),
                                            ("model-mismatch", "failed"), ("provider-failed", "failed"),
-                                           ("expired", "cancelled")])
+                                           ("expired", "cancelled"), ("interrupted-terminal", "cancelled")])
 def test_terminal_observation_cannot_override_content_or_host_controls(boundary, mode, outcome):
     """Retain exact terminal evidence but never admit rejected or fenced content."""
     boundary.mode = mode
@@ -280,6 +284,7 @@ def test_uncertain_execution_never_redispatches_after_restart(boundary, mode):
         _, physical = boundary.session._invocation(boundary.binding.invocation)
         evidence = native.lc.loads(boundary.session.store._blob(physical["capture_blob_id"]))
         assert evidence["stdout_truncated"] is True and evidence["stderr_truncated"] is False
+        assert evidence["fenced"] == "permission-ended"
         assert boundary.session.store._blob(evidence["diagnostic_blob_id"]) == b"partial diagnostic"
     boundary.session = layered.LayeredSession.open(boundary.session.locator)
     cold = boundary.reopen()
@@ -318,6 +323,16 @@ def test_scoped_setter_and_selection_host_bind_identifiers(tmp_path, inventory, 
     setter = bound.dispatch()
     assert setter.settlement["observation"]["outcome"] == "completed"
     assert len(bound.invocations) == 2
+
+
+def test_selection_without_observed_preparation_is_rejected(tmp_path, inventory, monkeypatch):
+    bound = Boundary(tmp_path, inventory, monkeypatch, seed=False)
+    bound.mode = 'missing-preparation'
+    result = bound.dispatch()
+    assert result.settlement['observation']['outcome'] == 'failed'
+    assert bound.session.status(bound.binding.invocation)['members'][0]['state'] == 'quarantined'
+    assert bound.reopen().reconcile(bound.binding).settlement == result.settlement
+    assert len(bound.invocations) == 1
 
 
 def _canonical_member_schema(kind):
@@ -400,6 +415,43 @@ def test_host_binds_lifecycle_and_exact_typed_material_ids(kind):
     with pytest.raises(ValueError, match="worker-content-schema"):
         bind_worker_content({"work": {**work, "logical_id": "foreign"}}, invocation, capture, view,
                             {member["member_key"]: canonical})
+
+
+@pytest.mark.parametrize('carrier, marker', [('codex', 'CODEX_SCOPED_CONTENT'),
+    ('claude', 'CLAUDE_SCOPED_CONTENT'), ('openai-api', 'OPENAI_SCOPED_CONTENT'),
+    ('anthropic-api', 'ANTHROPIC_WIRE_CONTENT')])
+def test_fixed_integration_answer_binding_requires_exact_canonical_selector(carrier, marker):
+    import governed_structured_output as structured
+    from governed_native_provider import bind_worker_content, STRUCTURED_OUTPUT
+
+    canonical = _canonical_member_schema('integrator')
+    target, _ = canonical['properties']['results']['items']['anyOf']
+    target['properties']['answers'] = {'const': structured.ASSIGNED_REVIEWED_ANSWERS}
+    schema = structured.claude_content_schema(canonical, 'integrator', bind_assigned_answers=True)
+    if carrier == 'claude':
+        schema = structured.claude_draft7_schema(schema)
+    projection = getattr(structured, marker)
+    member = {'member_key': 'member:fixture', 'assignment': 'assignment', 'context': 'context'}
+    invocation = {'provider': carrier, 'phase': 'work', 'responsibility': 'integrator',
+                  'invocation_id': 'invocation:fixed', 'members': [member]}
+    view = {'return': {'worker_projection': projection}, 'members': [{}]}
+    capture = {'structured_projection': projection, 'structured_output': STRUCTURED_OUTPUT,
+               'output_schema_sha256': sha256(native.lc.canonical(schema)).hexdigest()}
+    if carrier == 'anthropic-api':
+        capture['provider_schema_sha256'] = sha256(native.lc.canonical(structured.anthropic_grammar(schema))).hexdigest()
+    work = {'kind': 'integrator', 'materials': [{'text': 'Actual synthesis.'}],
+            'related': [], 'limitations': [], 'display_summary': 'Actual synthesis.'}
+    result = bind_worker_content({'work': work}, invocation, capture, view, {member['member_key']: canonical})
+    Draft202012Validator(canonical).validate(result)
+    assert result['results'][0]['answers'] == structured.ASSIGNED_REVIEWED_ANSWERS
+    assert 'answers' not in work
+    with pytest.raises(ValueError, match='worker-content-schema'):
+        bind_worker_content({'work': {**work, 'answers': []}}, invocation, capture, view, {member['member_key']: canonical})
+    legacy = structured.claude_content_schema(canonical, 'integrator')
+    assert not Draft202012Validator(legacy).is_valid({'work': work})
+    assert Draft202012Validator(legacy).is_valid({'work': {**work, 'answers': structured.ASSIGNED_REVIEWED_ANSWERS}})
+    unbound = structured.claude_content_schema(_canonical_member_schema('integrator'), 'integrator', bind_assigned_answers=True)
+    assert not Draft202012Validator(unbound).is_valid({'work': work})
 
 
 def test_scoped_setter_cannot_bypass_content_projection_by_omitting_capture_marker(tmp_path, inventory, monkeypatch):

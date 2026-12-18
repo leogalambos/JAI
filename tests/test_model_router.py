@@ -44,8 +44,8 @@ def test_canonical_agent_metadata_and_existing_public_self_test_remain_consisten
 
 
 @pytest.mark.parametrize("provider, projection", [
-    ('openai-api', 'OPENAI_WORKER_CONTENT'),
-    ('anthropic-api', 'ANTHROPIC_WORKER_CONTENT'),
+    ('openai-api', 'OPENAI_SCOPED_CONTENT'),
+    ('anthropic-api', 'ANTHROPIC_WIRE_CONTENT'),
 ])
 def test_explicit_api_route_uses_captured_model_mapping_without_fallback(tmp_path, provider, projection):
     import governed_layered as layered

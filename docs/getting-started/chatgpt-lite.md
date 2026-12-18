@@ -58,6 +58,12 @@ For a first task, ask Lite to outline a supplier comparison and list which
 facts you still need to collect. See [Choose how to work](../using/usage-modes.md)
 for examples of requests to specialists or workflows.
 
+When a role or workflow is already selected, Lite can continue with the
+applicable references while the task scope and package version match.
+New steps open their relevant contracts and evidence. A new selection,
+exported draft or handoff includes package provenance. The chat host controls
+actual reference access, context retention and model execution.
+
 ## Try the same download in Claude
 
 Use the verified JAI Lite ZIP on an eligible Claude surface that offers

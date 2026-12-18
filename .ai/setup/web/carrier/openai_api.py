@@ -8,7 +8,7 @@ import re
 
 from authentication.secrets import SecretStore
 from .native_base import native
-from governed_structured_output import project_codex_schema
+from governed_structured_output import HOST_SELECTION_PROJECTIONS, project_codex_schema
 from .api_runtime import ApiContext, ApiPeer, ApiCarrierBase, _ProviderFailure, _IDENTIFIER, _COUNTER_LIMIT
 
 
@@ -120,6 +120,20 @@ def _usage(response):
             amount = details.get(field)
             if type(amount) is int and 0 <= amount <= counts[ceiling]:
                 counts["cached_input_tokens" if field == "cached_tokens" else field] = amount
+    details = value.get("input_tokens_details")
+    if isinstance(details, dict):
+        written = details.get("cache_write_tokens")
+        # Report cache writes only when they fit alongside the observed read
+        # count; the provider's input total already includes both categories.
+        if type(written) is int and 0 <= written <= counts["input_tokens"] - counts.get("cached_input_tokens", 0):
+            counts["cache_write_tokens"] = written
+            breakdown = details.get("cache_write_tokens_details")
+            if isinstance(breakdown, dict):
+                short = breakdown.get("ttl_30m_tokens")
+                long = breakdown.get("ttl_12h_tokens")
+                if (all(type(amount) is int and 0 <= amount <= written for amount in (short, long))
+                        and short + long == written):
+                    counts.update(cache_write_30m_tokens=short, cache_write_12h_tokens=long)
     return counts
 
 
@@ -135,7 +149,8 @@ class OpenAICarrier(ApiCarrierBase):
     pending_states = _PENDING
     terminal_states = _TERMINAL
     handle_prefix = "openai-response:"
-    usage_categories = ("cached_input_tokens", "reasoning_tokens")
+    usage_categories = ("cached_input_tokens", "reasoning_tokens", "cache_write_tokens",
+                        "cache_write_30m_tokens", "cache_write_12h_tokens")
     _usage = staticmethod(_usage)
 
     def _response_status(self, response):
@@ -187,7 +202,9 @@ class OpenAICarrier(ApiCarrierBase):
 
     def _body(self, receipt, input_value, previous_id=None):
         prepared = self._prepared()
-        tool = native._tool(scoped=True, selection=self._initial["phase"] == "selection")
+        selection = self._initial["phase"] == "selection"
+        tool = native._tool(scoped=True, selection=selection, host_selection_receipt=selection
+            and prepared["model_view"]["return"]["worker_projection"] in HOST_SELECTION_PROJECTIONS)
         body = {"model": self._model["model"], "input": input_value,
                 "instructions": "Perform only the issued worker task. Use the scoped broker for entitled resources; return the exact structured work content.",
                 "text": {"format": {"type": "json_schema", "name": "jai_worker_content", "strict": True,

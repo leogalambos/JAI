@@ -336,7 +336,7 @@ class NativeSession:
                 'provider': physical['provider'], 'handle': physical.get('handle'), 'members': members}
 
     def enable_worker_content(self):
-        """Opt this trusted singleton host into content-only author and reviewer preparation.
+        """Opt this trusted singleton host into content-only preparation.
 
         Already prepared invocations retain their immutable projections. Only
         a scoped native carrier may dispatch newly prepared content contracts.
@@ -566,8 +566,7 @@ class NativeSession:
         value, unattributable = None, None
         schemas, view = {}, {}
         structured_capture = capture.get('structured_output') == provider.STRUCTURED_OUTPUT
-        if structured_capture or physical['provider'] in {'claude', 'openai-api', 'anthropic-api'} or (physical['provider'] == 'codex' and physical['phase'] == 'work'
-                                  and physical['responsibility'] in {'author', 'reviewer'}):
+        if structured_capture or physical['provider'] in {'codex', 'claude', 'openai-api', 'anthropic-api'}:
             manifest = lc.loads(self.store._blob(physical['manifest_blob_id']))
             view = lc.loads(self.store._blob(manifest['prompt_blob_id']))
             if structured_capture:
@@ -636,26 +635,33 @@ class NativeSession:
             capture: Actual platform observation, or actual host not-dispatched fact.
                 A confirmed deadline with no output can identify itself with
                 provider_reason "deadline-expired" and output_observed false.
+                A late API terminal observation can close an expired exact
+                pre-request claim without creating a retrospective start.
         Returns:
             Atomic cancellation receipt; existing unresolved effects remain uncertain.
         Raises:
             ProtocolError, ValueError: State, origin or current cancellation guards fail.
         """
         _, physical = self._invocation(invocation)
+        late_terminal = isinstance(capture, dict) and capture.get('state') == 'terminated-before-bind'
+        reason = 'Actual host or platform cancellation observation retained'
+        if late_terminal:
+            reason = governed_invocations.LATE_API_TERMINAL_REASON
+        elif governed_invocations.is_deadline_stop(capture):
+            reason = governed_invocations.DEADLINE_STOP_REASON
         result = self.workflow.invocation_event(invocation, 'invocation_cancelled',
             observed_at_ms=int(time.time() * 1000),
             capture_blob_id=self.store.put_blob(operator.canonical(capture)),
-            reason=(governed_invocations.DEADLINE_STOP_REASON if governed_invocations.is_deadline_stop(capture)
-                    else 'Actual host or platform cancellation observation retained'))
+            reason=reason)
         if self.telemetry is not None and result['status'] == 'committed':
             fact = capture.get('state')
-            terminal = fact == ('terminated' if 'started_at_ms' in physical else 'not-dispatched')
+            terminal = late_terminal or fact == ('terminated' if 'started_at_ms' in physical else 'not-dispatched')
             if terminal:
                 self.telemetry.finish_reads(invocation)
             self.telemetry.record('invocation_stopped', invocation_id=invocation,
                 termination=fact if terminal else 'uncertain',
                 status='cancelled' if terminal else 'uncertain',
-                reason='deadline' if governed_invocations.is_deadline_stop(capture) else 'platform',
+                reason='deadline' if late_terminal or governed_invocations.is_deadline_stop(capture) else 'platform',
                 transaction_id=result['receipt']['transaction_id'])
         return result
 

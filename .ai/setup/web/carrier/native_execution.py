@@ -264,8 +264,9 @@ class NativeExecution:
     def reconcile(self, binding: NativeJobBinding) -> NativeJob:
         """Observe and project the original attempt without dispatching a replacement.
 
-        Expired unbound work can be stopped locally with current cancellation
-        authority and a verified native no-dispatch fact.
+        Expired work without a launch intent can be stopped locally with current
+        cancellation authority and a verified native no-dispatch fact, including
+        a launch pinned before its provider preflight could complete.
 
         Args:
             binding: Exact enrolled invocation and authorized job identity.
@@ -285,7 +286,18 @@ class NativeExecution:
         projected = self._project(binding, carrier)
         if projected.settlement is not None:
             return projected
-        carrier.reconcile(job_handle(job.launch))
+        handle = job_handle(job.launch)
+        if self._clock() >= job.lease_expires and carrier._record(handle) is None:
+            self._admit("jai_cancel_job", binding)
+            try:
+                # The carrier rechecks intent and prior receipts under its
+                # driver lock, so a concurrent exposure cannot release capacity.
+                return self._jobs.abandon(binding, carrier)
+            except JobError as error:
+                if error.code != "JOB_PENDING":
+                    raise
+                return self._jobs.get(binding)
+        carrier.reconcile(handle)
         return self._project(binding, carrier)
 
     def cancel(self, binding: NativeJobBinding) -> NativeJob:

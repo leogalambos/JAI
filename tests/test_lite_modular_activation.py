@@ -177,6 +177,7 @@ def test_selected_packages_expose_matching_metadata_and_keep_dependency_context(
             yaml_fields = yaml.safe_load(front_matter)
             assert yaml_fields == {"name": name, "description": descriptions[module["id"]]}
             assert module["description"] == yaml_fields["description"]
+            assert yaml_fields["description"] not in body
             assert "When to use this module" in body
             assert "OUT_OF_SCOPE" in body
             if target == "chatgpt-work":

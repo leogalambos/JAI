@@ -163,6 +163,10 @@ def test_portable_routing_keeps_scoped_reads_and_missing_capability_handoffs(exp
     assert len(blocks) == 2 and blocks[1]["variant"] == "aws-assessment"
     assert document["member_sha256"] == reader.manifest["files"][document["path"]]["sha256"]
     assert document["sha256"] == modular.ir._sha(document["content"].encode())
+    paths = {file["path"] for file in selected["result"]["files"]}
+    roles = reader.index["entries"]["role"]
+    assert roles["cloud-architect"]["reference"] in paths
+    assert roles["solution-architect"]["reference"] not in paths
     schema = Draft202012Validator(json.loads((WEB / "routing/route.schema.json").read_bytes()))
     schema.validate(reader.index)
     schema.validate(selected)

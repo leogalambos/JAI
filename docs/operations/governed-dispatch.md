@@ -31,13 +31,16 @@ context.
 The reviewer reads the candidate and supporting evidence without permission
 to modify them. The native runtime ties the structured result to the issued
 assignment using digests, which are fingerprints of the exact context and
-invocation bytes. Managed carriers use schema-constrained returns. The scoped
+invocation bytes. Managed carriers supply a schema to their supported
+structured-return interface. The scoped
 author and reviewer content contracts let the worker return substantive work
 while trusted host code supplies the technical identities and compiles the
-canonical result envelope. The managed Claude Code, OpenAI API and Anthropic API
-carriers extend this content-return approach to its selection and other work phases, preserving
-the underlying issued semantic contracts and validation. JAI retains original provider responses and exact capture
-lineage in the private engagement record. An ordinary chat message remains
+canonical result envelope. All four managed carriers use the content-return
+approach for selection and other work phases. The host binds the actual
+selection preparation proof and other unambiguous technical identities,
+preserving the underlying issued semantic contracts and validation. Existing
+prepared work retains its original projection. JAI retains original provider
+responses and exact capture lineage in the private engagement record. An ordinary chat message remains
 draft material. The
 recorded execution intent and current job state are designed to let the
 backend reconcile interrupted or cancelled work without starting it twice
@@ -136,6 +139,46 @@ Provider output that exceeds the host capture bound produces a recorded
 size-limit failure. If its execution outcome cannot be established, the
 invocation remains uncertain pending reconciliation.
 [Deployment and recovery](gen2-deployment-recovery.md#restart-and-recovery).
+
+An invalid professional return stays in the recorded capture and follows its
+applicable validation and correction path. A correction uses the exact
+rejected mandate and available attributable material. Accepted candidates
+remain available to separately issued reviewers when a review fails or is
+interrupted. A recorded human decision remains necessary whenever the
+workflow reaches an authority gate.
+
+The direct native Claude transport reuses its verified basic capability
+probe in the warm foreground while the exact model, interface, schema field,
+effort and configuration remain applicable. Each new return shape still
+requires its shape-specific observation. A changed configuration requires
+new capability evidence. This reduces planned qualification calls on hosts
+that expose the necessary interface. Claude Code native delegation remains
+unobserved on this development host.
+
+The foreground native Claude route and its confined CLI route are explicit
+operator choices. Both start and resume use native delegation by default.
+The confined CLI requires explicit selection and inherited API credentials.
+After qualification, the host rechecks the exact cached configuration before
+dispatch. A changed executable or configuration pauses the prepared work
+before any further inference probe.
+
+A managed job whose reservation expired before a durable dispatch intent
+can release its original capacity when the host verifies local non-dispatch
+and has the applicable cancellation authorization. A possible provider effect
+continues to require reconciliation. A local App Server process exit or killed
+CLI process can leave the exact job's terminal state unresolved. Late observed
+answer bytes remain available privately for diagnosis and follow the original
+admission deadline.
+
+For a direct API job with an expired start window, reconciliation can settle
+an exact recorded terminal provider response against the original durable
+claim. The runtime verifies the response identity and authorization, records
+the terminal disposition and releases capacity without admitting the late
+professional return. Current job-status authorization permits settlement of
+the observed terminal response. An actual remote cancellation still requires
+cancellation permission. Optional accounting can settle observed final usage.
+Unknown usage remains unresolved for accounting. A missing, pending or
+ambiguous response retains the original capacity reservation.
 
 ### Managed service and job enrollment
 
@@ -242,7 +285,11 @@ later, with the exact installed version and executable pinned by the operator.
   helper in `governed_claude_transport.py` computes the account SHA-256 pin
   from those canonicalized observed fields. Keep account data private.
 - Structured content is returned by `claude -p` using `--json-schema` and
-  JSON output. Restricted mode, explicitly disabled built-in tools, disabled
+  JSON output. The CLI's documented interface validates a structured return,
+  and its SDK describes bounded internal correction on structured tool input.
+  The provider-facing CLI schema uses JSON Schema draft-07. The host checks
+  the original canonical contract after receipt, including semantic constraints.
+  Restricted mode, explicitly disabled built-in tools, disabled
   slash commands, empty settings sources, strict MCP configuration and a
   private filesystem boundary restrict model access. The single scoped JAI
   read-only broker supplies eligible catalogue and authorized input resources.
@@ -356,6 +403,15 @@ classification before qualification. Retain the response and request identities
 in private execution evidence. [OpenAI API data controls](https://developers.openai.com/api/docs/guides/your-data#v1responses). Request correlation identifiers help investigate
 interrupted dispatch and do not provide documented generation deduplication.
 
+OpenAI prompt caching uses model-dependent minimum prefix lengths and
+provider-side cache routing and retention. JAI preserves supported cache
+read and write counters, including the 30-minute and 12-hour write counts
+when the provider reports a consistent breakdown. Aggregate input usage
+already includes those counters. A new assignment starts its own response
+sequence and JAI supplies no shared application cache key or extended
+retention request. Cache reuse and billing depend on the provider model,
+account and actual operation. [OpenAI prompt caching](https://developers.openai.com/api/docs/guides/prompt-caching).
+
 ##### Optional accounting for either API carrier
 
 Optional local monetary accounting uses explicitly supplied, time-bounded
@@ -439,6 +495,17 @@ JAI currently requests no prompt-cache breakpoints or automatic prompt caching.
 Provider-internal schema compilation caching is separate from the assignment
 history. Offline fixtures establish context boundaries and usage mapping;
 actual cache savings depend on provider behavior and remain unmeasured.
+
+Anthropic documents optional ephemeral caching of exact prompt prefixes,
+with organization and supported workspace boundaries, minimum input lengths
+and different cache write lifetimes. JAI keeps its authorization and reviewer
+isolation at the assignment boundary. [Anthropic prompt caching](https://platform.claude.com/docs/en/build-with-claude/prompt-caching).
+
+The provider also documents separate compiled schema retention and complexity
+limits for structured outputs. Consider the service's information-handling
+arrangements when selecting the applicable model and schema reference values.
+Local canonical validation remains binding for properties omitted by the
+provider grammar. [Anthropic structured output constraints](https://platform.claude.com/docs/en/build-with-claude/structured-outputs).
 
 The Messages API returns synchronous results. A recorded complete response
 can be reconciled from the original durable observation; an interrupted

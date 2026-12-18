@@ -476,7 +476,8 @@ class Catalogue:
             opt_in: Explicit draft opt-in for C.
         Returns:
             Preview context, typed handoff or guard status, source witnesses and
-            verified text. Consolidated members include their pinned whole-member
+            verified text including the effective advisory producer of a selected
+            workflow variant. Consolidated members include their pinned whole-member
             digest and the content digest of only the returned sections.
         Raises:
             RouteError: Invalid selection, unsafe or unavailable content, stale
@@ -514,10 +515,11 @@ class Catalogue:
             paths = [row["reference"], *row["guards"]]
             if "module" in self.index and "section" in row:
                 spans[row["reference"]] = [row["section"]]
+        producer = variant_targets.get("producer_role") if variant_targets is not None else target
         target_role = row if kind == "role" else (
-            self._entry("role", target["id"]) if target and target["kind"] == "role" else None
+            self._entry("role", producer["id"]) if producer and producer["kind"] == "role" else None
         )
-        if target_role is not None and status == "DRAFT_ONLY" and (variant is None or kind == "role"):
+        if target_role is not None and status == "DRAFT_ONLY":
             if kind == "workflow":
                 paths.append(target_role["reference"])
             knowledge = self._knowledge(target_role, scope, sections)

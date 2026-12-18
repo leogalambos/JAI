@@ -353,12 +353,10 @@ def _entry(source, module, name, description):
     _, _, body = text.split("---\n", 2)
     text = f"---\nname: {name}\ndescription: {json.dumps(description, ensure_ascii=False)}\n---\n{body}"
     text = text.replace("# JAI Lite for Work", "# JAI Lite Modular\n\n" + module.title, 1)
-    start = text.index("1. Ask for the deliverable")
+    start = text.index("1. Use the supplied deliverable")
     end = text.index("3. Open only")
     catalogue = lite._CATALOGUE
     text = text[:start] + f"""## When to use this module
-
-{description}
 
 Use the [owned workflow index]({catalogue}/workflows.md) and [primary roles]({catalogue}/role-ids.md)
 to decide whether this module covers the request. Supporting roles, scoped knowledge, shared

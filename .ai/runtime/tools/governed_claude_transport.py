@@ -24,6 +24,7 @@ import uuid
 
 import jsonschema
 import lifecycle as lc
+from governed_structured_output import claude_draft7_schema
 from governed_telemetry import observe
 
 PROBE_SCHEMA = {'type': 'object', 'properties': {
@@ -202,9 +203,11 @@ def subscription_account_pin(status):
 
 def subscription_schema(prepared):
     """Return the exact constrained transport schema for the prepared native assignment."""
-    from governed_structured_output import project_codex_schema
+    from governed_structured_output import CLAUDE_SCOPED_CONTENT, project_codex_schema
     schema = prepared.get('worker_content_schema') or project_codex_schema(prepared['output_schema'])
-    jsonschema.Draft202012Validator.check_schema(schema)
+    marker = prepared.get('model_view', {}).get('return', {}).get('worker_projection')
+    validator = jsonschema.Draft7Validator if marker == CLAUDE_SCOPED_CONTENT else jsonschema.Draft202012Validator
+    validator.check_schema(schema)
     return schema
 
 
@@ -298,6 +301,8 @@ class ClaudeProcessResult:
 
     A terminal envelope may report failure. An ambiguous observation preserves
     partial output but confers no proof that the remote invocation terminated.
+    A fence records a host interruption that precludes semantic admission even
+    when a complete terminal envelope is observed during cleanup.
     """
 
     state: str
@@ -308,6 +313,7 @@ class ClaudeProcessResult:
     tool_calls: int = 0
     stdout_truncated: bool = False
     stderr_truncated: bool = False
+    fenced: str | None = None
 
 
 @dataclass(frozen=True)
@@ -471,6 +477,7 @@ class ClaudeLaunchContext:
 
 
 def _subscription_instructions(prepared):
+    from governed_structured_output import HOST_SELECTION_PROJECTIONS
     message = ('Follow the exact JAI task. Only the scoped jai_member_broker tool may retrieve resources. '
                'Use request={id: a unique nonempty string, operation: read, handle: the exact resource handle}. '
                'The host supplies the member identity. Request only necessary resources by handle. ')
@@ -478,7 +485,10 @@ def _subscription_instructions(prepared):
         message += ('Read the selection_context first. Search for eligible role slugs with '
                     'operation=search_roles, query=the specialty. Before returning, request '
                     'operation=prepare_selection and roles=the complete selected slug list. '
-                    'Read the returned exact instruction contents and copy selection_receipt into the result. ')
+                    'Read the returned exact instruction contents. '
+                    + ('The host binds the observed selection receipt. '
+                       if prepared['model_view']['return'].get('worker_projection') in HOST_SELECTION_PROJECTIONS else
+                       'Copy selection_receipt into the result. '))
     elif prepared.get('worker_content_schema'):
         message += ('Use work_essentials when present, then request exact selected professional instructions '
                     'and necessary additional evidence. Return the substantive work content only. '
@@ -510,13 +520,15 @@ class _SubscriptionBroker:
     def __init__(self, directory, session, prepared, permitted):
         from governed_codex_carrier import _tool
         from governed_native_provider import selection_receipt_length
+        from governed_structured_output import HOST_SELECTION_PROJECTIONS
         self.directory = Path(directory)
         self.session = session
         self.invocation = prepared['invocation_id']
         self.member = prepared['members'][0]['member_key']
         self.selection = prepared['model_view']['members'][0]['phase'] == 'selection'
-        self.selection_length = selection_receipt_length(prepared['output_schema']) or 64
-        self.tool = _tool(scoped=True, selection=self.selection)
+        host_receipt = self.selection and prepared['model_view']['return'].get('worker_projection') in HOST_SELECTION_PROJECTIONS
+        self.selection_length = None if host_receipt else selection_receipt_length(prepared['output_schema']) or 64
+        self.tool = _tool(scoped=True, selection=self.selection, host_selection_receipt=host_receipt)
         self.validator = jsonschema.Draft202012Validator(self.tool['inputSchema'])
         self.permitted = permitted
         self.enabled = threading.Event()
@@ -627,18 +639,23 @@ def _run_subscription(command, prompt, capture, deadline, permitted, on_started,
             process = subprocess.Popen(command, env={}, stdin=subprocess.PIPE, stdout=stdout, stderr=stderr)
         except OSError:
             return ClaudeProcessResult('not-dispatched', b'', None)
-        interrupted = False
+        fenced = None
         try:
             on_started({**capture, 'pid': process.pid})
             broker.enabled.set()
             payload = prompt
             while True:
-                if (not permitted() or time.monotonic() >= deadline
-                        or any(os.fstat(stream.fileno()).st_size > _PROCESS_OUTPUT_LIMIT for stream in (stdout, stderr))):
-                    interrupted = True
+                if not permitted():
+                    fenced = 'permission-ended'
+                elif any(os.fstat(stream.fileno()).st_size > _PROCESS_OUTPUT_LIMIT for stream in (stdout, stderr)):
+                    fenced = 'output-limit'
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    fenced = 'deadline'
+                if fenced is not None:
                     break
                 try:
-                    process.communicate(payload, timeout=min(0.25, deadline - time.monotonic()))
+                    process.communicate(payload, timeout=min(0.25, remaining))
                     break
                 except subprocess.TimeoutExpired:
                     payload = None  # communicate retains the original input buffer.
@@ -651,7 +668,9 @@ def _run_subscription(command, prompt, capture, deadline, permitted, on_started,
         stderr.seek(0)
         raw, diagnostic = stdout.read(_PROCESS_OUTPUT_LIMIT + 1), stderr.read(_PROCESS_OUTPUT_LIMIT + 1)
         state = 'ambiguous'
-        if not interrupted and len(raw) <= _PROCESS_OUTPUT_LIMIT and len(diagnostic) <= _PROCESS_OUTPUT_LIMIT:
+        # A local interruption cannot itself prove termination, but the exact
+        # fully received provider result can establish the terminal observation.
+        if len(raw) <= _PROCESS_OUTPUT_LIMIT and len(diagnostic) <= _PROCESS_OUTPUT_LIMIT:
             try:
                 result = _result(raw)
                 if result.get('session_id') == capture['requested_session_id']:
@@ -660,7 +679,7 @@ def _run_subscription(command, prompt, capture, deadline, permitted, on_started,
                 pass
         return ClaudeProcessResult(state, raw[:_PROCESS_OUTPUT_LIMIT], process.returncode,
                                    broker.selection_preparation, diagnostic[:_PROCESS_OUTPUT_LIMIT], broker.calls,
-                                   len(raw) > _PROCESS_OUTPUT_LIMIT, len(diagnostic) > _PROCESS_OUTPUT_LIMIT)
+                                   len(raw) > _PROCESS_OUTPUT_LIMIT, len(diagnostic) > _PROCESS_OUTPUT_LIMIT, fenced)
 
 
 def _sandbox_probe(backend, binary):
@@ -702,7 +721,18 @@ class ClaudeTransport:
     Store holds prepared invocation, start observation and terminal admission.
     """
 
-    def __init__(self):
+    def __init__(self, execution_route='native'):
+        """Keep the explicit foreground route and its process-local capabilities.
+
+        Args:
+            execution_route: Native delegation or the explicitly selected confined
+                CLI route, which uses inherited API credentials.
+        Raises:
+            ValueError: The selected route is not supported.
+        """
+        if execution_route not in {'native', 'print'}:
+            raise ValueError('Unknown Claude execution route')
+        self._execution_route = execution_route
         self._cache = {}
         self._native_claims = set()
         self._print_routes = {}
@@ -736,6 +766,7 @@ class ClaudeTransport:
             raise ValueError('Native capability requires observed version, tool and configuration identity')
         field = observation['schema_field']
         digest = _digest(shape)
+        basic_key = ('native-basic', version, model, interface, field, cfg, effort, _digest(PROBE_SCHEMA))
         key = ('native', version, model, interface, field, cfg, effort, digest)
         identity = {'interface': interface, 'version': version, 'model': model}
 
@@ -744,28 +775,36 @@ class ClaudeTransport:
                 return {**identity, 'status': 'unverified',
                         'reason': 'The supplied model or per-turn schema field was not verified.'}
             return {**identity, 'status': 'unverified',
-                    'reason': 'Run the synthetic probes for this model, configuration and return shape.',
-                    'shape_challenge': {'schema': shape, 'schema_sha256': digest, 'prompt': _SHAPE_PROMPT}}
+                    'reason': 'Run the required synthetic probes for this model, configuration and return shape.',
+                    'shape_challenge': {'schema': shape, 'schema_sha256': digest, 'prompt': _SHAPE_PROMPT,
+                                        'basic_probe_required': basic_key not in self._cache}}
         if observation['status'] == 'temporary-error':
             return {'status': 'temporary-error', 'interface': interface, 'version': version,
                     'model': model, 'reason': 'Native testing encountered a temporary provider failure.'}, None
         if observation['status'] in {'reuse', 'probe'}:
+            if field not in _TOOL_FIELDS or observation['model'] != model:
+                return challenge(), None
             return self._cache.get(key) or challenge(), None
         if observation['status'] == 'unsupported':
             return None, 'The observed native tool lacks verified per-turn schema support.'
         probe = observation['probe_result']
+        basic_valid = isinstance(probe, dict) and (
+            _probe_valid(probe.get('enum'))
+            or ('enum' in probe and probe['enum'] is None and basic_key in self._cache))
         if (observation['status'] != 'qualified' or field not in _TOOL_FIELDS
                 or observation['model'] != model or not isinstance(probe, dict)
-                or probe.get('schema_sha256') != digest or not _probe_valid(probe.get('enum'))
+                or probe.get('schema_sha256') != digest or not basic_valid
                 or not jsonschema.Draft202012Validator(shape).is_valid(probe.get('shape'))):
             return challenge(), None
+        if probe['enum'] is not None:
+            self._cache[basic_key] = probe['enum'].copy()
         identity = {**identity, 'status': 'qualified', 'schema_field': field,
                     'shape_sha256': digest}
         if key not in self._cache:
             self._cache[key] = identity
         return self._cache[key], None
 
-    def _print_capability(self, model, effort, shape):
+    def _print_capability(self, model, effort, shape, *, cached_only=False):
         binary, backend = shutil.which('claude'), shutil.which('bwrap')
         identity = {'interface': 'claude -p --json-schema', 'model': model, 'version': None}
         if not binary or not backend:
@@ -781,6 +820,9 @@ class ClaudeTransport:
             if key in self._cache:
                 result = self._cache[key]
                 return result, (backend, binary) if result['status'] == 'qualified' else None
+            if cached_only:
+                return {**identity, 'status': 'unverified',
+                        'reason': 'The exact CLI configuration has no warm qualification.'}, None
             basic = self._cache.get(common)
             if basic is None:
                 identity['version'] = _version(binary)
@@ -823,7 +865,7 @@ class ClaudeTransport:
             except ValueError:
                 return status, reason
             if (result.get('is_error') is False and result.get('subtype') == 'success'
-                    and jsonschema.Draft202012Validator(schema).is_valid(result.get('structured_output'))):
+                    and jsonschema.Draft7Validator(schema).is_valid(result.get('structured_output'))):
                 return 'qualified', None
             if result.get('is_error') is False:
                 return 'unverified', 'The Claude probe response failed synthetic schema validation.'
@@ -868,9 +910,12 @@ class ClaudeTransport:
         if deadline <= int(time.time() * 1000):
             return {'status': 'paused', 'provider': 'claude', 'model': model,
                     'reason': 'The prepared Claude invocation expired before dispatch.'}
-        shape = _synthetic_schema(schema)
-        native, failure = self._native(native_observation, effective_model, arguments.get('effort'), shape)
-        if native is not None:
+        if self._execution_route == 'native':
+            shape = _synthetic_schema(schema)
+            native, failure = self._native(native_observation, effective_model, arguments.get('effort'), shape)
+            if native is None:
+                return {'status': 'paused', 'provider': 'claude', 'model': model, 'reason': failure,
+                        'interface': 'native delegation'}
             if native['status'] != 'qualified':
                 return {'provider': 'claude', **native, 'status': 'paused',
                         'capability_status': native['status']}
@@ -880,24 +925,32 @@ class ClaudeTransport:
             return {**native, 'route': 'native', 'arguments': {**arguments, native['schema_field']: schema}}
         if model == 'inherit':
             return {'status': 'paused', 'provider': 'claude', 'model': model,
-                    'interface': 'claude -p --json-schema', 'version': None, 'native_reason': failure,
+                    'interface': 'claude -p --json-schema', 'version': None,
                     'reason': 'An explicit selected model is required for the isolated Claude CLI.'}
         if (len(prepared['members']) != 1
                 or 'Read' not in prepared['model_view']['members'][0]['tool_ceiling']):
             return {'status': 'paused', 'provider': 'claude', 'model': model,
-                    'interface': 'claude -p --json-schema', 'version': None, 'native_reason': failure,
+                    'interface': 'claude -p --json-schema', 'version': None,
                     'reason': 'The confined CLI requires one member with an entitled Read tool.'}
+        try:
+            schema = claude_draft7_schema(schema)
+            jsonschema.Draft7Validator.check_schema(schema)
+        except (ValueError, jsonschema.SchemaError):
+            return {'status': 'paused', 'provider': 'claude', 'model': model,
+                    'interface': 'claude -p --json-schema', 'version': None,
+                    'reason': 'The prepared schema cannot be represented in the confined CLI dialect.'}
+        shape = _synthetic_schema(schema)
         rendered = json.dumps(schema, ensure_ascii=False, separators=(',', ':'))
         if len(rendered.encode()) > _JSON_ARG_LIMIT:
             return {'status': 'paused', 'provider': 'claude', 'model': model,
-                    'interface': 'claude -p --json-schema', 'version': None, 'native_reason': failure,
+                    'interface': 'claude -p --json-schema', 'version': None,
                     'reason': 'The exact schema exceeds the CLI argument bound.'}
         qualified, executables = self._print_capability(model, arguments.get('effort'), shape)
         if executables is None:
             return {**qualified, 'provider': 'claude', 'status': 'paused',
-                    'capability_status': qualified['status'], 'native_reason': failure}
+                    'capability_status': qualified['status']}
         self._print_routes[invocation] = (qualified, executables, rendered)
-        return {**qualified, 'route': 'print', 'native_reason': failure}
+        return {**qualified, 'route': 'print'}
 
     def run_print(self, session, invocation):
         """Dispatch a prequalified Claude CLI route once and admit its exact result.
@@ -917,9 +970,18 @@ class ClaudeTransport:
         identity, (backend, binary), schema = route
         prepared = session._claude_prepared(invocation)
         args = prepared['invocation']['arguments']
-        current, executables = self._print_capability(identity['model'], args.get('effort'), _synthetic_schema(prepared['output_schema']))
-        if executables != (backend, binary) or current != identity:
-            return {'status': 'paused', 'reason': 'Claude configuration changed before dispatch.', **current}
+        try:
+            exact_schema = claude_draft7_schema(prepared['output_schema'])
+        except ValueError:
+            return {'status': 'paused', 'reason': 'The prepared CLI schema changed before dispatch.'}
+        if exact_schema != json.loads(schema):
+            return {'status': 'paused', 'reason': 'The prepared CLI schema changed before dispatch.'}
+        current, executables = self._print_capability(identity['model'], args.get('effort'),
+            _synthetic_schema(exact_schema), cached_only=True)
+        # A warm cache entry belongs to one exact executable, settings and credential
+        # identity. A different entry can describe the same reported model/version.
+        if executables != (backend, binary) or current is not identity:
+            return {**current, 'status': 'paused', 'reason': 'Claude configuration changed before dispatch.'}
         deadline = prepared['model_view']['members'][0]['bounds']['effective_deadline_ms']
         remaining = (deadline - time.time() * 1000) / 1000
         if remaining <= 0:
@@ -950,11 +1012,18 @@ class ClaudeTransport:
                 session.start(invocation, 'claude', f'claude-print:{process.pid}', capture)
                 raw, _ = process.communicate(args['prompt'].encode(), timeout=remaining)
                 received = {'observed_wall_ns': time.time_ns(), 'observed_monotonic_ns': time.monotonic_ns()}
-            except subprocess.TimeoutExpired:
+            except subprocess.TimeoutExpired as error:
                 observe(session, 'provider_timeout', invocation_id=invocation, provider='claude',
                         last_phase='awaiting_print_result', termination='unconfirmed')
                 process.kill()
-                process.communicate()
+                partial, _ = process.communicate()
+                observed_bytes = partial or error.output
+                if observed_bytes:
+                    # Preserve the observed bytes for reconciliation. The local
+                    # process timeout cannot establish a provider terminal state.
+                    session.stop(invocation, {**capture, 'state': 'uncertain',
+                        'exit_code': process.returncode, 'output_observed': True,
+                        'provider_result_blob_id': session.store.put_blob(observed_bytes)})
                 observe(session, 'provider_reconcile', invocation_id=invocation, provider='claude',
                         status='reconcile', termination='unconfirmed')
                 # Local exit alone cannot establish that the remote service did no work.

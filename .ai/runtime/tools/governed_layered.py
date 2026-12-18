@@ -1249,6 +1249,9 @@ def main(argv=None, *, sabsa=False, executable=False):
     resume = commands.add_parser('resume')
     resume.add_argument('--session', required=True)
     resume.add_argument('--config')
+    for action in (start, resume):
+        action.add_argument('--claude-route', choices=('native', 'print'), default='native',
+                            help='Explicit Claude delegation or confined CLI with API credentials')
     row_order = commands.add_parser('change-blocked-row-order')
     row_order.add_argument('--session', required=True)
     row_order.add_argument('--procedure', required=True, help='JSON file containing the reported procedure reference')
@@ -1334,6 +1337,8 @@ def main(argv=None, *, sabsa=False, executable=False):
     print(json.dumps({'id': 'startup', 'ok': True, 'result': result}, ensure_ascii=False), flush=True)
     operations = OPERATIONS
     if isinstance(session, ClaudeLayeredSession):
+        from governed_claude_transport import ClaudeTransport
+        session._claude_transport = ClaudeTransport(args.claude_route)
         operations = {**operations, 'claude_route': ('invocation', 'native_observation'),
                       'claude_print': ('invocation',)}
     return native.serve(session, sys.stdin.buffer, sys.stdout, operations)

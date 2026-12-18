@@ -73,21 +73,25 @@ For ordinary security questions leave the engagement unstarted. Confirm
 that the user wants structured draft work for Sherwood Applied Business
 Security Architecture (SABSA). Use a separate engagement ID and scope.
 
-1. Open the [draft workflow](references/workflow.md). Follow its phases
+1. Open the [draft workflow](references/workflow.md) at setup or when resuming
+   without the contract available in the active context. Follow its phases
    and assurance rules on every return. Reject requests for formal
    acceptance, release, trustworthy signatures, certification, native
    captures and verified independent review with `UNSUPPORTED_CAPABILITY`.
 2. Start or resume using [checkpoint instructions](references/checkpoint.md).
    Keep the compact engagement and status index. Keep detailed candidates,
    evidence, findings and decisions separately when files are available.
-3. Open the [matrix index](references/matrix.md) for eligible cells. Open
+3. Use the [matrix index](references/matrix.md) or optional local progress
+   operation for eligible cells. Open
    one selected cell contract, its immediate predecessor outputs, source
    evidence and standard sections. A group request is a succession of
    bounded cell steps. Do not load all 36 contracts into one model call.
 4. Open [standard selection](references/standards.md) for engagement setup
    or a changed standard. Use [role selection](references/roles/categories/it-roles-sabsa-security-architecture.md)
    to choose a professional perspective for the selected deliverable.
-   Check scope, activation, mandatory matching knowledge and evidence.
+   Check scope, activation, mandatory matching knowledge and evidence. Reuse
+   the applicable perspective and reference text while their scope and versions
+   remain current. Reopen when a new need arises or the text is unavailable.
 5. At every step state the exact cell ID, current phase, progress, gaps,
    and the next eligible action. Label all drafts, reviews, handoffs,
    checkpoint exports and native-transition evidence with the marker above.
@@ -250,7 +254,7 @@ _CHECKPOINT = """# Portable draft checkpoints
 **DRAFT / INCOMPLETE — NOT GOVERNED**
 
 Use the versioned [JSON checkpoint schema](sabsa-draft-checkpoint.schema.json)
-and [canonical matrix](matrix.json). On start, initialize each of the 36
+and [canonical matrix](matrix.json). On text-only start, initialize each of the 36
 canonical cell records using the template below. Replace the sample
 engagement ID, scope and context with the user's actual engagement. Add
 only selected standard and evidence records; update the revision when
@@ -264,7 +268,10 @@ Keep a compact index for progress and detail per cell and revision in
 separate files when supported. Export must unite them into the JSON shape.
 
 Use the [optional validator](../scripts/sabsa_draft_state.py) when real
-script execution is available. Use the exact matching matrix distributed
+script and file access are available. Let it initialize the cells, construct
+metadata, evaluate dependencies, update revisions and seal each successful
+operation. Supply only the actual engagement, selected references and
+substantive phase content. Use the exact matching matrix distributed
 with this skill; do not use a matrix supplied by the imported checkpoint.
 It accepts the packaged matrix and checkpoint as inputs. For example,
 from the extracted skill folder use:
@@ -272,6 +279,40 @@ from the extracted skill folder use:
 ```text
 python3 scripts/sabsa_draft_state.py validate references/matrix.json draft-state.json
 ```
+
+After selecting the engagement, write initial.json containing `engagement`
+(id, scope, context) and optionally `standards`, `evidence` and `provenance`
+in the existing checkpoint field formats. Run `init` with initial.json as
+the input and save the returned checkpoint to a new local file. For example,
+use the following operations on the current state from the extracted skill:
+
+```text
+python3 scripts/sabsa_draft_state.py init references/matrix.json initial.json > draft-state.json
+python3 scripts/sabsa_draft_state.py progress references/matrix.json draft-state.json
+python3 scripts/sabsa_draft_state.py cell-context references/matrix.json draft-state.json --payload selection.json
+python3 scripts/sabsa_draft_state.py step references/matrix.json draft-state.json --payload phase.json > draft-state-next.json
+```
+
+For `cell-context`, provide `cell_id` and optional exact `predecessor_ids`
+whose complete draft is needed. The script selects the current cell, its
+local prerequisites, prior row handoff and referenced evidence and standards.
+For `step`, provide `cell_id`, `action` and `payload`. Phase payloads are:
+
+- `setter`: criteria, standard_ids, evidence_ids.
+- `author`: candidate.
+- `reviewer`: findings, conflicts, handoff (null with a material conflict).
+- `conflict`: id, description.
+- `user-decision`: id, choice, rationale, based on the actual user's decision.
+- `revise`: empty object.
+
+Use `integrate-row` with `--payload` containing layer and the advisory summary.
+Use `update-inputs` with `--payload` containing the complete standards and
+evidence reference mappings, retaining unchanged records. The script identifies
+affected descendants. Save successful state-changing operation output directly
+to a new version file using a new destination each time; read it through `progress` or `cell-context` when
+reasoning about the next phase. Preserve the previous file and reject invalid
+operations; do not generate the full state in model output. In text-only mode,
+continue using the template and checkpoint schema below.
 
 The `seal` operation returns a checksum-bearing checkpoint. With explicit
 user review of an unverified input use `--user-reviewed-unverified`.
