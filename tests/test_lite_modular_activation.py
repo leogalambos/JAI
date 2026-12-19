@@ -32,6 +32,7 @@ _SINGLE_DOMAIN = (
     ("Summarize how a regulatory change affects our compliance audit and privacy evidence.", "risk-compliance"),
     ("Use SABSA to draft a contextual security architecture.", "security-architecture"),
     ("Draft a service onboarding checklist for operational readiness.", "service-design"),
+    ("Assess enterprise ITSM platform configuration and CMDB relationship quality.", "itsm-platform"),
     ("Draft a service retirement plan with evidence from resilience validation.", "service-operations"),
     ("Outline an inherited codebase takeover and its software testing priorities.", "software-quality"),
     ("Draft a supplier onboarding and contract handoff plan for commercial sourcing.", "sourcing"),

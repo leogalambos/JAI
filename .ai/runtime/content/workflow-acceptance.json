@@ -1,8 +1,8 @@
 {
   "schema_version": "1.0.0",
   "status": "proposed",
-  "workflow_count": 29,
-  "handoff_count": 266,
+  "workflow_count": 30,
+  "handoff_count": 276,
   "profiles": {
     "idea-to-production": {
       "id": "workflow-profile/idea-to-production",
@@ -3065,6 +3065,123 @@
           "id": "sca-periodic-review",
           "variant": "sca-periodic-review",
           "mechanism": "sca-periodic-review",
+          "steps": [
+            10,
+            8,
+            9
+          ],
+          "terminal_step": 9
+        }
+      ]
+    },
+    "itsm-platform-and-configuration-assurance": {
+      "id": "workflow-profile/itsm-platform-and-configuration-assurance",
+      "version": "1.0.0",
+      "basis": "JAI-authored professional intake and route practice; independent professional qualification remains separate.",
+      "entry_inputs": [
+        "Bounded request, intended use, named process/service owners, applicable policies, human decision authority and allowed evidence scope",
+        "Versioned inventory of services, configuration data, interfaces, process criteria and supplied evidence relevant to the selected path",
+        "Actual product, release, edition, deployment model and entitlements where applicable; record unknowns",
+        "Accepted configuration/control baseline and operating period for periodic review"
+      ],
+      "variants": [
+        {
+          "id": "platform-implementation-or-migration",
+          "mechanisms": "Assess and design introduction or migration of an enterprise ITSM platform",
+          "evidence": "Current-state requirements mapping, target architecture, configuration and interface design, implementation and migration recommendations, qualification, independent review and handoff"
+        },
+        {
+          "id": "cmdb-quality-assessment",
+          "mechanisms": "Assess CI and service relationship quality within an existing platform",
+          "evidence": "Scoped process requirements, authoritative-source and ownership mapping, measured quality and evidence qualification, remediation and independent disposition"
+        },
+        {
+          "id": "integration-automation-assurance",
+          "mechanisms": "Design or assess materially changed ITSM integrations and automation",
+          "evidence": "Requirements mapping, applicable architecture, interface and automation design, controlled configuration plan, qualification and independent handoff"
+        },
+        {
+          "id": "periodic-control-review",
+          "mechanisms": "Assess operating evidence against an accepted ITSM control or configuration baseline",
+          "evidence": "Current baseline, actual period results and drift, prioritized remediation and independent review and disposition"
+        }
+      ],
+      "routes": [
+        {
+          "id": "continue",
+          "trigger": "The current handoff criteria and applicable prerequisites are satisfied.",
+          "action": "Continue to the registered receiving duty with exact output and evidence references."
+        },
+        {
+          "id": "rework",
+          "trigger": "A current criterion fails or required information changes.",
+          "action": "Return missing evidence, unsupported applicability, stale or conflicting records and failed criteria to the accountable owners. Reuse unchanged scoped evidence and reassess material changes."
+        },
+        {
+          "id": "stop",
+          "trigger": "An applicable authority, legal, safety or mandatory-control boundary forbids the effect.",
+          "action": "Hold mandatory gaps, untrusted evidence or absent applicable human authority. Use supplied evidence and controlled synthetic fixtures. Planning and assessment grant no live integration, customer-system access, change or production acceptance authority."
+        },
+        {
+          "id": "exit",
+          "trigger": "The bounded outcome is accepted or the entitled owner rejects, cancels or defers the scope.",
+          "action": "Bind the independently reviewed scope and actual human disposition to operating and remediation owners. Refer production changes, migration execution, onboarding, releases, incidents and supplier handoffs to their existing workflows. Preserve evidence limits and open findings."
+        }
+      ],
+      "context_policy": "Select intake and mechanism variant once per actual context version. Carry the reviewed record by versioned evidence reference. Reuse unchanged evidence; recheck mutable prerequisites only at the action they govern. A new context version requires its own relevant review, not reconstruction of historical work.",
+      "scope_assessment": "Select platform implementation or migration for a broad target design and implementation plan; CMDB quality assessment for configuration-data and service mapping evidence; integration automation assurance for scoped interface and process automation engineering. Periodic control review requires a current accepted baseline and an identified operating period. Product scope supplements method selection; unsupported or unknown deployment facts remain pending.",
+      "paths": [
+        {
+          "id": "platform-implementation-or-migration",
+          "variant": "platform-implementation-or-migration",
+          "mechanism": "platform-implementation-or-migration",
+          "steps": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9
+          ],
+          "terminal_step": 9
+        },
+        {
+          "id": "cmdb-quality-assessment",
+          "variant": "cmdb-quality-assessment",
+          "mechanism": "cmdb-quality-assessment",
+          "steps": [
+            1,
+            3,
+            6,
+            7,
+            8,
+            9
+          ],
+          "terminal_step": 9
+        },
+        {
+          "id": "integration-automation-assurance",
+          "variant": "integration-automation-assurance",
+          "mechanism": "integration-automation-assurance",
+          "steps": [
+            1,
+            2,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9
+          ],
+          "terminal_step": 9
+        },
+        {
+          "id": "periodic-control-review",
+          "variant": "periodic-control-review",
+          "mechanism": "periodic-control-review",
           "steps": [
             10,
             8,
@@ -27691,6 +27808,1931 @@
             "workflow_profile_hash": "6d695b8a81e2002e9bf25fec1df32099542ad6e669e0697ca2b3e36cb79b8587"
           },
           "next_step": null
+        }
+      }
+    },
+    {
+      "handoff_id": "itsm-platform-and-configuration-assurance:1",
+      "workflow_id": "itsm-platform-and-configuration-assurance",
+      "step": 1,
+      "producer_role": "business-analyst",
+      "receiving_role": "solution-architect",
+      "handover": "ITSM platform assessment and process-to-platform requirements mapping",
+      "acceptance_criterion": "Scope, policy, evidence revisions, process owners, requirements and actual maturity gaps are attributable. Product adoption alone cannot demonstrate process effectiveness.",
+      "contract_ids": [
+        "business-analyst:1",
+        "business-analyst:4"
+      ],
+      "contract_selection": "registered-contracts",
+      "artifact_types": [
+        "decision-paper",
+        "implementation-specification"
+      ],
+      "source_ref": ".ai/runtime/workflows.json",
+      "source_hash": "6bcba7dba9b92077d1838b90ba32bbb04986d376e85370866b4e3c2d52f4d98e",
+      "obligation_basis": "Existing workflow handover/gate and explicit professional contract mapping; proposed, pending domain approval.",
+      "receiver_checks": [
+        "exact-contract-binding",
+        "content-qa-replay",
+        "existing-gates-preserved",
+        "independent-receiver-attestation",
+        "specific-gate-evidence"
+      ],
+      "handoff_content_contract": {
+        "id": "handoff/itsm-platform-and-configuration-assurance:1",
+        "version": "1.0.0",
+        "basis": "JAI-authored exact handoff information; complements the source gate and role obligations without granting authority.",
+        "units": [
+          {
+            "id": "handoff/itsm-platform-and-configuration-assurance:1.itsm_current_state",
+            "semantic_field": "handoff_itsm_current_state",
+            "required_fields": [
+              "mandate_ref",
+              "scope_ref",
+              "process_inventory",
+              "service_inventory",
+              "supplier_boundaries",
+              "evidence_refs",
+              "maturity_gaps",
+              "process_owners",
+              "requirements_mapping",
+              "acceptance_criteria"
+            ],
+            "acceptance_criterion": "For ITSM platform assessment and process-to-platform requirements mapping, supply the actual versioned itsm current state record, including mandate_ref, scope_ref, process_inventory, service_inventory, supplier_boundaries, evidence_refs, maturity_gaps, process_owners, requirements_mapping, acceptance_criteria. Independently assess the evidence against this exact criterion: Scope, policy, evidence revisions, process owners, requirements and actual maturity gaps are attributable. Product adoption alone cannot demonstrate process effectiveness.. Do not substitute a related policy, plan or claimed execution for the required work product and observations."
+          },
+          {
+            "id": "handoff/itsm-platform-and-configuration-assurance:1.workflow_context",
+            "semantic_field": "workflow_context",
+            "required_fields": [
+              "context_ref",
+              "route",
+              "input_refs",
+              "route_evidence"
+            ],
+            "acceptance_criterion": "Reference the already-reviewed versioned intake context and selected mechanism variant; identify actual input versions and current continue/rework/stop/exit disposition with evidence. Do not reconstruct unchanged intake or historical decisions. Recheck only mutable prerequisites governing this action; a context reference cannot grant approval."
+          }
+        ],
+        "subject": "ITSM platform assessment and process-to-platform requirements mapping",
+        "workflow_profile_hash": "a45a4dfc458137d5793bd5e5ec51177b94aa810554690e52eb4afcb983f485f7"
+      },
+      "variant_bindings": {
+        "platform-implementation-or-migration": {
+          "contract_ids": [
+            "business-analyst:1",
+            "business-analyst:4"
+          ],
+          "producer_role": "business-analyst",
+          "receiving_role": "solution-architect",
+          "acceptance_criterion": "Scope, policy, evidence revisions, process owners, requirements and actual maturity gaps are attributable. Product adoption alone cannot demonstrate process effectiveness.",
+          "handoff_content_contract": {
+            "id": "handoff/itsm-platform-and-configuration-assurance:1",
+            "version": "1.0.0",
+            "basis": "JAI-authored exact handoff information; complements the source gate and role obligations without granting authority.",
+            "units": [
+              {
+                "id": "handoff/itsm-platform-and-configuration-assurance:1.itsm_current_state",
+                "semantic_field": "handoff_itsm_current_state",
+                "required_fields": [
+                  "mandate_ref",
+                  "scope_ref",
+                  "process_inventory",
+                  "service_inventory",
+                  "supplier_boundaries",
+                  "evidence_refs",
+                  "maturity_gaps",
+                  "process_owners",
+                  "requirements_mapping",
+                  "acceptance_criteria"
+                ],
+                "acceptance_criterion": "For ITSM platform assessment and process-to-platform requirements mapping, supply the actual versioned itsm current state record, including mandate_ref, scope_ref, process_inventory, service_inventory, supplier_boundaries, evidence_refs, maturity_gaps, process_owners, requirements_mapping, acceptance_criteria. Independently assess the evidence against this exact criterion: Scope, policy, evidence revisions, process owners, requirements and actual maturity gaps are attributable. Product adoption alone cannot demonstrate process effectiveness.. Do not substitute a related policy, plan or claimed execution for the required work product and observations."
+              },
+              {
+                "id": "handoff/itsm-platform-and-configuration-assurance:1.workflow_context",
+                "semantic_field": "workflow_context",
+                "required_fields": [
+                  "context_ref",
+                  "route",
+                  "input_refs",
+                  "route_evidence"
+                ],
+                "acceptance_criterion": "Reference the already-reviewed versioned intake context and selected mechanism variant; identify actual input versions and current continue/rework/stop/exit disposition with evidence. Do not reconstruct unchanged intake or historical decisions. Recheck only mutable prerequisites governing this action; a context reference cannot grant approval."
+              }
+            ],
+            "subject": "ITSM platform assessment and process-to-platform requirements mapping",
+            "workflow_profile_hash": "a45a4dfc458137d5793bd5e5ec51177b94aa810554690e52eb4afcb983f485f7"
+          },
+          "next_step": 2
+        },
+        "cmdb-quality-assessment": {
+          "contract_ids": [
+            "business-analyst:1",
+            "business-analyst:4"
+          ],
+          "producer_role": "business-analyst",
+          "receiving_role": "configuration-manager",
+          "acceptance_criterion": "Scope, policy, evidence revisions, process owners, requirements and actual maturity gaps are attributable. Product adoption alone cannot demonstrate process effectiveness.",
+          "handoff_content_contract": {
+            "id": "handoff/itsm-platform-and-configuration-assurance:1",
+            "version": "1.0.0",
+            "basis": "JAI-authored exact handoff information; complements the source gate and role obligations without granting authority.",
+            "units": [
+              {
+                "id": "handoff/itsm-platform-and-configuration-assurance:1.itsm_current_state",
+                "semantic_field": "handoff_itsm_current_state",
+                "required_fields": [
+                  "mandate_ref",
+                  "scope_ref",
+                  "process_inventory",
+                  "service_inventory",
+                  "supplier_boundaries",
+                  "evidence_refs",
+                  "maturity_gaps",
+                  "process_owners",
+                  "requirements_mapping",
+                  "acceptance_criteria"
+                ],
+                "acceptance_criterion": "For ITSM platform assessment and process-to-platform requirements mapping, supply the actual versioned itsm current state record, including mandate_ref, scope_ref, process_inventory, service_inventory, supplier_boundaries, evidence_refs, maturity_gaps, process_owners, requirements_mapping, acceptance_criteria. Independently assess the evidence against this exact criterion: Scope, policy, evidence revisions, process owners, requirements and actual maturity gaps are attributable. Product adoption alone cannot demonstrate process effectiveness.. Do not substitute a related policy, plan or claimed execution for the required work product and observations."
+              },
+              {
+                "id": "handoff/itsm-platform-and-configuration-assurance:1.workflow_context",
+                "semantic_field": "workflow_context",
+                "required_fields": [
+                  "context_ref",
+                  "route",
+                  "input_refs",
+                  "route_evidence"
+                ],
+                "acceptance_criterion": "Reference the already-reviewed versioned intake context and selected mechanism variant; identify actual input versions and current continue/rework/stop/exit disposition with evidence. Do not reconstruct unchanged intake or historical decisions. Recheck only mutable prerequisites governing this action; a context reference cannot grant approval."
+              }
+            ],
+            "subject": "ITSM platform assessment and process-to-platform requirements mapping",
+            "workflow_profile_hash": "a45a4dfc458137d5793bd5e5ec51177b94aa810554690e52eb4afcb983f485f7"
+          },
+          "next_step": 3
+        },
+        "integration-automation-assurance": {
+          "contract_ids": [
+            "business-analyst:1",
+            "business-analyst:4"
+          ],
+          "producer_role": "business-analyst",
+          "receiving_role": "solution-architect",
+          "acceptance_criterion": "Scope, policy, evidence revisions, process owners, requirements and actual maturity gaps are attributable. Product adoption alone cannot demonstrate process effectiveness.",
+          "handoff_content_contract": {
+            "id": "handoff/itsm-platform-and-configuration-assurance:1",
+            "version": "1.0.0",
+            "basis": "JAI-authored exact handoff information; complements the source gate and role obligations without granting authority.",
+            "units": [
+              {
+                "id": "handoff/itsm-platform-and-configuration-assurance:1.itsm_current_state",
+                "semantic_field": "handoff_itsm_current_state",
+                "required_fields": [
+                  "mandate_ref",
+                  "scope_ref",
+                  "process_inventory",
+                  "service_inventory",
+                  "supplier_boundaries",
+                  "evidence_refs",
+                  "maturity_gaps",
+                  "process_owners",
+                  "requirements_mapping",
+                  "acceptance_criteria"
+                ],
+                "acceptance_criterion": "For ITSM platform assessment and process-to-platform requirements mapping, supply the actual versioned itsm current state record, including mandate_ref, scope_ref, process_inventory, service_inventory, supplier_boundaries, evidence_refs, maturity_gaps, process_owners, requirements_mapping, acceptance_criteria. Independently assess the evidence against this exact criterion: Scope, policy, evidence revisions, process owners, requirements and actual maturity gaps are attributable. Product adoption alone cannot demonstrate process effectiveness.. Do not substitute a related policy, plan or claimed execution for the required work product and observations."
+              },
+              {
+                "id": "handoff/itsm-platform-and-configuration-assurance:1.workflow_context",
+                "semantic_field": "workflow_context",
+                "required_fields": [
+                  "context_ref",
+                  "route",
+                  "input_refs",
+                  "route_evidence"
+                ],
+                "acceptance_criterion": "Reference the already-reviewed versioned intake context and selected mechanism variant; identify actual input versions and current continue/rework/stop/exit disposition with evidence. Do not reconstruct unchanged intake or historical decisions. Recheck only mutable prerequisites governing this action; a context reference cannot grant approval."
+              }
+            ],
+            "subject": "ITSM platform assessment and process-to-platform requirements mapping",
+            "workflow_profile_hash": "a45a4dfc458137d5793bd5e5ec51177b94aa810554690e52eb4afcb983f485f7"
+          },
+          "next_step": 2
+        }
+      }
+    },
+    {
+      "handoff_id": "itsm-platform-and-configuration-assurance:2",
+      "workflow_id": "itsm-platform-and-configuration-assurance",
+      "step": 2,
+      "producer_role": "solution-architect",
+      "receiving_role": "configuration-manager",
+      "handover": "target ITSM architecture and decision records",
+      "acceptance_criterion": "The design maps approved requirements, service and information boundaries, access segregation, audit retention and continuity to applicable product capabilities. Unsupported or unknown product applicability remains pending.",
+      "contract_ids": [
+        "solution-architect:1",
+        "solution-architect:4"
+      ],
+      "contract_selection": "registered-contracts",
+      "artifact_types": [
+        "architecture-decision",
+        "model"
+      ],
+      "source_ref": ".ai/runtime/workflows.json",
+      "source_hash": "6bcba7dba9b92077d1838b90ba32bbb04986d376e85370866b4e3c2d52f4d98e",
+      "obligation_basis": "Existing workflow handover/gate and explicit professional contract mapping; proposed, pending domain approval.",
+      "receiver_checks": [
+        "exact-contract-binding",
+        "content-qa-replay",
+        "existing-gates-preserved",
+        "independent-receiver-attestation",
+        "specific-gate-evidence"
+      ],
+      "handoff_content_contract": {
+        "id": "handoff/itsm-platform-and-configuration-assurance:2",
+        "version": "1.0.0",
+        "basis": "JAI-authored exact handoff information; complements the source gate and role obligations without granting authority.",
+        "units": [
+          {
+            "id": "handoff/itsm-platform-and-configuration-assurance:2.itsm_target_architecture",
+            "semantic_field": "handoff_itsm_target_architecture",
+            "required_fields": [
+              "requirements_ref",
+              "architecture_ref",
+              "product_scope",
+              "version_edition",
+              "deployment_model",
+              "entitlements",
+              "feasibility_evidence",
+              "service_boundaries",
+              "access_controls",
+              "audit_retention",
+              "continuity_design",
+              "design_decisions",
+              "pending_prerequisites"
+            ],
+            "acceptance_criterion": "For target ITSM architecture and decision records, supply the actual versioned itsm target architecture record, including requirements_ref, architecture_ref, product_scope, version_edition, deployment_model, entitlements, feasibility_evidence, service_boundaries, access_controls, audit_retention, continuity_design, design_decisions, pending_prerequisites. Independently assess the evidence against this exact criterion: The design maps approved requirements, service and information boundaries, access segregation, audit retention and continuity to applicable product capabilities. Unsupported or unknown product applicability remains pending.. Do not substitute a related policy, plan or claimed execution for the required work product and observations."
+          },
+          {
+            "id": "handoff/itsm-platform-and-configuration-assurance:2.workflow_context",
+            "semantic_field": "workflow_context",
+            "required_fields": [
+              "context_ref",
+              "route",
+              "input_refs",
+              "route_evidence"
+            ],
+            "acceptance_criterion": "Reference the already-reviewed versioned intake context and selected mechanism variant; identify actual input versions and current continue/rework/stop/exit disposition with evidence. Do not reconstruct unchanged intake or historical decisions. Recheck only mutable prerequisites governing this action; a context reference cannot grant approval."
+          }
+        ],
+        "subject": "target ITSM architecture and decision records",
+        "workflow_profile_hash": "a45a4dfc458137d5793bd5e5ec51177b94aa810554690e52eb4afcb983f485f7"
+      },
+      "variant_bindings": {
+        "platform-implementation-or-migration": {
+          "contract_ids": [
+            "solution-architect:1",
+            "solution-architect:4"
+          ],
+          "producer_role": "solution-architect",
+          "receiving_role": "configuration-manager",
+          "acceptance_criterion": "The design maps approved requirements, service and information boundaries, access segregation, audit retention and continuity to applicable product capabilities. Unsupported or unknown product applicability remains pending.",
+          "handoff_content_contract": {
+            "id": "handoff/itsm-platform-and-configuration-assurance:2",
+            "version": "1.0.0",
+            "basis": "JAI-authored exact handoff information; complements the source gate and role obligations without granting authority.",
+            "units": [
+              {
+                "id": "handoff/itsm-platform-and-configuration-assurance:2.itsm_target_architecture",
+                "semantic_field": "handoff_itsm_target_architecture",
+                "required_fields": [
+                  "requirements_ref",
+                  "architecture_ref",
+                  "product_scope",
+                  "version_edition",
+                  "deployment_model",
+                  "entitlements",
+                  "feasibility_evidence",
+                  "service_boundaries",
+                  "access_controls",
+                  "audit_retention",
+                  "continuity_design",
+                  "design_decisions",
+                  "pending_prerequisites"
+                ],
+                "acceptance_criterion": "For target ITSM architecture and decision records, supply the actual versioned itsm target architecture record, including requirements_ref, architecture_ref, product_scope, version_edition, deployment_model, entitlements, feasibility_evidence, service_boundaries, access_controls, audit_retention, continuity_design, design_decisions, pending_prerequisites. Independently assess the evidence against this exact criterion: The design maps approved requirements, service and information boundaries, access segregation, audit retention and continuity to applicable product capabilities. Unsupported or unknown product applicability remains pending.. Do not substitute a related policy, plan or claimed execution for the required work product and observations."
+              },
+              {
+                "id": "handoff/itsm-platform-and-configuration-assurance:2.workflow_context",
+                "semantic_field": "workflow_context",
+                "required_fields": [
+                  "context_ref",
+                  "route",
+                  "input_refs",
+                  "route_evidence"
+                ],
+                "acceptance_criterion": "Reference the already-reviewed versioned intake context and selected mechanism variant; identify actual input versions and current continue/rework/stop/exit disposition with evidence. Do not reconstruct unchanged intake or historical decisions. Recheck only mutable prerequisites governing this action; a context reference cannot grant approval."
+              }
+            ],
+            "subject": "target ITSM architecture and decision records",
+            "workflow_profile_hash": "a45a4dfc458137d5793bd5e5ec51177b94aa810554690e52eb4afcb983f485f7"
+          },
+          "next_step": 3
+        },
+        "integration-automation-assurance": {
+          "contract_ids": [
+            "solution-architect:1",
+            "solution-architect:4"
+          ],
+          "producer_role": "solution-architect",
+          "receiving_role": "integration-architect",
+          "acceptance_criterion": "The design maps approved requirements, service and information boundaries, access segregation, audit retention and continuity to applicable product capabilities. Unsupported or unknown product applicability remains pending.",
+          "handoff_content_contract": {
+            "id": "handoff/itsm-platform-and-configuration-assurance:2",
+            "version": "1.0.0",
+            "basis": "JAI-authored exact handoff information; complements the source gate and role obligations without granting authority.",
+            "units": [
+              {
+                "id": "handoff/itsm-platform-and-configuration-assurance:2.itsm_target_architecture",
+                "semantic_field": "handoff_itsm_target_architecture",
+                "required_fields": [
+                  "requirements_ref",
+                  "architecture_ref",
+                  "product_scope",
+                  "version_edition",
+                  "deployment_model",
+                  "entitlements",
+                  "feasibility_evidence",
+                  "service_boundaries",
+                  "access_controls",
+                  "audit_retention",
+                  "continuity_design",
+                  "design_decisions",
+                  "pending_prerequisites"
+                ],
+                "acceptance_criterion": "For target ITSM architecture and decision records, supply the actual versioned itsm target architecture record, including requirements_ref, architecture_ref, product_scope, version_edition, deployment_model, entitlements, feasibility_evidence, service_boundaries, access_controls, audit_retention, continuity_design, design_decisions, pending_prerequisites. Independently assess the evidence against this exact criterion: The design maps approved requirements, service and information boundaries, access segregation, audit retention and continuity to applicable product capabilities. Unsupported or unknown product applicability remains pending.. Do not substitute a related policy, plan or claimed execution for the required work product and observations."
+              },
+              {
+                "id": "handoff/itsm-platform-and-configuration-assurance:2.workflow_context",
+                "semantic_field": "workflow_context",
+                "required_fields": [
+                  "context_ref",
+                  "route",
+                  "input_refs",
+                  "route_evidence"
+                ],
+                "acceptance_criterion": "Reference the already-reviewed versioned intake context and selected mechanism variant; identify actual input versions and current continue/rework/stop/exit disposition with evidence. Do not reconstruct unchanged intake or historical decisions. Recheck only mutable prerequisites governing this action; a context reference cannot grant approval."
+              }
+            ],
+            "subject": "target ITSM architecture and decision records",
+            "workflow_profile_hash": "a45a4dfc458137d5793bd5e5ec51177b94aa810554690e52eb4afcb983f485f7"
+          },
+          "next_step": 4
+        }
+      }
+    },
+    {
+      "handoff_id": "itsm-platform-and-configuration-assurance:3",
+      "workflow_id": "itsm-platform-and-configuration-assurance",
+      "step": 3,
+      "producer_role": "configuration-manager",
+      "receiving_role": "integration-architect",
+      "handover": "CMDB data quality assessment, relationship and service mapping, and improvement plan",
+      "acceptance_criterion": "Classification, CI/asset identity, data quality denominators and relationship evidence are traceable. Observed infrastructure and inferred dependencies are distinguished from approved configuration and formally maintained service relationships. Unverified inference remains provisional. Reference the versioned specialist evidence record and base-role disposition if a specialist contributed separately; otherwise record the actual base-role producer and its method evidence.",
+      "contract_ids": [
+        "configuration-manager:2",
+        "configuration-manager:3",
+        "configuration-manager:4"
+      ],
+      "contract_selection": "registered-contracts",
+      "artifact_types": [
+        "document",
+        "roadmap"
+      ],
+      "source_ref": ".ai/runtime/workflows.json",
+      "source_hash": "6bcba7dba9b92077d1838b90ba32bbb04986d376e85370866b4e3c2d52f4d98e",
+      "obligation_basis": "Existing workflow handover/gate and explicit professional contract mapping; proposed, pending domain approval.",
+      "receiver_checks": [
+        "exact-contract-binding",
+        "content-qa-replay",
+        "existing-gates-preserved",
+        "independent-receiver-attestation",
+        "specific-gate-evidence"
+      ],
+      "handoff_content_contract": {
+        "id": "handoff/itsm-platform-and-configuration-assurance:3",
+        "version": "1.0.0",
+        "basis": "JAI-authored exact handoff information; complements the source gate and role obligations without granting authority.",
+        "units": [
+          {
+            "id": "handoff/itsm-platform-and-configuration-assurance:3.itsm_configuration_assessment",
+            "semantic_field": "handoff_itsm_configuration_assessment",
+            "required_fields": [
+              "scope_ref",
+              "evidence_refs",
+              "class_model",
+              "ci_asset_identity",
+              "authoritative_sources",
+              "approved_configuration",
+              "observed_inventory",
+              "inferred_dependencies",
+              "maintained_relationships",
+              "service_owners",
+              "quality_denominators",
+              "quality_results",
+              "stewardship",
+              "remediation_plan",
+              "specialist_evidence_record"
+            ],
+            "acceptance_criterion": "For CMDB data quality assessment, relationship and service mapping, and improvement plan, supply the actual versioned itsm configuration assessment record, including scope_ref, evidence_refs, class_model, ci_asset_identity, authoritative_sources, approved_configuration, observed_inventory, inferred_dependencies, maintained_relationships, service_owners, quality_denominators, quality_results, stewardship, remediation_plan, specialist_evidence_record. Independently assess the evidence against this exact criterion: Classification, CI/asset identity, data quality denominators and relationship evidence are traceable. Observed infrastructure and inferred dependencies are distinguished from approved configuration and formally maintained service relationships. Unverified inference remains provisional. Reference the versioned specialist evidence record and base-role disposition if a specialist contributed separately; otherwise record the actual base-role producer and its method evidence.. Do not substitute a related policy, plan or claimed execution for the required work product and observations."
+          },
+          {
+            "id": "handoff/itsm-platform-and-configuration-assurance:3.workflow_context",
+            "semantic_field": "workflow_context",
+            "required_fields": [
+              "context_ref",
+              "route",
+              "input_refs",
+              "route_evidence"
+            ],
+            "acceptance_criterion": "Reference the already-reviewed versioned intake context and selected mechanism variant; identify actual input versions and current continue/rework/stop/exit disposition with evidence. Do not reconstruct unchanged intake or historical decisions. Recheck only mutable prerequisites governing this action; a context reference cannot grant approval."
+          }
+        ],
+        "subject": "CMDB data quality assessment, relationship and service mapping, and improvement plan",
+        "workflow_profile_hash": "a45a4dfc458137d5793bd5e5ec51177b94aa810554690e52eb4afcb983f485f7"
+      },
+      "variant_bindings": {
+        "platform-implementation-or-migration": {
+          "contract_ids": [
+            "configuration-manager:2",
+            "configuration-manager:3",
+            "configuration-manager:4"
+          ],
+          "producer_role": "configuration-manager",
+          "receiving_role": "integration-architect",
+          "acceptance_criterion": "Classification, CI/asset identity, data quality denominators and relationship evidence are traceable. Observed infrastructure and inferred dependencies are distinguished from approved configuration and formally maintained service relationships. Unverified inference remains provisional. Reference the versioned specialist evidence record and base-role disposition if a specialist contributed separately; otherwise record the actual base-role producer and its method evidence.",
+          "handoff_content_contract": {
+            "id": "handoff/itsm-platform-and-configuration-assurance:3",
+            "version": "1.0.0",
+            "basis": "JAI-authored exact handoff information; complements the source gate and role obligations without granting authority.",
+            "units": [
+              {
+                "id": "handoff/itsm-platform-and-configuration-assurance:3.itsm_configuration_assessment",
+                "semantic_field": "handoff_itsm_configuration_assessment",
+                "required_fields": [
+                  "scope_ref",
+                  "evidence_refs",
+                  "class_model",
+                  "ci_asset_identity",
+                  "authoritative_sources",
+                  "approved_configuration",
+                  "observed_inventory",
+                  "inferred_dependencies",
+                  "maintained_relationships",
+                  "service_owners",
+                  "quality_denominators",
+                  "quality_results",
+                  "stewardship",
+                  "remediation_plan",
+                  "specialist_evidence_record"
+                ],
+                "acceptance_criterion": "For CMDB data quality assessment, relationship and service mapping, and improvement plan, supply the actual versioned itsm configuration assessment record, including scope_ref, evidence_refs, class_model, ci_asset_identity, authoritative_sources, approved_configuration, observed_inventory, inferred_dependencies, maintained_relationships, service_owners, quality_denominators, quality_results, stewardship, remediation_plan, specialist_evidence_record. Independently assess the evidence against this exact criterion: Classification, CI/asset identity, data quality denominators and relationship evidence are traceable. Observed infrastructure and inferred dependencies are distinguished from approved configuration and formally maintained service relationships. Unverified inference remains provisional. Reference the versioned specialist evidence record and base-role disposition if a specialist contributed separately; otherwise record the actual base-role producer and its method evidence.. Do not substitute a related policy, plan or claimed execution for the required work product and observations."
+              },
+              {
+                "id": "handoff/itsm-platform-and-configuration-assurance:3.workflow_context",
+                "semantic_field": "workflow_context",
+                "required_fields": [
+                  "context_ref",
+                  "route",
+                  "input_refs",
+                  "route_evidence"
+                ],
+                "acceptance_criterion": "Reference the already-reviewed versioned intake context and selected mechanism variant; identify actual input versions and current continue/rework/stop/exit disposition with evidence. Do not reconstruct unchanged intake or historical decisions. Recheck only mutable prerequisites governing this action; a context reference cannot grant approval."
+              }
+            ],
+            "subject": "CMDB data quality assessment, relationship and service mapping, and improvement plan",
+            "workflow_profile_hash": "a45a4dfc458137d5793bd5e5ec51177b94aa810554690e52eb4afcb983f485f7"
+          },
+          "next_step": 4
+        },
+        "cmdb-quality-assessment": {
+          "contract_ids": [
+            "configuration-manager:2",
+            "configuration-manager:3",
+            "configuration-manager:4"
+          ],
+          "producer_role": "configuration-manager",
+          "receiving_role": "test-manager",
+          "acceptance_criterion": "Classification, CI/asset identity, data quality denominators and relationship evidence are traceable. Observed infrastructure and inferred dependencies are distinguished from approved configuration and formally maintained service relationships. Unverified inference remains provisional. Reference the versioned specialist evidence record and base-role disposition if a specialist contributed separately; otherwise record the actual base-role producer and its method evidence.",
+          "handoff_content_contract": {
+            "id": "handoff/itsm-platform-and-configuration-assurance:3",
+            "version": "1.0.0",
+            "basis": "JAI-authored exact handoff information; complements the source gate and role obligations without granting authority.",
+            "units": [
+              {
+                "id": "handoff/itsm-platform-and-configuration-assurance:3.itsm_configuration_assessment",
+                "semantic_field": "handoff_itsm_configuration_assessment",
+                "required_fields": [
+                  "scope_ref",
+                  "evidence_refs",
+                  "class_model",
+                  "ci_asset_identity",
+                  "authoritative_sources",
+                  "approved_configuration",
+                  "observed_inventory",
+                  "inferred_dependencies",
+                  "maintained_relationships",
+                  "service_owners",
+                  "quality_denominators",
+                  "quality_results",
+                  "stewardship",
+                  "remediation_plan",
+                  "specialist_evidence_record"
+                ],
+                "acceptance_criterion": "For CMDB data quality assessment, relationship and service mapping, and improvement plan, supply the actual versioned itsm configuration assessment record, including scope_ref, evidence_refs, class_model, ci_asset_identity, authoritative_sources, approved_configuration, observed_inventory, inferred_dependencies, maintained_relationships, service_owners, quality_denominators, quality_results, stewardship, remediation_plan, specialist_evidence_record. Independently assess the evidence against this exact criterion: Classification, CI/asset identity, data quality denominators and relationship evidence are traceable. Observed infrastructure and inferred dependencies are distinguished from approved configuration and formally maintained service relationships. Unverified inference remains provisional. Reference the versioned specialist evidence record and base-role disposition if a specialist contributed separately; otherwise record the actual base-role producer and its method evidence.. Do not substitute a related policy, plan or claimed execution for the required work product and observations."
+              },
+              {
+                "id": "handoff/itsm-platform-and-configuration-assurance:3.workflow_context",
+                "semantic_field": "workflow_context",
+                "required_fields": [
+                  "context_ref",
+                  "route",
+                  "input_refs",
+                  "route_evidence"
+                ],
+                "acceptance_criterion": "Reference the already-reviewed versioned intake context and selected mechanism variant; identify actual input versions and current continue/rework/stop/exit disposition with evidence. Do not reconstruct unchanged intake or historical decisions. Recheck only mutable prerequisites governing this action; a context reference cannot grant approval."
+              }
+            ],
+            "subject": "CMDB data quality assessment, relationship and service mapping, and improvement plan",
+            "workflow_profile_hash": "a45a4dfc458137d5793bd5e5ec51177b94aa810554690e52eb4afcb983f485f7"
+          },
+          "next_step": 6
+        }
+      }
+    },
+    {
+      "handoff_id": "itsm-platform-and-configuration-assurance:4",
+      "workflow_id": "itsm-platform-and-configuration-assurance",
+      "step": 4,
+      "producer_role": "integration-architect",
+      "receiving_role": "platform-engineer",
+      "handover": "integration architecture, interface inventory and automation design",
+      "acceptance_criterion": "Source authority, identities, mapping, correlation, idempotency, duplicate suppression, status synchronization, loop prevention, failure and retry handling, permissions and audit trails have testable criteria and accountable owners. Reference the versioned specialist evidence record and base-role disposition if a specialist contributed separately; otherwise record the actual base-role producer and its method evidence.",
+      "contract_ids": [
+        "integration-architect:1",
+        "integration-architect:2",
+        "integration-architect:4"
+      ],
+      "contract_selection": "registered-contracts",
+      "artifact_types": [
+        "implementation-specification",
+        "model",
+        "register"
+      ],
+      "source_ref": ".ai/runtime/workflows.json",
+      "source_hash": "6bcba7dba9b92077d1838b90ba32bbb04986d376e85370866b4e3c2d52f4d98e",
+      "obligation_basis": "Existing workflow handover/gate and explicit professional contract mapping; proposed, pending domain approval.",
+      "receiver_checks": [
+        "exact-contract-binding",
+        "content-qa-replay",
+        "existing-gates-preserved",
+        "independent-receiver-attestation",
+        "specific-gate-evidence"
+      ],
+      "handoff_content_contract": {
+        "id": "handoff/itsm-platform-and-configuration-assurance:4",
+        "version": "1.0.0",
+        "basis": "JAI-authored exact handoff information; complements the source gate and role obligations without granting authority.",
+        "units": [
+          {
+            "id": "handoff/itsm-platform-and-configuration-assurance:4.itsm_integration_design",
+            "semantic_field": "handoff_itsm_integration_design",
+            "required_fields": [
+              "requirements_ref",
+              "design_ref",
+              "interface_inventory",
+              "authoritative_sources",
+              "mappings",
+              "correlation_ids",
+              "idempotency",
+              "duplicate_suppression",
+              "status_sync",
+              "loop_prevention",
+              "retry_recovery",
+              "permissions",
+              "audit_trails",
+              "qualification_criteria",
+              "owners",
+              "specialist_evidence_record"
+            ],
+            "acceptance_criterion": "For integration architecture, interface inventory and automation design, supply the actual versioned itsm integration design record, including requirements_ref, design_ref, interface_inventory, authoritative_sources, mappings, correlation_ids, idempotency, duplicate_suppression, status_sync, loop_prevention, retry_recovery, permissions, audit_trails, qualification_criteria, owners, specialist_evidence_record. Independently assess the evidence against this exact criterion: Source authority, identities, mapping, correlation, idempotency, duplicate suppression, status synchronization, loop prevention, failure and retry handling, permissions and audit trails have testable criteria and accountable owners. Reference the versioned specialist evidence record and base-role disposition if a specialist contributed separately; otherwise record the actual base-role producer and its method evidence.. Do not substitute a related policy, plan or claimed execution for the required work product and observations."
+          },
+          {
+            "id": "handoff/itsm-platform-and-configuration-assurance:4.workflow_context",
+            "semantic_field": "workflow_context",
+            "required_fields": [
+              "context_ref",
+              "route",
+              "input_refs",
+              "route_evidence"
+            ],
+            "acceptance_criterion": "Reference the already-reviewed versioned intake context and selected mechanism variant; identify actual input versions and current continue/rework/stop/exit disposition with evidence. Do not reconstruct unchanged intake or historical decisions. Recheck only mutable prerequisites governing this action; a context reference cannot grant approval."
+          }
+        ],
+        "subject": "integration architecture, interface inventory and automation design",
+        "workflow_profile_hash": "a45a4dfc458137d5793bd5e5ec51177b94aa810554690e52eb4afcb983f485f7"
+      },
+      "variant_bindings": {
+        "platform-implementation-or-migration": {
+          "contract_ids": [
+            "integration-architect:1",
+            "integration-architect:2",
+            "integration-architect:4"
+          ],
+          "producer_role": "integration-architect",
+          "receiving_role": "platform-engineer",
+          "acceptance_criterion": "Source authority, identities, mapping, correlation, idempotency, duplicate suppression, status synchronization, loop prevention, failure and retry handling, permissions and audit trails have testable criteria and accountable owners. Reference the versioned specialist evidence record and base-role disposition if a specialist contributed separately; otherwise record the actual base-role producer and its method evidence.",
+          "handoff_content_contract": {
+            "id": "handoff/itsm-platform-and-configuration-assurance:4",
+            "version": "1.0.0",
+            "basis": "JAI-authored exact handoff information; complements the source gate and role obligations without granting authority.",
+            "units": [
+              {
+                "id": "handoff/itsm-platform-and-configuration-assurance:4.itsm_integration_design",
+                "semantic_field": "handoff_itsm_integration_design",
+                "required_fields": [
+                  "requirements_ref",
+                  "design_ref",
+                  "interface_inventory",
+                  "authoritative_sources",
+                  "mappings",
+                  "correlation_ids",
+                  "idempotency",
+                  "duplicate_suppression",
+                  "status_sync",
+                  "loop_prevention",
+                  "retry_recovery",
+                  "permissions",
+                  "audit_trails",
+                  "qualification_criteria",
+                  "owners",
+                  "specialist_evidence_record"
+                ],
+                "acceptance_criterion": "For integration architecture, interface inventory and automation design, supply the actual versioned itsm integration design record, including requirements_ref, design_ref, interface_inventory, authoritative_sources, mappings, correlation_ids, idempotency, duplicate_suppression, status_sync, loop_prevention, retry_recovery, permissions, audit_trails, qualification_criteria, owners, specialist_evidence_record. Independently assess the evidence against this exact criterion: Source authority, identities, mapping, correlation, idempotency, duplicate suppression, status synchronization, loop prevention, failure and retry handling, permissions and audit trails have testable criteria and accountable owners. Reference the versioned specialist evidence record and base-role disposition if a specialist contributed separately; otherwise record the actual base-role producer and its method evidence.. Do not substitute a related policy, plan or claimed execution for the required work product and observations."
+              },
+              {
+                "id": "handoff/itsm-platform-and-configuration-assurance:4.workflow_context",
+                "semantic_field": "workflow_context",
+                "required_fields": [
+                  "context_ref",
+                  "route",
+                  "input_refs",
+                  "route_evidence"
+                ],
+                "acceptance_criterion": "Reference the already-reviewed versioned intake context and selected mechanism variant; identify actual input versions and current continue/rework/stop/exit disposition with evidence. Do not reconstruct unchanged intake or historical decisions. Recheck only mutable prerequisites governing this action; a context reference cannot grant approval."
+              }
+            ],
+            "subject": "integration architecture, interface inventory and automation design",
+            "workflow_profile_hash": "a45a4dfc458137d5793bd5e5ec51177b94aa810554690e52eb4afcb983f485f7"
+          },
+          "next_step": 5
+        },
+        "integration-automation-assurance": {
+          "contract_ids": [
+            "integration-architect:1",
+            "integration-architect:2",
+            "integration-architect:4"
+          ],
+          "producer_role": "integration-architect",
+          "receiving_role": "platform-engineer",
+          "acceptance_criterion": "Source authority, identities, mapping, correlation, idempotency, duplicate suppression, status synchronization, loop prevention, failure and retry handling, permissions and audit trails have testable criteria and accountable owners. Reference the versioned specialist evidence record and base-role disposition if a specialist contributed separately; otherwise record the actual base-role producer and its method evidence.",
+          "handoff_content_contract": {
+            "id": "handoff/itsm-platform-and-configuration-assurance:4",
+            "version": "1.0.0",
+            "basis": "JAI-authored exact handoff information; complements the source gate and role obligations without granting authority.",
+            "units": [
+              {
+                "id": "handoff/itsm-platform-and-configuration-assurance:4.itsm_integration_design",
+                "semantic_field": "handoff_itsm_integration_design",
+                "required_fields": [
+                  "requirements_ref",
+                  "design_ref",
+                  "interface_inventory",
+                  "authoritative_sources",
+                  "mappings",
+                  "correlation_ids",
+                  "idempotency",
+                  "duplicate_suppression",
+                  "status_sync",
+                  "loop_prevention",
+                  "retry_recovery",
+                  "permissions",
+                  "audit_trails",
+                  "qualification_criteria",
+                  "owners",
+                  "specialist_evidence_record"
+                ],
+                "acceptance_criterion": "For integration architecture, interface inventory and automation design, supply the actual versioned itsm integration design record, including requirements_ref, design_ref, interface_inventory, authoritative_sources, mappings, correlation_ids, idempotency, duplicate_suppression, status_sync, loop_prevention, retry_recovery, permissions, audit_trails, qualification_criteria, owners, specialist_evidence_record. Independently assess the evidence against this exact criterion: Source authority, identities, mapping, correlation, idempotency, duplicate suppression, status synchronization, loop prevention, failure and retry handling, permissions and audit trails have testable criteria and accountable owners. Reference the versioned specialist evidence record and base-role disposition if a specialist contributed separately; otherwise record the actual base-role producer and its method evidence.. Do not substitute a related policy, plan or claimed execution for the required work product and observations."
+              },
+              {
+                "id": "handoff/itsm-platform-and-configuration-assurance:4.workflow_context",
+                "semantic_field": "workflow_context",
+                "required_fields": [
+                  "context_ref",
+                  "route",
+                  "input_refs",
+                  "route_evidence"
+                ],
+                "acceptance_criterion": "Reference the already-reviewed versioned intake context and selected mechanism variant; identify actual input versions and current continue/rework/stop/exit disposition with evidence. Do not reconstruct unchanged intake or historical decisions. Recheck only mutable prerequisites governing this action; a context reference cannot grant approval."
+              }
+            ],
+            "subject": "integration architecture, interface inventory and automation design",
+            "workflow_profile_hash": "a45a4dfc458137d5793bd5e5ec51177b94aa810554690e52eb4afcb983f485f7"
+          },
+          "next_step": 5
+        }
+      }
+    },
+    {
+      "handoff_id": "itsm-platform-and-configuration-assurance:5",
+      "workflow_id": "itsm-platform-and-configuration-assurance",
+      "step": 5,
+      "producer_role": "platform-engineer",
+      "receiving_role": "test-manager",
+      "handover": "platform capabilities, configuration plan and guardrails",
+      "acceptance_criterion": "Configuration recommendations trace to approved requirements and applicable product constraints. Proposed changes, supplied observations and synthetic qualification are labelled distinctly. Any implementation requires separate applicable authority and tested recovery. Reference the versioned specialist evidence record and base-role disposition if a specialist contributed separately; otherwise record the actual base-role producer and its method evidence. Record the selected product profile reference where applicable or the explicit no-applicable-profile or pending-applicability disposition; product selection is optional for product-independent design.",
+      "contract_ids": [
+        "platform-engineer:1",
+        "platform-engineer:4"
+      ],
+      "contract_selection": "registered-contracts",
+      "artifact_types": [
+        "document"
+      ],
+      "source_ref": ".ai/runtime/workflows.json",
+      "source_hash": "6bcba7dba9b92077d1838b90ba32bbb04986d376e85370866b4e3c2d52f4d98e",
+      "obligation_basis": "Existing workflow handover/gate and explicit professional contract mapping; proposed, pending domain approval.",
+      "receiver_checks": [
+        "exact-contract-binding",
+        "content-qa-replay",
+        "existing-gates-preserved",
+        "independent-receiver-attestation",
+        "specific-gate-evidence"
+      ],
+      "handoff_content_contract": {
+        "id": "handoff/itsm-platform-and-configuration-assurance:5",
+        "version": "1.0.0",
+        "basis": "JAI-authored exact handoff information; complements the source gate and role obligations without granting authority.",
+        "units": [
+          {
+            "id": "handoff/itsm-platform-and-configuration-assurance:5.itsm_platform_plan",
+            "semantic_field": "handoff_itsm_platform_plan",
+            "required_fields": [
+              "design_refs",
+              "profile_ref",
+              "version_edition",
+              "deployment_model",
+              "product_applicability",
+              "configuration_plan",
+              "guardrails",
+              "change_boundaries",
+              "migration_recovery_plan",
+              "proposed_changes",
+              "supplied_observations",
+              "specialist_evidence_record"
+            ],
+            "acceptance_criterion": "For platform capabilities, configuration plan and guardrails, supply the actual versioned itsm platform plan record, including design_refs, profile_ref, version_edition, deployment_model, product_applicability, configuration_plan, guardrails, change_boundaries, migration_recovery_plan, proposed_changes, supplied_observations, specialist_evidence_record. Independently assess the evidence against this exact criterion: Configuration recommendations trace to approved requirements and applicable product constraints. Proposed changes, supplied observations and synthetic qualification are labelled distinctly. Any implementation requires separate applicable authority and tested recovery. Reference the versioned specialist evidence record and base-role disposition if a specialist contributed separately; otherwise record the actual base-role producer and its method evidence. Record the selected product profile reference where applicable or the explicit no-applicable-profile or pending-applicability disposition; product selection is optional for product-independent design.. Do not substitute a related policy, plan or claimed execution for the required work product and observations."
+          },
+          {
+            "id": "handoff/itsm-platform-and-configuration-assurance:5.workflow_context",
+            "semantic_field": "workflow_context",
+            "required_fields": [
+              "context_ref",
+              "route",
+              "input_refs",
+              "route_evidence"
+            ],
+            "acceptance_criterion": "Reference the already-reviewed versioned intake context and selected mechanism variant; identify actual input versions and current continue/rework/stop/exit disposition with evidence. Do not reconstruct unchanged intake or historical decisions. Recheck only mutable prerequisites governing this action; a context reference cannot grant approval."
+          }
+        ],
+        "subject": "platform capabilities, configuration plan and guardrails",
+        "workflow_profile_hash": "a45a4dfc458137d5793bd5e5ec51177b94aa810554690e52eb4afcb983f485f7"
+      },
+      "variant_bindings": {
+        "platform-implementation-or-migration": {
+          "contract_ids": [
+            "platform-engineer:1",
+            "platform-engineer:4"
+          ],
+          "producer_role": "platform-engineer",
+          "receiving_role": "test-manager",
+          "acceptance_criterion": "Configuration recommendations trace to approved requirements and applicable product constraints. Proposed changes, supplied observations and synthetic qualification are labelled distinctly. Any implementation requires separate applicable authority and tested recovery. Reference the versioned specialist evidence record and base-role disposition if a specialist contributed separately; otherwise record the actual base-role producer and its method evidence. Record the selected product profile reference where applicable or the explicit no-applicable-profile or pending-applicability disposition; product selection is optional for product-independent design.",
+          "handoff_content_contract": {
+            "id": "handoff/itsm-platform-and-configuration-assurance:5",
+            "version": "1.0.0",
+            "basis": "JAI-authored exact handoff information; complements the source gate and role obligations without granting authority.",
+            "units": [
+              {
+                "id": "handoff/itsm-platform-and-configuration-assurance:5.itsm_platform_plan",
+                "semantic_field": "handoff_itsm_platform_plan",
+                "required_fields": [
+                  "design_refs",
+                  "profile_ref",
+                  "version_edition",
+                  "deployment_model",
+                  "product_applicability",
+                  "configuration_plan",
+                  "guardrails",
+                  "change_boundaries",
+                  "migration_recovery_plan",
+                  "proposed_changes",
+                  "supplied_observations",
+                  "specialist_evidence_record"
+                ],
+                "acceptance_criterion": "For platform capabilities, configuration plan and guardrails, supply the actual versioned itsm platform plan record, including design_refs, profile_ref, version_edition, deployment_model, product_applicability, configuration_plan, guardrails, change_boundaries, migration_recovery_plan, proposed_changes, supplied_observations, specialist_evidence_record. Independently assess the evidence against this exact criterion: Configuration recommendations trace to approved requirements and applicable product constraints. Proposed changes, supplied observations and synthetic qualification are labelled distinctly. Any implementation requires separate applicable authority and tested recovery. Reference the versioned specialist evidence record and base-role disposition if a specialist contributed separately; otherwise record the actual base-role producer and its method evidence. Record the selected product profile reference where applicable or the explicit no-applicable-profile or pending-applicability disposition; product selection is optional for product-independent design.. Do not substitute a related policy, plan or claimed execution for the required work product and observations."
+              },
+              {
+                "id": "handoff/itsm-platform-and-configuration-assurance:5.workflow_context",
+                "semantic_field": "workflow_context",
+                "required_fields": [
+                  "context_ref",
+                  "route",
+                  "input_refs",
+                  "route_evidence"
+                ],
+                "acceptance_criterion": "Reference the already-reviewed versioned intake context and selected mechanism variant; identify actual input versions and current continue/rework/stop/exit disposition with evidence. Do not reconstruct unchanged intake or historical decisions. Recheck only mutable prerequisites governing this action; a context reference cannot grant approval."
+              }
+            ],
+            "subject": "platform capabilities, configuration plan and guardrails",
+            "workflow_profile_hash": "a45a4dfc458137d5793bd5e5ec51177b94aa810554690e52eb4afcb983f485f7"
+          },
+          "next_step": 6
+        },
+        "integration-automation-assurance": {
+          "contract_ids": [
+            "platform-engineer:1",
+            "platform-engineer:4"
+          ],
+          "producer_role": "platform-engineer",
+          "receiving_role": "test-manager",
+          "acceptance_criterion": "Configuration recommendations trace to approved requirements and applicable product constraints. Proposed changes, supplied observations and synthetic qualification are labelled distinctly. Any implementation requires separate applicable authority and tested recovery. Reference the versioned specialist evidence record and base-role disposition if a specialist contributed separately; otherwise record the actual base-role producer and its method evidence. Record the selected product profile reference where applicable or the explicit no-applicable-profile or pending-applicability disposition; product selection is optional for product-independent design.",
+          "handoff_content_contract": {
+            "id": "handoff/itsm-platform-and-configuration-assurance:5",
+            "version": "1.0.0",
+            "basis": "JAI-authored exact handoff information; complements the source gate and role obligations without granting authority.",
+            "units": [
+              {
+                "id": "handoff/itsm-platform-and-configuration-assurance:5.itsm_platform_plan",
+                "semantic_field": "handoff_itsm_platform_plan",
+                "required_fields": [
+                  "design_refs",
+                  "profile_ref",
+                  "version_edition",
+                  "deployment_model",
+                  "product_applicability",
+                  "configuration_plan",
+                  "guardrails",
+                  "change_boundaries",
+                  "migration_recovery_plan",
+                  "proposed_changes",
+                  "supplied_observations",
+                  "specialist_evidence_record"
+                ],
+                "acceptance_criterion": "For platform capabilities, configuration plan and guardrails, supply the actual versioned itsm platform plan record, including design_refs, profile_ref, version_edition, deployment_model, product_applicability, configuration_plan, guardrails, change_boundaries, migration_recovery_plan, proposed_changes, supplied_observations, specialist_evidence_record. Independently assess the evidence against this exact criterion: Configuration recommendations trace to approved requirements and applicable product constraints. Proposed changes, supplied observations and synthetic qualification are labelled distinctly. Any implementation requires separate applicable authority and tested recovery. Reference the versioned specialist evidence record and base-role disposition if a specialist contributed separately; otherwise record the actual base-role producer and its method evidence. Record the selected product profile reference where applicable or the explicit no-applicable-profile or pending-applicability disposition; product selection is optional for product-independent design.. Do not substitute a related policy, plan or claimed execution for the required work product and observations."
+              },
+              {
+                "id": "handoff/itsm-platform-and-configuration-assurance:5.workflow_context",
+                "semantic_field": "workflow_context",
+                "required_fields": [
+                  "context_ref",
+                  "route",
+                  "input_refs",
+                  "route_evidence"
+                ],
+                "acceptance_criterion": "Reference the already-reviewed versioned intake context and selected mechanism variant; identify actual input versions and current continue/rework/stop/exit disposition with evidence. Do not reconstruct unchanged intake or historical decisions. Recheck only mutable prerequisites governing this action; a context reference cannot grant approval."
+              }
+            ],
+            "subject": "platform capabilities, configuration plan and guardrails",
+            "workflow_profile_hash": "a45a4dfc458137d5793bd5e5ec51177b94aa810554690e52eb4afcb983f485f7"
+          },
+          "next_step": 6
+        }
+      }
+    },
+    {
+      "handoff_id": "itsm-platform-and-configuration-assurance:6",
+      "workflow_id": "itsm-platform-and-configuration-assurance",
+      "step": 6,
+      "producer_role": "test-manager",
+      "receiving_role": "service-transition-and-operational-readiness-manager",
+      "handover": "qualification and coverage assessment",
+      "acceptance_criterion": "Actual observations and positive and negative results trace to exact criteria and tested versions. Missing, stale, contradictory or unauthorized mandatory evidence blocks qualification. Draft designs and planned tests cannot establish production readiness.",
+      "contract_ids": [
+        "test-manager:2"
+      ],
+      "contract_selection": "registered-contracts",
+      "artifact_types": [
+        "decision-paper"
+      ],
+      "source_ref": ".ai/runtime/workflows.json",
+      "source_hash": "6bcba7dba9b92077d1838b90ba32bbb04986d376e85370866b4e3c2d52f4d98e",
+      "obligation_basis": "Existing workflow handover/gate and explicit professional contract mapping; proposed, pending domain approval.",
+      "receiver_checks": [
+        "exact-contract-binding",
+        "content-qa-replay",
+        "existing-gates-preserved",
+        "independent-receiver-attestation",
+        "specific-gate-evidence"
+      ],
+      "handoff_content_contract": {
+        "id": "handoff/itsm-platform-and-configuration-assurance:6",
+        "version": "1.0.0",
+        "basis": "JAI-authored exact handoff information; complements the source gate and role obligations without granting authority.",
+        "units": [
+          {
+            "id": "handoff/itsm-platform-and-configuration-assurance:6.itsm_qualification",
+            "semantic_field": "handoff_itsm_qualification",
+            "required_fields": [
+              "criteria_refs",
+              "evidence_refs",
+              "tested_revisions",
+              "expected_scope",
+              "observed_scope",
+              "positive_results",
+              "negative_results",
+              "indeterminate_criteria",
+              "limitations",
+              "verdict"
+            ],
+            "acceptance_criterion": "For qualification and coverage assessment, supply the actual versioned itsm qualification record, including criteria_refs, evidence_refs, tested_revisions, expected_scope, observed_scope, positive_results, negative_results, indeterminate_criteria, limitations, verdict. Independently assess the evidence against this exact criterion: Actual observations and positive and negative results trace to exact criteria and tested versions. Missing, stale, contradictory or unauthorized mandatory evidence blocks qualification. Draft designs and planned tests cannot establish production readiness.. Do not substitute a related policy, plan or claimed execution for the required work product and observations."
+          },
+          {
+            "id": "handoff/itsm-platform-and-configuration-assurance:6.workflow_context",
+            "semantic_field": "workflow_context",
+            "required_fields": [
+              "context_ref",
+              "route",
+              "input_refs",
+              "route_evidence"
+            ],
+            "acceptance_criterion": "Reference the already-reviewed versioned intake context and selected mechanism variant; identify actual input versions and current continue/rework/stop/exit disposition with evidence. Do not reconstruct unchanged intake or historical decisions. Recheck only mutable prerequisites governing this action; a context reference cannot grant approval."
+          }
+        ],
+        "subject": "qualification and coverage assessment",
+        "workflow_profile_hash": "a45a4dfc458137d5793bd5e5ec51177b94aa810554690e52eb4afcb983f485f7"
+      },
+      "variant_bindings": {
+        "platform-implementation-or-migration": {
+          "contract_ids": [
+            "test-manager:2"
+          ],
+          "producer_role": "test-manager",
+          "receiving_role": "service-transition-and-operational-readiness-manager",
+          "acceptance_criterion": "Actual observations and positive and negative results trace to exact criteria and tested versions. Missing, stale, contradictory or unauthorized mandatory evidence blocks qualification. Draft designs and planned tests cannot establish production readiness.",
+          "handoff_content_contract": {
+            "id": "handoff/itsm-platform-and-configuration-assurance:6",
+            "version": "1.0.0",
+            "basis": "JAI-authored exact handoff information; complements the source gate and role obligations without granting authority.",
+            "units": [
+              {
+                "id": "handoff/itsm-platform-and-configuration-assurance:6.itsm_qualification",
+                "semantic_field": "handoff_itsm_qualification",
+                "required_fields": [
+                  "criteria_refs",
+                  "evidence_refs",
+                  "tested_revisions",
+                  "expected_scope",
+                  "observed_scope",
+                  "positive_results",
+                  "negative_results",
+                  "indeterminate_criteria",
+                  "limitations",
+                  "verdict"
+                ],
+                "acceptance_criterion": "For qualification and coverage assessment, supply the actual versioned itsm qualification record, including criteria_refs, evidence_refs, tested_revisions, expected_scope, observed_scope, positive_results, negative_results, indeterminate_criteria, limitations, verdict. Independently assess the evidence against this exact criterion: Actual observations and positive and negative results trace to exact criteria and tested versions. Missing, stale, contradictory or unauthorized mandatory evidence blocks qualification. Draft designs and planned tests cannot establish production readiness.. Do not substitute a related policy, plan or claimed execution for the required work product and observations."
+              },
+              {
+                "id": "handoff/itsm-platform-and-configuration-assurance:6.workflow_context",
+                "semantic_field": "workflow_context",
+                "required_fields": [
+                  "context_ref",
+                  "route",
+                  "input_refs",
+                  "route_evidence"
+                ],
+                "acceptance_criterion": "Reference the already-reviewed versioned intake context and selected mechanism variant; identify actual input versions and current continue/rework/stop/exit disposition with evidence. Do not reconstruct unchanged intake or historical decisions. Recheck only mutable prerequisites governing this action; a context reference cannot grant approval."
+              }
+            ],
+            "subject": "qualification and coverage assessment",
+            "workflow_profile_hash": "a45a4dfc458137d5793bd5e5ec51177b94aa810554690e52eb4afcb983f485f7"
+          },
+          "next_step": 7
+        },
+        "cmdb-quality-assessment": {
+          "contract_ids": [
+            "test-manager:2"
+          ],
+          "producer_role": "test-manager",
+          "receiving_role": "service-transition-and-operational-readiness-manager",
+          "acceptance_criterion": "Independently evaluate the quality assessment against the scoped inventory denominator and criteria. Challenge duplicate, stale and orphan records, source conflicts and unsupported relationships. Retain uncertainty and actual sample coverage; a quality assessment cannot establish operational readiness.",
+          "handoff_content_contract": {
+            "id": "handoff/itsm-platform-and-configuration-assurance:6",
+            "version": "1.0.0",
+            "basis": "JAI-authored exact handoff information; complements the source gate and role obligations without granting authority.",
+            "units": [
+              {
+                "id": "handoff/itsm-platform-and-configuration-assurance:6.itsm_cmdb_qualification",
+                "semantic_field": "handoff_itsm_cmdb_qualification",
+                "required_fields": [
+                  "scope_ref",
+                  "criteria_refs",
+                  "assessment_ref",
+                  "evidence_refs",
+                  "quality_denominators",
+                  "observed_results",
+                  "sample_coverage",
+                  "contradictory_records",
+                  "unverified_relationships",
+                  "limitations",
+                  "verdict"
+                ],
+                "acceptance_criterion": "Independently evaluate the quality assessment against the scoped inventory denominator and criteria. Challenge duplicate, stale and orphan records, source conflicts and unsupported relationships. Retain uncertainty and actual sample coverage; a quality assessment cannot establish operational readiness."
+              },
+              {
+                "id": "handoff/itsm-platform-and-configuration-assurance:6.workflow_context",
+                "semantic_field": "workflow_context",
+                "required_fields": [
+                  "context_ref",
+                  "route",
+                  "input_refs",
+                  "route_evidence"
+                ],
+                "acceptance_criterion": "Reference the already-reviewed versioned intake context and selected mechanism variant; identify actual input versions and current continue/rework/stop/exit disposition with evidence. Do not reconstruct unchanged intake or historical decisions. Recheck only mutable prerequisites governing this action; a context reference cannot grant approval."
+              }
+            ],
+            "subject": "qualification and coverage assessment",
+            "workflow_profile_hash": "a45a4dfc458137d5793bd5e5ec51177b94aa810554690e52eb4afcb983f485f7"
+          },
+          "next_step": 7
+        },
+        "integration-automation-assurance": {
+          "contract_ids": [
+            "test-manager:2"
+          ],
+          "producer_role": "test-manager",
+          "receiving_role": "service-transition-and-operational-readiness-manager",
+          "acceptance_criterion": "Independently qualify interface design and supplied or synthetic results for duplicate, replayed, stale, unauthorized and failed events; verify loop prevention and attributable recovery. Distinguish unimplemented designs and untested deployment mechanisms from actual observations.",
+          "handoff_content_contract": {
+            "id": "handoff/itsm-platform-and-configuration-assurance:6",
+            "version": "1.0.0",
+            "basis": "JAI-authored exact handoff information; complements the source gate and role obligations without granting authority.",
+            "units": [
+              {
+                "id": "handoff/itsm-platform-and-configuration-assurance:6.itsm_interface_qualification",
+                "semantic_field": "handoff_itsm_interface_qualification",
+                "required_fields": [
+                  "criteria_refs",
+                  "design_ref",
+                  "tested_revisions",
+                  "expected_interfaces",
+                  "observed_results",
+                  "deduplication_results",
+                  "replay_results",
+                  "failure_recovery_results",
+                  "unauthorized_event_results",
+                  "loop_prevention_results",
+                  "limitations",
+                  "verdict"
+                ],
+                "acceptance_criterion": "Independently qualify interface design and supplied or synthetic results for duplicate, replayed, stale, unauthorized and failed events; verify loop prevention and attributable recovery. Distinguish unimplemented designs and untested deployment mechanisms from actual observations."
+              },
+              {
+                "id": "handoff/itsm-platform-and-configuration-assurance:6.workflow_context",
+                "semantic_field": "workflow_context",
+                "required_fields": [
+                  "context_ref",
+                  "route",
+                  "input_refs",
+                  "route_evidence"
+                ],
+                "acceptance_criterion": "Reference the already-reviewed versioned intake context and selected mechanism variant; identify actual input versions and current continue/rework/stop/exit disposition with evidence. Do not reconstruct unchanged intake or historical decisions. Recheck only mutable prerequisites governing this action; a context reference cannot grant approval."
+              }
+            ],
+            "subject": "qualification and coverage assessment",
+            "workflow_profile_hash": "a45a4dfc458137d5793bd5e5ec51177b94aa810554690e52eb4afcb983f485f7"
+          },
+          "next_step": 7
+        }
+      }
+    },
+    {
+      "handoff_id": "itsm-platform-and-configuration-assurance:7",
+      "workflow_id": "itsm-platform-and-configuration-assurance",
+      "step": 7,
+      "producer_role": "service-transition-and-operational-readiness-manager",
+      "receiving_role": "internal-it-auditor",
+      "handover": "operational readiness criteria, handover and improvement recommendations",
+      "acceptance_criterion": "The dossier identifies qualified scope, open gaps, operating and process owners, supplier duties, support, metrics, review triggers and separate production authorization. For assessment-only scope, hand over remediation without claiming operational activation.",
+      "contract_ids": [
+        "service-transition-and-operational-readiness-manager:2",
+        "service-transition-and-operational-readiness-manager:3"
+      ],
+      "contract_selection": "registered-contracts",
+      "artifact_types": [
+        "assurance-report",
+        "roadmap"
+      ],
+      "source_ref": ".ai/runtime/workflows.json",
+      "source_hash": "6bcba7dba9b92077d1838b90ba32bbb04986d376e85370866b4e3c2d52f4d98e",
+      "obligation_basis": "Existing workflow handover/gate and explicit professional contract mapping; proposed, pending domain approval.",
+      "receiver_checks": [
+        "exact-contract-binding",
+        "content-qa-replay",
+        "existing-gates-preserved",
+        "independent-receiver-attestation",
+        "specific-gate-evidence"
+      ],
+      "handoff_content_contract": {
+        "id": "handoff/itsm-platform-and-configuration-assurance:7",
+        "version": "1.0.0",
+        "basis": "JAI-authored exact handoff information; complements the source gate and role obligations without granting authority.",
+        "units": [
+          {
+            "id": "handoff/itsm-platform-and-configuration-assurance:7.itsm_handoff",
+            "semantic_field": "handoff_itsm_handoff",
+            "required_fields": [
+              "scope_ref",
+              "dossier_refs",
+              "qualification_ref",
+              "qualified_scope",
+              "unresolved_criteria",
+              "prioritized_actions",
+              "accountable_owners",
+              "supplier_responsibilities",
+              "support_model",
+              "readiness_criteria",
+              "metrics",
+              "review_triggers",
+              "authority_dependencies"
+            ],
+            "acceptance_criterion": "For operational readiness criteria, handover and improvement recommendations, supply the actual versioned itsm handoff record, including scope_ref, dossier_refs, qualification_ref, qualified_scope, unresolved_criteria, prioritized_actions, accountable_owners, supplier_responsibilities, support_model, readiness_criteria, metrics, review_triggers, authority_dependencies. Independently assess the evidence against this exact criterion: The dossier identifies qualified scope, open gaps, operating and process owners, supplier duties, support, metrics, review triggers and separate production authorization. For assessment-only scope, hand over remediation without claiming operational activation.. Do not substitute a related policy, plan or claimed execution for the required work product and observations."
+          },
+          {
+            "id": "handoff/itsm-platform-and-configuration-assurance:7.workflow_context",
+            "semantic_field": "workflow_context",
+            "required_fields": [
+              "context_ref",
+              "route",
+              "input_refs",
+              "route_evidence"
+            ],
+            "acceptance_criterion": "Reference the already-reviewed versioned intake context and selected mechanism variant; identify actual input versions and current continue/rework/stop/exit disposition with evidence. Do not reconstruct unchanged intake or historical decisions. Recheck only mutable prerequisites governing this action; a context reference cannot grant approval."
+          }
+        ],
+        "subject": "operational readiness criteria, handover and improvement recommendations",
+        "workflow_profile_hash": "a45a4dfc458137d5793bd5e5ec51177b94aa810554690e52eb4afcb983f485f7"
+      },
+      "variant_bindings": {
+        "platform-implementation-or-migration": {
+          "contract_ids": [
+            "service-transition-and-operational-readiness-manager:2",
+            "service-transition-and-operational-readiness-manager:3"
+          ],
+          "producer_role": "service-transition-and-operational-readiness-manager",
+          "receiving_role": "internal-it-auditor",
+          "acceptance_criterion": "The dossier identifies qualified scope, open gaps, operating and process owners, supplier duties, support, metrics, review triggers and separate production authorization. For assessment-only scope, hand over remediation without claiming operational activation.",
+          "handoff_content_contract": {
+            "id": "handoff/itsm-platform-and-configuration-assurance:7",
+            "version": "1.0.0",
+            "basis": "JAI-authored exact handoff information; complements the source gate and role obligations without granting authority.",
+            "units": [
+              {
+                "id": "handoff/itsm-platform-and-configuration-assurance:7.itsm_handoff",
+                "semantic_field": "handoff_itsm_handoff",
+                "required_fields": [
+                  "scope_ref",
+                  "dossier_refs",
+                  "qualification_ref",
+                  "qualified_scope",
+                  "unresolved_criteria",
+                  "prioritized_actions",
+                  "accountable_owners",
+                  "supplier_responsibilities",
+                  "support_model",
+                  "readiness_criteria",
+                  "metrics",
+                  "review_triggers",
+                  "authority_dependencies"
+                ],
+                "acceptance_criterion": "For operational readiness criteria, handover and improvement recommendations, supply the actual versioned itsm handoff record, including scope_ref, dossier_refs, qualification_ref, qualified_scope, unresolved_criteria, prioritized_actions, accountable_owners, supplier_responsibilities, support_model, readiness_criteria, metrics, review_triggers, authority_dependencies. Independently assess the evidence against this exact criterion: The dossier identifies qualified scope, open gaps, operating and process owners, supplier duties, support, metrics, review triggers and separate production authorization. For assessment-only scope, hand over remediation without claiming operational activation.. Do not substitute a related policy, plan or claimed execution for the required work product and observations."
+              },
+              {
+                "id": "handoff/itsm-platform-and-configuration-assurance:7.workflow_context",
+                "semantic_field": "workflow_context",
+                "required_fields": [
+                  "context_ref",
+                  "route",
+                  "input_refs",
+                  "route_evidence"
+                ],
+                "acceptance_criterion": "Reference the already-reviewed versioned intake context and selected mechanism variant; identify actual input versions and current continue/rework/stop/exit disposition with evidence. Do not reconstruct unchanged intake or historical decisions. Recheck only mutable prerequisites governing this action; a context reference cannot grant approval."
+              }
+            ],
+            "subject": "operational readiness criteria, handover and improvement recommendations",
+            "workflow_profile_hash": "a45a4dfc458137d5793bd5e5ec51177b94aa810554690e52eb4afcb983f485f7"
+          },
+          "next_step": 8
+        },
+        "cmdb-quality-assessment": {
+          "contract_ids": [
+            "service-transition-and-operational-readiness-manager:3"
+          ],
+          "producer_role": "service-transition-and-operational-readiness-manager",
+          "receiving_role": "internal-it-auditor",
+          "acceptance_criterion": "Hand over the assessed scope, prioritized remediation, accountable data owners and future verification criteria. Distinguish accepted assessment use from acceptance of proposed configuration changes or service activation.",
+          "handoff_content_contract": {
+            "id": "handoff/itsm-platform-and-configuration-assurance:7",
+            "version": "1.0.0",
+            "basis": "JAI-authored exact handoff information; complements the source gate and role obligations without granting authority.",
+            "units": [
+              {
+                "id": "handoff/itsm-platform-and-configuration-assurance:7.itsm_cmdb_remediation_handoff",
+                "semantic_field": "handoff_itsm_cmdb_remediation_handoff",
+                "required_fields": [
+                  "scope_ref",
+                  "assessment_ref",
+                  "qualification_ref",
+                  "quality_gaps",
+                  "remediation_actions",
+                  "accountable_owners",
+                  "sequencing",
+                  "review_criteria",
+                  "residual_limitations"
+                ],
+                "acceptance_criterion": "Hand over the assessed scope, prioritized remediation, accountable data owners and future verification criteria. Distinguish accepted assessment use from acceptance of proposed configuration changes or service activation."
+              },
+              {
+                "id": "handoff/itsm-platform-and-configuration-assurance:7.workflow_context",
+                "semantic_field": "workflow_context",
+                "required_fields": [
+                  "context_ref",
+                  "route",
+                  "input_refs",
+                  "route_evidence"
+                ],
+                "acceptance_criterion": "Reference the already-reviewed versioned intake context and selected mechanism variant; identify actual input versions and current continue/rework/stop/exit disposition with evidence. Do not reconstruct unchanged intake or historical decisions. Recheck only mutable prerequisites governing this action; a context reference cannot grant approval."
+              }
+            ],
+            "subject": "operational readiness criteria, handover and improvement recommendations",
+            "workflow_profile_hash": "a45a4dfc458137d5793bd5e5ec51177b94aa810554690e52eb4afcb983f485f7"
+          },
+          "next_step": 8
+        },
+        "integration-automation-assurance": {
+          "contract_ids": [
+            "service-transition-and-operational-readiness-manager:2",
+            "service-transition-and-operational-readiness-manager:3"
+          ],
+          "producer_role": "service-transition-and-operational-readiness-manager",
+          "receiving_role": "internal-it-auditor",
+          "acceptance_criterion": "The dossier identifies qualified scope, open gaps, operating and process owners, supplier duties, support, metrics, review triggers and separate production authorization. For assessment-only scope, hand over remediation without claiming operational activation.",
+          "handoff_content_contract": {
+            "id": "handoff/itsm-platform-and-configuration-assurance:7",
+            "version": "1.0.0",
+            "basis": "JAI-authored exact handoff information; complements the source gate and role obligations without granting authority.",
+            "units": [
+              {
+                "id": "handoff/itsm-platform-and-configuration-assurance:7.itsm_handoff",
+                "semantic_field": "handoff_itsm_handoff",
+                "required_fields": [
+                  "scope_ref",
+                  "dossier_refs",
+                  "qualification_ref",
+                  "qualified_scope",
+                  "unresolved_criteria",
+                  "prioritized_actions",
+                  "accountable_owners",
+                  "supplier_responsibilities",
+                  "support_model",
+                  "readiness_criteria",
+                  "metrics",
+                  "review_triggers",
+                  "authority_dependencies"
+                ],
+                "acceptance_criterion": "For operational readiness criteria, handover and improvement recommendations, supply the actual versioned itsm handoff record, including scope_ref, dossier_refs, qualification_ref, qualified_scope, unresolved_criteria, prioritized_actions, accountable_owners, supplier_responsibilities, support_model, readiness_criteria, metrics, review_triggers, authority_dependencies. Independently assess the evidence against this exact criterion: The dossier identifies qualified scope, open gaps, operating and process owners, supplier duties, support, metrics, review triggers and separate production authorization. For assessment-only scope, hand over remediation without claiming operational activation.. Do not substitute a related policy, plan or claimed execution for the required work product and observations."
+              },
+              {
+                "id": "handoff/itsm-platform-and-configuration-assurance:7.workflow_context",
+                "semantic_field": "workflow_context",
+                "required_fields": [
+                  "context_ref",
+                  "route",
+                  "input_refs",
+                  "route_evidence"
+                ],
+                "acceptance_criterion": "Reference the already-reviewed versioned intake context and selected mechanism variant; identify actual input versions and current continue/rework/stop/exit disposition with evidence. Do not reconstruct unchanged intake or historical decisions. Recheck only mutable prerequisites governing this action; a context reference cannot grant approval."
+              }
+            ],
+            "subject": "operational readiness criteria, handover and improvement recommendations",
+            "workflow_profile_hash": "a45a4dfc458137d5793bd5e5ec51177b94aa810554690e52eb4afcb983f485f7"
+          },
+          "next_step": 8
+        }
+      }
+    },
+    {
+      "handoff_id": "itsm-platform-and-configuration-assurance:8",
+      "workflow_id": "itsm-platform-and-configuration-assurance",
+      "step": 8,
+      "producer_role": "internal-it-auditor",
+      "receiving_role": "engagement:named-authority",
+      "handover": "independent assurance report",
+      "acceptance_criterion": "A distinct reviewer records evidence revisions, scope, independence, assessed criteria, findings, limitations and verdict. Mandatory failures are referred to the accountable producers.",
+      "contract_ids": [
+        "internal-it-auditor:3"
+      ],
+      "contract_selection": "registered-contracts",
+      "artifact_types": [
+        "assurance-report"
+      ],
+      "source_ref": ".ai/runtime/workflows.json",
+      "source_hash": "6bcba7dba9b92077d1838b90ba32bbb04986d376e85370866b4e3c2d52f4d98e",
+      "obligation_basis": "Existing workflow handover/gate and explicit professional contract mapping; proposed, pending domain approval.",
+      "receiver_checks": [
+        "exact-contract-binding",
+        "content-qa-replay",
+        "existing-gates-preserved",
+        "independent-receiver-attestation",
+        "specific-gate-evidence"
+      ],
+      "handoff_content_contract": {
+        "id": "handoff/itsm-platform-and-configuration-assurance:8",
+        "version": "1.0.0",
+        "basis": "JAI-authored exact handoff information; complements the source gate and role obligations without granting authority.",
+        "units": [
+          {
+            "id": "handoff/itsm-platform-and-configuration-assurance:8.itsm_independent_review",
+            "semantic_field": "handoff_itsm_independent_review",
+            "required_fields": [
+              "reviewer",
+              "independence",
+              "dossier_ref",
+              "criteria_refs",
+              "evidence_refs",
+              "findings",
+              "limitations",
+              "verdict"
+            ],
+            "acceptance_criterion": "For independent assurance report, supply the actual versioned itsm independent review record, including reviewer, independence, dossier_ref, criteria_refs, evidence_refs, findings, limitations, verdict. Independently assess the evidence against this exact criterion: A distinct reviewer records evidence revisions, scope, independence, assessed criteria, findings, limitations and verdict. Mandatory failures are referred to the accountable producers.. Do not substitute a related policy, plan or claimed execution for the required work product and observations."
+          },
+          {
+            "id": "handoff/itsm-platform-and-configuration-assurance:8.workflow_context",
+            "semantic_field": "workflow_context",
+            "required_fields": [
+              "context_ref",
+              "route",
+              "input_refs",
+              "route_evidence"
+            ],
+            "acceptance_criterion": "Reference the already-reviewed versioned intake context and selected mechanism variant; identify actual input versions and current continue/rework/stop/exit disposition with evidence. Do not reconstruct unchanged intake or historical decisions. Recheck only mutable prerequisites governing this action; a context reference cannot grant approval."
+          }
+        ],
+        "subject": "independent assurance report",
+        "workflow_profile_hash": "a45a4dfc458137d5793bd5e5ec51177b94aa810554690e52eb4afcb983f485f7"
+      },
+      "variant_bindings": {
+        "platform-implementation-or-migration": {
+          "contract_ids": [
+            "internal-it-auditor:3"
+          ],
+          "producer_role": "internal-it-auditor",
+          "receiving_role": "engagement:named-authority",
+          "acceptance_criterion": "A distinct reviewer records evidence revisions, scope, independence, assessed criteria, findings, limitations and verdict. Mandatory failures are referred to the accountable producers.",
+          "handoff_content_contract": {
+            "id": "handoff/itsm-platform-and-configuration-assurance:8",
+            "version": "1.0.0",
+            "basis": "JAI-authored exact handoff information; complements the source gate and role obligations without granting authority.",
+            "units": [
+              {
+                "id": "handoff/itsm-platform-and-configuration-assurance:8.itsm_independent_review",
+                "semantic_field": "handoff_itsm_independent_review",
+                "required_fields": [
+                  "reviewer",
+                  "independence",
+                  "dossier_ref",
+                  "criteria_refs",
+                  "evidence_refs",
+                  "findings",
+                  "limitations",
+                  "verdict"
+                ],
+                "acceptance_criterion": "For independent assurance report, supply the actual versioned itsm independent review record, including reviewer, independence, dossier_ref, criteria_refs, evidence_refs, findings, limitations, verdict. Independently assess the evidence against this exact criterion: A distinct reviewer records evidence revisions, scope, independence, assessed criteria, findings, limitations and verdict. Mandatory failures are referred to the accountable producers.. Do not substitute a related policy, plan or claimed execution for the required work product and observations."
+              },
+              {
+                "id": "handoff/itsm-platform-and-configuration-assurance:8.workflow_context",
+                "semantic_field": "workflow_context",
+                "required_fields": [
+                  "context_ref",
+                  "route",
+                  "input_refs",
+                  "route_evidence"
+                ],
+                "acceptance_criterion": "Reference the already-reviewed versioned intake context and selected mechanism variant; identify actual input versions and current continue/rework/stop/exit disposition with evidence. Do not reconstruct unchanged intake or historical decisions. Recheck only mutable prerequisites governing this action; a context reference cannot grant approval."
+              }
+            ],
+            "subject": "independent assurance report",
+            "workflow_profile_hash": "a45a4dfc458137d5793bd5e5ec51177b94aa810554690e52eb4afcb983f485f7"
+          },
+          "next_step": 9
+        },
+        "cmdb-quality-assessment": {
+          "contract_ids": [
+            "internal-it-auditor:3"
+          ],
+          "producer_role": "internal-it-auditor",
+          "receiving_role": "engagement:named-authority",
+          "acceptance_criterion": "A distinct reviewer records evidence revisions, scope, independence, assessed criteria, findings, limitations and verdict. Mandatory failures are referred to the accountable producers.",
+          "handoff_content_contract": {
+            "id": "handoff/itsm-platform-and-configuration-assurance:8",
+            "version": "1.0.0",
+            "basis": "JAI-authored exact handoff information; complements the source gate and role obligations without granting authority.",
+            "units": [
+              {
+                "id": "handoff/itsm-platform-and-configuration-assurance:8.itsm_independent_review",
+                "semantic_field": "handoff_itsm_independent_review",
+                "required_fields": [
+                  "reviewer",
+                  "independence",
+                  "dossier_ref",
+                  "criteria_refs",
+                  "evidence_refs",
+                  "findings",
+                  "limitations",
+                  "verdict"
+                ],
+                "acceptance_criterion": "For independent assurance report, supply the actual versioned itsm independent review record, including reviewer, independence, dossier_ref, criteria_refs, evidence_refs, findings, limitations, verdict. Independently assess the evidence against this exact criterion: A distinct reviewer records evidence revisions, scope, independence, assessed criteria, findings, limitations and verdict. Mandatory failures are referred to the accountable producers.. Do not substitute a related policy, plan or claimed execution for the required work product and observations."
+              },
+              {
+                "id": "handoff/itsm-platform-and-configuration-assurance:8.workflow_context",
+                "semantic_field": "workflow_context",
+                "required_fields": [
+                  "context_ref",
+                  "route",
+                  "input_refs",
+                  "route_evidence"
+                ],
+                "acceptance_criterion": "Reference the already-reviewed versioned intake context and selected mechanism variant; identify actual input versions and current continue/rework/stop/exit disposition with evidence. Do not reconstruct unchanged intake or historical decisions. Recheck only mutable prerequisites governing this action; a context reference cannot grant approval."
+              }
+            ],
+            "subject": "independent assurance report",
+            "workflow_profile_hash": "a45a4dfc458137d5793bd5e5ec51177b94aa810554690e52eb4afcb983f485f7"
+          },
+          "next_step": 9
+        },
+        "integration-automation-assurance": {
+          "contract_ids": [
+            "internal-it-auditor:3"
+          ],
+          "producer_role": "internal-it-auditor",
+          "receiving_role": "engagement:named-authority",
+          "acceptance_criterion": "A distinct reviewer records evidence revisions, scope, independence, assessed criteria, findings, limitations and verdict. Mandatory failures are referred to the accountable producers.",
+          "handoff_content_contract": {
+            "id": "handoff/itsm-platform-and-configuration-assurance:8",
+            "version": "1.0.0",
+            "basis": "JAI-authored exact handoff information; complements the source gate and role obligations without granting authority.",
+            "units": [
+              {
+                "id": "handoff/itsm-platform-and-configuration-assurance:8.itsm_independent_review",
+                "semantic_field": "handoff_itsm_independent_review",
+                "required_fields": [
+                  "reviewer",
+                  "independence",
+                  "dossier_ref",
+                  "criteria_refs",
+                  "evidence_refs",
+                  "findings",
+                  "limitations",
+                  "verdict"
+                ],
+                "acceptance_criterion": "For independent assurance report, supply the actual versioned itsm independent review record, including reviewer, independence, dossier_ref, criteria_refs, evidence_refs, findings, limitations, verdict. Independently assess the evidence against this exact criterion: A distinct reviewer records evidence revisions, scope, independence, assessed criteria, findings, limitations and verdict. Mandatory failures are referred to the accountable producers.. Do not substitute a related policy, plan or claimed execution for the required work product and observations."
+              },
+              {
+                "id": "handoff/itsm-platform-and-configuration-assurance:8.workflow_context",
+                "semantic_field": "workflow_context",
+                "required_fields": [
+                  "context_ref",
+                  "route",
+                  "input_refs",
+                  "route_evidence"
+                ],
+                "acceptance_criterion": "Reference the already-reviewed versioned intake context and selected mechanism variant; identify actual input versions and current continue/rework/stop/exit disposition with evidence. Do not reconstruct unchanged intake or historical decisions. Recheck only mutable prerequisites governing this action; a context reference cannot grant approval."
+              }
+            ],
+            "subject": "independent assurance report",
+            "workflow_profile_hash": "a45a4dfc458137d5793bd5e5ec51177b94aa810554690e52eb4afcb983f485f7"
+          },
+          "next_step": 9
+        },
+        "periodic-control-review": {
+          "contract_ids": [
+            "internal-it-auditor:3"
+          ],
+          "producer_role": "internal-it-auditor",
+          "receiving_role": "engagement:named-authority",
+          "acceptance_criterion": "A distinct reviewer records evidence revisions, scope, independence, assessed criteria, findings, limitations and verdict. Mandatory failures are referred to the accountable producers.",
+          "handoff_content_contract": {
+            "id": "handoff/itsm-platform-and-configuration-assurance:8",
+            "version": "1.0.0",
+            "basis": "JAI-authored exact handoff information; complements the source gate and role obligations without granting authority.",
+            "units": [
+              {
+                "id": "handoff/itsm-platform-and-configuration-assurance:8.itsm_independent_review",
+                "semantic_field": "handoff_itsm_independent_review",
+                "required_fields": [
+                  "reviewer",
+                  "independence",
+                  "dossier_ref",
+                  "criteria_refs",
+                  "evidence_refs",
+                  "findings",
+                  "limitations",
+                  "verdict"
+                ],
+                "acceptance_criterion": "For independent assurance report, supply the actual versioned itsm independent review record, including reviewer, independence, dossier_ref, criteria_refs, evidence_refs, findings, limitations, verdict. Independently assess the evidence against this exact criterion: A distinct reviewer records evidence revisions, scope, independence, assessed criteria, findings, limitations and verdict. Mandatory failures are referred to the accountable producers.. Do not substitute a related policy, plan or claimed execution for the required work product and observations."
+              },
+              {
+                "id": "handoff/itsm-platform-and-configuration-assurance:8.workflow_context",
+                "semantic_field": "workflow_context",
+                "required_fields": [
+                  "context_ref",
+                  "route",
+                  "input_refs",
+                  "route_evidence"
+                ],
+                "acceptance_criterion": "Reference the already-reviewed versioned intake context and selected mechanism variant; identify actual input versions and current continue/rework/stop/exit disposition with evidence. Do not reconstruct unchanged intake or historical decisions. Recheck only mutable prerequisites governing this action; a context reference cannot grant approval."
+              }
+            ],
+            "subject": "independent assurance report",
+            "workflow_profile_hash": "a45a4dfc458137d5793bd5e5ec51177b94aa810554690e52eb4afcb983f485f7"
+          },
+          "next_step": 9
+        }
+      }
+    },
+    {
+      "handoff_id": "itsm-platform-and-configuration-assurance:9",
+      "workflow_id": "itsm-platform-and-configuration-assurance",
+      "step": 9,
+      "producer_role": "engagement:named-authority",
+      "receiving_role": "engagement:named-authority",
+      "handover": "formal disposition and accountable handoff",
+      "acceptance_criterion": "The actual named human decision binds reviewed evidence, exact scope, conditions, owners and referrals. Separate change, process, risk and production acceptance authority remains required where applicable.",
+      "contract_ids": [],
+      "contract_selection": "explicit-source-contract",
+      "artifact_types": [],
+      "source_ref": ".ai/runtime/workflows.json",
+      "source_hash": "6bcba7dba9b92077d1838b90ba32bbb04986d376e85370866b4e3c2d52f4d98e",
+      "obligation_basis": "Existing workflow handover/gate and explicit professional contract mapping; proposed, pending domain approval.",
+      "receiver_checks": [
+        "exact-contract-binding",
+        "content-qa-replay",
+        "existing-gates-preserved",
+        "independent-receiver-attestation",
+        "specific-gate-evidence"
+      ],
+      "handoff_content_contract": {
+        "id": "handoff/itsm-platform-and-configuration-assurance:9",
+        "version": "1.0.0",
+        "basis": "JAI-authored exact handoff information; complements the source gate and role obligations without granting authority.",
+        "units": [
+          {
+            "id": "handoff/itsm-platform-and-configuration-assurance:9.itsm_disposition",
+            "semantic_field": "handoff_itsm_disposition",
+            "required_fields": [
+              "review_ref",
+              "exact_scope",
+              "human_decision",
+              "authority_ref",
+              "effective_conditions",
+              "accountable_owners",
+              "referral_outcomes",
+              "review_date"
+            ],
+            "acceptance_criterion": "For formal disposition and accountable handoff, supply the actual versioned itsm disposition record, including review_ref, exact_scope, human_decision, authority_ref, effective_conditions, accountable_owners, referral_outcomes, review_date. Independently assess the evidence against this exact criterion: The actual named human decision binds reviewed evidence, exact scope, conditions, owners and referrals. Separate change, process, risk and production acceptance authority remains required where applicable.. Do not substitute a related policy, plan or claimed execution for the required work product and observations."
+          },
+          {
+            "id": "handoff/itsm-platform-and-configuration-assurance:9.workflow_context",
+            "semantic_field": "workflow_context",
+            "required_fields": [
+              "context_ref",
+              "route",
+              "input_refs",
+              "route_evidence"
+            ],
+            "acceptance_criterion": "Reference the already-reviewed versioned intake context and selected mechanism variant; identify actual input versions and current continue/rework/stop/exit disposition with evidence. Do not reconstruct unchanged intake or historical decisions. Recheck only mutable prerequisites governing this action; a context reference cannot grant approval."
+          }
+        ],
+        "subject": "formal disposition and accountable handoff",
+        "workflow_profile_hash": "a45a4dfc458137d5793bd5e5ec51177b94aa810554690e52eb4afcb983f485f7"
+      },
+      "variant_bindings": {
+        "platform-implementation-or-migration": {
+          "contract_ids": [],
+          "producer_role": "engagement:named-authority",
+          "receiving_role": "engagement:named-authority",
+          "acceptance_criterion": "The actual named human decision binds reviewed evidence, exact scope, conditions, owners and referrals. Separate change, process, risk and production acceptance authority remains required where applicable.",
+          "handoff_content_contract": {
+            "id": "handoff/itsm-platform-and-configuration-assurance:9",
+            "version": "1.0.0",
+            "basis": "JAI-authored exact handoff information; complements the source gate and role obligations without granting authority.",
+            "units": [
+              {
+                "id": "handoff/itsm-platform-and-configuration-assurance:9.itsm_disposition",
+                "semantic_field": "handoff_itsm_disposition",
+                "required_fields": [
+                  "review_ref",
+                  "exact_scope",
+                  "human_decision",
+                  "authority_ref",
+                  "effective_conditions",
+                  "accountable_owners",
+                  "referral_outcomes",
+                  "review_date"
+                ],
+                "acceptance_criterion": "For formal disposition and accountable handoff, supply the actual versioned itsm disposition record, including review_ref, exact_scope, human_decision, authority_ref, effective_conditions, accountable_owners, referral_outcomes, review_date. Independently assess the evidence against this exact criterion: The actual named human decision binds reviewed evidence, exact scope, conditions, owners and referrals. Separate change, process, risk and production acceptance authority remains required where applicable.. Do not substitute a related policy, plan or claimed execution for the required work product and observations."
+              },
+              {
+                "id": "handoff/itsm-platform-and-configuration-assurance:9.workflow_context",
+                "semantic_field": "workflow_context",
+                "required_fields": [
+                  "context_ref",
+                  "route",
+                  "input_refs",
+                  "route_evidence"
+                ],
+                "acceptance_criterion": "Reference the already-reviewed versioned intake context and selected mechanism variant; identify actual input versions and current continue/rework/stop/exit disposition with evidence. Do not reconstruct unchanged intake or historical decisions. Recheck only mutable prerequisites governing this action; a context reference cannot grant approval."
+              }
+            ],
+            "subject": "formal disposition and accountable handoff",
+            "workflow_profile_hash": "a45a4dfc458137d5793bd5e5ec51177b94aa810554690e52eb4afcb983f485f7"
+          },
+          "next_step": null
+        },
+        "cmdb-quality-assessment": {
+          "contract_ids": [],
+          "producer_role": "engagement:named-authority",
+          "receiving_role": "engagement:named-authority",
+          "acceptance_criterion": "The actual named human decision binds reviewed evidence, exact scope, conditions, owners and referrals. Separate change, process, risk and production acceptance authority remains required where applicable.",
+          "handoff_content_contract": {
+            "id": "handoff/itsm-platform-and-configuration-assurance:9",
+            "version": "1.0.0",
+            "basis": "JAI-authored exact handoff information; complements the source gate and role obligations without granting authority.",
+            "units": [
+              {
+                "id": "handoff/itsm-platform-and-configuration-assurance:9.itsm_disposition",
+                "semantic_field": "handoff_itsm_disposition",
+                "required_fields": [
+                  "review_ref",
+                  "exact_scope",
+                  "human_decision",
+                  "authority_ref",
+                  "effective_conditions",
+                  "accountable_owners",
+                  "referral_outcomes",
+                  "review_date"
+                ],
+                "acceptance_criterion": "For formal disposition and accountable handoff, supply the actual versioned itsm disposition record, including review_ref, exact_scope, human_decision, authority_ref, effective_conditions, accountable_owners, referral_outcomes, review_date. Independently assess the evidence against this exact criterion: The actual named human decision binds reviewed evidence, exact scope, conditions, owners and referrals. Separate change, process, risk and production acceptance authority remains required where applicable.. Do not substitute a related policy, plan or claimed execution for the required work product and observations."
+              },
+              {
+                "id": "handoff/itsm-platform-and-configuration-assurance:9.workflow_context",
+                "semantic_field": "workflow_context",
+                "required_fields": [
+                  "context_ref",
+                  "route",
+                  "input_refs",
+                  "route_evidence"
+                ],
+                "acceptance_criterion": "Reference the already-reviewed versioned intake context and selected mechanism variant; identify actual input versions and current continue/rework/stop/exit disposition with evidence. Do not reconstruct unchanged intake or historical decisions. Recheck only mutable prerequisites governing this action; a context reference cannot grant approval."
+              }
+            ],
+            "subject": "formal disposition and accountable handoff",
+            "workflow_profile_hash": "a45a4dfc458137d5793bd5e5ec51177b94aa810554690e52eb4afcb983f485f7"
+          },
+          "next_step": null
+        },
+        "integration-automation-assurance": {
+          "contract_ids": [],
+          "producer_role": "engagement:named-authority",
+          "receiving_role": "engagement:named-authority",
+          "acceptance_criterion": "The actual named human decision binds reviewed evidence, exact scope, conditions, owners and referrals. Separate change, process, risk and production acceptance authority remains required where applicable.",
+          "handoff_content_contract": {
+            "id": "handoff/itsm-platform-and-configuration-assurance:9",
+            "version": "1.0.0",
+            "basis": "JAI-authored exact handoff information; complements the source gate and role obligations without granting authority.",
+            "units": [
+              {
+                "id": "handoff/itsm-platform-and-configuration-assurance:9.itsm_disposition",
+                "semantic_field": "handoff_itsm_disposition",
+                "required_fields": [
+                  "review_ref",
+                  "exact_scope",
+                  "human_decision",
+                  "authority_ref",
+                  "effective_conditions",
+                  "accountable_owners",
+                  "referral_outcomes",
+                  "review_date"
+                ],
+                "acceptance_criterion": "For formal disposition and accountable handoff, supply the actual versioned itsm disposition record, including review_ref, exact_scope, human_decision, authority_ref, effective_conditions, accountable_owners, referral_outcomes, review_date. Independently assess the evidence against this exact criterion: The actual named human decision binds reviewed evidence, exact scope, conditions, owners and referrals. Separate change, process, risk and production acceptance authority remains required where applicable.. Do not substitute a related policy, plan or claimed execution for the required work product and observations."
+              },
+              {
+                "id": "handoff/itsm-platform-and-configuration-assurance:9.workflow_context",
+                "semantic_field": "workflow_context",
+                "required_fields": [
+                  "context_ref",
+                  "route",
+                  "input_refs",
+                  "route_evidence"
+                ],
+                "acceptance_criterion": "Reference the already-reviewed versioned intake context and selected mechanism variant; identify actual input versions and current continue/rework/stop/exit disposition with evidence. Do not reconstruct unchanged intake or historical decisions. Recheck only mutable prerequisites governing this action; a context reference cannot grant approval."
+              }
+            ],
+            "subject": "formal disposition and accountable handoff",
+            "workflow_profile_hash": "a45a4dfc458137d5793bd5e5ec51177b94aa810554690e52eb4afcb983f485f7"
+          },
+          "next_step": null
+        },
+        "periodic-control-review": {
+          "contract_ids": [],
+          "producer_role": "engagement:named-authority",
+          "receiving_role": "engagement:named-authority",
+          "acceptance_criterion": "The actual named human decision binds reviewed evidence, exact scope, conditions, owners and referrals. Separate change, process, risk and production acceptance authority remains required where applicable.",
+          "handoff_content_contract": {
+            "id": "handoff/itsm-platform-and-configuration-assurance:9",
+            "version": "1.0.0",
+            "basis": "JAI-authored exact handoff information; complements the source gate and role obligations without granting authority.",
+            "units": [
+              {
+                "id": "handoff/itsm-platform-and-configuration-assurance:9.itsm_disposition",
+                "semantic_field": "handoff_itsm_disposition",
+                "required_fields": [
+                  "review_ref",
+                  "exact_scope",
+                  "human_decision",
+                  "authority_ref",
+                  "effective_conditions",
+                  "accountable_owners",
+                  "referral_outcomes",
+                  "review_date"
+                ],
+                "acceptance_criterion": "For formal disposition and accountable handoff, supply the actual versioned itsm disposition record, including review_ref, exact_scope, human_decision, authority_ref, effective_conditions, accountable_owners, referral_outcomes, review_date. Independently assess the evidence against this exact criterion: The actual named human decision binds reviewed evidence, exact scope, conditions, owners and referrals. Separate change, process, risk and production acceptance authority remains required where applicable.. Do not substitute a related policy, plan or claimed execution for the required work product and observations."
+              },
+              {
+                "id": "handoff/itsm-platform-and-configuration-assurance:9.workflow_context",
+                "semantic_field": "workflow_context",
+                "required_fields": [
+                  "context_ref",
+                  "route",
+                  "input_refs",
+                  "route_evidence"
+                ],
+                "acceptance_criterion": "Reference the already-reviewed versioned intake context and selected mechanism variant; identify actual input versions and current continue/rework/stop/exit disposition with evidence. Do not reconstruct unchanged intake or historical decisions. Recheck only mutable prerequisites governing this action; a context reference cannot grant approval."
+              }
+            ],
+            "subject": "formal disposition and accountable handoff",
+            "workflow_profile_hash": "a45a4dfc458137d5793bd5e5ec51177b94aa810554690e52eb4afcb983f485f7"
+          },
+          "next_step": null
+        }
+      },
+      "source_content_contract": {
+        "id": "itsm-platform-and-configuration-assurance:9",
+        "version": "1.0.0",
+        "basis": "JAI-authored source handoff practice; supplements the existing workflow gate without granting authority.",
+        "required": [
+          "Record the named human decision for the exact independently reviewed scope, intended use, conditions, evidence limits and accountable operating or remediation owner.",
+          "Record attributable handoff acknowledgements, review triggers and retained open findings. Assessment acceptance does not grant production change or service activation authority."
+        ],
+        "conditional": [
+          {
+            "when": "A residual risk or exception disposition is relied upon.",
+            "requirement": "Reference the separate decision of the named applicable risk or policy authority and retain original findings."
+          }
+        ],
+        "optional": []
+      }
+    },
+    {
+      "handoff_id": "itsm-platform-and-configuration-assurance:10",
+      "workflow_id": "itsm-platform-and-configuration-assurance",
+      "step": 10,
+      "producer_role": "continual-improvement-manager",
+      "receiving_role": "internal-it-auditor",
+      "handover": "periodic maturity and improvement review",
+      "acceptance_criterion": "The current accepted baseline, operating period, actual measurements and unresolved evidence gaps are attributable. Material changes trigger affected reassessment and each action has an accountable owner.",
+      "contract_ids": [
+        "continual-improvement-manager:1",
+        "continual-improvement-manager:3"
+      ],
+      "contract_selection": "registered-contracts",
+      "artifact_types": [
+        "business-case",
+        "decision-paper"
+      ],
+      "source_ref": ".ai/runtime/workflows.json",
+      "source_hash": "6bcba7dba9b92077d1838b90ba32bbb04986d376e85370866b4e3c2d52f4d98e",
+      "obligation_basis": "Existing workflow handover/gate and explicit professional contract mapping; proposed, pending domain approval.",
+      "receiver_checks": [
+        "exact-contract-binding",
+        "content-qa-replay",
+        "existing-gates-preserved",
+        "independent-receiver-attestation",
+        "specific-gate-evidence"
+      ],
+      "handoff_content_contract": {
+        "id": "handoff/itsm-platform-and-configuration-assurance:10",
+        "version": "1.0.0",
+        "basis": "JAI-authored exact handoff information; complements the source gate and role obligations without granting authority.",
+        "units": [
+          {
+            "id": "handoff/itsm-platform-and-configuration-assurance:10.itsm_periodic_review",
+            "semantic_field": "handoff_itsm_periodic_review",
+            "required_fields": [
+              "baseline_ref",
+              "review_period",
+              "process_outcomes",
+              "cmdb_quality",
+              "integration_reliability",
+              "evidence_refs",
+              "drift",
+              "exceptions",
+              "unresolved_findings",
+              "action_owners",
+              "requalification_scope"
+            ],
+            "acceptance_criterion": "For periodic maturity and improvement review, supply the actual versioned itsm periodic review record, including baseline_ref, review_period, process_outcomes, cmdb_quality, integration_reliability, evidence_refs, drift, exceptions, unresolved_findings, action_owners, requalification_scope. Independently assess the evidence against this exact criterion: The current accepted baseline, operating period, actual measurements and unresolved evidence gaps are attributable. Material changes trigger affected reassessment and each action has an accountable owner.. Do not substitute a related policy, plan or claimed execution for the required work product and observations."
+          },
+          {
+            "id": "handoff/itsm-platform-and-configuration-assurance:10.workflow_context",
+            "semantic_field": "workflow_context",
+            "required_fields": [
+              "context_ref",
+              "route",
+              "input_refs",
+              "route_evidence"
+            ],
+            "acceptance_criterion": "Reference the already-reviewed versioned intake context and selected mechanism variant; identify actual input versions and current continue/rework/stop/exit disposition with evidence. Do not reconstruct unchanged intake or historical decisions. Recheck only mutable prerequisites governing this action; a context reference cannot grant approval."
+          }
+        ],
+        "subject": "periodic maturity and improvement review",
+        "workflow_profile_hash": "a45a4dfc458137d5793bd5e5ec51177b94aa810554690e52eb4afcb983f485f7"
+      },
+      "variant_bindings": {
+        "periodic-control-review": {
+          "contract_ids": [
+            "continual-improvement-manager:1",
+            "continual-improvement-manager:3"
+          ],
+          "producer_role": "continual-improvement-manager",
+          "receiving_role": "internal-it-auditor",
+          "acceptance_criterion": "The current accepted baseline, operating period, actual measurements and unresolved evidence gaps are attributable. Material changes trigger affected reassessment and each action has an accountable owner.",
+          "handoff_content_contract": {
+            "id": "handoff/itsm-platform-and-configuration-assurance:10",
+            "version": "1.0.0",
+            "basis": "JAI-authored exact handoff information; complements the source gate and role obligations without granting authority.",
+            "units": [
+              {
+                "id": "handoff/itsm-platform-and-configuration-assurance:10.itsm_periodic_review",
+                "semantic_field": "handoff_itsm_periodic_review",
+                "required_fields": [
+                  "baseline_ref",
+                  "review_period",
+                  "process_outcomes",
+                  "cmdb_quality",
+                  "integration_reliability",
+                  "evidence_refs",
+                  "drift",
+                  "exceptions",
+                  "unresolved_findings",
+                  "action_owners",
+                  "requalification_scope"
+                ],
+                "acceptance_criterion": "For periodic maturity and improvement review, supply the actual versioned itsm periodic review record, including baseline_ref, review_period, process_outcomes, cmdb_quality, integration_reliability, evidence_refs, drift, exceptions, unresolved_findings, action_owners, requalification_scope. Independently assess the evidence against this exact criterion: The current accepted baseline, operating period, actual measurements and unresolved evidence gaps are attributable. Material changes trigger affected reassessment and each action has an accountable owner.. Do not substitute a related policy, plan or claimed execution for the required work product and observations."
+              },
+              {
+                "id": "handoff/itsm-platform-and-configuration-assurance:10.workflow_context",
+                "semantic_field": "workflow_context",
+                "required_fields": [
+                  "context_ref",
+                  "route",
+                  "input_refs",
+                  "route_evidence"
+                ],
+                "acceptance_criterion": "Reference the already-reviewed versioned intake context and selected mechanism variant; identify actual input versions and current continue/rework/stop/exit disposition with evidence. Do not reconstruct unchanged intake or historical decisions. Recheck only mutable prerequisites governing this action; a context reference cannot grant approval."
+              }
+            ],
+            "subject": "periodic maturity and improvement review",
+            "workflow_profile_hash": "a45a4dfc458137d5793bd5e5ec51177b94aa810554690e52eb4afcb983f485f7"
+          },
+          "next_step": 8
         }
       }
     },
@@ -52611,5 +54653,5 @@
       }
     }
   ],
-  "catalog_hash": "7c9ba9cc0766f6cd95cacc50ed7d4ef5bc4dc65d984e7186913e51ea5e06ecd3"
+  "catalog_hash": "544d521c777f351b23b0b91ebd9516381a61ef8fad640375fb7dc2576b0c46b5"
 }

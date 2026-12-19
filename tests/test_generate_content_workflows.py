@@ -16,9 +16,9 @@ SPEC.loader.exec_module(generator)
 
 def test_current_complete_catalogue_covers_all_explicit_stages():
     catalog = generator.build(ROOT)
-    assert catalog['workflow_count'] == 29
-    assert catalog['handoff_count'] == 266
-    assert len({row['handoff_id'] for row in catalog['bindings']}) == 266
+    assert catalog['workflow_count'] == 30
+    assert catalog['handoff_count'] == 276
+    assert len({row['handoff_id'] for row in catalog['bindings']}) == 276
 
 
 def test_mobile_delivery_inserts_automation_before_independent_verdict():
@@ -71,8 +71,8 @@ def test_every_boundary_has_source_specific_content_and_current_route_obligation
 
 def test_professional_workflows_selects_exact_intake_and_handoff_definitions():
     document = generator.professional_workflows(ROOT)
-    assert len(document['workflows']) == 29
-    assert sum(len(workflow['steps']) for workflow in document['workflows']) == 266
+    assert len(document['workflows']) == 30
+    assert sum(len(workflow['steps']) for workflow in document['workflows']) == 276
     assert set(generator.professional_projection(ROOT)) == {'.ai/runtime/workflows.json'}
     assert json.loads(generator.professional_projection(ROOT)['.ai/runtime/workflows.json']) == document
 
@@ -167,6 +167,7 @@ def test_specialist_discovery_groups_are_disjoint_and_leave_staged_siem_out():
         'dast-control-assurance', 'technical-security-evidence-assessment',
         'application-security-control-assurance',
         'network-security-segmentation-assessment', 'fraud-monitoring-platform-security-assessment',
+        'itsm-platform-and-configuration-assurance',
     }
     flattened = [row['key'] for members in groups.values() for row in members]
     assert len(flattened) == len(set(flattened)) == len(registered)
@@ -536,3 +537,32 @@ def test_dast_stages_link_to_the_complete_requirement_and_acceptance_catalogues(
         assert set(references) <= anchors
         assert {'security-requirements-catalogue', 'qualification-and-coverage',
                 'output-security-gate-and-exceptions'} <= set(references)
+
+
+def test_itsm_paths_keep_existing_professional_outputs_and_human_disposition():
+    """CMDB assessment and periodic reviews skip unneeded engineering and deployment."""
+    catalogue = generator.build(ROOT)
+    key = 'itsm-platform-and-configuration-assurance'
+    paths = {path['id']: path['steps'] for path in catalogue['profiles'][key]['paths']}
+    assert paths == {
+        'platform-implementation-or-migration': list(range(1, 10)),
+        'cmdb-quality-assessment': [1, 3, 6, 7, 8, 9],
+        'integration-automation-assurance': [1, 2, 4, 5, 6, 7, 8, 9],
+        'periodic-control-review': [10, 8, 9],
+    }
+    rows = {row['step']: row for row in catalogue['bindings'] if row['workflow_id'] == key}
+    for path, steps in paths.items():
+        for current, following in zip(steps, steps[1:]):
+            producer = rows[current]['variant_bindings'][path]
+            receiver = rows[following]['variant_bindings'][path]
+            assert producer['next_step'] == following
+            assert producer['receiving_role'] == receiver['producer_role']
+        assert rows[8]['variant_bindings'][path]['producer_role'] == 'internal-it-auditor'
+        assert rows[9]['variant_bindings'][path]['producer_role'] == 'engagement:named-authority'
+        assert rows[9]['variant_bindings'][path]['next_step'] is None
+    assert rows[3]['contract_ids'] == ['configuration-manager:2', 'configuration-manager:3', 'configuration-manager:4']
+    assert rows[4]['contract_ids'] == ['integration-architect:1', 'integration-architect:2', 'integration-architect:4']
+    assert rows[5]['contract_ids'] == ['platform-engineer:1', 'platform-engineer:4']
+    assert 'cmdb-quality-assessment' not in rows[5]['variant_bindings']
+    assert 'periodic-control-review' not in rows[3]['variant_bindings']
+    assert rows[9]['source_content_contract']

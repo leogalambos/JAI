@@ -84,6 +84,14 @@
       "workflows": ["incident-to-problem", "resilience-validation", "service-retirement-and-decommission"],
       "skills": []
     },
+    "itsm-platform": {
+      "area": "service-operations-resilience",
+      "title": "Enterprise ITSM platforms, CMDB and integration assurance",
+      "categories": [],
+      "role_branches": ["itsm-platform-specialist", "cmdb-and-service-mapping-specialist", "itsm-integration-and-automation-specialist"],
+      "workflows": ["itsm-platform-and-configuration-assurance"],
+      "skills": []
+    },
     "cyber-defense": {
       "area": "cybersecurity-risk-compliance",
       "title": "Defensive security, access and incident response",

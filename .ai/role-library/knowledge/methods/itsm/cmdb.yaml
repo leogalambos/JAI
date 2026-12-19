@@ -1,0 +1,70 @@
+# SPDX-License-Identifier: BSD-4-Clause
+# Copyright (c) 2026 Leo Galambos and the Egothor team
+schema_version: 1
+id: methods/itsm/cmdb
+title: CMDB and Service Mapping Specialist professional practice
+version: 1.0.0
+includes: []
+applicability: CI classification and identity, authorized source reconciliation, dependency
+  evidence and service mapping, lifecycle consistency and remediation. Configuration-data
+  stewardship stays with the configuration practice; service owners confirm service
+  boundaries and impact. Independent audit and execution are separate assignments.
+sections:
+- id: method-obligations
+  delivery: required
+  text: Maintain a typed CI and service model with identity, ownership, source and
+    lifecycle rules. Measure data and relationship quality against a stated population;
+    distinguish discovery, approved configuration, inference and owner-maintained
+    service relationships. Route correction through the authorized change process
+    and independent assurance separately.
+  source: jai-itsm-cmdb-practice
+  applicability: CI classification and identity, authorized source reconciliation,
+    dependency evidence and service mapping, lifecycle consistency and remediation.
+    Configuration-data stewardship stays with the configuration practice; service
+    owners confirm service boundaries and impact. Independent audit and execution
+    are separate assignments.
+  exclusions: Reserved authority, unauthorized execution and independent assurance
+    of own work.
+  owner: JAI enterprise ITSM practice maintainers
+  reviewed: '2026-12-19'
+  scope: {}
+  classification:
+    reviewer: Independent professional content reviewer (ITSM applicability classification)
+    rule_version: 1
+    binding_sha256: bd980c5ed83e6ff32f69ad6ec607559c295051259e0c16e4e017d31216de8dae
+- id: professional-evidence-profile
+  delivery: optional
+  source: jai-itsm-cmdb-practice
+  applicability: CI classification and identity, authorized source reconciliation,
+    dependency evidence and service mapping, lifecycle consistency and remediation.
+    Configuration-data stewardship stays with the configuration practice; service
+    owners confirm service boundaries and impact. Independent audit and execution
+    are separate assignments.
+  exclusions: Reserved authority, unauthorized execution and independent assurance
+    of own work.
+  owner: JAI enterprise ITSM practice maintainers
+  reviewed: '2026-12-19'
+  reference: itsm-cmdb-evidence.md
+  read_when: Read for assessment, design, qualification or periodic review within
+    the declared assignment.
+  scope: {}
+  classification:
+    reviewer: Independent professional content reviewer (ITSM applicability classification)
+    rule_version: 1
+    binding_sha256: 521756bd9f903b46c5a0a1cf06b1b7ac1783b6793acf3117c86f3a2491216922
+sources:
+  jai-itsm-cmdb-practice:
+    publisher: JAI
+    authority: Canonical professional guidance
+    title: CMDB and Service Mapping Specialist inherited professional practice
+    applicability: CI classification and identity, authorized source reconciliation,
+      dependency evidence and service mapping, lifecycle consistency and remediation.
+      Configuration-data stewardship stays with the configuration practice; service
+      owners confirm service boundaries and impact. Independent audit and execution
+      are separate assignments.
+    reviewed: '2026-12-19'
+    owner: JAI enterprise ITSM practice maintainers
+    use_restrictions: Apply within inherited professional scope and actual authorized
+      evidence.
+    review_trigger: Professional contract or ITSM control method changes
+    locator: .ai/skills/it-roles-service-management-and-support/references/configuration-manager.md

@@ -35,9 +35,15 @@ _PROJECT_LICENSE = "BSD-4-Clause"
 LITE_BRAND_SOURCE = "docs/assets/images/logo-mark.svg"
 # Advisory assessment requires local evidence guidance when external fetches are unavailable.
 ASSESSMENT_REFERENCE_ROOT = ".ai/skills/it-role-workflows/references/"
-# Explicit advisory references for security engineering handoffs. The sources
+# Explicit advisory references for specialist engineering handoffs. The sources
 # remain owned by the composed method/product knowledge library.
 ROLE_ASSESSMENT_REFERENCES = {
+    "itsm-platform-evidence.md": _LIBRARY + "knowledge/methods/itsm/itsm-platform-evidence.md",
+    "itsm-cmdb-evidence.md": _LIBRARY + "knowledge/methods/itsm/itsm-cmdb-evidence.md",
+    "itsm-integration-evidence.md": _LIBRARY + "knowledge/methods/itsm/itsm-integration-evidence.md",
+    "servicenow-itsm-profile.md": _LIBRARY + "knowledge/products/servicenow/itsm/platform-profile.md",
+    "jira-service-management-profile.md": _LIBRARY + "knowledge/products/atlassian/jira-service-management/platform-profile.md",
+    "bmc-helix-itsm-profile.md": _LIBRARY + "knowledge/products/bmc/helix-itsm/platform-profile.md",
     "sast-evidence.md": _LIBRARY + "knowledge/methods/application-security/sast-evidence.md",
     "dast-evidence.md": _LIBRARY + "knowledge/methods/application-security/dast-evidence.md",
     "sca-evidence.md": _LIBRARY + "knowledge/methods/application-security/sca-evidence.md",
@@ -49,6 +55,9 @@ _COMMON_ASSESSMENT_REFERENCES = (
     "technical-security-evidence-assessment.md", "technical-security-evidence-methods.v1.json",
 )
 ASSESSMENT_REFERENCES = {
+    "itsm-platform-and-configuration-assurance": (
+        "itsm-platform-evidence.md", "itsm-cmdb-evidence.md", "itsm-integration-evidence.md",
+        "servicenow-itsm-profile.md", "jira-service-management-profile.md", "bmc-helix-itsm-profile.md"),
     "dast-control-assurance": ("dast-methodology.md", "dast-evidence.md", "webinspect-dast-profile.md"),
     "application-security-control-assurance": ("sast-evidence.md", "sca-evidence.md",
         "sonarqube-sast-profile.md", "xray-sca-profile.md"),

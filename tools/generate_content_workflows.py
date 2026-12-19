@@ -29,6 +29,13 @@ from workflow_professional_definitions import (ASSESSMENT_METHOD_REFERENCES, DAS
 # Explicit source-owned handoff contracts; these stages intentionally have no
 # professional role-deliverable ID. Their requirements remain canonical here.
 SOURCE_HANDOFF_CONTENT = {
+    'itsm-platform-and-configuration-assurance:9': {
+        'required': [
+            'Record the named human decision for the exact independently reviewed scope, intended use, conditions, evidence limits and accountable operating or remediation owner.',
+            'Record attributable handoff acknowledgements, review triggers and retained open findings. Assessment acceptance does not grant production change or service activation authority.'],
+        'conditional': [{'when': 'A residual risk or exception disposition is relied upon.',
+                         'requirement': 'Reference the separate decision of the named applicable risk or policy authority and retain original findings.'}],
+        'optional': []},
     'application-security-control-assurance:1': {
         'required': [
             'Record the named application owner mandate, exact application and delivery scope, applicable policies, resources and permitted work.',

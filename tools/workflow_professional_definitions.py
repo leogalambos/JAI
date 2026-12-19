@@ -9,6 +9,7 @@ source gates and do not establish external-standard conformance or approval.
 """
 
 SPECIALIST_WORKFLOW_KEYS = frozenset({
+    'itsm-platform-and-configuration-assurance',
     'application-security-control-assurance',
     'dast-control-assurance',
     'technical-security-evidence-assessment',
@@ -68,6 +69,18 @@ DAST_METHOD_SECTIONS = {
 
 
 HANDOFF_REQUIREMENTS = {
+    'itsm-platform-and-configuration-assurance': [
+        ('itsm_current_state', 'mandate_ref scope_ref process_inventory service_inventory supplier_boundaries evidence_refs maturity_gaps process_owners requirements_mapping acceptance_criteria'),
+        ('itsm_target_architecture', 'requirements_ref architecture_ref product_scope version_edition deployment_model entitlements feasibility_evidence service_boundaries access_controls audit_retention continuity_design design_decisions pending_prerequisites'),
+        ('itsm_configuration_assessment', 'scope_ref evidence_refs class_model ci_asset_identity authoritative_sources approved_configuration observed_inventory inferred_dependencies maintained_relationships service_owners quality_denominators quality_results stewardship remediation_plan specialist_evidence_record'),
+        ('itsm_integration_design', 'requirements_ref design_ref interface_inventory authoritative_sources mappings correlation_ids idempotency duplicate_suppression status_sync loop_prevention retry_recovery permissions audit_trails qualification_criteria owners specialist_evidence_record'),
+        ('itsm_platform_plan', 'design_refs profile_ref version_edition deployment_model product_applicability configuration_plan guardrails change_boundaries migration_recovery_plan proposed_changes supplied_observations specialist_evidence_record'),
+        ('itsm_qualification', 'criteria_refs evidence_refs tested_revisions expected_scope observed_scope positive_results negative_results indeterminate_criteria limitations verdict'),
+        ('itsm_handoff', 'scope_ref dossier_refs qualification_ref qualified_scope unresolved_criteria prioritized_actions accountable_owners supplier_responsibilities support_model readiness_criteria metrics review_triggers authority_dependencies'),
+        ('itsm_independent_review', 'reviewer independence dossier_ref criteria_refs evidence_refs findings limitations verdict'),
+        ('itsm_disposition', 'review_ref exact_scope human_decision authority_ref effective_conditions accountable_owners referral_outcomes review_date'),
+        ('itsm_periodic_review', 'baseline_ref review_period process_outcomes cmdb_quality integration_reliability evidence_refs drift exceptions unresolved_findings action_owners requalification_scope'),
+    ],
     'application-security-control-assurance': [
         ('appsec_mandate', 'mandate_ref application_scope intended_use policy_ref owners authorised_scope'),
         ('appsec_current_state', 'mandate_ref application_inventory repository_inventory build_inventory artifact_inventory delivery_paths coverage_gaps owners architecture_decision_ref feasibility_evidence pending_prerequisites'),
@@ -400,6 +413,18 @@ HANDOFF_REQUIREMENTS.update({
 # distinct entry questions, normal variants and failure/exit semantics.
 # Tuple: required inputs; variant -> mechanism/evidence; rework; stop; exit.
 WORKFLOW_PROFILES = {
+    'itsm-platform-and-configuration-assurance': (
+        ['Bounded request, intended use, named process/service owners, applicable policies, human decision authority and allowed evidence scope',
+         'Versioned inventory of services, configuration data, interfaces, process criteria and supplied evidence relevant to the selected path',
+         'Actual product, release, edition, deployment model and entitlements where applicable; record unknowns',
+         'Accepted configuration/control baseline and operating period for periodic review'],
+        [('platform-implementation-or-migration', 'Assess and design introduction or migration of an enterprise ITSM platform', 'Current-state requirements mapping, target architecture, configuration and interface design, implementation and migration recommendations, qualification, independent review and handoff'),
+         ('cmdb-quality-assessment', 'Assess CI and service relationship quality within an existing platform', 'Scoped process requirements, authoritative-source and ownership mapping, measured quality and evidence qualification, remediation and independent disposition'),
+         ('integration-automation-assurance', 'Design or assess materially changed ITSM integrations and automation', 'Requirements mapping, applicable architecture, interface and automation design, controlled configuration plan, qualification and independent handoff'),
+         ('periodic-control-review', 'Assess operating evidence against an accepted ITSM control or configuration baseline', 'Current baseline, actual period results and drift, prioritized remediation and independent review and disposition')],
+        'Return missing evidence, unsupported applicability, stale or conflicting records and failed criteria to the accountable owners. Reuse unchanged scoped evidence and reassess material changes.',
+        'Hold mandatory gaps, untrusted evidence or absent applicable human authority. Use supplied evidence and controlled synthetic fixtures. Planning and assessment grant no live integration, customer-system access, change or production acceptance authority.',
+        'Bind the independently reviewed scope and actual human disposition to operating and remediation owners. Refer production changes, migration execution, onboarding, releases, incidents and supplier handoffs to their existing workflows. Preserve evidence limits and open findings.'),
     'application-security-control-assurance': (
         ['Exact application and delivery scope, product version and edition, confirmed applicability, policy, control owner and human decision authority',
          'Versioned inventory, evidence and existing qualification if applicable'],
@@ -617,6 +642,9 @@ WORKFLOW_MECHANISM_BASES = {('production-change', 'abap-cloud'): 'application'}
 ONBOARDING_OVERLAYS = {'data-ai', 'critical-regulated'}
 ONBOARDING_MECHANISMS = ['cloud-native', 'saas-cots', 'existing-platform']
 WORKFLOW_PATH_STEPS = {
+    ('itsm-platform-and-configuration-assurance', 'cmdb-quality-assessment'): [1, 3, 6, 7, 8, 9],
+    ('itsm-platform-and-configuration-assurance', 'integration-automation-assurance'): [1, 2, 4, 5, 6, 7, 8, 9],
+    ('itsm-platform-and-configuration-assurance', 'periodic-control-review'): [10, 8, 9],
     ('application-security-control-assurance', 'sast-periodic-review'): [10, 8, 9],
     ('application-security-control-assurance', 'sca-periodic-review'): [10, 8, 9],
     ('dast-control-assurance', 'integration'): [9, 1, 2, 10, 11, 12, 13, 14, 15, 16, 17, 18, 3, 4, 5, 19],
@@ -640,6 +668,18 @@ WORKFLOW_PATH_STEPS = {
 # functional producing duty. A duty is a host-assigned responsibility, not a
 # restriction on which professional a layer/entity may choose to perform it.
 VARIANT_HANDOFF_REQUIREMENTS = {
+    ('itsm-platform-and-configuration-assurance', 6, 'cmdb-quality-assessment'): (
+        'itsm_cmdb_qualification', 'scope_ref criteria_refs assessment_ref evidence_refs quality_denominators observed_results sample_coverage contradictory_records unverified_relationships limitations verdict',
+        'Independently evaluate the quality assessment against the scoped inventory denominator and criteria. Challenge duplicate, stale and orphan records, source conflicts and unsupported relationships. Retain uncertainty and actual sample coverage; a quality assessment cannot establish operational readiness.',
+        ['test-manager:2'], 'test-manager'),
+    ('itsm-platform-and-configuration-assurance', 7, 'cmdb-quality-assessment'): (
+        'itsm_cmdb_remediation_handoff', 'scope_ref assessment_ref qualification_ref quality_gaps remediation_actions accountable_owners sequencing review_criteria residual_limitations',
+        'Hand over the assessed scope, prioritized remediation, accountable data owners and future verification criteria. Distinguish accepted assessment use from acceptance of proposed configuration changes or service activation.',
+        ['service-transition-and-operational-readiness-manager:3'], 'service-transition-and-operational-readiness-manager'),
+    ('itsm-platform-and-configuration-assurance', 6, 'integration-automation-assurance'): (
+        'itsm_interface_qualification', 'criteria_refs design_ref tested_revisions expected_interfaces observed_results deduplication_results replay_results failure_recovery_results unauthorized_event_results loop_prevention_results limitations verdict',
+        'Independently qualify interface design and supplied or synthetic results for duplicate, replayed, stale, unauthorized and failed events; verify loop prevention and attributable recovery. Distinguish unimplemented designs and untested deployment mechanisms from actual observations.',
+        ['test-manager:2'], 'test-manager'),
     ('application-security-control-assurance', 4, 'sast-integration'): (
         'sast_method_baseline', 'design_ref repository_revisions language_framework_inventory module_inventory build_prerequisites product_version product_edition product_profile_ref analyzer_profile rule_revision analysis_mode baseline_ref scope_exclusions finding_dispositions coverage_limits specialist_evidence_record',
         'Reconcile the repository and module inventory, supported languages and frameworks, source and build prerequisites, full or incremental analysis, rules, exclusions and baseline. Bind product guidance and installed version and edition to confirmed applicability. Keep security findings distinct from code quality; record attributed triage and unresolved coverage. Reference the versioned specialist evidence record when the specialist contributes separately and record the accountable base-role disposition; otherwise identify the actual enrolled producer and its method evidence.',
@@ -782,6 +822,7 @@ VARIANT_HANDOFF_REQUIREMENTS = {
 # needed at a boundary. Unlisted combinations share actual outcome information;
 # a scope-limited variant terminates before work it does not authorise or require.
 VARIANT_SCOPE_ASSESSMENTS = {
+    'itsm-platform-and-configuration-assurance': 'Select platform implementation or migration for a broad target design and implementation plan; CMDB quality assessment for configuration-data and service mapping evidence; integration automation assurance for scoped interface and process automation engineering. Periodic control review requires a current accepted baseline and an identified operating period. Product scope supplements method selection; unsupported or unknown deployment facts remain pending.',
     'application-security-control-assurance': 'Select SAST for source analysis or SCA for component and artifact analysis. Select integration for new or materially changed control scope; periodic review references a currently accepted control baseline. Both methods applying to one application retain distinct scoped evidence. Product choice supplements the method; unknown product applicability remains pending.',
     'network-security-segmentation-assessment': 'Select supplied-evidence for an approved zoning or stage policy baseline and a normalized network assessment. Select adapters only for their documented formats and supported semantics. Missing topology, NAT or policy ordering limits effective-policy and reachability conclusions.',
     'fraud-monitoring-platform-security-assessment': 'Select supplied-evidence for cybersecurity of a financial crime or fraud monitoring platform. Product profile and method applicability depend on attributable deployment facts; refer questions of commercial fraud detection effectiveness separately.',

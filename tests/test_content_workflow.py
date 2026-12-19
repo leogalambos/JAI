@@ -143,8 +143,8 @@ def case():
 def test_all_canonical_handoffs_have_explicit_sources_receivers_and_contracts():
     catalog=load_bindings(ROOT)
     assert catalog==build(ROOT)
-    assert catalog['handoff_count']==266
-    assert catalog['workflow_count']==29
+    assert catalog['handoff_count']==276
+    assert catalog['workflow_count']==30
     workflows={w['key']:w for w in json.loads((ROOT/'.ai/runtime/workflows.json').read_text())['workflows']}
     for row in catalog['bindings']:
         source=workflows[row['workflow_id']]
@@ -167,7 +167,7 @@ def test_draft_receiving_cli_cannot_claim_acceptance(tmp_path,capsys):
     a.write_text(json.dumps(model));b.write_text(json.dumps(report))
     assert main(['--root',str(ROOT),'check','semantic-to-enterprise-publication:1',str(a),str(b)])==2
     assert main(['--root',str(ROOT),'list'])==0
-    assert '266' in capsys.readouterr().out
+    assert '276' in capsys.readouterr().out
 
 
 def test_wrong_contract_and_forged_rehashed_qa_are_not_accepted():
@@ -1567,3 +1567,21 @@ def test_specialist_assessment_review_and_response_boundaries(workflow, defect, 
         assert result['status'] == 'ACCEPTANCE_PENDING'
         assert expected in result['findings']
     assert not result['production_release_authorized']
+
+
+@pytest.mark.parametrize('step, path, field', [
+    (3, 'cmdb-quality-assessment', 'approved_configuration'),
+    (6, 'cmdb-quality-assessment', 'unverified_relationships'),
+    (6, 'integration-automation-assurance', 'loop_prevention_results'),
+    (10, 'periodic-control-review', 'baseline_ref'),
+])
+def test_itsm_handoffs_require_scoped_configuration_and_automation_evidence(step, path, field):
+    """Omitting material evidence cannot pass the chosen ITSM handoff gate."""
+    row, model, spec, _ = _variant_case(f'itsm-platform-and-configuration-assurance:{step}', path)
+    unit = row['variant_bindings'][path]['handoff_content_contract']['units'][0]
+    del model['semantic_units'][unit['semantic_field']][field]
+    model, review, dispatcher, _ = _host_reviewed_workflow(model, spec)
+    report = evaluate(model, spec, reviewer=review, trusted_executions=dispatcher)
+    result = check(row['handoff_id'], model, report, ROOT, trusted_executions=dispatcher)
+    assert result['status'] == 'ACCEPTANCE_PENDING'
+    assert 'HANDOFF_CONTENT_MISSING_OR_INVALID' in result['findings']

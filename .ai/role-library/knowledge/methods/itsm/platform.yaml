@@ -1,0 +1,66 @@
+# SPDX-License-Identifier: BSD-4-Clause
+# Copyright (c) 2026 Leo Galambos and the Egothor team
+schema_version: 1
+id: methods/itsm/platform
+title: ITSM Platform Specialist professional practice
+version: 1.0.0
+includes: []
+applicability: Platform assessment, requirements mapping, configuration design, migration
+  and operational readiness within the inherited engineering mandate. Process policy,
+  business service commitments, change authorization, risk acceptance and independent
+  assurance remain with their accountable owners.
+sections:
+- id: method-obligations
+  delivery: required
+  text: Map process requirements, owners and service commitments to the candidate
+    platform configuration; document evidence, fit gaps, access control, migration
+    and recovery, qualification and operational handoff. Preserve inherited output
+    gates and the authority of process, service and change owners.
+  source: jai-itsm-platform-practice
+  applicability: Platform assessment, requirements mapping, configuration design,
+    migration and operational readiness within the inherited engineering mandate.
+    Process policy, business service commitments, change authorization, risk acceptance
+    and independent assurance remain with their accountable owners.
+  exclusions: Reserved authority, unauthorized execution and independent assurance
+    of own work.
+  owner: JAI enterprise ITSM practice maintainers
+  reviewed: '2026-12-19'
+  scope: {}
+  classification:
+    reviewer: Independent professional content reviewer (ITSM applicability classification)
+    rule_version: 1
+    binding_sha256: 9a826256840cd2e116122f91ab128800bbc89a5d7d7511713150ddfa42fc5134
+- id: professional-evidence-profile
+  delivery: optional
+  source: jai-itsm-platform-practice
+  applicability: Platform assessment, requirements mapping, configuration design,
+    migration and operational readiness within the inherited engineering mandate.
+    Process policy, business service commitments, change authorization, risk acceptance
+    and independent assurance remain with their accountable owners.
+  exclusions: Reserved authority, unauthorized execution and independent assurance
+    of own work.
+  owner: JAI enterprise ITSM practice maintainers
+  reviewed: '2026-12-19'
+  reference: itsm-platform-evidence.md
+  read_when: Read for assessment, design, qualification or periodic review within
+    the declared assignment.
+  scope: {}
+  classification:
+    reviewer: Independent professional content reviewer (ITSM applicability classification)
+    rule_version: 1
+    binding_sha256: 14a99dd60ff869886c7df74f93b0dedf6d2968c488417fcf08b286afb87cd3f9
+sources:
+  jai-itsm-platform-practice:
+    publisher: JAI
+    authority: Canonical professional guidance
+    title: ITSM Platform Specialist inherited professional practice
+    applicability: Platform assessment, requirements mapping, configuration design,
+      migration and operational readiness within the inherited engineering mandate.
+      Process policy, business service commitments, change authorization, risk acceptance
+      and independent assurance remain with their accountable owners.
+    reviewed: '2026-12-19'
+    owner: JAI enterprise ITSM practice maintainers
+    use_restrictions: Apply within inherited professional scope and actual authorized
+      evidence.
+    review_trigger: Professional contract or ITSM control method changes
+    locator: .ai/skills/it-roles-infrastructure-cloud-and-operations/references/platform-engineer.md

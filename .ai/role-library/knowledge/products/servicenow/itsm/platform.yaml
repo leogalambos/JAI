@@ -1,0 +1,43 @@
+# SPDX-License-Identifier: BSD-4-Clause
+# Copyright (c) 2026 Leo Galambos and the Egothor team
+# https://www.egothor.org
+schema_version: 1
+id: products/servicenow/itsm/platform
+title: ServiceNow ITSM platform profile
+version: 1.0.0
+includes: []
+applicability: ServiceNow ITSM evidence discovery only; Zurich documentation locator, exact release, model
+  and entitlements require confirmation.
+sections:
+- id: professional-evidence-profile
+  delivery: optional
+  reference: platform-profile.md
+  read_when: The declared assignment product is ServiceNow ITSM; confirm applicable capability and evidence.
+  source: servicenow-itsm-primary
+  applicability: ServiceNow ITSM evidence discovery only; Zurich documentation locator, exact release,
+    model and entitlements require confirmation.
+  exclusions: Unconfirmed deployment, mechanisms or entitlement, live execution, reserved authority and
+    independent acceptance.
+  owner: JAI IT service management practice maintainers
+  reviewed: '2026-12-19'
+  scope:
+    product:
+    - servicenow
+  classification:
+    reviewer: Independent professional content reviewer (ITSM applicability classification)
+    rule_version: 1
+    binding_sha256: 1425a4d11b68d1f6c37bf3468d88be34e963803f4cd50d5207a204eb07088e29
+sources:
+  servicenow-itsm-primary:
+    publisher: ServiceNow
+    authority: Official documentation locator; article content unavailable on 2026-12-19
+    title: ServiceNow Zurich CMDB documentation locator
+    applicability: ServiceNow ITSM evidence discovery only; Zurich documentation locator, exact release,
+      model and entitlements require confirmation.
+    reviewed: '2026-12-19'
+    owner: JAI IT service management practice maintainers
+    use_restrictions: Use public locators and original paraphrases. Confirm source contents before treating
+      product claims as verified.
+    review_trigger: Review when the deployment, applicable product documentation, support, subscription
+      or professional method changes.
+    url: https://www.servicenow.com/docs/r/zurich/servicenow-platform/configuration-management-database-cmdb/c_ConfigurationManagementDatabase.html

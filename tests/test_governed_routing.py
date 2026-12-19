@@ -563,3 +563,68 @@ def test_application_security_method_product_scope(captured):
             handles = routing.deferred_reference_handles(execution)
             assert {handle.rsplit('/', 1)[1] for handle in handles} == expected
             assert (f'{method}-profile.md' in text) == (target == product)
+
+
+def test_itsm_specialization_inheritance_and_product_scope(captured):
+    """Preserve each professional contract and select only matching ITSM knowledge."""
+    import json
+    from pathlib import Path
+
+    from tools.compose_role_library import compose
+
+    host, source, snapshot, reference = captured
+    root = Path(__file__).resolve().parents[1]
+    composition = compose(root)
+    roles = {row['slug']: row for row in composition.registry['roles']}
+    specs = {
+        'itsm-platform-specialist': ('platform-engineer', 'platform', 'execute'),
+        'cmdb-and-service-mapping-specialist': ('configuration-manager', 'cmdb', 'author'),
+        'itsm-integration-and-automation-specialist': ('integration-architect', 'integration', 'author'),
+    }
+    products = {
+        'servicenow': 'products/servicenow/itsm/platform',
+        'jira-service-management': 'products/atlassian/jira-service-management/platform',
+        'bmc-helix-itsm': 'products/bmc/helix-itsm/platform',
+    }
+    facets = json.loads(composition.files['.ai/runtime/role-indexes/facets.json'])['facets']
+    sections, references = {}, {}
+    for slug, (parent, method, tier) in specs.items():
+        specialist = composition.manifest['roles'][slug]
+        assert specialist['professional_parent'] == parent
+        assert specialist['controls'] == composition.manifest['roles'][parent]['controls']
+        assert roles[slug]['tool_tier'] == roles[parent]['tool_tier'] == tier
+        assert roles[slug]['inherited_outputs']['owner'] == parent
+        assert roles[slug]['primary_deliverables'] == roles[parent]['primary_deliverables']
+        assert all(slug in facets['product'][product] for product in products)
+        sections[slug] = specialist['context_sections']
+        references[slug] = {
+            section['reference']: composition.files[
+                (Path('.ai') / Path(roles[slug]['path']).parent / section['reference']).as_posix()]
+            for section in sections[slug] if section['reference'] is not None
+        }
+
+    descriptor = snapshot['descriptor']
+    material = routing.capture_policy(
+        descriptor['policy_id'], lc.canonical(composition.registry),
+        host.store._blob(descriptor['models_blob_id']), composition.instructions,
+        descriptor['bootstrap'], descriptor['capabilities'], host.store.put_blob,
+        references=references, context_sections=sections)
+    policy = routing.load_policy({**source, 'material': material}, host.store._blob)
+    assignment = _assignment(host, reference)
+    scope_ref = {**reference, 'logical_id': routing.question_knowledge_scope_id(assignment['owner'])}
+    for slug, (parent, method, _) in specs.items():
+        for product in (None, *products, 'unrelated-product'):
+            scope = None
+            if product is not None:
+                standalone = {'owner': assignment['owner'], 'knowledge_targets': [{'product': [product]}]}
+                scope = routing.standalone_knowledge_scope(assignment['owner'], standalone, scope_ref, policy)
+            execution = routing.select_execution(assignment, policy, _choice(reference, [slug]), knowledge_scope=scope)
+            execution.update(phase='work', snapshot=policy)
+            text = execution['instructions'][0]['text']
+            assert composition.instructions[parent].decode() in text
+            assert 'method-obligations' in text
+            handles = routing.deferred_reference_handles(execution)
+            assert any(handle.endswith(f'/itsm-{method}-evidence.md') for handle in handles)
+            for candidate, module in products.items():
+                assert any(f'/{module}/' in handle for handle in handles) == (candidate == product)
+            assert len(handles) == (2 if product in products else 1)

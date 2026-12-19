@@ -1683,7 +1683,9 @@
       "paths": [
         ".ai/role-library/roles/products/**",
         ".ai/role-library/roles/methods/application-security/**",
+        ".ai/role-library/roles/methods/itsm/**",
         ".ai/role-library/knowledge/methods/application-security/**",
+        ".ai/role-library/knowledge/methods/itsm/**",
         ".ai/role-library/knowledge/products/**",
         "docs/reference/product-specializations.md"
       ],
@@ -2429,6 +2431,7 @@
         ".ai/runtime/workflows.json",
         ".ai/runtime/content/workflow-acceptance.json",
         ".ai/setup/web/lite-modular-policy.json",
+        ".ai/skills/it-role-workflows/references/itsm-platform-and-configuration-assurance.md",
         ".ai/skills/it-role-workflows/references/banking-ict-assessment-applicability.md",
         ".ai/skills/it-role-workflows/references/network-security-segmentation-assessment.md",
         ".ai/skills/it-role-workflows/references/fraud-monitoring-platform-security-assessment.md"

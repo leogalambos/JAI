@@ -27,15 +27,15 @@ Enabled features: `role-workflows`, `workspace-authoring`,
 `local-publication`, `human-git`, `operator-handoff`,
 `operator-attested-local-l0`.
 
-- Unique professional roles: **317**
+- Unique professional roles: **320**
 - Base roles: **286**
-- Specialized roles: **31**
+- Specialized roles: **34**
 - Role categories: **17**
 - Agents: **27**
 - Source skills: **24**
-- Enterprise workflows: **29**
-- Operating paths: **99**
-- Registered handoffs: **266**
+- Enterprise workflows: **30**
+- Operating paths: **103**
+- Registered handoffs: **276**
 - Artifact Types: **28**
 - Registered schemas: **36**
 - Renderers: **4**

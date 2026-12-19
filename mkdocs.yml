@@ -483,6 +483,7 @@ nav:
           - "Network security segmentation assessment": workflow-library/network-security-segmentation-assessment.md
           - "Fraud monitoring platform security assessment": workflow-library/fraud-monitoring-platform-security-assessment.md
           - "Enterprise application security integration and control assurance (SAST and SCA)": workflow-library/application-security-control-assurance.md
+          - "ITSM platform and configuration assurance": workflow-library/itsm-platform-and-configuration-assurance.md
           # JAI:SPECIALIST-WORKFLOWS:END
           # JAI:WORKFLOW-METHODS:START
           - "DAST integration methodology for existing CI/CD pipelines": reference/dast-methodology.md
@@ -1001,6 +1002,7 @@ nav:
               - "Fraud monitoring platform security assessment: source-owned handoff contracts": reference/output-contracts/workflow-fraud-monitoring-platform-security-assessment.md
               - "Idea to production: source-owned handoff contracts": reference/output-contracts/workflow-idea-to-production.md
               - "Incident to permanent fix: source-owned handoff contracts": reference/output-contracts/workflow-incident-to-problem.md
+              - "ITSM platform and configuration assurance: source-owned handoff contracts": reference/output-contracts/workflow-itsm-platform-and-configuration-assurance.md
               - "Migration and cutover: source-owned handoff contracts": reference/output-contracts/workflow-migration-and-cutover.md
               - "Network security segmentation assessment: source-owned handoff contracts": reference/output-contracts/workflow-network-security-segmentation-assessment.md
               - "New service onboarding: source-owned handoff contracts": reference/output-contracts/workflow-new-service-onboarding.md

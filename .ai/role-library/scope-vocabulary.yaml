@@ -59,6 +59,7 @@ dimensions:
   - active-directory-domain-services
   - android
   - arcsight-enterprise-security-manager
+  - bmc-helix-itsm
   - content-management
   - debian-stable
   - diligent-one-platform
@@ -66,6 +67,7 @@ dimensions:
   - ibm-qradar-siem
   - java-se
   - jfrog-xray
+  - jira-service-management
   - keycloak
   - microsoft-entra-id
   - open-policy-agent
@@ -75,6 +77,7 @@ dimensions:
   - sap-abap-cloud
   - sap-cloud-erp
   - sentinel
+  - servicenow
   - sonarqube
   - splunk-enterprise-security
   - splunk-platform

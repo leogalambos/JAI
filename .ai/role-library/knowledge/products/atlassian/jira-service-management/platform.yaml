@@ -1,0 +1,44 @@
+# SPDX-License-Identifier: BSD-4-Clause
+# Copyright (c) 2026 Leo Galambos and the Egothor team
+# https://www.egothor.org
+schema_version: 1
+id: products/atlassian/jira-service-management/platform
+title: Atlassian Jira Service Management platform profile
+version: 1.0.0
+includes: []
+applicability: Jira Service Management Cloud and Service Collection plans documented on 2026-12-19; qualify
+  tenant, plan and supported deployment features.
+sections:
+- id: professional-evidence-profile
+  delivery: optional
+  reference: platform-profile.md
+  read_when: The declared assignment product is Atlassian Jira Service Management; confirm applicable
+    capability and evidence.
+  source: jira-service-management-itsm-primary
+  applicability: Jira Service Management Cloud and Service Collection plans documented on 2026-12-19;
+    qualify tenant, plan and supported deployment features.
+  exclusions: Unconfirmed deployment, mechanisms or entitlement, live execution, reserved authority and
+    independent acceptance.
+  owner: JAI IT service management practice maintainers
+  reviewed: '2026-12-19'
+  scope:
+    product:
+    - jira-service-management
+  classification:
+    reviewer: Independent professional content reviewer (ITSM applicability classification)
+    rule_version: 1
+    binding_sha256: 75335d87ffd1568b684f050df523fa3d7ee79477257bb249d7d2a4ca35cf9eb3
+sources:
+  jira-service-management-itsm-primary:
+    publisher: Atlassian
+    authority: Public maintainer documentation, consulted 2026-12-19
+    title: Atlassian Jira Service Management Cloud services
+    applicability: Jira Service Management Cloud and Service Collection plans documented on 2026-12-19;
+      qualify tenant, plan and supported deployment features.
+    reviewed: '2026-12-19'
+    owner: JAI IT service management practice maintainers
+    use_restrictions: Use public locators and original paraphrases. Confirm source contents before treating
+      product claims as verified.
+    review_trigger: Review when the deployment, applicable product documentation, support, subscription
+      or professional method changes.
+    url: https://support.atlassian.com/jira-service-management-cloud/docs/what-is-services/

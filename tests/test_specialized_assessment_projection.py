@@ -87,6 +87,9 @@ def test_complete_assessment_reference_projection():
         'dast-control-assurance': {'dast-methodology.md', 'dast-evidence.md', 'webinspect-dast-profile.md'},
         'application-security-control-assurance': {'sast-evidence.md', 'sca-evidence.md',
                                                    'sonarqube-sast-profile.md', 'xray-sca-profile.md'},
+        'itsm-platform-and-configuration-assurance': {
+            'itsm-platform-evidence.md', 'itsm-cmdb-evidence.md', 'itsm-integration-evidence.md',
+            'servicenow-itsm-profile.md', 'jira-service-management-profile.md', 'bmc-helix-itsm-profile.md'},
     })
 
 

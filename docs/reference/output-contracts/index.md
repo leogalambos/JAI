@@ -461,6 +461,7 @@ The links below specify shared requirements. Role pages select the effective fou
 - [Fraud monitoring platform security assessment: source-owned handoff contracts](workflow-fraud-monitoring-platform-security-assessment.md)
 - [Idea to production: source-owned handoff contracts](workflow-idea-to-production.md)
 - [Incident to permanent fix: source-owned handoff contracts](workflow-incident-to-problem.md)
+- [ITSM platform and configuration assurance: source-owned handoff contracts](workflow-itsm-platform-and-configuration-assurance.md)
 - [Migration and cutover: source-owned handoff contracts](workflow-migration-and-cutover.md)
 - [Network security segmentation assessment: source-owned handoff contracts](workflow-network-security-segmentation-assessment.md)
 - [New service onboarding: source-owned handoff contracts](workflow-new-service-onboarding.md)

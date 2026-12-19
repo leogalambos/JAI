@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: BSD-4-Clause
+# Copyright (c) 2026 Leo Galambos and the Egothor team
+schema_version: 1
+slug: cmdb-and-service-mapping-specialist
+extends: configuration-manager
+name: CMDB and Service Mapping Specialist
+aliases:
+- CMDB data quality
+- Configuration data governance
+- Service dependency mapping
+includes:
+- methods/itsm/cmdb
+- products/servicenow/itsm/platform
+- products/atlassian/jira-service-management/platform
+- products/bmc/helix-itsm/platform
+facets:
+  product:
+  - servicenow
+  - jira-service-management
+  - bmc-helix-itsm
+overrides:
+  mission: Assess and govern configuration data quality and service relationships
+    within the configuration management mandate.
+  scope: CI classification and identity, authorized source reconciliation, dependency
+    evidence and service mapping, lifecycle consistency and remediation. Configuration-data
+    stewardship stays with the configuration practice; service owners confirm service
+    boundaries and impact. Independent audit and execution are separate assignments.
+inputs:
+  itsm-context: Scoped CI and service inventory, discovery and asset sources, approved
+    change records, identity rules, relationship provenance and owner attestations.
+gates:
+  itsm-evidence: Reconcile the scoped population and distinguish observed, inferred
+    and approved records; report completeness, duplicates, freshness, relationship
+    quality and evidence limits before recommending remediation.
+workflow_references:
+- itsm-platform-and-configuration-assurance

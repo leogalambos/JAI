@@ -313,3 +313,31 @@ def test_verify_requires_the_exact_archive_and_sidecars(tmp_path):
     sidecar = next(name for name in files if name.endswith(".envelope.json"))
     (tmp_path / sidecar).write_bytes(b"{}")
     assert modular.main(args) == 1
+
+
+def test_itsm_specialist_scope_and_product_references(export, tmp_path):
+    """Qualify exact ITSM discovery and advisory reference provenance in each layout."""
+    _, files, catalogue = export
+    module = next(row for row in catalogue['modules'] if row['id'] == 'itsm-platform')
+    workflow = 'itsm-platform-and-configuration-assurance'
+    assert set(module['workflows']) == {workflow}
+    reader = _reader(files, module, tmp_path)
+    for slug, parent, availability in (
+        ('itsm-platform-specialist', 'platform-engineer', 'HANDOFF_REQUIRED'),
+        ('cmdb-and-service-mapping-specialist', 'configuration-manager', 'DRAFT_ONLY'),
+        ('itsm-integration-and-automation-specialist', 'integration-architect', 'DRAFT_ONLY'),
+    ):
+        assert module['roles'][slug]['primary']
+        assert reader.shortlist(slug, kind='role')['result']['candidates'][0]['id'] == slug
+        record = reader.index['entries']['role'][slug]
+        assert parent in record['ancestry']
+        assert record['status'] == availability
+    assert reader.shortlist(workflow, kind='workflow')['result']['candidates'][0]['id'] == workflow
+    manifest = json.loads(files[module['archive'].removesuffix('.zip') + '.manifest.json'])
+    for name in lite.inventory.ASSESSMENT_REFERENCES[workflow]:
+        source = lite.inventory.ROLE_ASSESSMENT_REFERENCES[name]
+        declared = next(row for row in manifest['files'] if row['canonical_ref'] == source)
+        assert _members(files[module['archive']])[declared['path']] == (ROOT / source).read_bytes()
+    context = reader.context('workflow', workflow, step=1)
+    assert all(any(name in entry['content'] for entry in context['result']['files'])
+               for name in lite.inventory.ASSESSMENT_REFERENCES[workflow])

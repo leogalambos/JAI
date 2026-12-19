@@ -1,0 +1,38 @@
+# SPDX-License-Identifier: BSD-4-Clause
+# Copyright (c) 2026 Leo Galambos and the Egothor team
+schema_version: 1
+slug: itsm-platform-specialist
+extends: platform-engineer
+name: ITSM Platform Specialist
+aliases:
+- ITSM platform engineering
+- Enterprise ITSM implementation
+- ITSM platform migration
+includes:
+- methods/itsm/platform
+- products/servicenow/itsm/platform
+- products/atlassian/jira-service-management/platform
+- products/bmc/helix-itsm/platform
+facets:
+  product:
+  - servicenow
+  - jira-service-management
+  - bmc-helix-itsm
+overrides:
+  mission: Engineer and qualify approved enterprise ITSM platform capabilities, workflows
+    and operational controls.
+  scope: Platform assessment, requirements mapping, configuration design, migration
+    and operational readiness within the inherited engineering mandate. Process policy,
+    business service commitments, change authorization, risk acceptance and independent
+    assurance remain with their accountable owners.
+inputs:
+  itsm-context: Approved process and service requirements, platform inventory and
+    exact deployment/entitlement, control requirements, change boundary and operational
+    baseline.
+gates:
+  itsm-evidence: Trace each configured capability to approved process requirements
+    and exact candidate configuration; qualify failure paths and recovery, record
+    unresolved readiness criteria, and obtain independent review and human authorization
+    at the applicable change gate.
+workflow_references:
+- itsm-platform-and-configuration-assurance

@@ -1,6 +1,6 @@
 ---
 name: it-role-workflows
-description: "Route enterprise IS/IT work across 29 end-to-end workflow chains, including idea-to-production, onboarding, change, incident, security, data/AI, benefits, operational readiness, migration/cutover, adoption, publication, EA repository governance, decommission, cyber recovery, resilience, demand/funding, sourcing, SIAM, enterprise release and regulatory assurance. Use when work spans roles or when the user needs sequencing, hand-offs, accountable roles, mandatory artefacts and blocking gates. Read the matching reference before answering."
+description: "Route enterprise IS/IT work across 30 end-to-end workflow chains, including idea-to-production, onboarding, change, incident, security, data/AI, benefits, operational readiness, migration/cutover, adoption, publication, EA repository governance, decommission, cyber recovery, resilience, demand/funding, sourcing, SIAM, enterprise release and regulatory assurance. Use when work spans roles or when the user needs sequencing, hand-offs, accountable roles, mandatory artefacts and blocking gates. Read the matching reference before answering."
 allowed-tools: Read, Grep, Glob
 ---
 
@@ -8,7 +8,7 @@ allowed-tools: Read, Grep, Glob
 
 > **Agents named here** are subagents: delegate them through the active provider's operator/delegation mechanism — `role-router`.
 
-`workflows: 29`  ·  `tool-tier: route` (`Read, Grep, Glob`)  ·  `version: 1.0.0`
+`workflows: 30`  ·  `tool-tier: route` (`Read, Grep, Glob`)  ·  `version: 1.0.0`
 
 The role skills define single roles. This one defines the chains between them: the value streams, the hand-offs and the gate that must hold at each boundary. Routing and explanation only — it writes nothing and runs nothing.
 
@@ -84,6 +84,7 @@ evidence. Installed activation and live-provider qualification are separate fact
 | [Network security segmentation assessment](references/network-security-segmentation-assessment.md) | 8 | An owner requests an assessment of security-zone and stage separation, approved communications and firewall rules, such as Check Point, Azure Firewall or Palo Alto NGFW policies. |
 | [Fraud monitoring platform security assessment](references/fraud-monitoring-platform-security-assessment.md) | 8 | An owner requests cybersecurity assessment of a financial crime or fraud monitoring platform, such as Feedzai, including transaction interfaces, privileged decisions or operational resilience. |
 | [Enterprise application security integration and control assurance (SAST and SCA)](references/application-security-control-assurance.md) | 10 | An application owner requests integration, qualification or periodic assurance of enterprise static application security testing or software composition analysis controls. |
+| [ITSM platform and configuration assurance](references/itsm-platform-and-configuration-assurance.md) | 10 | An accountable service or process owner requests ITSM platform implementation or migration planning, CMDB quality assessment, integration assurance or periodic configuration and control review. |
 <!-- JAI:WORKFLOW-GROUPS:END -->
 
 ## How to use this
