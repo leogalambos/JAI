@@ -1,5 +1,17 @@
 # Troubleshooting
 
+## JAI Lite Modular uploads
+
+Select the platform-specific ZIP for ChatGPT, Claude or Copilot from the
+module catalogue. For Copilot, check personal skill or Agent Builder eligibility,
+verify the download checksum and check the number of files across attached
+skills. The recommended Copilot agent setup documents include capacity counts.
+For complete Copilot agent app packages, check whether custom agent or personal
+app upload is permitted and whether the complete app ZIP fits the 10 MB limit.
+If an offline export reports a conflict, preserve your edited file and resolve
+the name conflict before repeating the export.
+[Installation and troubleshooting](../getting-started/jai-lite-modular.md#troubleshoot-copilot-setup)
+
 ## Tools installed later or missing after an upgrade
 
 Run `python3 ~/.ai/it-role-house/tools/operator_actions.py configure --refresh`.

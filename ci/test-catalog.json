@@ -354,7 +354,11 @@
     "tests/test_web_lite_modular.py": {
       "category": "integration",
       "tags": ["security"],
-      "rationale": "Check both Modular layouts, canonical coverage, closure, merged lineage, packaging policy and exact verification."
+      "rationale": "Check platform-specific Modular layouts, canonical coverage, closure, merged lineage, packaging policy and exact verification."
+    },
+    "tests/test_lite_copilot_config.py": {
+      "category": "unit",
+      "rationale": "Check copy-ready Copilot setup fields, starter prompt semantics, deterministic whole-module grouping and agent capacity boundaries."
     },
     "tests/test_lite_modular_activation.py": {
       "category": "integration",
@@ -369,6 +373,21 @@
       "category": "contract",
       "tags": ["security"],
       "rationale": "Check the standalone Agent Skills folder-root archive format independently of the plugin adapter."
+    },
+    "tests/test_copilot.py": {
+      "category": "contract",
+      "tags": ["security"],
+      "rationale": "Check Copilot depth, filename collision, resource safety and package limit rejection independently of the common projection."
+    },
+    "tests/test_copilot_agent_app.py": {
+      "category": "integration",
+      "tags": ["security"],
+      "rationale": "Verify complete Copilot declarative agent packages against pinned Microsoft schemas, embedded skill integrity, app limits and shared configuration semantics."
+    },
+    "tests/test_modular_export.py": {
+      "category": "integration",
+      "tags": ["security"],
+      "rationale": "Verify cumulative Modular export ownership, transactions, interruption recovery, incremental catalogue and checksum integrity."
     },
     "tests/test_compose_role_library.py": {
       "category": "integration",
@@ -1967,16 +1986,87 @@
       "paths": [
         ".ai/setup/web/lite_modular.py",
         ".ai/setup/web/lite-modular-policy.json",
-        ".ai/setup/web/adapters/standalone_skill.py"
+        ".ai/setup/web/adapters/standalone_skill.py",
+        ".ai/setup/web/adapters/copilot.py"
       ],
       "tests": [
         "tests/test_web_lite_modular.py",
+        "tests/test_lite_copilot_config.py",
         "tests/test_lite_modular_activation.py",
         "tests/test_specialized_assessment_projection.py",
         "tests/test_standalone_skill.py",
+        "tests/test_copilot.py",
         "tests/test_installer_lite_modular.py"
       ],
-      "reason": "The module policy, compact projection and standalone format feed the offline installer and both modular release layouts."
+      "reason": "The module policy, compact projection and platform adapters feed the offline installer and modular release layouts."
+    },
+    {
+      "paths": [
+        ".ai/setup/web/lite_copilot_config.py"
+      ],
+      "tests": [
+        "tests/test_lite_copilot_config.py",
+        "tests/test_web_lite_modular.py",
+        "tests/test_installer_lite_modular.py",
+        "tests/test_prepare_lite_modular_release.py",
+        "tests/test_render_lite_modular_catalogue.py",
+        "tests/test_lite_modular_catalogue.py"
+      ],
+      "reason": "Copilot setup documents are generated within the offline export, verified and published alongside the individual archives, and linked from the catalogue."
+    },
+    {
+      "paths": [
+        ".ai/setup/web/adapters/copilot_agent.py",
+        ".ai/setup/web/adapters/copilot_assets/**",
+        ".ai/setup/web/lite_copilot_config.py",
+        ".ai/setup/web/lite_modular.py",
+        "tests/fixtures/copilot-agent/**",
+        "docs/about/license-attribution.md"
+      ],
+      "tests": [
+        "tests/test_copilot_agent_app.py",
+        "tests/test_lite_copilot_config.py",
+        "tests/test_installer_lite_modular.py",
+        "tests/test_prepare_lite_modular_release.py",
+        "tests/test_release_workflow.py",
+        "tests/test_render_lite_modular_catalogue.py",
+        "tests/test_lite_modular_catalogue.py",
+        "tests/test_docs_contract.py"
+      ],
+      "reason": "Complete Copilot agents embed verified Modular skills and share configuration, installation, release and catalogue contracts."
+    },
+    {
+      "paths": [
+        ".ai/setup/modular_export.py",
+        ".ai/setup/installer.py",
+        ".ai/setup/uninstaller.py"
+      ],
+      "tests": [
+        "tests/test_installer_lite_modular.py",
+        "tests/test_modular_export.py",
+        "tests/test_uninstaller.py"
+      ],
+      "reason": "The cumulative Modular collection and its checksum ownership are shared by export and cleanup."
+    },
+    {
+      "paths": [
+        ".ai/setup/web/LITE.md",
+        "docs/getting-started/jai-lite-modular.md",
+        "docs/getting-started/deployment-options.md",
+        "docs/getting-started/provider-access.md",
+        "docs/getting-started/install.md",
+        "docs/getting-started/update-uninstall.md",
+        "docs/reference/versioning.md",
+        "docs/operations/troubleshooting.md"
+      ],
+      "tests": [
+        "tests/test_docs_contract.py",
+        "tests/test_documentation_navigation.py",
+        "tests/test_render_lite_modular_catalogue.py",
+        "tests/test_lite_modular_catalogue.py",
+        "tests/test_installer_lite_modular.py"
+      ],
+      "reason": "Platform installation and troubleshooting instructions use generated module download links and the offline export and uninstall contracts."
     },
     {
       "paths": [
@@ -2069,7 +2159,7 @@
         "tests/test_lite_modular_catalogue.py",
         "tests/test_render_lite_modular_catalogue.py"
       ],
-      "reason": "The public module catalogue consumes paired release exports and shares one renderer with the release asset."
+      "reason": "The public module catalogue consumes platform-specific release exports and shares one renderer with the release asset."
     },
     {
       "paths": [

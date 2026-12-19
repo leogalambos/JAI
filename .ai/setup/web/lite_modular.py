@@ -20,7 +20,7 @@ from zipfile import ZipFile
 import ir
 import lite_package as lite
 import packaging_archive as archive
-from adapters import chatgpt, standalone_skill
+from adapters import chatgpt, copilot, standalone_skill
 from routing import compiler, route
 
 
@@ -29,9 +29,12 @@ _WEB = ".ai/setup/web/"
 _POLICY = _WEB + "lite-modular-policy.json"
 _IMPLEMENTATION = _WEB + "lite_modular.py"
 _STANDALONE = _WEB + "adapters/standalone_skill.py"
+_COPILOT = _WEB + "adapters/copilot.py"
+_COPILOT_CONFIG = _WEB + "lite_copilot_config.py"
 _CATEGORY_PREFIX = "it-roles-"
 _CEILING = 100
-_TARGETS = ("chatgpt-work", "standalone-skill")
+_TARGETS = ("chatgpt", "claude", "copilot")
+_TARGET_ALIASES = {"chatgpt-work": "chatgpt", "standalone-skill": "claude"}
 _NAVIGATION = "navigation.md"
 _GLOBAL_PAGES = {
     "categories.md": "Categories", "role-ids.md": "Exact roles", "skills.md": "Source skills",
@@ -315,7 +318,7 @@ def _layout(index):
     return sections
 
 
-def _rewrite(text, source, destination, sections):
+def _rewrite(text, source, destination, sections, *, relocate=False):
     def replace(match):
         position = 1 if match[1] is not None else 2
         link = match[position]
@@ -345,6 +348,8 @@ def _rewrite(text, source, destination, sections):
         elif fence is None:
             line = chatgpt._MARKDOWN_LINK.sub(replace, line)
             line = chatgpt._MARKDOWN_DEFINITION.sub(replace, line)
+            if relocate:
+                line = chatgpt._RESOURCE_CODE.sub(replace, line)
         lines.append(line)
     return "".join(lines)
 
@@ -387,18 +392,48 @@ an owned workflow calls for it, and follow its canonical scope and guard.
     return text.encode()
 
 
-def _logical_files(source, module, build_inputs, description):
+def _relocate_index(index, paths):
+    """Project only reference fields, leaving canonical provenance and identities intact."""
+    for row in index["categories"].values():
+        row["navigation"] = paths[row["navigation"]]
+    # All modules share the canonical guard map before layout projection.
+    index["guards"] = deepcopy(index["guards"])
+    for guard in index["guards"].values():
+        guard["path"] = paths[guard["path"]]
+    for entries in index["entries"].values():
+        for row in entries.values():
+            for field in ("reference", "navigation"):
+                row[field] = paths[row[field]]
+            row["guards"] = [paths[path] for path in row["guards"]]
+            for part in row.get("knowledge", []):
+                part["files"] = [paths[path] for path in part["files"]]
+            for step in row.get("steps", []):
+                for field in ("reference", "constraints"):
+                    step[field] = paths[step[field]]
+                step["guards"] = [paths[path] for path in step["guards"]]
+                step["variants"] = {key: paths[path] for key, path in step["variants"].items()}
+
+
+def _logical_files(source, module, build_inputs, description, *, target):
     index, scoped = _scope(source, module)
     origins = lite._origins(source.snapshot, index)
     sections = _layout(index)
     names = {path for path in origins if path != "SKILL.md"}
+    relocation = None
+    links = sections
+    if target == "copilot":
+        destinations = (names - sections.keys()) | {path for path, _ in sections.values()}
+        relocation = copilot.catalogue_paths(destinations | {"index.json", "manifest.json"})
+        links = {path: (relocation[destination], heading) for path, (destination, heading) in sections.items()}
+        links.update({path: (relocation[path], None) for path in destinations - sections.keys()})
     fragments = source.projected | scoped
     blocks, contributors, spans = {}, {}, {}
     for path in [*sorted(names - sections.keys()), *sections]:
         destination, heading = sections.get(path, (path, None))
         raw = fragments[path].decode()
         if path.endswith(".md"):
-            raw = _rewrite(raw, path, destination, sections)
+            emitted = relocation[destination] if relocation is not None else destination
+            raw = _rewrite(raw, path, emitted, links, relocate=relocation is not None)
         block = (f"\n## {heading}\n\n{raw}" if heading else raw).encode()
         member = blocks.setdefault(destination, bytearray())
         spans[path] = [len(member), len(member) + len(block)]
@@ -414,8 +449,11 @@ def _logical_files(source, module, build_inputs, description):
                     key: spans[path] for key, path in scope["variants"].items()
                 }}
     files = {path: bytes(raw) for path, raw in blocks.items()}
+    if relocation is not None:
+        _relocate_index(index, relocation)
     files["index.json"] = ir.encode(index)
-    manifest = source.manifest | {"files": lite._member_records(files)}
+    emitted_files = {relocation[path]: raw for path, raw in files.items()} if relocation is not None else files
+    manifest = source.manifest | {"files": lite._member_records(emitted_files)}
     route._validate_manifest(manifest)
     route._validate_metadata(manifest, index)
     files["manifest.json"] = ir.encode(manifest)
@@ -436,7 +474,10 @@ def _logical_files(source, module, build_inputs, description):
                        origins[paths[0]])
         reference, _, identity = primary
         sources = set().union(*(origins[key][1] for key in paths))
-        merged[path] = (reference, sources | {_IMPLEMENTATION, _POLICY}, identity)
+        build_sources = {_IMPLEMENTATION, _POLICY}
+        if relocation is not None:
+            build_sources.add(_COPILOT)
+        merged[path] = (reference, sources | build_sources, identity)
     all_sources = set().union(*(row[1] for row in merged.values())) | common_sources
     for path in ("index.json", "manifest.json"):
         merged[path] = (_IMPLEMENTATION, all_sources, None)
@@ -445,8 +486,13 @@ def _logical_files(source, module, build_inputs, description):
                       raw, merged[path], components=(key for key in contributors.get(path, ()) if key != path))
         for path, raw in files.items()
     ]
+    entry = _entry(source, module, name, description)
+    if relocation is not None:
+        entry += (b"\nThe optional local Python reader in `scripts/lite_route.py` has no verified "
+                  b"Copilot runtime support. Follow the Markdown instructions and references when "
+                  b"script execution is unavailable.\n")
     projected.append(lite._logical(source.snapshot, {}, build_inputs, "SKILL.md", skill + "/SKILL.md",
-                                   _entry(source, module, name, description),
+                                   entry,
                                    (_IMPLEMENTATION, activation_sources, None)))
     for path, reference in lite._TOOLS.items():
         projected.append(lite._logical(source.snapshot, source.before, build_inputs, path, f"{skill}/scripts/{path}",
@@ -455,13 +501,13 @@ def _logical_files(source, module, build_inputs, description):
                                    lite._LAUNCHER.encode(), (lite._IMPLEMENTATION, {lite._TOOLS["route.py"]}, None)))
     raw = source.before["LICENSE"]
     projected.append(archive.LogicalFile("LICENSE", raw, ir._sha(raw), "LICENSE", ir._sha(raw), "BSD-4-Clause"))
-    return projected, index
+    return projected, index, relocation
 
 
 def _archive_plan(source, module, target, limits, build_inputs, description):
-    files, index = _logical_files(source, module, build_inputs, description)
+    files, index, relocation = _logical_files(source, module, build_inputs, description, target=target)
     name = _PREFIX + module.identifier
-    if target == "chatgpt-work":
+    if target == "chatgpt":
         logo = source.snapshot["resources"][lite.inventory.LITE_BRAND_SOURCE]
         files.append(archive.LogicalFile(chatgpt.LITE_ICON_PATH, logo["content"].encode(), logo["sha256"],
                                          lite.inventory.LITE_BRAND_SOURCE, logo["sha256"], logo["license"]))
@@ -469,10 +515,14 @@ def _archive_plan(source, module, target, limits, build_inputs, description):
         adapter = chatgpt.ChatGPTAdapter(name, version, description, lite=True)
         surface = "work"
         omissions = lite._OMISSIONS
-    else:
+    elif target == "claude":
         adapter = standalone_skill.StandaloneSkillAdapter(name)
         surface = "standalone"
         omissions = tuple(item for item in lite._OMISSIONS if item != "standalone-skill")
+    else:
+        adapter = copilot.CopilotSkillAdapter(name, relocation)
+        surface = "skill"
+        omissions = tuple(item for item in lite._OMISSIONS if item != "chat")
     count = len(files) + (adapter.spec.manifest_path is not None)
     if count > limits.max_members:
         _budget_error(module, index, count, limits)
@@ -504,6 +554,8 @@ def _module_record(module, index, package, policy, description):
         "members": len(members), "uncompressed_bytes": sum(item.file_size for item in members),
         "compressed_member_bytes": sum(item.compress_size for item in members),
         "archive_bytes": len(package.archive),
+        "max_directory_depth": max(item.filename.count("/") for item in members),
+        "max_member_bytes": max(item.file_size for item in members),
     }
     entries = index["entries"]
     return {
@@ -558,8 +610,16 @@ def _catalogue(source, modules, target, policy, selected, raw_policy):
 
 
 def _catalogue_markdown(catalogue):
-    work = catalogue["target"] == "chatgpt-work"
-    title = "ChatGPT Work plugins" if work else "standalone Agent Skills"
+    target = catalogue["target"]
+    title = {"chatgpt": "ChatGPT Work plugins", "claude": "Claude standalone Agent Skills",
+             "copilot": "Microsoft Copilot skills"}[target]
+    install = {
+        "chatgpt": "Upload the module ZIP as a private plugin in an eligible ChatGPT Work workspace.",
+        "claude": "Upload the ZIP using your host's standalone skill import control, or extract its single skill "
+                  "folder into a host-supported Agent Skills directory.",
+        "copilot": "Upload the module ZIP directly as a personal skill if eligible, or use Agent Builder and "
+                   "copy the fields from the matching Copilot configuration file.",
+    }
     lines = [
         f'# JAI Lite Modular {catalogue["release"]}', "", f"Format for this catalogue is **{title}**.", "",
         "These packages provide professional guidance and draft support within their listed scope.",
@@ -570,15 +630,25 @@ def _catalogue_markdown(catalogue):
         "Use the named handoff for guarded work or for capabilities outside the installed scope.", "",
         "## Install", "",
         "1. Verify the downloads using the supplied versioned SHA-256 file.",
-        ("2. Upload the module ZIP as a private plugin in an eligible ChatGPT Work workspace." if work else
-         "2. Upload the ZIP using your host's standalone skill import control, or extract its single skill folder "
-         "into a host-supported Agent Skills directory."),
+        "2. " + install[target],
         "3. Select the skill by name if the host misses a relevant module or you want an explicit choice.", "",
         "The layouts and links pass offline validation. This build carries no live provider qualification.",
-        "Microsoft Copilot compatibility has not been verified.", "",
+        "Live Microsoft Copilot import and activation are NOT_OBSERVED.", "",
         "| Module | Professional scope | ZIP members |",
         "| --- | --- | ---: |",
     ]
+    if catalogue.get("agents"):
+        lines[-2:] = ["## Complete Copilot agent packages", "",
+                  "Each application ZIP contains the selected skills and prepared agent metadata. "
+                  "Import requires an eligible Microsoft tenant and applicable app upload permissions. "
+                  "Live provider interoperability remains NOT_OBSERVED.", "",
+                  "| Agent | Included modules | Skill files | Package bytes | App package |",
+                  "| --- | --- | ---: | ---: | --- |"]
+        for agent in catalogue["agents"]:
+            lines.append(f'| {agent["name"]} | {", ".join(agent["modules"])} | {agent["skill_members"]} | '
+                         f'{agent["archive_bytes"]} | `{agent["archive"]}` |')
+        lines += ["", "## Modular skill packages", "", "| Module | Professional scope | ZIP members |",
+                  "| --- | --- | ---: |"]
     for row in catalogue["modules"]:
         warning = " (capacity warning)" if row["capacity_warning"] else ""
         lines.append(f'| `{row["id"]}` | {row["title"]} | {row["members"]}{warning} |')
@@ -601,31 +671,49 @@ def _catalogue_markdown(catalogue):
     return ("\n".join(lines) + "\n").encode()
 
 
-def build_export(root, *, modules=(), target="chatgpt-work", policy_path=None):
+def build_export(root, *, modules=(), target="chatgpt-work", policy_path=None, agent_mode=None):
     """Build the selected JAI Lite Modular archives and exact verification files.
 
     Args:
         root: Trusted checkout or full universal release tree.
         modules: Unique module IDs, or empty for complete canonical coverage.
-        target: ChatGPT Work plugin or standalone skill import layout.
+        target: ChatGPT, Claude or Copilot layout, including historical selector aliases.
         policy_path: Optional capacity and semantic classification policy override.
+        agent_mode: None for skills only, 'selected' for one selected Copilot app or
+            'recommended' for all recommended Copilot apps.
     Returns:
         The release string and a flat mapping of export filenames to bytes.
     Raises:
         ValueError, OSError: An invalid request, source, closure, format or capacity.
     """
+    target = _TARGET_ALIASES.get(target, target)
+    wanted = tuple(modules)
     if target not in _TARGETS:
         raise ValueError("unknown modular target")
+    if (agent_mode not in (None, "selected", "recommended")
+            or agent_mode is not None and target != "copilot"
+            or agent_mode == "selected" and not wanted
+            or agent_mode == "recommended" and wanted):
+        raise ValueError("Copilot agent mode selected requires explicit modules; recommended requires the complete family")
     root = Path(root).resolve()
     policy, raw_policy, limits = _policy(root, policy_path)
+    if target == "copilot":
+        policy = policy | {"max_members": min(policy["max_members"], copilot.MAX_MEMBERS),
+                           "warn_members": min(policy["warn_members"], copilot.WARN_MEMBERS),
+                           "max_archive_bytes": min(policy["max_archive_bytes"], copilot.MAX_ARCHIVE_BYTES),
+                           "max_uncompressed_bytes": min(policy["max_uncompressed_bytes"], copilot.MAX_ARCHIVE_BYTES)}
+        limits = archive.Limits(policy["max_members"], policy["max_uncompressed_bytes"], policy["max_archive_bytes"])
     source = lite._projection(root)
     partition = _partition(source.index, policy)
-    wanted = tuple(modules)
     if len(set(wanted)) != len(wanted) or set(wanted) - partition.keys():
         raise ValueError("select unique module IDs from: " + ", ".join(partition))
     selected = [partition[key] for key in sorted(wanted or partition.keys())]
     inputs = source.build_inputs | {_POLICY: raw_policy}
-    for path, loaded_from in ((_IMPLEMENTATION, __file__), (_STANDALONE, standalone_skill.__file__)):
+    generators = [(_IMPLEMENTATION, __file__), (_STANDALONE, standalone_skill.__file__)]
+    if target == "copilot":
+        import lite_copilot_config as copilot_config
+        generators.extend([(_COPILOT, copilot.__file__), (_COPILOT_CONFIG, copilot_config.__file__)])
+    for path, loaded_from in generators:
         inputs[path] = route._read(root, path, route.MAX_BYTES)
         if inputs[path] != Path(loaded_from).read_bytes():
             raise ValueError(f"source tree generator differs from the running generator: {path}")
@@ -634,7 +722,7 @@ def build_export(root, *, modules=(), target="chatgpt-work", policy_path=None):
              for module, description in zip(selected, descriptions)]
     results = archive.build_many((plan for plan, _ in plans), limits=limits, inventory=source.inventory)
     release = source.snapshot["package"]["release"]
-    suffix = "-skill" if target == "standalone-skill" else ""
+    suffix = "-" + target
     files, records = {}, []
     for module, ((plan, _, _, _), index), description in zip(selected, plans, descriptions):
         try:
@@ -648,10 +736,22 @@ def build_export(root, *, modules=(), target="chatgpt-work", policy_path=None):
             raise ValueError(f"{module.identifier}: {error}") from error
         name = f"{_PREFIX}{module.identifier}-{release}{suffix}"
         record = _module_record(module, index, package, policy, description) | {"archive": name + ".zip"}
+        if target == "copilot":
+            record["starter_prompts"] = copilot_config.module_prompts(index)
         records.append((module, index, record))
         files.update({name + ".zip": package.archive, name + ".manifest.json": package.manifest,
                       name + ".envelope.json": package.envelope})
     catalogue = _catalogue(source, records, target, policy, bool(wanted), raw_policy)
+    catalogue["module_inventory"] = sorted(partition)
+    if target == "copilot":
+        catalogue["policy"].update(max_directory_depth=copilot.MAX_DIRECTORY_DEPTH,
+                                   max_file_bytes=copilot.MAX_FILE_BYTES,
+                                   max_instruction_characters=copilot.MAX_INSTRUCTION_CHARACTERS)
+        files.update(copilot_config.build_configs(catalogue))
+        if agent_mode is not None:
+            from adapters import copilot_agent
+            catalogue["agents"], app_files = copilot_agent.build_agents(root, catalogue, files, agent_mode)
+            files.update(app_files)
     stem = f"{_PREFIX}{release}{suffix}"
     files[f"{stem}.catalogue.json"] = ir.encode(catalogue)
     files[f"{stem}.catalogue.md"] = _catalogue_markdown(catalogue)
@@ -673,11 +773,13 @@ def main(argv=None):
     verify = actions.add_parser("verify")
     verify.add_argument("--directory", type=Path, required=True)
     verify.add_argument("--module", action="append", default=[])
-    verify.add_argument("--target", choices=_TARGETS, default=_TARGETS[0])
+    verify.add_argument("--target", choices=(*_TARGETS, *_TARGET_ALIASES), default=_TARGETS[0])
     verify.add_argument("--policy", type=Path)
+    verify.add_argument("--agent-mode", choices=("selected", "recommended"))
     args = parser.parse_args(argv)
     try:
-        version, files = build_export(args.root, modules=args.module, target=args.target, policy_path=args.policy)
+        version, files = build_export(args.root, modules=args.module, target=args.target,
+                                      policy_path=args.policy, agent_mode=args.agent_mode)
         directory = args.directory
         if directory.is_symlink() or {path.name for path in directory.iterdir()} != files.keys():
             raise ValueError("export directory differs from the canonical file set")

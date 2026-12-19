@@ -7,7 +7,9 @@ from copy import deepcopy
 from io import BytesIO
 import json
 from pathlib import Path
+from posixpath import dirname, join, normpath, relpath
 import re
+import subprocess
 import sys
 from zipfile import ZipFile
 
@@ -31,10 +33,10 @@ def canonical():
 
 @pytest.fixture(scope="module", params=modular._TARGETS)
 def export(request):
-    """Build both complete families without provider access."""
+    """Build all three complete families without provider access."""
     target = request.param
     version, files = modular.build_export(ROOT, target=target)
-    suffix = "-skill" if target == "standalone-skill" else ""
+    suffix = "-" + target
     stem = f"jai-lite-modular-{version}{suffix}"
     return target, files, json.loads(files[stem + ".catalogue.json"])
 
@@ -67,6 +69,7 @@ def test_family_coverage_layout_and_lineage(export, canonical):
     names = set()
     for module in catalogue["modules"]:
         path = module["archive"]
+        assert path == f'jai-lite-modular-{module["id"]}-{catalogue["release"]}-{target}.zip'
         name = module["skill_name"]
         assert name not in names and name.startswith("jai-lite-modular-")
         names.add(name)
@@ -84,21 +87,35 @@ def test_family_coverage_layout_and_lineage(export, canonical):
         assert envelope["artifact_digest"] == module["archive_sha256"]
         declared = {file["path"]: file for file in manifest["files"]}
         qualified = manifest["provider_manifest"]
-        if target == "chatgpt-work":
-            root = f"skills/{name}"
+        if target == "chatgpt":
+            root = f"skills/{name}/"
             assert json.loads(members["plugin.json"])["name"] == name
             assert set(members) - set(declared) == {qualified["path"]} == {"plugin.json"}
-        else:
-            root = name
+        elif target == "claude":
+            root = name + "/"
             assert qualified is None and set(members) == set(declared)
-            assert all(member.startswith(root + "/") for member in members)
-            assert root + "/LICENSE" in members
-        assert f"name: {name}".encode() in members[root + "/SKILL.md"]
-        assert b"OUT_OF_SCOPE" in members[root + "/SKILL.md"]
-        catalogue_path = root + "/references/catalogue/"
+            assert all(member.startswith(root) for member in members)
+            assert root + "LICENSE" in members
+        else:
+            root = ""
+            assert qualified is None and set(members) == set(declared)
+            assert members["LICENSE.txt"] == (ROOT / "LICENSE").read_bytes()
+            assert all(path.count("/") <= 2 for path in members)
+            assert len(members) <= 90 and len(files[path]) <= 50_000_000
+            assert max(map(len, members.values())) <= 25_000_000
+            assert len(members["SKILL.md"].decode()) <= 20_000
+        assert f"name: {name}".encode() in members[root + "SKILL.md"]
+        assert b"OUT_OF_SCOPE" in members[root + "SKILL.md"]
+        licence = {"chatgpt": "LICENSE", "claude": root + "LICENSE", "copilot": "LICENSE.txt"}[target]
+        assert members[licence] == (ROOT / "LICENSE").read_bytes()
+        catalogue_path = root + "references/catalogue/"
+        logical_prefix = f"skills/{name}/references/catalogue/"
+        paths = {row["logical_path"].removeprefix(logical_prefix): row["path"].removeprefix(catalogue_path)
+                 for row in declared.values() if row["logical_path"].startswith(logical_prefix)}
         index = json.loads(members[catalogue_path + "index.json"])
         assert index["commands"] == canonical.index["commands"]
-        assert index["guards"] == canonical.index["guards"]
+        assert index["guards"] == {key: value | {"path": paths[value["path"]]}
+                                    for key, value in canonical.index["guards"].items()}
         for kind, entries in index["entries"].items():
             observed[kind].update(entries.keys())
             for key, row in entries.items():
@@ -106,11 +123,22 @@ def test_family_coverage_layout_and_lineage(export, canonical):
                 assert row["canonical"] == original["canonical"]
                 assert row["status"] == original["status"]
                 if kind == "role":
-                    assert row["knowledge"] == original["knowledge"]
+                    assert row["knowledge"] == [part | {"files": [paths[path] for path in part["files"]]}
+                                                for part in original["knowledge"]]
                     assert row["reference"] == row["navigation"]
-                    for part in row["knowledge"]:
+                    for part in original["knowledge"]:
                         for reference in part["files"]:
-                            assert members[catalogue_path + reference] == canonical.projected[reference]
+                            expected = canonical.projected[reference]
+                            if target == "copilot":
+                                def replace(match):
+                                    dest = normpath(join(dirname(reference), match[1].decode()))
+                                    moved = paths.get(dest)
+                                    if moved:
+                                        relative = relpath(moved, dirname(paths[reference]) or ".")
+                                        return b"](" + relative.encode() + b")"
+                                    return match[0]
+                                expected = re.sub(rb'\]\(([^)#]+)\)', replace, expected)
+                            assert members[catalogue_path + paths[reference]] == expected
                     projection = declared[catalogue_path + row["reference"]]["projection"]
                     assert projection["components"][original["reference"]] == modular.ir._sha(
                         canonical.projected[original["reference"]])
@@ -120,7 +148,7 @@ def test_family_coverage_layout_and_lineage(export, canonical):
                     for step, original_step in zip(row["steps"], original["steps"]):
                         assert step["status"] == original_step["status"]
                         assert step["variant_targets"] == original_step["variant_targets"]
-                        assert step["guards"] == original_step["guards"]
+                        assert step["guards"] == [paths[path] for path in original_step["guards"]]
                         assert step["variants"] == dict.fromkeys(original_step["variants"], step["reference"])
                         expected = [original_step["reference"], *original_step["variants"].values()]
                         assert _structured(members[catalogue_path + step["reference"]]) == [
@@ -133,6 +161,32 @@ def test_family_coverage_layout_and_lineage(export, canonical):
         assert catalogue["coverage"][kind]["copies"] == sum(counts.values())
         assert catalogue["coverage"][kind]["duplicated"] == {key: count for key, count in counts.items() if count > 1}
     assert observed["workflow"] == dict.fromkeys(canonical.index["entries"]["workflow"], 1)
+
+
+def test_copilot_config_files_and_local_script_resolution(export, tmp_path):
+    """Configuration capacity uses actual ZIPs and the packaged reader runs locally."""
+    target, files, catalogue = export
+    if target != "copilot":
+        return
+    import lite_copilot_config as config
+
+    generated = config.build_configs(catalogue)
+    assert generated == {name: files[name] for name in generated}
+    for row in catalogue["modules"]:
+        with ZipFile(BytesIO(files[row["archive"]])) as bundle:
+            assert len(bundle.infolist()) == row["members"]
+        assert row["archive"].removesuffix(".zip") + ".conf" in generated
+    example = next(row for row in catalogue["modules"] if row["id"] == "architecture")
+    with ZipFile(BytesIO(files[example["archive"]])) as bundle:
+        bundle.extractall(tmp_path)
+    manifest = tmp_path / "references/catalogue/manifest.json"
+    result = subprocess.run([sys.executable, "-E", "-S", str(tmp_path / "scripts/lite_route.py"),
+                             "--manifest-sha256", modular.ir._sha(manifest.read_bytes()),
+                             "context", "role", "enterprise-architect"],
+                            capture_output=True, check=True)
+    result = json.loads(result.stdout)
+    assert result["qualification"] == "UNQUALIFIED/PREVIEW"
+    assert result["result"]["files"]
 
 
 def test_portable_routing_keeps_scoped_reads_and_missing_capability_handoffs(export, tmp_path):

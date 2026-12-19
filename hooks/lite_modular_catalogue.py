@@ -13,7 +13,7 @@ import sys
 _ROOT = Path(__file__).resolve().parents[1]
 _PAGE = "getting-started/jai-lite-modular-catalogue.md"
 _MARKER = "{{ JAI_LITE_MODULAR_CATALOGUE }}"
-_TARGETS = (("chatgpt-work", ""), ("standalone-skill", "-skill"))
+_TARGETS = ("chatgpt", "claude", "copilot")
 _RENDERER = importlib.util.spec_from_file_location(
     "jai_render_lite_modular_catalogue", _ROOT / "scripts/render_lite_modular_catalogue.py",
 )
@@ -31,7 +31,8 @@ def _build_catalogues(release, names):
 
         catalogues = []
         for target, name in names:
-            version, files = build_export(_ROOT, target=target)
+            options = {"agent_mode": "recommended"} if target == "copilot" else {}
+            version, files = build_export(_ROOT, target=target, **options)
             if version != release:
                 raise ValueError("the generated Modular catalogue differs from the manual's release")
             catalogues.append(json.loads(files[name]))
@@ -58,8 +59,7 @@ def on_page_markdown(markdown, *, page, config, files):
     if markdown.count(_MARKER) != 1:
         raise ValueError("the Modular catalogue page must contain its generated-content marker once")
     release = (_ROOT / "VERSION").read_text(encoding="utf-8").strip()
-    names = [(target, f"jai-lite-modular-{release}{suffix}.catalogue.json")
-             for target, suffix in _TARGETS]
+    names = [(target, f"jai-lite-modular-{release}-{target}.catalogue.json") for target in _TARGETS]
     release_dir = os.environ.get("JAI_LITE_MODULAR_RELEASE_DIR")
     if release_dir:
         rendered = (Path(release_dir) / f"jai-lite-modular-{release}.modules.md").read_text(encoding="utf-8")
@@ -67,4 +67,8 @@ def on_page_markdown(markdown, *, page, config, files):
             raise ValueError("the supplied Modular catalogue differs from the manual's release")
     else:
         rendered = _RENDER_MODULE.render_catalogue(*_build_catalogues(release, names))
+        heading, body = rendered.split("\n", 1)
+        rendered = (heading + "\n\nThis catalogue is generated from the current source checkout. "
+                    "During development, the version can match an earlier published release whose asset "
+                    "names differ. Use offline export until a matching release is published.\n" + body)
     return markdown.replace(_MARKER, rendered.rstrip())

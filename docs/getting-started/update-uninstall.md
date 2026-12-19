@@ -76,8 +76,12 @@ no longer need from that same manager.
 [Manage imported modules](jai-lite-modular.md#use-update-or-remove-modules)
 
 To remove a local export, use the directory from your original export.
-The cleanup checks the versioned checksum file, removes matching files,
-and preserves edited or unrelated files.
+The cleanup checks versioned platform checksum files, removes matching files
+(including complete Copilot agent ZIPs and setup documents), and preserves
+edited or unrelated files. When the directory contains several platforms or
+versions, cleanup covers those managed export families. Preview the intended
+removals with `--dry-run` first. Backups from explicit conflict replacement
+are outside the managed export inventory. Retain them as long as needed.
 
 ~~~sh
 ./uninstall.sh --remove-jai-lite-modular-export "$HOME/jai-modular" --dry-run
@@ -197,7 +201,7 @@ or point `AI_HOUSE_MODEL_CONFIG` to an organisation-managed file.
 | `--force` | Remove locally modified managed files after backup. |
 | `--remove-key` | Also remove the Fabric authority key created by installation. |
 | `--remove-chatgpt-lite-export DIRECTORY` | Remove matching files from one local Work Lite export. Supports `--dry-run`. |
-| `--remove-jai-lite-modular-export DIRECTORY` | Remove matching ZIPs, catalogues and verification files from one JAI Lite Modular export. Supports `--dry-run`. |
+| `--remove-jai-lite-modular-export DIRECTORY` | Remove matching ZIPs, complete agents, setup documents, catalogues and verification files from managed Modular export families. Supports `--dry-run`. |
 | `--remove-chatgpt-mcp-read-only-export DIRECTORY` | Remove matching files from one local read-only ChatGPT Work export. Supports `--dry-run`. |
 | `--remove-chatgpt-persistent-workflow-management-export DIRECTORY` | Remove matching files from one local persistent workflow export. Supports `--dry-run`. |
 | `--remove-jai-governed-workflow-execution-export DIRECTORY` | Remove matching files from one local governed export. Supports `--dry-run`. |

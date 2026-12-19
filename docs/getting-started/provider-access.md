@@ -147,13 +147,17 @@ access with Microsoft Copilot. Personal skill uploads are documented for
 Copilot Chat (Basic) and tenants with Microsoft Purview Information Barriers
 are ineligible for this
 personal-skill feature. Declarative agents in Agent Builder have distinct
-eligibility and file-layout limits. For a documented personal skill trial,
-repack a verified JAI Lite Modular standalone ZIP according to the
-[Modular installation guide](jai-lite-modular.md#evaluate-a-personal-skill-in-microsoft-365-copilot-chat).
+eligibility and file-layout limits. Use the verified platform-specific Copilot
+ZIP for personal upload or the Agent Builder route with the prepared setup
+configuration. Complete Copilot agent app packages require a supported custom
+agent installation route. An authorized Microsoft 365 administrator can
+upload them through Agent Registry. Personal custom app upload in Teams depends
+on the user's app setup policy, cloud environment and agent access settings.
+[Modular installation guide](jai-lite-modular.md#install-in-microsoft-copilot).
 Import and activation remain unobserved. JAI documents no Microsoft native
 execution, MCP or direct API integration.
 
-[Microsoft personal skills](https://learn.microsoft.com/en-us/plugins/build-copilot-chat-skills) · [Create and edit Copilot skills](https://support.microsoft.com/en-us/microsoft-365-copilot/create-edit-skills-copilot) · [Agent Builder skill requirements](https://learn.microsoft.com/en-us/plugins/agent-builder-add-skills).
+[Microsoft personal skills](https://learn.microsoft.com/en-us/plugins/build-copilot-chat-skills) · [Create and edit Copilot skills](https://support.microsoft.com/en-us/microsoft-365-copilot/create-edit-skills-copilot) · [Agent Builder skill requirements](https://learn.microsoft.com/en-us/plugins/agent-builder-add-skills) · [Agent Registry](https://learn.microsoft.com/en-us/microsoft-365/admin/manage/agent-registry) · [Custom app policies](https://learn.microsoft.com/en-us/microsoftteams/teams-custom-app-policies-and-settings).
 
 ## Costs and administration
 

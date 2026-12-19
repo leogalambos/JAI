@@ -36,29 +36,66 @@ def remove_block(text,b,e):
  return (a.rstrip()+('\n\n' if a.strip() and c.strip() else '')+c.lstrip()).rstrip()+('\n' if a.strip() or c.strip() else '')
 
 _MODULAR_PROFILE = 'JAI Lite Modular'
-_MODULAR_CHECKSUMS = re.compile(r'jai-lite-modular-([0-9]+\.[0-9]+\.[0-9]+)(-skill)?\.sha256')
+from modular_export import CHECKSUMS as _MODULAR_CHECKSUMS, checksum_entries as _modular_entries
 
 
-def _modular_export_names(checksums, names):
-    match = _MODULAR_CHECKSUMS.fullmatch(checksums.name)
-    if not match:
-        raise ValueError(f'invalid {_MODULAR_PROFILE} checksum filename')
-    version, variant = match.groups()
-    release_suffix = re.escape(version + (variant or ''))
-    package = re.compile(rf'jai-lite-modular-[a-z0-9]+(?:-[a-z0-9]+)*-{release_suffix}\.zip')
-    archives = {name for name in names if package.fullmatch(name)}
-    family = checksums.stem
-    expected = {f'{family}.catalogue.json', f'{family}.catalogue.md'}
-    for name in archives:
-        stem = name.removesuffix('.zip')
-        expected.update({name, f'{stem}.manifest.json', f'{stem}.envelope.json'})
-    if not archives or names != expected:
-        raise ValueError(f'invalid {_MODULAR_PROFILE} export checksum manifest')
+def _remove_modular_export(destination, *, dry_run):
+    """Clean every version/platform checksum collection while preserving conflicts."""
+    from modular_export import _read, _recover, digest, export_lock
+
+    try:
+        if destination.is_symlink() or not destination.is_dir():
+            raise ValueError('a real export directory with its checksum manifest is required')
+        with export_lock(destination, dry_run=dry_run) as destination:
+            _recover(destination, dry_run=dry_run)
+            candidates = sorted(path for path in destination.iterdir() if _MODULAR_CHECKSUMS.fullmatch(path.name))
+            if not candidates:
+                raise ValueError('expected a versioned Modular export checksum manifest')
+            collections = {}
+            seen = set()
+            for checksums in candidates:
+                if checksums.is_symlink() or not checksums.is_file():
+                    raise ValueError(f'a regular {checksums.name} file is required')
+                entries = _modular_entries(checksums, _read(checksums, 1024 * 1024))
+                if seen & entries.keys():
+                    raise ValueError('conflicting Modular export ownership manifests')
+                seen.update(entries)
+                collections[checksums] = entries
+            for checksums, entries in collections.items():
+                modified = False
+                for name, expected in entries.items():
+                    path = destination / name
+                    if not os.path.lexists(path):
+                        continue
+                    try:
+                        verified = digest(_read(path)) == expected
+                    except (OSError, ValueError):
+                        verified = False
+                    if not verified:
+                        print(f'Preserving modified file: {path}')
+                        modified = True
+                        continue
+                    print(f'{"Would remove" if dry_run else "Removing"}: {path}')
+                    if not dry_run:
+                        path.unlink(missing_ok=True)
+                if not modified:
+                    print(f'{"Would remove" if dry_run else "Removing"}: {checksums}')
+                    if not dry_run:
+                        checksums.unlink()
+            if not dry_run and not any(destination.iterdir()):
+                destination.rmdir()
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        print(f'{_MODULAR_PROFILE} export cleanup failed: {error}', file=sys.stderr)
+        return 1
+    return 0
 
 
 def _read_export_checksums(checksums, profile):
     """Read the exact flat checksum layout for the selected export product."""
-    limit = 1024 * 1024 if profile == _MODULAR_PROFILE else 1024
+    if profile == _MODULAR_PROFILE:
+        from modular_export import _read
+        return [(digest, name) for name, digest in _modular_entries(checksums, _read(checksums, 1024 * 1024)).items()]
+    limit = 1024
     with checksums.open('rb') as stream:
         raw = stream.read(limit + 1)
     if len(raw) > limit:
@@ -69,11 +106,6 @@ def _read_export_checksums(checksums, profile):
         raise ValueError(f'invalid {profile} export checksum manifest')
     entries = [(row[1], row[2]) for row in rows]
     names = {name for _, name in entries}
-    if profile == _MODULAR_PROFILE:
-        if len(entries) != len(names):
-            raise ValueError(f'invalid {profile} export checksum manifest')
-        _modular_export_names(checksums, names)
-        return entries
     slug = {
         'Lite': 'jai-chatgpt-lite',
         'Read-only': 'jai-chatgpt-mcp',
@@ -97,16 +129,12 @@ def _read_export_checksums(checksums, profile):
 
 def _remove_portable_export(destination, *, dry_run, profile):
     """Remove only unmodified, checksum-owned files from one profile's export."""
+    if profile == _MODULAR_PROFILE:
+        return _remove_modular_export(destination, dry_run=dry_run)
     try:
         if destination.is_symlink() or not destination.is_dir():
             raise ValueError('a real export directory with its checksum manifest is required')
-        if profile == _MODULAR_PROFILE:
-            candidates = [path for path in destination.iterdir() if _MODULAR_CHECKSUMS.fullmatch(path.name)]
-            if len(candidates) != 1:
-                raise ValueError('expected one versioned Modular export checksum manifest')
-            checksums = candidates[0]
-        else:
-            checksums = destination / 'SHA256SUMS'
+        checksums = destination / 'SHA256SUMS'
         if checksums.is_symlink() or not checksums.is_file():
             raise ValueError(f'a regular {checksums.name} file is required')
         entries = _read_export_checksums(checksums, profile)

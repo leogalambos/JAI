@@ -4,7 +4,7 @@
 
 from io import BytesIO
 import json
-from posixpath import dirname, join, normpath
+from posixpath import dirname, join, normpath, relpath
 import re
 from zipfile import ZipFile
 
@@ -36,31 +36,40 @@ def _assert_assessment_references(archive, manifest, selected):
     index = json.loads(members[prefix + 'index.json'])
     catalogue = json.loads(members[prefix + 'manifest.json'])
     declared = {row['path']: row for row in json.loads(manifest)['files']}
+    logical = {row['logical_path'].split('references/catalogue/', 1)[1]: row['path'].removeprefix(prefix)
+               for row in declared.values() if 'references/catalogue/' in row['logical_path']}
     references = set().union(*selected.values())
-    assert {name.removeprefix(prefix + 'assessments/') for name in members
-            if name.startswith(prefix + 'assessments/')} == references
+    assert {name.removeprefix('assessments/') for name in logical if name.startswith('assessments/')} == references
     workflows = index['entries']['workflow']
     for identifier, names in selected.items():
         row = workflows[identifier]
         for path in {row['navigation'], *(step['constraints'] for step in row['steps'])}:
             links = re.findall(r'\]\(([^)]+)\)', members[prefix + path].decode())
             destinations = {normpath(join(dirname(path), link)) for link in links}
-            assert {'assessments/' + name for name in names} <= destinations
+            assert {logical['assessments/' + name] for name in names} <= destinations
     for name in references:
         source = '.ai/skills/it-role-workflows/references/' + name
-        path = 'assessments/' + name
+        path = logical['assessments/' + name]
         raw = (ROOT / source).read_bytes()
         record = declared[prefix + path]
         assert record['sources'][source] == modular.ir._sha(raw)
         assert record['canonical_ref'] == source
         assert catalogue['files'][path]['sha256'] == modular.ir._sha(members[prefix + path])
+        if name.endswith('.md'):
+            expected = raw.decode()
+            for other in references:
+                original_path = 'assessments/' + other
+                if logical[original_path] != original_path:
+                    relative = relpath(logical[original_path], dirname(path) or '.')
+                    expected = expected.replace(f']({other})', f']({relative})')
+            raw = expected.encode()
         if name == 'technical-security-evidence-assessment.md':
             # Only cross-workflow referral links differ from the original guidance.
             text = raw.decode()
             for target, label in (('dast-control-assurance', 'DAST control assurance'),
                                   ('vulnerability-to-remediation', 'vulnerability to remediation')):
                 original = f'[{label}]({target}.md)'
-                replacement = (f'[{label}](../{workflows[target]["navigation"]})' if target in workflows else
+                replacement = (f'[{label}]({relpath(workflows[target]["navigation"], dirname(path) or ".")})' if target in workflows else
                                f'{label} (refer to its owning workflow outside this module)')
                 text = text.replace(original, replacement)
             assert members[prefix + path] == text.encode()
@@ -81,7 +90,7 @@ def test_complete_assessment_reference_projection():
 def test_assessment_modules_discover_and_bound_work(target, tmp_path):
     release, files = modular.build_export(
         ROOT, target=target, modules=(_SPECIALIST, 'risk-compliance'))
-    suffix = '-skill' if target == 'standalone-skill' else ''
+    suffix = '-' + target
     catalog = json.loads(files[f'jai-lite-modular-{release}{suffix}.catalogue.json'])
     rows = {row['id']: row for row in catalog['modules']}
     assert set(rows) == {_SPECIALIST, 'risk-compliance'}

@@ -93,11 +93,17 @@ jobs:
       - name: Build and verify Lite Modular from the tagged source
         run: |
           set -eu
-          for target in chatgpt-work standalone-skill; do
+          for target in chatgpt claude copilot; do
             modular="$RUNNER_TEMP/jai-lite-modular-$target"
-            PYTHONHASHSEED=1 bash ./install.sh --export-jai-lite-modular "$modular" --modular-target "$target"
+            export_agents=()
+            verify_agents=()
+            if [ "$target" = copilot ]; then
+              export_agents=(--modular-agent recommended)
+              verify_agents=(--agent-mode recommended)
+            fi
+            PYTHONHASHSEED=1 bash ./install.sh --export-jai-lite-modular "$modular" --modular-target "$target" "${export_agents[@]}"
             PYTHONHASHSEED=2 python3 -B .ai/setup/web/lite_modular.py --root . verify \
-              --directory "$modular" --target "$target"
+              --directory "$modular" --target "$target" "${verify_agents[@]}"
           done
       - name: Build and verify read-only access from the tagged source
         run: |
@@ -140,8 +146,9 @@ jobs:
           cp -- "$lite.zip" "$dist/"
           cp -- "$lite".{sha256,manifest.json,envelope.json,release-manifest.json,release-notes.md,spdx.json} "$records/lite/"
           python3 -B scripts/prepare_lite_modular_release.py assemble --directory "$dist" \
-            --work-dir "$RUNNER_TEMP/jai-lite-modular-chatgpt-work" \
-            --standalone-dir "$RUNNER_TEMP/jai-lite-modular-standalone-skill" \
+            --work-dir "$RUNNER_TEMP/jai-lite-modular-chatgpt" \
+            --standalone-dir "$RUNNER_TEMP/jai-lite-modular-claude" \
+            --copilot-dir "$RUNNER_TEMP/jai-lite-modular-copilot" \
             --release "$RELEASE_VERSION" --source-revision "$RELEASE_SOURCE_REVISION"
           read_only="$RUNNER_TEMP/jai-release-read-only"
           read_only_archive="jai-chatgpt-read-only-$RELEASE_VERSION.zip"
@@ -192,6 +199,8 @@ jobs:
             dist/*.zip
             dist/*.sha256
             dist/jai-lite-modular-*.modules.md
+            dist/jai-lite-modular-*-copilot.conf
+            dist/jai-lite-modular-*-copilot.agents.md
 
   publish:
     needs: validate
@@ -263,10 +272,14 @@ jobs:
           JAI Lite Modular offers smaller packages for specific professional
           areas. The [online module catalogue](https://leogalambos.github.io/JAI/getting-started/jai-lite-modular-catalogue/)
           and [catalogue for this release](https://github.com/${GH_REPO}/releases/download/${RELEASE_TAG}/jai-lite-modular-${RELEASE_VERSION}.modules.md)
-          link directly to each ChatGPT plugin ZIP and standalone skill ZIP.
+          link directly to the ChatGPT, Claude and Microsoft Copilot module ZIPs.
           Choose one ZIP format per module for your platform's import method.
+          Copilot users can also download the individual setup configurations and
+          the recommended multi-module configurations or complete preconfigured
+          declarative agent app packages from the catalogue. Check the Microsoft
+          account and tenant requirements before uploading an app package.
           The [optional verification archive](https://github.com/${GH_REPO}/releases/download/${RELEASE_TAG}/jai-release-${RELEASE_VERSION}.verification.zip)
-          contains the manifests and provenance records for both formats.
+          contains the manifests and provenance records for all three formats.
           The modular layouts are verified offline. Live import qualification
           is separate. [Modular installation guide](https://github.com/${GH_REPO}/blob/${RELEASE_TAG}/docs/getting-started/jai-lite-modular.md)
 

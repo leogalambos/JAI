@@ -11,7 +11,7 @@ import pytest
 
 from hooks import lite_modular_catalogue as hook
 from scripts.render_lite_modular_catalogue import render_catalogue
-from test_render_lite_modular_catalogue import catalogue_pair
+from test_render_lite_modular_catalogue import catalogue_pair, catalogue_platforms, catalogue_with_agents
 
 
 _PAGE = SimpleNamespace(file=SimpleNamespace(src_uri=hook._PAGE))
@@ -21,39 +21,45 @@ def _render(page=_PAGE, markdown=hook._MARKER):
     return hook.on_page_markdown(markdown, page=page, config=None, files=None)
 
 
-def _catalogue_files(work, standalone):
-    version = work["release"]
+def _catalogue_files(*catalogues):
+    version = catalogues[0]["release"]
     return {
-        f"jai-lite-modular-{version}.catalogue.json": json.dumps(work).encode(),
-        f"jai-lite-modular-{version}-skill.catalogue.json": json.dumps(standalone).encode(),
+        f'jai-lite-modular-{version}-{catalogue["target"]}.catalogue.json': json.dumps(catalogue).encode()
+        for catalogue in catalogues
     }
 
 
 @pytest.mark.parametrize("prebuilt", [False, True])
-def test_on_page_markdown_renders_exact_release_pair(catalogue_pair, tmp_path, monkeypatch, prebuilt):
-    work, standalone = catalogue_pair
+def test_on_page_markdown_renders_exact_release_platforms(catalogue_with_agents, tmp_path, monkeypatch, prebuilt):
+    work, standalone, copilot = catalogue_with_agents
     release = work["release"]
     (tmp_path / "VERSION").write_text(release + "\n", encoding="utf-8")
     monkeypatch.setattr(hook, "_ROOT", tmp_path)
-    exports = _catalogue_files(work, standalone)
+    exports = _catalogue_files(work, standalone, copilot)
     if prebuilt:
         monkeypatch.setenv("JAI_LITE_MODULAR_RELEASE_DIR", str(tmp_path))
         (tmp_path / f"jai-lite-modular-{release}.modules.md").write_text(
-            render_catalogue(work, standalone), encoding="utf-8"
+            render_catalogue(work, standalone, copilot), encoding="utf-8"
         )
     else:
         monkeypatch.delenv("JAI_LITE_MODULAR_RELEASE_DIR", raising=False)
     invocations = []
 
-    def build_export(root, *, target):
-        invocations.append(target)
+    def build_export(root, *, target, agent_mode=None):
+        invocations.append((target, agent_mode))
         assert root == tmp_path
         return release, exports
 
     monkeypatch.setitem(sys.modules, "lite_modular", SimpleNamespace(build_export=build_export))
     before = sys.path[:]
-    assert _render() == render_catalogue(work, standalone).rstrip()
-    assert invocations == ([] if prebuilt else ["chatgpt-work", "standalone-skill"])
+    rendered = _render()
+    expected = render_catalogue(work, standalone, copilot).rstrip()
+    if prebuilt:
+        assert rendered == expected
+    else:
+        assert "During development, the version can match an earlier published release" in rendered
+        assert rendered.split("\n\n", 2)[2] == expected.split("\n\n", 1)[1]
+    assert invocations == ([] if prebuilt else [("chatgpt", None), ("claude", None), ("copilot", "recommended")])
     assert sys.path == before
 
 

@@ -28,6 +28,10 @@ The accompanying `LICENSE.txt` retains the full notice and credits Alexis
 Jacomy, Guillaume Plique and Benoît Simard. The recipe records the pinned
 Sigma source revision and integrity digests.
 
+Microsoft Copilot manifest schema test fixtures in the JAI source repository
+retain their original MIT licence and Microsoft copyright notice. The test
+fixtures are excluded from the software distribution archives.
+
 ## Project attribution
 
 The release and this documentation attribute the work to **Leo Galambos** and the **Egothor Project Team**.

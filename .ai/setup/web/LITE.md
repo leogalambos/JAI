@@ -53,12 +53,21 @@ category or a `role_branches` entry to its own policy module. Preserve
 existing module IDs for the professional scope they still own. The exporter
 rebuilds the role dependencies of each affected module automatically.
 
-Run the matching exact-byte check for a local export:
+Run the matching exact-byte check for an isolated local export:
 
 ```sh
 python3 -B .ai/setup/web/lite_modular.py --root . verify --directory "$export"
-python3 -B .ai/setup/web/lite_modular.py --root . verify --directory "$skills" --target standalone-skill
+python3 -B .ai/setup/web/lite_modular.py --root . verify --directory "$skills" --target claude
 ```
+
+For Copilot, use `--target copilot`; the root-layout ZIPs and setup documents
+share the same exact-byte verification contract. The historical selectors
+`chatgpt-work` and `standalone-skill` remain aliases for `chatgpt` and `claude`.
+To verify complete recommended agent exports, also pass `--agent-mode recommended`.
+For a selected complete agent use `--agent-mode selected` and repeat its module IDs.
+Each complete agent embeds the already generated skill resources and shares the
+canonical configuration fields. Use the corresponding versioned checksum file
+to verify an accumulated multi-platform or multi-version export directory.
 
 For a selected or policy-overridden export, repeat the corresponding
 `--module ID` selections or pass the same policy with `--policy PATH`.

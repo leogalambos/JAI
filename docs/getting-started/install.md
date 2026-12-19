@@ -529,8 +529,14 @@ import. [JAI Lite for ChatGPT Work](chatgpt-lite.md)
 Run `./install.sh --export-jai-lite-modular --dry-run` to preview all
 ChatGPT Work modules. Omit `--dry-run` to write the ZIPs, catalogue and
 verification files. Use `--module ID` to select a module, and repeat the
-option for several modules. Use `--modular-target standalone-skill` for
-the standalone skill ZIP layout.
+option for several modules. Select `--modular-target chatgpt`, `claude` or
+`copilot`. Copilot exports include the corresponding setup configurations.
+Use `--modular-agent selected` with one or more module IDs to generate a
+complete Copilot declarative agent or `--modular-agent recommended` to export
+the recommended complete agent family. Reusing the export directory adds
+or updates checksum-managed files while preserving unrelated and previously
+exported files. Preview changes with `--dry-run`.
+The historical selectors `chatgpt-work` and `standalone-skill` remain supported.
 [Module selection, export and import](jai-lite-modular.md)
 
 ## Export read-only access for ChatGPT Work
@@ -682,7 +688,7 @@ Operational limits control the work and do not guarantee its cost.
 | `--force-genkey` | Offer replacement of the default operator key, with confirmation and a private backup; does not change public trust. |
 | `--claude-only` | Install/update only the Claude-facing surface plus common runtime. |
 | `--export-chatgpt-lite [DIRECTORY]` | Export JAI Lite Complete for private import. Defaults to `exports/chatgpt-lite/` in the resolved installation house. An explicit directory requires an existing parent. Supports `--dry-run`. |
-| `--export-jai-lite-modular [DIRECTORY]` | Export JAI Lite Modular to a fresh directory. Defaults to `exports/jai-lite-modular/` in the resolved installation house. Accepts `--module ID`, `--modular-target`, `--modular-policy PATH` and `--dry-run`. |
+| `--export-jai-lite-modular [DIRECTORY]` | Export or incrementally update JAI Lite Modular. Defaults to `exports/jai-lite-modular/` in the resolved installation house. Accepts `--module ID`, `--modular-target`, `--modular-agent selected` or `--modular-agent recommended`, `--modular-policy PATH`, `--dry-run` and `--force` for backed-up eligible conflicts. |
 | `--export-chatgpt-mcp-read-only [DIRECTORY]` | Export the unbound read-only ChatGPT Work distribution. Use a fresh directory with an existing parent for an explicit export location. Supports `--dry-run`. |
 | `--export-chatgpt-persistent-workflow-management [DIRECTORY]` | Export the unbound persistent workflow management distribution. Use a fresh directory with an existing parent for an explicit export location. Supports `--dry-run`. |
 | `--export-jai-governed-workflow-execution-preview [DIRECTORY]` | Export the unbound source and build preview on Linux. An explicit directory requires an existing parent. Supports `--dry-run`. |

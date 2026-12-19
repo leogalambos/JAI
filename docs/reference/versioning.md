@@ -96,7 +96,7 @@ GitHub Releases under the verified release inventory. An ordinary or annotated
 tag works. GitHub Actions checks the source commit, tag, repository and version,
 and builds from the clean tagged source. Each distribution must have applicable
 qualification and pass its packaging and integrity checks. The workflow assembles
-the universal archive, Lite Complete, both Modular formats, read-only access,
+the universal archive, Lite Complete, three Modular platform formats, read-only access,
 Persistent Workflow Management and Governed Workflow Execution for a public
 release. Existing releases are protected against replacement.
 
@@ -187,20 +187,21 @@ package manifest and digest envelope byte for byte.
 
 ## JAI Lite Modular distribution
 
-From JAI 26.12.3, the tagged release build exports and verifies both the
-ChatGPT Work plugin layout and the standalone Agent Skills layout. The job
-rebuilds each export with a different Python hash seed to compare its exact
-bytes. Find module ZIP links in `jai-lite-modular-<version>.modules.md`
-under **Assets** and verify them with the common
-`jai-release-<version>.sha256` file. The optional
-`jai-release-<version>.verification.zip` includes the Modular release
-manifest, both export catalogues and checksum lists, and the package manifest
-and digest envelope for every module ZIP, together with the other distribution
-verification records. Verify the archive with the common
-checksum file. Its release manifest links the original module ZIPs and
-consolidated catalogue to the tagged source and the enclosed records.
-The release build runs offline package verification. Provider import
-qualification is separate.
+The tagged release build exports and verifies the platform-specific ChatGPT,
+Claude and Copilot layouts, including the recommended complete Copilot agent
+packages. It rebuilds each export with a different Python
+hash seed and compares exact bytes. Find module ZIP links and Copilot setup
+and complete agent links in `jai-lite-modular-<version>.modules.md` under **Assets**. Verify
+all downloads against the common `jai-release-<version>.sha256` file.
+The optional `jai-release-<version>.verification.zip` includes the Modular
+release manifest, all export catalogues and checksum lists, and the package
+manifest and digest envelope for every module and complete agent ZIP, together with the other
+distribution verification records. The release manifest links the original
+module ZIPs, complete agent ZIPs, setup documents and consolidated catalogue to the tagged source.
+Provider import qualification remains separate from offline verification.
+
+Published releases 26.12.3 through 26.12.5 contain the original ChatGPT
+and standalone Claude formats. Their historical asset names are unchanged.
 [JAI Lite Modular](../getting-started/jai-lite-modular.md) · [Module catalogue](../getting-started/jai-lite-modular-catalogue.md)
 
 ## Diagnostics

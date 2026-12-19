@@ -618,31 +618,58 @@ def _export_chatgpt_lite(pkg, destination, *, dry_run, default_house=None):
     return result
 
 
-def _export_lite_modular(pkg, destination, *, dry_run, modules, target, policy_path, default_house=None):
-    """Export a thematic Lite family selection for the requested archive layout."""
+def _export_lite_modular(pkg, destination, *, dry_run, modules, target, policy_path, default_house=None,
+                         agent_mode=None, force=False):
+    """Build and incrementally publish a thematic Modular skill and agent selection.
+
+    Verified checksum-owned artifacts may be replaced; an unowned or modified
+    artifact is a conflict. The destination collection is merged under a common
+    export/cleanup lock, with changes staged and verified before publication.
+    """
     if os.name != 'posix':
         print('JAI Lite Modular export requires a POSIX filesystem. On Windows, use WSL.', file=sys.stderr)
         return 1
 
-    warnings = []
+    try:
+        destination = destination.absolute()
+        if default_house is not None and not destination.is_relative_to(default_house):
+            raise ValueError(f'default JAI Lite Modular export must stay within {default_house}')
+        if destination.is_relative_to(pkg) and (
+            destination == pkg or destination.relative_to(pkg).parts[0] not in {'out', 'build', 'dist'}
+        ):
+            raise ValueError('use a destination outside the source tree or under out/, build/ or dist/')
+        from modular_export import export_collection
+        web_path = str(pkg / '.ai/setup/web')
+        sys.path.insert(0, web_path)
+        try:
+            from lite_modular import build_export
 
-    def _build(root):
-        from lite_modular import build_export
-
-        version, files = build_export(root, modules=modules, target=target, policy_path=policy_path)
-        catalogue = next(data for name, data in files.items() if name.endswith('.catalogue.json'))
-        warnings.extend(row for row in json.loads(catalogue)['modules'] if row['capacity_warning'])
-        return version, files
-
-    result = _export_packages(pkg, destination, dry_run=dry_run, default_house=default_house,
-                              profile='JAI Lite Modular', slug='jai-lite-modular', build=_build,
-                              verify_staged=True, host=None)
-    if result == 0:
-        for warning in warnings:
-            print(f'Capacity warning: {warning["archive"]} contains {warning["members"]} ZIP members.')
-        if not dry_run:
-            print('See the generated catalogue for installation instructions.')
-    return result
+            options = {'modules': modules, 'target': target, 'policy_path': policy_path}
+            if agent_mode is not None:
+                options['agent_mode'] = agent_mode
+            version, files = build_export(pkg, **options)
+            files = export_collection(destination, files, dry_run=dry_run, atomic_write=atomic_write, force=force)
+        finally:
+            sys.path.remove(web_path)
+    except FileExistsError as error:
+        print(f'JAI Lite Modular export conflict: {error}. Use --force for backed-up regular-file replacements or choose another destination.',
+              file=sys.stderr)
+        return 2
+    except (ImportError, OSError, ValueError, KeyError, TypeError, RecursionError, subprocess.SubprocessError) as error:
+        print(f'JAI Lite Modular export failed: {error}', file=sys.stderr)
+        return 1
+    print(f'JAI Lite Modular {version}')
+    print('Dry run: package built and validated; no export files written.' if dry_run else
+          'Checksum verification passed for all staged Modular export files.')
+    catalogue = next(data for name, data in files.items() if name.endswith('.catalogue.json'))
+    for row in json.loads(catalogue)['modules']:
+        if row['capacity_warning']:
+            print(f'Capacity warning: {row["archive"]} contains {row["members"]} ZIP members.')
+    for name in sorted(files):
+        print(f'{"ZIP: " if name.endswith(".zip") else "  "}{destination / name}')
+    if not dry_run:
+        print('See the generated catalogue for installation instructions.')
+    return 0
 
 
 def _export_chatgpt_mcp(pkg, destination, *, dry_run, profile, label, slug, guide, default_house=None,
@@ -693,13 +720,15 @@ def main():
                         '(default: AI_IT_HOUSE/exports/chatgpt-lite). Supports --dry-run.')
     g.add_argument('--export-jai-lite-modular', nargs='?', default=argparse.SUPPRESS, type=Path,
                    metavar='DIRECTORY',
-                   help='export thematic JAI Lite ZIPs to a fresh directory '
+                   help='export or update thematic JAI Lite ZIPs in a directory '
                         '(default: AI_IT_HOUSE/exports/jai-lite-modular). Supports --dry-run.')
     ap.add_argument('--module', action='append', metavar='ID',
                     help='select a module for JAI Lite Modular export (repeatable, defaults to all modules)')
-    ap.add_argument('--modular-target', choices=('chatgpt-work', 'standalone-skill'),
-                    help='select the Modular archive layout (default: chatgpt-work)')
+    ap.add_argument('--modular-target', choices=('chatgpt', 'claude', 'copilot', 'chatgpt-work', 'standalone-skill'),
+                    help='select the Modular platform (default: chatgpt; historical selectors also accepted)')
     ap.add_argument('--modular-policy', type=Path, metavar='FILE', help='use a custom Modular packaging policy')
+    ap.add_argument('--modular-agent', choices=('selected', 'recommended'),
+                    help='also build a complete Copilot agent for selected modules, or all recommended agents')
     g.add_argument('--export-chatgpt-mcp-read-only', dest='export_chatgpt_mcp_b_read',
                    nargs='?', default=argparse.SUPPRESS, type=Path, metavar='DIRECTORY',
                    help='export a read-only ChatGPT Work package before connecting it to JAI. '
@@ -738,14 +767,22 @@ def main():
     ap.add_argument('--m', '--mo', '--mod', dest='model_config', help=argparse.SUPPRESS)
     a=ap.parse_args()
     modular_selected = hasattr(a, 'export_jai_lite_modular')
-    if not modular_selected and any(value is not None for value in (a.module, a.modular_target, a.modular_policy)):
-        ap.error('--module, --modular-target and --modular-policy require --export-jai-lite-modular')
+    if not modular_selected and any(value is not None for value in (
+        a.module, a.modular_target, a.modular_policy, a.modular_agent
+    )):
+        ap.error('--module, --modular-target, --modular-policy and --modular-agent require --export-jai-lite-modular')
+    if a.modular_agent is not None and a.modular_target != 'copilot':
+        ap.error('--modular-agent requires --modular-target copilot')
+    if a.modular_agent == 'selected' and not a.module:
+        ap.error('--modular-agent selected requires at least one --module')
+    if a.modular_agent == 'recommended' and a.module:
+        ap.error('--modular-agent recommended requires the complete module family')
     pkg=Path(__file__).resolve().parents[2]
     exports = (
         ('export_chatgpt_lite', '--export-chatgpt-lite', LITE_EXPORT_PATH, _export_chatgpt_lite),
         ('export_jai_lite_modular', '--export-jai-lite-modular', MODULAR_EXPORT_PATH,
-         partial(_export_lite_modular, modules=tuple(a.module or ()), target=a.modular_target or 'chatgpt-work',
-                 policy_path=a.modular_policy)),
+         partial(_export_lite_modular, modules=tuple(a.module or ()), target=a.modular_target or 'chatgpt',
+                 policy_path=a.modular_policy, agent_mode=a.modular_agent, force=a.force)),
         ('export_chatgpt_mcp_b_read', '--export-chatgpt-mcp-read-only', B_READ_EXPORT_PATH,
          partial(_export_chatgpt_mcp, profile='B-read', label='Read-only',
                  slug='chatgpt-mcp-read-only', guide='read-only')),
@@ -765,7 +802,7 @@ def main():
     for selection, flag, default_path, export in exports:
         if not hasattr(a, selection):
             continue
-        if any((a.force, a.force_genkey, a.no_claude_md, a.no_codex_agents, a.no_hooks,
+        if any((a.force and not modular_selected, a.force_genkey, a.no_claude_md, a.no_codex_agents, a.no_hooks,
                 a.model_config is not None)):
             message = ('cannot be used with native installation options' if modular_selected
                        else 'accepts only --dry-run alongside the destination')

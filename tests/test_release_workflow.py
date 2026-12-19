@@ -13,7 +13,8 @@ import jsonschema
 import yaml
 import pytest
 
-from test_prepare_lite_modular_release import REVISION, export_fixture, lite_zip_fixture
+from test_prepare_lite_modular_release import (REVISION, agent_fixture, configuration_fixture,
+                                               export_fixture, lite_zip_fixture)
 from scripts import prepare_release as release
 from scripts.prepare_lite_release import _asset, _json_bytes
 from scripts.prepare_lite_modular_release import _verification_archive
@@ -142,16 +143,54 @@ def test_release_builds_and_verifies_modular_formats_before_assembly():
     assert steps.index(build) < steps.index(assemble) < steps.index(docs)
     for step in (build, assemble):
         subprocess.run(['bash', '-n', '-c', step['run']], check=True)
-    assert 'for target in chatgpt-work standalone-skill; do' in build['run']
+    assert 'for target in chatgpt claude copilot; do' in build['run']
     assert 'modular="$RUNNER_TEMP/jai-lite-modular-$target"' in build['run']
     assert 'PYTHONHASHSEED=1 bash ./install.sh --export-jai-lite-modular "$modular" --modular-target "$target"' in build['run']
     assert 'PYTHONHASHSEED=2 python3 -B .ai/setup/web/lite_modular.py --root . verify' in build['run']
     assert '--directory "$modular" --target "$target"' in build['run']
+    assert 'if [ "$target" = copilot ]; then' in build['run']
+    assert 'export_agents=(--modular-agent recommended)' in build['run']
+    assert 'verify_agents=(--agent-mode recommended)' in build['run']
+    assert '"$target" "${export_agents[@]}"' in build['run']
+    assert '"$target" "${verify_agents[@]}"' in build['run']
     assert 'scripts/prepare_lite_modular_release.py assemble --directory "$dist"' in assemble['run']
-    assert '--work-dir "$RUNNER_TEMP/jai-lite-modular-chatgpt-work"' in assemble['run']
-    assert '--standalone-dir "$RUNNER_TEMP/jai-lite-modular-standalone-skill"' in assemble['run']
+    assert '--work-dir "$RUNNER_TEMP/jai-lite-modular-chatgpt"' in assemble['run']
+    assert '--standalone-dir "$RUNNER_TEMP/jai-lite-modular-claude"' in assemble['run']
+    assert '--copilot-dir "$RUNNER_TEMP/jai-lite-modular-copilot"' in assemble['run']
     assert '--source-revision "$RELEASE_SOURCE_REVISION"' in assemble['run']
     assert docs['env']['JAI_LITE_MODULAR_RELEASE_DIR'] == '${{ github.workspace }}/dist'
+
+
+def test_agent_component_pin_binds_all_embedded_skills_and_app_metadata():
+    """Normalize the commit-derived IR in every embedded skill and retain all other bytes."""
+    version = '27.01.4'
+    modules = ['architecture', 'service-design']
+    source_digest = 'a' * 64
+
+    def app(ir_digest, *, modified=False):
+        names = {module: f'jai-lite-modular-{module}-{version}-copilot' for module in modules}
+        skills = {name + '.zip': lite_zip_fixture(name, source_digest, ir_digest,
+                                                 b'Changed skill' if modified and module == modules[-1] else None)
+                  for module, name in names.items()}
+        return agent_fixture(version, modules, skills)[1]
+
+    dirty_ir = 'b' * 64
+    clean_ir = 'c' * 64
+    dirty = app(dirty_ir)
+    clean = app(clean_ir)
+    assert dirty != clean
+    pin = release.lite_component_digest(dirty, source_digest, dirty_ir, embedded_skills=True)
+    assert release.lite_component_digest(clean, source_digest, clean_ir, embedded_skills=True) == pin
+    assert release.lite_component_digest(app(clean_ir, modified=True), source_digest, clean_ir,
+                                         embedded_skills=True) != pin
+    changed = release._read_zip(clean)
+    changed['declarativeAgent.json'] = b'{"instructions": "Changed app setup"}'
+    assert release.lite_component_digest(_verification_archive(changed), source_digest, clean_ir,
+                                         embedded_skills=True) != pin
+    with pytest.raises(ValueError, match='catalogue source, IR'):
+        release.lite_component_digest(clean, source_digest, dirty_ir, embedded_skills=True)
+    with pytest.raises(ValueError, match='expected one Lite catalogue'):
+        release.lite_component_digest(clean, source_digest, clean_ir)
 
 
 @pytest.mark.parametrize(('version', 'modules', 'local_candidate'), [
@@ -195,12 +234,20 @@ def test_release_publication_includes_all_assets_in_the_public_create_call(tmp_p
         distributions[family]['artifact_sha256'] = {name: sha256(name.encode()).hexdigest()}
     lite_names = {'lite-complete': [f'jai-chatgpt-lite-{version}'],
                   'lite-modular': [f'jai-lite-modular-{module}-{version}{suffix}'
-                                   for module in modules for suffix in ('', '-skill')]}
+                                   for module in modules for suffix in ('-chatgpt', '-claude', '-copilot')]}
     for family, names in lite_names.items():
         expected_payloads = {name + '.zip': lite_zip_fixture(name, 'a' * 64, ir_digest) for name in names}
+        if family == 'lite-modular':
+            agent, raw = agent_fixture(version, modules, expected_payloads)
+            expected_payloads[agent['archive']] = raw
         distributions[family]['artifact_sha256'] = {name: sha256(raw).hexdigest() for name, raw in expected_payloads.items()}
-        distributions[family]['component_sha256'] = {name: release.lite_component_digest(raw, 'a' * 64, ir_digest)
+        distributions[family]['component_sha256'] = {name: release.lite_component_digest(
+                                                         raw, 'a' * 64, ir_digest,
+                                                         embedded_skills=release.modular._is_agent(name))
                                                      for name, raw in expected_payloads.items()}
+    distributions['lite-modular']['configuration_sha256'] = {
+        name: sha256(raw).hexdigest() for name, raw in configuration_fixture(version, modules).items()
+    }
     original_plan = {'schema_version': 'jai-distribution-qualification/1', 'release': version,
                      'reviewed_source_sha256': release.reviewed_source_digest(root), 'distributions': distributions}
     plan.write_bytes(_json_bytes(original_plan))
@@ -255,24 +302,55 @@ def test_release_publication_includes_all_assets_in_the_public_create_call(tmp_p
             (dist / f'jai-chatgpt-read-only-{version}.zip').write_bytes(_verification_archive(data | {name: payload}))
         else:
             (dist / name).write_bytes(payload)
-    work, skills = tmp_path / 'work', tmp_path / 'skills'
-    export_fixture(work, version, 'chatgpt-work', modules, revision=revision, source_state=source_state, ir_digest=ir_digest, canonical_lite=True)
-    export_fixture(skills, version, 'standalone-skill', modules, revision=revision, source_state=source_state,
+    work, skills, copilot = tmp_path / 'work', tmp_path / 'skills', tmp_path / 'copilot'
+    export_fixture(work, version, 'chatgpt', modules, revision=revision, source_state=source_state, ir_digest=ir_digest, canonical_lite=True)
+    export_fixture(skills, version, 'claude', modules, revision=revision, source_state=source_state,
+                   ir_digest=ir_digest, canonical_lite=True)
+    export_fixture(copilot, version, 'copilot', modules, revision=revision, source_state=source_state,
                    ir_digest=ir_digest, canonical_lite=True)
     subprocess.run([
         'python3', '-B', str(ROOT / 'scripts/prepare_lite_modular_release.py'), 'assemble',
-        '--work-dir', str(work), '--standalone-dir', str(skills), '--directory', str(dist),
+        '--work-dir', str(work), '--standalone-dir', str(skills), '--copilot-dir', str(copilot), '--directory', str(dist),
         '--release', version, '--source-revision', revision,
         *(['--local-candidate'] if local_candidate else []),
     ], capture_output=True, text=True, check=True)
-    actual_component_pins = [release.lite_component_pins(path) for path in (work, skills)]
+    actual_component_pins = [release.lite_component_pins(path) for path in (work, skills, copilot)]
     for key in ('artifact_sha256', 'component_sha256'):
-        assert actual_component_pins[0][key] | actual_component_pins[1][key] == distributions['lite-modular'][key]
+        assert actual_component_pins[0][key] | actual_component_pins[1][key] | actual_component_pins[2][key] == distributions['lite-modular'][key]
+    assert actual_component_pins[2]['configuration_sha256'] == distributions['lite-modular']['configuration_sha256']
     extra = records / 'unreviewed-record.txt'
     extra.write_text('unexpected record')
     with pytest.raises(ValueError, match='verification record inventory'):
         release.assemble(root, dist, version, revision, local_candidate=local_candidate)
     extra.unlink()
+    # A source-matched record must also pin each generated setup document.
+    wrong_pins = deepcopy(original_plan)
+    configuration = next(iter(wrong_pins['distributions']['lite-modular']['configuration_sha256']))
+    wrong_pins['distributions']['lite-modular']['configuration_sha256'][configuration] = 'f' * 64
+    # Isolate pin enforcement from the independent clean-checkout gate, which
+    # would reject changing the tracked qualification record itself.
+    _, decisions = release.qualification(root, version)
+    with monkeypatch.context() as patch:
+        patch.setattr(release, '_admission', lambda *args, **kwargs: (wrong_pins, decisions))
+        with pytest.raises(ValueError, match='Copilot setup documents differ from the qualified components'):
+            release.assemble(root, dist, version, revision, local_candidate=local_candidate)
+    agent_pins = deepcopy(original_plan)
+    agent_name = next(name for name in agent_pins['distributions']['lite-modular']['component_sha256']
+                      if release.modular._is_agent(name))
+    agent_pins['distributions']['lite-modular']['component_sha256'][agent_name] = 'f' * 64
+    with monkeypatch.context() as patch:
+        patch.setattr(release, '_admission', lambda *args, **kwargs: (agent_pins, decisions))
+        with pytest.raises(ValueError, match='archive differs from the qualified components'):
+            release.assemble(root, dist, version, revision, local_candidate=local_candidate)
+    # A prior skill-only qualification must not admit complete agent publication.
+    missing_agent = deepcopy(original_plan)
+    for key in ('artifact_sha256', 'component_sha256'):
+        missing_agent['distributions']['lite-modular'][key].pop(agent_name)
+    plan.write_bytes(_json_bytes(missing_agent))
+    _, missing_decisions = release.qualification(root, version)
+    assert missing_decisions['lite-modular'] == 'BLOCKED'
+    # Reconstitute the precise reviewed fixture contents for the next source-state gate.
+    plan.write_bytes(_json_bytes(original_plan))
     assets = release.assemble(root, dist, version, revision, local_candidate=local_candidate)
     checksum = f'jai-release-{version}.sha256'
     checksum_text = (dist / checksum).read_text()
@@ -339,11 +417,14 @@ printf '%s\\n' "$@" > "$GH_CAPTURE"
     assert arguments[:3] == ['release', 'create', f'release@{version}']
     assert arguments[arguments.index('--verify-tag') + 1:arguments.index('--title')] == ['--latest']
     assert arguments[3:arguments.index('--verify-tag')] == assets
+    assert set(configuration_fixture(version, modules)) <= set(assets)
+    assert agent_name in assets
     assert not any(name.endswith(('.manifest.json', '.envelope.json', '.catalogue.json')) for name in assets)
     notes = Path(arguments[arguments.index('--notes-file') + 1]).read_text()
     assert f'jai-lite-modular-{version}.modules.md' in notes
     assert f'jai-release-{version}.verification.zip' in notes
     assert 'getting-started/jai-lite-modular.md' in notes
+    assert 'complete preconfigured' in notes
     assert '### Version changes' in notes
     assert f'https://github.com/leogalambos/JAI/blob/release@{version}/docs/getting-started/deployment-options.md' in notes
     assert 'Historical fixture.' not in notes

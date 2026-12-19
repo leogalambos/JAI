@@ -10,7 +10,7 @@ Already set up? [Choose how to work](../using/usage-modes.md) to decide
 whether your task needs a specialist, a workflow or a governed process.
 
 **JAI {{ JAI_VERSION }}** supplies the universal archive for native
-installation, Lite Complete, both Modular archive formats, read-only access,
+installation, Lite Complete, Modular advisory packages, read-only access,
 Persistent Workflow Management and Governed Workflow Execution. It implements
 local Model Context Protocol (MCP) access using standard input/output (stdio),
 Claude remote MCP access and the Claude Code, OpenAI application programming
@@ -66,11 +66,15 @@ JAI release. The catalogue shows each module's published description, its
 owned workflows and the cross-area references those workflows use.
 [Choose and install modules](jai-lite-modular.md) · [Browse the module catalogue](jai-lite-modular-catalogue.md)
 
-Choose the ChatGPT Work plugin ZIP or the standalone skill ZIP for Claude.
-Microsoft 365 Copilot Chat has separate requirements for a personal skill
-trial. Account settings and availability determine automatic module activation.
-Both ZIP layouts have offline verification. Live Modular import and
-multi-module selection remain unverified across all three providers.
+Choose the ChatGPT Work, Claude or Microsoft Copilot ZIP. Copilot supports
+personal skill upload where eligible, manual declarative agent setup in Agent Builder
+using the prepared configuration documents, or complete preconfigured agent app
+packages through an authorized custom agent installation route. Account settings and availability
+determine automatic module activation. All three ZIP layouts have offline verification.
+Live Modular import and multi-module selection remain unverified across all three
+providers. Published versions 26.12.3 through 26.12.5 supplied the original
+ChatGPT and Claude layouts. The three-platform layout is available from the
+updated source export and its matching future releases.
 [Provider controls and example prompts](jai-lite-modular.md#use-update-or-remove-modules)
 
 Both distributions give draft advice using the material you supply. Private
@@ -310,7 +314,7 @@ product implementation. Provider-specific options can arrive later.
 | Product | AI provider or client | Earliest JAI version |
 | --- | --- | --- |
 | JAI Lite Complete | ChatGPT Work. Owner also observed Anthropic products with unspecified product versions. | 26.12.1 |
-| JAI Lite Modular | ChatGPT Work plugin, Claude standalone skill. Microsoft 365 Copilot Chat personal skill trial subject to provider requirements. | 26.12.3 |
+| JAI Lite Modular | ChatGPT Work plugin, Claude custom skill, Microsoft Copilot skill or complete preconfigured declarative agent where eligible. | 26.12.3 (ChatGPT and Claude); updated source export (Copilot) |
 | JAI with read-only access (MCP) | ChatGPT Work, compatible local MCP clients and eligible Claude connectors. | 26.12.2 (ChatGPT Work), 26.12.5 (local/Claude routes) |
 | JAI Persistent Workflow Management | ChatGPT Work, eligible Claude connectors and compatible local MCP clients. | 26.12.3 (ChatGPT Work), 26.12.5 (local/Claude routes) |
 | JAI SABSA Draft | Target ChatGPT Work and compatible standalone skills hosts. | 26.12.5 development candidate |
@@ -322,7 +326,7 @@ product implementation. Provider-specific options can arrive later.
 | Product | What your account and environment must permit |
 | --- | --- |
 | JAI Lite Complete | Eligible private plugin upload and usage in the chat client. |
-| JAI Lite Modular | Eligible private plugin or standalone skill upload. Microsoft personal skill trial has its own file-layout and licensing requirements. |
+| JAI Lite Modular | Eligible private plugin or custom skill upload. Copilot also offers complete agent app packages where tenant policy permits custom app installation. |
 | JAI with read-only access (MCP) | Eligible local process or remote connector and approved service. ChatGPT private tunnel also requires separate Platform tunnel access. |
 | JAI Persistent Workflow Management | The separate authorized write-capable MCP service and applicable client entitlement. Human signer for native lifecycle decisions. |
 | JAI SABSA Draft | Compatible skill upload, explicit selection and reference access. |
@@ -338,7 +342,7 @@ See [provider eligibility, accounts and costs](provider-access.md).
 | Product | Observed qualification and limitations |
 | --- | --- |
 | JAI Lite Complete | ChatGPT Work supported target with actual import evidence. Exact Anthropic product/version unrecorded. Chat advice only. |
-| JAI Lite Modular | Both ZIP layouts verified offline. Live import, activation and multi-module selection remain unverified across providers. |
+| JAI Lite Modular | All three skill ZIP layouts and complete Copilot agent packages verified offline. Live import, activation and multi-module selection remain unverified across providers. |
 | JAI with read-only access (MCP) | Live ChatGPT Work private single-operator read-only connection. Local and Claude-compatible protocol and permission checks offline. Client-specific activation and Claude remote use unobserved. |
 | JAI Persistent Workflow Management | Local recovery and native signed lifecycle update verified. ChatGPT product qualification reuses live private read-only connection evidence. Actual write calls, exact archive attachment and Claude operation remain unobserved. |
 | JAI SABSA Draft | Development packages and deterministic offline checks. Actual host reference access, draft chain, conflict pause, transfer and formal-release rejection remain to be observed. |

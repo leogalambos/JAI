@@ -52,6 +52,65 @@ def catalogue_pair():
     return work, standalone
 
 
+@pytest.fixture
+def catalogue_platforms(catalogue_pair):
+    work, standalone = copy.deepcopy(catalogue_pair)
+    copilot = copy.deepcopy(standalone)
+    for catalogue, platform in zip((work, standalone, copilot), ("chatgpt", "claude", "copilot")):
+        catalogue["target"] = platform
+        catalogue["coverage"] = {"role": {"covered": 2}, "workflow": {"covered": 1}}
+        row = catalogue["modules"][0]
+        row["archive"] = f'{row["skill_name"]}-{catalogue["release"]}-{platform}.zip'
+    copilot["modules"][0].update(max_directory_depth=2, starter_prompts=["Draft a review."])
+    return work, standalone, copilot
+
+
+@pytest.fixture
+def catalogue_with_agents(catalogue_platforms):
+    work, standalone, copilot = catalogue_platforms
+    copilot["agents"] = [{
+        "id": "architecture", "name": "JAI Architecture", "kind": "recommended",
+        "archive": f'jai-lite-agent-architecture-{copilot["release"]}-copilot.zip',
+        "archive_bytes": 4096, "members": 85, "skill_members": 81,
+        "modules": ["test-architecture"],
+    }]
+    return work, standalone, copilot
+
+
+def test_complete_agent_catalogue_download(catalogue_with_agents):
+    rendered = render_catalogue(*catalogue_with_agents)
+    base = "https://github.com/leogalambos/JAI/releases/download/release@26.12.3"
+    assert f"[ZIP]({base}/jai-lite-agent-architecture-26.12.3-copilot.zip) · 85 files · 4 KiB" in rendered
+    assert "| JAI Architecture | Architecture planning | 81 |" in rendered
+    assert "#c-install-a-complete-preconfigured-agent" in rendered
+
+
+@pytest.mark.parametrize("field,value", [("archive", "../agent.zip"), ("kind", "selected"),
+                                          ("modules", ["unknown-module"])])
+def test_complete_agent_catalogue_rejects_bad_scope(catalogue_with_agents, field, value):
+    catalogue_with_agents[2]["agents"][0][field] = value
+    with pytest.raises(ValueError, match="recommended agent catalogue"):
+        render_catalogue(*catalogue_with_agents)
+
+
+def test_platform_catalogue_downloads_and_counts(catalogue_platforms):
+    rendered = render_catalogue(*catalogue_platforms)
+    base = "https://github.com/leogalambos/JAI/releases/download/release@26.12.3"
+    for platform in ("chatgpt", "claude", "copilot"):
+        assert f"[ZIP]({base}/jai-lite-modular-test-architecture-26.12.3-{platform}.zip)" in rendered
+    assert f"[Setup]({base}/jai-lite-modular-test-architecture-26.12.3-copilot.conf)" in rendered
+    assert f"({base}/jai-lite-modular-26.12.3-copilot.agents.md)" in rendered
+    assert "**2 professional roles** and **1 enterprise workflow**" in rendered
+    assert "#install-in-microsoft-copilot" in rendered
+    assert "repacking" not in rendered
+
+
+def test_platform_catalogue_rejects_copilot_scope_drift(catalogue_platforms):
+    catalogue_platforms[2]["modules"][0]["workflows"].clear()
+    with pytest.raises(ValueError, match="catalogue scope differs"):
+        render_catalogue(*catalogue_platforms)
+
+
 def test_render_catalogue_exposes_links_counts_and_roles_without_internal_metadata(catalogue_pair):
     rendered = render_catalogue(*catalogue_pair)
     assert "**1 thematic module** across **1 professional area**" in rendered
@@ -65,8 +124,8 @@ def test_render_catalogue_exposes_links_counts_and_roles_without_internal_metada
     guide = "https://leogalambos.github.io/JAI/getting-started/jai-lite-modular/"
     assert f"[ChatGPT Work plugin guide]({guide}#import-in-chatgpt-work)" in rendered
     assert f"[Claude custom skill guide]({guide}#import-a-custom-skill-in-claude)" in rendered
-    assert f"[personal skill evaluation guide]({guide}#evaluate-a-personal-skill-in-microsoft-365-copilot-chat)" in rendered
-    assert "For Microsoft 365 Copilot Chat, follow the repacking steps" in rendered
+    assert f"[layout and limitations]({guide}#evaluate-a-personal-skill-in-microsoft-365-copilot-chat)" in rendered
+    assert "For the historical Microsoft 365 Copilot Chat personal skill evaluation" in rendered
     assert "Architecture review (2 steps with a guarded handoff)" in rendered
     assert catalogue_pair[0]["modules"][0]["description"] in rendered
     assert "Selection depends on account capabilities" in rendered

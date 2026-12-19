@@ -76,13 +76,14 @@ def _canonical_identity(root):
     return json.loads(subprocess.check_output([sys.executable, '-B', '-c', code, source], env=env))
 
 
-def lite_component_digest(raw, source_digest, ir_digest):
+def lite_component_digest(raw, source_digest, ir_digest, *, embedded_skills=False):
     """Normalize only the commit-derived IR identity in a canonical Lite ZIP.
 
     Args:
-        raw: Exact verified Complete or Modular ZIP bytes.
+        raw: Exact verified Complete, Modular skill or declarative agent ZIP bytes.
         source_digest: Canonical source digest for the resident catalogue.
         ir_digest: Exact canonical inventory digest derived from the source state.
+        embedded_skills: Whether the app package has one catalogue per embedded skill.
     Returns:
         SHA-256 of the canonical ZIP with the two IR fields and the dependent
         catalogue index digest normalized. All other ZIP bytes remain bound.
@@ -92,32 +93,41 @@ def lite_component_digest(raw, source_digest, ir_digest):
     members = _read_zip(raw)
     if raw != modular._verification_archive(members):
         raise ValueError('expected canonical Lite ZIP metadata')
-    indexes = [name for name in members if name.endswith('/references/catalogue/index.json')]
-    if len(indexes) != 1 or not _SHA256.fullmatch(source_digest) or not _SHA256.fullmatch(ir_digest):
+    # Copilot skill ZIPs place SKILL.md and references/ at the archive root.
+    indexes = [name for name in members if name == 'references/catalogue/index.json'
+               or name.endswith('/references/catalogue/index.json')]
+    if not _SHA256.fullmatch(source_digest) or not _SHA256.fullmatch(ir_digest):
+        raise ValueError('expected exact Lite catalogue source and IR identities')
+    if embedded_skills:
+        if not indexes or any(not name.startswith('skills/jai-lite-modular-') or len(name.split('/')) != 5
+                              for name in indexes):
+            raise ValueError('expected one Lite catalogue per embedded Copilot skill')
+    elif len(indexes) != 1:
         raise ValueError('expected one Lite catalogue with exact source and IR identities')
-    index_name, = indexes
-    manifest_name = index_name.removesuffix('index.json') + 'manifest.json'
-    index_raw, manifest_raw = members[index_name], members[manifest_name]
-    index, manifest = json.loads(index_raw), json.loads(manifest_raw)
-    if (index_raw != _canonical_json(index) or manifest_raw != _canonical_json(manifest)
-            or (index['schema_version'], manifest['schema_version']) != ('jai-web-route-index/1', 'jai-web-route-manifest/1')
-            or any(row['source_sha256'] != source_digest or row['ir_sha256'] != ir_digest for row in (index, manifest))
-            or manifest['files']['index.json'] != {'bytes': len(index_raw), 'sha256': _digest(index_raw)}):
-        raise ValueError('Lite archive catalogue source, IR or dependent index hash mismatch')
-    index['ir_sha256'] = manifest['ir_sha256'] = '0' * 64
-    normalized = _canonical_json(index)
-    manifest['files']['index.json'] = {'bytes': len(normalized), 'sha256': _digest(normalized)}
-    members[index_name], members[manifest_name] = normalized, _canonical_json(manifest)
+    for index_name in indexes:
+        manifest_name = index_name.removesuffix('index.json') + 'manifest.json'
+        index_raw, manifest_raw = members[index_name], members[manifest_name]
+        index, manifest = json.loads(index_raw), json.loads(manifest_raw)
+        if (index_raw != _canonical_json(index) or manifest_raw != _canonical_json(manifest)
+                or (index['schema_version'], manifest['schema_version']) != ('jai-web-route-index/1', 'jai-web-route-manifest/1')
+                or any(row['source_sha256'] != source_digest or row['ir_sha256'] != ir_digest for row in (index, manifest))
+                or manifest['files']['index.json'] != {'bytes': len(index_raw), 'sha256': _digest(index_raw)}):
+            raise ValueError('Lite archive catalogue source, IR or dependent index hash mismatch')
+        index['ir_sha256'] = manifest['ir_sha256'] = '0' * 64
+        normalized = _canonical_json(index)
+        manifest['files']['index.json'] = {'bytes': len(normalized), 'sha256': _digest(normalized)}
+        members[index_name], members[manifest_name] = normalized, _canonical_json(manifest)
     return _digest(modular._verification_archive(members))
 
 
 def lite_component_pins(directory):
-    """Return exact local ZIP and commit-independent catalogue component pins.
+    """Return ZIP and configuration pins for a verified Lite export.
 
     Args:
         directory: Canonically verified Complete or Modular export directory.
     Returns:
-        Maps of versioned installation ZIP names to exact and normalized SHA-256.
+        Maps of versioned installation ZIP names to exact and normalized SHA-256,
+        and exact SHA-256 of any generated Copilot setup documents.
     Raises:
         ValueError: Artifact or manifest identity cannot be verified.
     """
@@ -126,10 +136,16 @@ def lite_component_pins(directory):
         manifest = json.loads(path.with_suffix('.manifest.json').read_bytes())
         raw = path.read_bytes()
         artifacts[path.name] = _digest(raw)
-        components[path.name] = lite_component_digest(raw, manifest['source_digest'], manifest['ir_sha256'])
+        components[path.name] = lite_component_digest(raw, manifest['source_digest'], manifest['ir_sha256'],
+                                                     embedded_skills=modular._is_agent(path.name))
     if not artifacts:
         raise ValueError('no Lite installation ZIPs found')
-    return {'artifact_sha256': artifacts, 'component_sha256': components}
+    pins = {'artifact_sha256': artifacts, 'component_sha256': components}
+    configurations = {path.name: _asset(path)['sha256'] for path in sorted(directory.iterdir())
+                      if modular._is_configuration(path.name)}
+    if configurations:
+        pins['configuration_sha256'] = configurations
+    return pins
 
 
 def qualification(root, release):
@@ -170,6 +186,13 @@ def qualification(root, release):
                     or not isinstance(components, dict)
                     or any(not _SHA256.fullmatch(str(value)) for value in components.values())
                     or (family == 'lite-complete' and set(pins) != {f'jai-chatgpt-lite-{release}.zip'})):
+                qualified = False
+        if family == 'lite-modular':
+            configurations = row.get('configuration_sha256', {})
+            if (not isinstance(configurations, dict) or not configurations
+                    or any(not modular._is_configuration(name) or not _SHA256.fullmatch(str(digest))
+                           for name, digest in configurations.items())
+                    or not any(modular._is_agent(name) for name in pins)):
                 qualified = False
         decisions[family] = 'PASS' if qualified else 'BLOCKED'
     return record, decisions
@@ -282,8 +305,12 @@ def _validate_payloads(root, directory, release, revision, admission, records, *
         for name in names:
             raw = payloads[name]
             if (source_state == 'dirty' and _digest(raw) != pins[name]
-                    or lite_component_digest(raw, source_digest, ir_digest) != components[name]):
+                    or lite_component_digest(raw, source_digest, ir_digest,
+                                             embedded_skills=modular._is_agent(name)) != components[name]):
                 raise ValueError(f'{family}: archive differs from the qualified components')
+    configurations = {name: _digest(payloads[name]) for name in modular_assets if modular._is_configuration(name)}
+    if admission['distributions']['lite-modular'].get('configuration_sha256') != configurations:
+        raise ValueError('lite-modular: Copilot setup documents differ from the qualified components')
     for name, digest in admission['distributions']['universal'].get('artifact_sha256', {}).items():
         if name != universal + '.zip' or _digest(payloads[name]) != digest:
             raise ValueError('universal archive differs from the qualified candidate')

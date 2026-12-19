@@ -162,19 +162,19 @@ def test_owned_role_deliverable_updates_the_role_only_module_description(ownersh
 
 @pytest.mark.parametrize("target", modular._TARGETS)
 def test_selected_packages_expose_matching_metadata_and_keep_dependency_context(target, descriptions, tmp_path):
-    """Both import layouts carry the same scope signals with locally resolvable dependencies."""
+    """All import layouts carry the same scope signals with locally resolvable dependencies."""
     version, files = modular.build_export(ROOT, modules=("service-design", "sourcing"), target=target)
-    suffix = "-skill" if target == "standalone-skill" else ""
+    suffix = "-" + target
     catalogue = json.loads(files[f"jai-lite-modular-{version}{suffix}.catalogue.json"])
     assert {row["id"] for row in catalogue["modules"]} == {"service-design", "sourcing"}
     module_names = set()
     for module in catalogue["modules"]:
         name = module["skill_name"]
-        root = f"skills/{name}" if target == "chatgpt-work" else name
+        root = {"chatgpt": f"skills/{name}/", "claude": name + "/", "copilot": ""}[target]
         assert name not in module_names and name.startswith("jai-lite-modular-")
         module_names.add(name)
         with ZipFile(BytesIO(files[module["archive"]])) as member_zip:
-            entry = member_zip.read(root + "/SKILL.md").decode()
+            entry = member_zip.read(root + "SKILL.md").decode()
             _, front_matter, body = entry.split("---\n", 2)
             yaml_fields = yaml.safe_load(front_matter)
             assert yaml_fields == {"name": name, "description": descriptions[module["id"]]}
@@ -182,11 +182,11 @@ def test_selected_packages_expose_matching_metadata_and_keep_dependency_context(
             assert yaml_fields["description"] not in body
             assert "When to use this module" in body
             assert "OUT_OF_SCOPE" in body
-            if target == "chatgpt-work":
+            if target == "chatgpt":
                 plugin = json.loads(member_zip.read("plugin.json"))
                 assert plugin["name"] == name
                 assert plugin["description"] == yaml_fields["description"]
-            navigation = member_zip.read(root + "/references/catalogue/navigation.md").decode()
+            navigation = member_zip.read(root + "references/catalogue/navigation.md").decode()
             primary, supporting = navigation.split("### Supporting roles for owned workflows", 1)
             scope = primary.split("### Primary roles", 1)[1]
             dependency_scope = supporting.split("\n## ", 1)[0]
