@@ -158,6 +158,14 @@ def test_checkpoint_checksum_tampering_and_duplicate_keys(checkpoint, matrix):
         draft.import_checkpoint(raw.replace(b'"checksum":', b'"checksum":null,"checksum":'), matrix)
 
 
+def test_checksum_does_not_validate_impossible_dependency_revision_order(checkpoint, matrix):
+    state = process(process(checkpoint, matrix, 'L1.why'), matrix, 'L1.how')
+    state['cells']['L1.how']['revision'] = state['cells']['L1.why']['revision']
+    state['checksum'] = hashlib.sha256(ir.encode({key: value for key, value in state.items() if key != 'checksum'})).hexdigest()
+    with pytest.raises(ValueError, match='Invalid dependency revision order'):
+        draft.import_checkpoint(ir.encode(state), matrix)
+
+
 def test_missing_or_changed_evidence_and_dependency_invalidation(checkpoint, matrix):
     state = process(checkpoint, matrix, 'L1.why', standard_ids=['std'])
     state = process(state, matrix, 'L1.how')
@@ -198,6 +206,33 @@ def test_selective_context_includes_only_necessary_material(checkpoint, matrix):
     assert 'Synthetic output' not in ir.encode(draft.progress_index(state, matrix)).decode()
     with pytest.raises(ValueError, match='Unknown cell'):
         draft.cell_context(state, matrix, 'not-a-cell')
+
+
+def test_dependency_issues_survive_scoped_context_and_row_handoffs(checkpoint, matrix):
+    state = reviewer(author(setter(checkpoint, matrix, 'L1.why'), matrix, 'L1.why'), matrix, 'L1.why', conflict=True)
+    assert draft.cell_context(state, matrix, 'L1.how')['predecessor_issues']['L1.why']['decisions'] == {}
+    decision = {'id': 'conflict-1', 'choice': 'Defer the tolerance decision',
+                'rationale': 'Synthetic service owner must provide evidence before operational use'}
+    state = draft.apply_step(state, matrix, 'L1.why', 'user-decision', decision)
+    state = reviewer(state, matrix, 'L1.why')
+    state = process(state, matrix, 'L1.who')
+    context = draft.cell_context(state, matrix, 'L1.how')
+    assert set(context['predecessor_issues']) == {'L1.why'}
+    issue = context['predecessor_issues']['L1.why']
+    assert issue['findings'] == ['Check traceability']
+    assert issue['conflicts'] == state['cells']['L1.why']['conflicts']
+    assert issue['decisions'] == state['cells']['L1.why']['decisions']
+    for layer in (1, 2):
+        for key in ('why', 'how', 'what', 'who', 'where', 'when'):
+            cell_id = f'L{layer}.{key}'
+            if state['cells'][cell_id]['status'] == 'pending':
+                state = process(state, matrix, cell_id)
+        state = draft.integrate_row(state, matrix, layer, f'Synthetic row {layer} summary')
+        state = draft.import_checkpoint(draft.export_checkpoint(state, matrix), matrix)
+        context = draft.cell_context(state, matrix, f'L{layer + 1}.why')
+        assert context['predecessors'] == {}
+        assert context['predecessor_issues']['L1.why'] == issue
+        assert 'Synthetic output' not in ir.encode(context).decode()
 
 
 @pytest.mark.parametrize('action', ['accept', 'release', 'sign', 'admit_capture', 'admit_independent_review'])

@@ -140,6 +140,7 @@ def test_prepare_runtime_governed_connector_requires_separate_execution_configur
 @pytest.mark.parametrize("source_path", [
     ".ai/setup/web/adapters/anthropic.py",
     ".ai/runtime/tools/role_context_contract.py",
+    ".ai/setup/web/distribution_naming.py",
 ])
 def test_prepare_runtime_rejects_mismatched_projection_source(tmp_path, source_path):
     root = _clone(ROOT, tmp_path / "source")
@@ -302,6 +303,7 @@ def test_cli_build_and_verify_reject_modified_distribution(tmp_path, capsys):
     assert mcp_package.main([*cmd, "verify", "--distribution", str(target)]) == 0
     assert capsys.readouterr().out.strip() == digest
     artifact, = target.glob("*.zip")
+    assert artifact.name == f"jai-read-only-mcp-{(ROOT / 'VERSION').read_text().strip()}-chatgpt.zip"
     sbom = ir._decode((target / "sbom.cdx.json").read_bytes())
     assert sbom["metadata"]["component"]["hashes"][0]["content"] == digest
     assert all(item["properties"] == [{"name": "jai:distribution", "value": "external"}]
@@ -317,6 +319,26 @@ def test_cli_build_and_verify_reject_modified_distribution(tmp_path, capsys):
     artifact.write_bytes(original)
     (target / "manifest.json").write_bytes(b"{}")
     assert mcp_package.main([*cmd, "verify", "--distribution", str(target)]) == 1
+
+
+def test_verify_reads_exact_historical_archive_name_without_rewriting(plan, tmp_path):
+    """The shared verify/bind reader accepts legacy pins and rejects mixed aliases."""
+    files, adapter, options = plan
+    result = archive.build(files, adapter, **options)
+    historical = tmp_path / mcp_package._filename(adapter, legacy=True)
+    current = tmp_path / mcp_package._filename(adapter)
+    historical.write_bytes(result.archive)
+    for name, raw in mcp_package._sidecars(result, adapter, legacy=True).items():
+        (tmp_path / name).write_bytes(raw)
+    before = {path.name: path.read_bytes() for path in tmp_path.iterdir()}
+    assert mcp_package._verify(tmp_path, files, adapter, options) == result
+    assert {path.name: path.read_bytes() for path in tmp_path.iterdir()} == before
+    current.write_bytes(result.archive)
+    with pytest.raises(ValueError, match="expected one platform-specific distribution"):
+        mcp_package._verify(tmp_path, files, adapter, options)
+    historical.unlink()
+    with pytest.raises(ValueError, match="sidecar differs"):
+        mcp_package._verify(tmp_path, files, adapter, options)
 
 
 @pytest.mark.parametrize("changes", [
@@ -381,7 +403,7 @@ def test_workflow_package_reproducibility_and_exact_sidecars(tmp_path):
     assert files == {path.name: path.read_bytes() for path in second.iterdir()}
     assert all(b"SYNTHETIC_PRIVATE_INPUT_MUST_STAY_LOCAL" not in raw for raw in files.values())
     artifact = next(name for name in files if name.endswith(".zip"))
-    assert artifact == "jai-persistent-workflow-management-" + (ROOT / "VERSION").read_text().strip() + ".zip"
+    assert artifact == "jai-persistent-workflow-management-" + (ROOT / "VERSION").read_text().strip() + "-chatgpt.zip"
     sbom = ir._decode(files["sbom.cdx.json"])
     assert sbom["metadata"]["component"]["hashes"][0]["content"] == ir._sha(files[artifact])
     assert any(item["bom-ref"] == "jai-workflow-listener" for item in sbom["components"])
@@ -400,7 +422,7 @@ def test_governed_preview_carries_exact_source_without_production_operations(tmp
     assert manifest["assurance_ceiling"] == manifest["required_tools"] == []
     assert manifest["assurance"]["effective_capabilities"] == []
     artifact, = target.glob("*.zip")
-    assert artifact.name == "jai-governed-workflow-execution-preview-26.12.4.zip"
+    assert artifact.name == "jai-governed-workflow-execution-26.12.4-preview-chatgpt.zip"
     with ZipFile(artifact) as packed:
         provider = ir._decode(packed.read("plugin.json"))
         assert provider["extensions"]["com.openai"]["interface"]["capabilities"] == []
@@ -450,6 +472,7 @@ def test_governed_candidate_is_unbound_and_pins_exact_local_tool_and_binding_con
 
     plan, adapter, options = mcp_package.package_plan(ROOT, profile="B1", governed_candidate=True)
     package = archive.build(plan, adapter, **options)
+    assert mcp_package._filename(adapter) == "jai-governed-workflow-execution-" + (ROOT / "VERSION").read_text().strip() + "-chatgpt.zip"
     assert package == archive.build(plan, adapter, **options)
     manifest = ir._decode(package.manifest)
     assert manifest["status"] == "PRODUCTION_CANDIDATE"

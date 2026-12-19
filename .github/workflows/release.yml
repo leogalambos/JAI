@@ -81,7 +81,8 @@ jobs:
         run: |
           set -euo pipefail
           lite="$RUNNER_TEMP/jai-release-lite"
-          stem="$lite/jai-chatgpt-lite-$RELEASE_VERSION"
+          archive=$(python3 -B .ai/setup/web/distribution_naming.py lite-complete "$RELEASE_VERSION")
+          stem="$lite/${archive%.zip}"
           bash ./install.sh --export-chatgpt-lite "$lite"
           python3 -B .ai/setup/web/lite_package.py --root . verify \
             --archive "$stem.zip" --manifest "$stem.manifest.json" \
@@ -89,7 +90,7 @@ jobs:
           python3 -B scripts/prepare_lite_release.py --export-dir "$lite"
           python3 -B scripts/prepare_lite_release.py --verify "$stem.release-manifest.json" \
             --source-revision "$(git rev-parse HEAD)"
-          (cd "$lite" && sha256sum --strict -c "jai-chatgpt-lite-$RELEASE_VERSION.sha256")
+          (cd "$lite" && sha256sum --strict -c "${archive%.zip}.sha256")
       - name: Build and verify Lite Modular from the tagged source
         run: |
           set -eu
@@ -104,6 +105,15 @@ jobs:
             PYTHONHASHSEED=1 bash ./install.sh --export-jai-lite-modular "$modular" --modular-target "$target" "${export_agents[@]}"
             PYTHONHASHSEED=2 python3 -B .ai/setup/web/lite_modular.py --root . verify \
               --directory "$modular" --target "$target" "${verify_agents[@]}"
+          done
+      - name: Build SABSA Draft layouts from the tagged source
+        run: |
+          set -eu
+          draft="$RUNNER_TEMP/jai-sabsa-draft"
+          mkdir -p "$draft"
+          for target in chatgpt claude; do
+            PYTHONHASHSEED=1 bash ./install.sh --export-jai-sabsa-draft "$draft/$target" \
+              --sabsa-draft-target "$target" --sabsa-draft-release-names
           done
       - name: Build and verify read-only access from the tagged source
         run: |
@@ -142,7 +152,8 @@ jobs:
           records="$dist/verification"
           mkdir -p "$records"/{universal,lite}
           python3 .ai/runtime/tools/supply_chain.py sbom --root . --out "$records/universal/SBOM.spdx.json"
-          lite="$RUNNER_TEMP/jai-release-lite/jai-chatgpt-lite-$RELEASE_VERSION"
+          lite_archive=$(python3 -B .ai/setup/web/distribution_naming.py lite-complete "$RELEASE_VERSION")
+          lite="$RUNNER_TEMP/jai-release-lite/${lite_archive%.zip}"
           cp -- "$lite.zip" "$dist/"
           cp -- "$lite".{sha256,manifest.json,envelope.json,release-manifest.json,release-notes.md,spdx.json} "$records/lite/"
           python3 -B scripts/prepare_lite_modular_release.py assemble --directory "$dist" \
@@ -151,7 +162,7 @@ jobs:
             --copilot-dir "$RUNNER_TEMP/jai-lite-modular-copilot" \
             --release "$RELEASE_VERSION" --source-revision "$RELEASE_SOURCE_REVISION"
           read_only="$RUNNER_TEMP/jai-release-read-only"
-          read_only_archive="jai-chatgpt-read-only-$RELEASE_VERSION.zip"
+          read_only_archive=$(python3 -B .ai/setup/web/distribution_naming.py read-only "$RELEASE_VERSION")
           python3 -B scripts/assemble_read_only_download.py --export-dir "$read_only" \
             --output "$dist/$read_only_archive"
           universal="ai-it-house-universal-$RELEASE_VERSION"
@@ -174,12 +185,14 @@ jobs:
               candidate="$read_only"
             else
               candidate="$RUNNER_TEMP/jai-$product"
-              cp -- "$candidate/jai-$product-$RELEASE_VERSION.zip" "$dist/"
+              archive=$(python3 -B .ai/setup/web/distribution_naming.py "$product" "$RELEASE_VERSION")
+              cp -- "$candidate/$archive" "$dist/"
             fi
             cp -- "$candidate"/{SHA256SUMS,manifest.json,envelope.json,sbom.cdx.json} "$records/$product/"
           done
           python3 -B scripts/prepare_release.py assemble --root . --directory "$dist" \
-            --release "$RELEASE_VERSION" --source-revision "$RELEASE_SOURCE_REVISION"
+            --release "$RELEASE_VERSION" --source-revision "$RELEASE_SOURCE_REVISION" \
+            --sabsa-draft-directory "$RUNNER_TEMP/jai-sabsa-draft"
           printf 'checksum_sha256=%s\n' "$(sha256sum "$dist/jai-release-$RELEASE_VERSION.sha256" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
       - name: Build public documentation
         env:
@@ -246,6 +259,11 @@ jobs:
             echo '::error::Release already exists; refusing replacement'
             exit 1
           fi
+          naming="$GITHUB_WORKSPACE/.ai/setup/web/distribution_naming.py"
+          lite_archive=$(python3 -B "$naming" lite-complete "$RELEASE_VERSION")
+          read_only_archive=$(python3 -B "$naming" read-only "$RELEASE_VERSION")
+          persistent_archive=$(python3 -B "$naming" persistent-workflow-management "$RELEASE_VERSION")
+          governed_archive=$(python3 -B "$naming" governed-workflow-execution "$RELEASE_VERSION")
           cat > "$RUNNER_TEMP/jai-release-notes.md" <<EOF
           # JAI ${RELEASE_VERSION}
 
@@ -261,7 +279,7 @@ jobs:
           [MCP connection guide](https://github.com/${GH_REPO}/blob/${RELEASE_TAG}/docs/getting-started/claude-mcp.md)
 
           JAI Lite provides professional role advice and workflow drafts in
-          eligible ChatGPT Work workspaces. Download the JAI Lite Complete ZIP
+          eligible ChatGPT Work workspaces. Download the [JAI Lite Complete ZIP](https://github.com/${GH_REPO}/releases/download/${RELEASE_TAG}/${lite_archive})
           from **Assets**. To build the plugin
           locally, extract the universal archive
           and run \`./install.sh --export-chatgpt-lite\`. Supply a fresh directory
@@ -284,7 +302,7 @@ jobs:
           is separate. [Modular installation guide](https://github.com/${GH_REPO}/blob/${RELEASE_TAG}/docs/getting-started/jai-lite-modular.md)
 
           JAI with read-only access connects ChatGPT Work to a private JAI
-          installation operated by one person. Extract the read-only download
+          installation operated by one person. Extract the [read-only download](https://github.com/${GH_REPO}/releases/download/${RELEASE_TAG}/${read_only_archive})
           to get the plugin ZIP and the files used by the local service.
           [Read-only setup guide](https://github.com/leogalambos/JAI/blob/${RELEASE_TAG}/docs/getting-started/chatgpt-mcp-read-only.md)
 
@@ -293,6 +311,8 @@ jobs:
           authorized native execution and independently reviewed governed decisions.
           These unbound Linux distributions require a separately admitted local
           service and connection. Live customer deployment remains unverified.
+          [Persistent Workflow Management ZIP](https://github.com/${GH_REPO}/releases/download/${RELEASE_TAG}/${persistent_archive})
+          [Governed Workflow Execution ZIP](https://github.com/${GH_REPO}/releases/download/${RELEASE_TAG}/${governed_archive})
           [Persistent workflow guide](https://github.com/leogalambos/JAI/blob/${RELEASE_TAG}/docs/operations/persistent-workflow-management.md)
           [Governed execution guide](https://github.com/leogalambos/JAI/blob/${RELEASE_TAG}/docs/operations/governed-dispatch.md)
 
@@ -310,6 +330,16 @@ jobs:
           provider environment.
           GitHub build attestations are available where supported by the repository.
           EOF
+          # Link only the individually admitted SABSA Draft formats in this exact asset set.
+          for asset in "${release_assets[@]}"; do
+            case "$asset" in
+              jai-sabsa-draft-*-chatgpt.zip) method='ChatGPT private plugin installation' ;;
+              jai-sabsa-draft-*-claude.zip) method='Claude custom skill installation' ;;
+              *) continue ;;
+            esac
+            printf '\n[JAI SABSA Draft — %s](https://github.com/%s/releases/download/%s/%s). **DRAFT / INCOMPLETE — NOT GOVERNED**. [Installation guide](https://github.com/%s/blob/%s/docs/getting-started/jai-sabsa-draft.md)\n' \
+              "$method" "$GH_REPO" "$RELEASE_TAG" "$asset" "$GH_REPO" "$RELEASE_TAG" >> "$RUNNER_TEMP/jai-release-notes.md"
+          done
           # Include the exact version's maintained change history and resolve
           # repository-relative documentation links against the released source.
           awk -v heading="## $RELEASE_VERSION" '

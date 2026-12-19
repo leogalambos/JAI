@@ -11,6 +11,13 @@ chat plugins and their export files, follow
 [JAI Governed Workflow Execution](#governed-workflow-execution-exports) or
 [JAI SABSA Draft](jai-sabsa-draft.md#update-or-remove-the-skill).
 
+The current Lite Complete, read-only, persistent workflow and governed
+export cleanup commands recognise both the platform-suffix filenames and the
+original versioned names. Use the export's matching verification files and
+checksum manifest. Keep published filenames and original verification records
+together when restoring a historical release.
+[Current and historical package names](../reference/versioning.md#platform-specific-distribution-filenames).
+
 ## Updating to a new release
 
 Updating is performed by the same installer used for a fresh deployment. Start with a dry run:

@@ -12,6 +12,15 @@ Actual additional carrier execution and client interoperability remain unobserve
 The [deployment overview](../getting-started/deployment-options.md) compares it
 with chat advice, read-only access and persistent draft management.
 
+The current unbound plugin export for private ChatGPT Work installation is
+`jai-governed-workflow-execution-<version>-chatgpt.zip`. Published releases
+through 26.12.5 retain `jai-governed-workflow-execution-<version>.zip`. Its
+filename identifies the client installation format. The backend and authorized
+execution carrier remain separately configured, and the universal runtime
+supports the separately admitted remote MCP route for Claude. Get the matching
+package and verification files through the
+[installation and export guide](../getting-started/install.md#export-the-unbound-candidate).
+
 ### Host and worker boundaries
 
 The JAI backend and configured execution carrier operate under an

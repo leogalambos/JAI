@@ -82,7 +82,7 @@ def test_governed_preview_exports_and_uninstalls_offline(tmp_path, offline_cli):
     assert exported.returncode == 0, exported.stderr
     assert "cannot be bound or activated" in exported.stdout
     assert json.loads((destination / "manifest.json").read_bytes())["status"] == "PREVIEW"
-    assert (destination / "jai-governed-workflow-execution-preview-26.12.4.zip").is_file()
+    assert (destination / "jai-governed-workflow-execution-26.12.4-preview-chatgpt.zip").is_file()
 
     removal = offline_cli("uninstall.sh", remove, destination)
     assert removal.returncode == 0, removal.stderr
@@ -116,7 +116,7 @@ def test_export_matches_canonical_distribution_and_works_from_universal_source(t
     assert result.returncode == 0, result.stderr
     files = _contents(checkout_dir)
     version = (ROOT / "VERSION").read_text().strip()
-    name = f"jai-chatgpt-mcp-{version}.zip"
+    name = f"jai-read-only-mcp-{version}-chatgpt.zip"
     assert files.keys() == {name, "manifest.json", "envelope.json", "sbom.cdx.json", "SHA256SUMS"}
     assert all(str(checkout_dir / item) in result.stdout for item in files)
     assert "Read-only" in result.stdout
@@ -243,6 +243,9 @@ def test_cleanup_handles_only_owned_files_after_preview(tmp_path, offline_cli):
     assert result.returncode == 0, result.stderr
     destination = tmp_path / DEFAULT
     baseline = _contents(destination)
+    version = (ROOT / "VERSION").read_text().strip()
+    assert set(baseline) == {f"jai-read-only-mcp-{version}-chatgpt.zip", "manifest.json", "envelope.json",
+                             "sbom.cdx.json", "SHA256SUMS"}
     result = offline_cli("uninstall.sh", "--remove-chatgpt-mcp-b-read-export", destination, "--dry-run")
     assert result.returncode == 0, result.stderr
     assert _contents(destination) == baseline
@@ -297,7 +300,7 @@ def test_workflow_export_matches_canonical_distribution(tmp_path, offline_cli):
     assert "Checksum verification passed" in result.stdout
     files = _contents(destination)
     version = (ROOT / "VERSION").read_text().strip()
-    name = f"jai-persistent-workflow-management-{version}.zip"
+    name = f"jai-persistent-workflow-management-{version}-chatgpt.zip"
     assert files.keys() == {name, "manifest.json", "envelope.json", "sbom.cdx.json", "SHA256SUMS"}
     assert files["SHA256SUMS"].decode("ascii").splitlines() == [
         f"{hashlib.sha256(files[item]).hexdigest()}  {item}" for item in sorted(files.keys() - {"SHA256SUMS"})
@@ -349,7 +352,7 @@ def test_governed_candidate_common_export_and_removal(tmp_path, offline_cli):
     manifest = json.loads((destination / "manifest.json").read_bytes())
     assert manifest["status"] == "PRODUCTION_CANDIDATE" and manifest["qualification"] == "UNQUALIFIED"
     version = (ROOT / "VERSION").read_text().strip()
-    assert (destination / f"jai-governed-workflow-execution-{version}.zip").is_file()
+    assert (destination / f"jai-governed-workflow-execution-{version}-chatgpt.zip").is_file()
     assert "cannot activate" in result.stdout
     removal = offline_cli("uninstall.sh", remove, destination)
     assert removal.returncode == 0, removal.stderr

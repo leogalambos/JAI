@@ -33,7 +33,7 @@ def packages():
 
 @pytest.fixture(scope='module')
 def plugin(packages):
-    return next(value for name, value in packages.items() if not name.endswith('-skill.zip'))
+    return next(value for name, value in packages.items() if name.endswith('-chatgpt.zip'))
 
 
 def _members(package):
@@ -72,6 +72,9 @@ def test_exact_canonical_cells_and_dependencies(plugin):
 def test_both_target_layouts_and_manifest_integrity(packages):
     schema = Draft202012Validator(json.loads((WEB / 'package.schema.json').read_bytes()))
     policy = json.loads((WEB / 'lite-modular-policy.json').read_bytes())
+    version = (ROOT / 'VERSION').read_text().strip()
+    assert set(packages) == {f'jai-sabsa-draft-{version}-development-chatgpt.zip',
+                             f'jai-sabsa-draft-{version}-development-claude.zip'}
     for name, package in packages.items():
         members = _members(package)
         manifest = json.loads(package.manifest)
@@ -89,7 +92,7 @@ def test_both_target_layouts_and_manifest_integrity(packages):
         for row in manifest['files']:
             assert row['sha256'] == ir._sha(members[row['path']])
             assert all(ir._sha((ROOT / path).read_bytes()) == digest for path, digest in row['sources'].items())
-        if name.endswith('-skill.zip'):
+        if name.endswith('-claude.zip'):
             assert manifest['surface'] == 'standalone' and manifest['provider_manifest'] is None
             assert all(path.startswith('jai-sabsa-draft/') for path in members)
         else:
@@ -104,6 +107,8 @@ def test_both_target_layouts_and_manifest_integrity(packages):
         assert draft._MARK in entry and 'UNSUPPORTED_CAPABILITY' in entry
         checkpoint = next(raw.decode() for path, raw in members.items() if path.endswith('/references/checkpoint.md'))
         assert 'cell-context references/matrix.json' in checkpoint and 'step references/matrix.json' in checkpoint
+        assert '`predecessor_issues`' in checkpoint and 'justified deferrals' in next(
+            raw.decode() for path, raw in members.items() if path.endswith('/references/workflow.md'))
         assert 'On text-only start' in checkpoint and 'null checksum' in checkpoint
         assert not any('restricted-standards' in path for path in members)
 
@@ -111,6 +116,29 @@ def test_both_target_layouts_and_manifest_integrity(packages):
 def test_reproducibility(packages):
     rebuilt = draft.build_draft(ROOT)
     assert rebuilt == packages
+
+
+def test_target_names_and_versioned_export(packages):
+    version = (ROOT / 'VERSION').read_text().strip()
+    for target in ('chatgpt', 'claude'):
+        assert draft.archive_name(version, target) == f'jai-sabsa-draft-{version}-development-{target}.zip'
+        assert draft.archive_name(version, target, development=False) == f'jai-sabsa-draft-{version}-{target}.zip'
+    release, files = draft.build_export(ROOT, development=False, targets=('chatgpt',))
+    assert release == version
+    name = f'jai-sabsa-draft-{version}-chatgpt.zip'
+    stem = name.removesuffix('.zip')
+    package = packages[f'jai-sabsa-draft-{version}-development-chatgpt.zip']
+    assert files == {name: package.archive, stem + '.manifest.json': package.manifest,
+                     stem + '.envelope.json': package.envelope,
+                     stem + '.sha256': f'{package.sha256}  {name}\n'.encode()}
+
+
+@pytest.mark.parametrize('targets', [(), ('copilot',), ('chatgpt', 'chatgpt')])
+def test_draft_rejects_unavailable_or_ambiguous_platforms(targets):
+    with pytest.raises(ValueError, match='target'):
+        draft.build_draft(ROOT, targets=targets)
+    with pytest.raises(ValueError, match='target'):
+        draft.archive_name('26.12.5', 'copilot')
 
 
 def test_progressive_role_context(plugin, tmp_path):

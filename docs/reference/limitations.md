@@ -19,11 +19,16 @@ their own intake boundary.
 
 ## Provider and host boundaries
 
-JAI 26.12.5 includes the native Codex governed execution route and private
+JAI {{ JAI_VERSION }} includes the native Codex governed execution route and private
 ChatGPT Work-connected distributions. Local MCP transport, Claude remote
 connectivity and the additional Claude Code and direct model API carriers
-are implemented with offline verification. SABSA Draft is available as an
-offline source preview pending host feasibility and production qualification. Offline implementation checks provide evidence for specific
+are implemented with offline verification. The SABSA Draft source exporter
+produces separate ChatGPT and Claude formats. The owner observed private ChatGPT Work development plugin
+import, dependent drafting, conflict resolution, checkpoint continuation and
+evidence export, together with refusal of formal governed acceptance and release.
+Actual host script execution and interoperability on other surfaces remain
+unverified. The Claude custom skill package is verified offline.
+Offline implementation checks provide evidence for specific
 contracts. Client activation, live inference, worker isolation and actual
 account eligibility require applicable observations. See the [product
 comparison](../getting-started/deployment-options.md#qualification-and-current-limitations)

@@ -16,7 +16,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 VERSION = "26.09.1"
-STEM = f"jai-chatgpt-lite-{VERSION}"
+STEM = f"jai-lite-complete-{VERSION}-chatgpt"
 ARCHIVE = f"{STEM}.zip"
 RELEASE_MANIFEST = f"{STEM}.release-manifest.json"
 SCOPE = "8" * 64
@@ -168,3 +168,37 @@ def test_release_verifier_accepts_only_matching_versioned_assets(export):
     result = subprocess.run(command, capture_output=True, text=True, timeout=30)
     assert result.returncode == 1
     assert "release asset differs from manifest" in result.stderr
+
+
+def test_legacy_export_metadata_remains_readable_without_renaming_bytes(export):
+    original = _files(export)
+    legacy_stem = f"jai-chatgpt-lite-{VERSION}"
+    legacy_names = []
+    for suffix in ("zip", "manifest.json", "envelope.json"):
+        legacy_path = export / f"{legacy_stem}.{suffix}"
+        (export / f"{STEM}.{suffix}").rename(legacy_path)
+        legacy_names.append(legacy_path)
+        assert legacy_path.read_bytes() == original[f"{STEM}.{suffix}"]
+    (export / "SHA256SUMS").write_text(
+        "".join(f"{_sha256(path.read_bytes())}  {path.name}\n" for path in legacy_names), encoding="ascii",
+    )
+    assert _assemble(export).returncode == 0
+    result = subprocess.run(
+        [sys.executable, "-B", str(ROOT / "scripts/prepare_lite_release.py"),
+         "--verify", str(export / f"{legacy_stem}.release-manifest.json"), "--source-revision", "a" * 40],
+        capture_output=True, text=True, timeout=30,
+    )
+    assert result.returncode == 0, result.stderr
+    assert all(path.read_bytes() == original[f"{STEM}.{suffix}"]
+               for path, suffix in zip(legacy_names, ("zip", "manifest.json", "envelope.json"), strict=True))
+    spdx = json.loads((export / f"{legacy_stem}.spdx.json").read_bytes())
+    assert spdx["packages"][0]["packageFileName"] == f"{legacy_stem}.zip"
+
+
+def test_release_assembly_rejects_mixed_legacy_and_current_names(export):
+    (export / f"jai-chatgpt-lite-{VERSION}.zip").write_bytes((export / ARCHIVE).read_bytes())
+    original = _files(export)
+    result = _assemble(export)
+    assert result.returncode != 0
+    assert "expected one versioned Lite ZIP" in result.stderr
+    assert _files(export) == original

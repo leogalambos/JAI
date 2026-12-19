@@ -30,8 +30,11 @@ operations remain unobserved.
 
 ## Build and export the distribution for ChatGPT Work { #build-and-export-the-distribution }
 
-Download the Persistent Workflow Management ZIP from the matching GitHub
-release and verify its SHA-256 with the shared release checksum file. The
+For platform-suffix distributions, download
+`jai-persistent-workflow-management-<version>-chatgpt.zip` from the matching
+GitHub release. Published releases through 26.12.5 retain
+`jai-persistent-workflow-management-<version>.zip`. Verify its SHA-256 with
+that release's shared checksum file. The
 shared verification archive provides its source provenance, manifest and
 software inventory. Offline export from the matching source checkout is
 verified on Linux x86-64.
@@ -46,7 +49,10 @@ sh install.sh --export-chatgpt-persistent-workflow-management "$HOME/jai-workflo
 (cd "$HOME/jai-workflow-export" && sha256sum -c SHA256SUMS)
 ```
 
-The export runs locally without a provider account. The ZIP includes a
+The export runs locally without a provider account and uses the platform-suffix
+filename. It is the ChatGPT Work plugin format for the private installation
+route. The common runtime and separately authorized MCP configuration support
+other compatible clients. The ZIP includes a
 connection-binding template. The matching JAI source provides the offline
 binding utility. An administrator configures the instance after export.
 JAI keeps workflow state on the operator's host.

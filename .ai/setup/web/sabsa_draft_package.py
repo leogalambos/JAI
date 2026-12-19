@@ -12,6 +12,7 @@ import sys
 
 import inventory
 import ir
+import distribution_naming
 import sabsa_draft_state
 import packaging_archive as archive
 from adapters import chatgpt, standalone_skill
@@ -23,6 +24,8 @@ import sabsa_authoring
 
 _ROOT = Path(__file__).resolve().parents[3]
 _NAME = "jai-sabsa-draft"
+_TARGETS = ("chatgpt", "claude")
+_NAMING = ".ai/setup/web/distribution_naming.py"
 _SKILL = f"skills/{_NAME}"
 _MARK = "DRAFT / INCOMPLETE — NOT GOVERNED"
 _SELF = ".ai/setup/web/sabsa_draft_package.py"
@@ -133,12 +136,16 @@ For one eligible cell perform these phases in separate, explicit steps:
 - **Setter (draft criteria):** select the exact cell and source versions;
   formulate its bounded question, required deliverables, measurable draft
   criteria and evidence. Record applicability and gaps. Choose an
-  appropriate professional perspective based on the deliverable.
+  appropriate professional perspective based on the deliverable and record
+  its role ID and reference version in the criteria.
 - **Author (candidate):** produce a candidate against those criteria;
   give stable identifiers, source references, assumptions, trace to the
   business, relationships, and limitations. Cite exact predecessor
   revisions where required. Keep authoring interpretations distinguishable
-  from authoritative requirements. Never fake observations.
+  from authoritative requirements. Where applicable, distinguish business
+  requirements, measurable business attributes, architectural decisions,
+  supporting evidence, assumptions, dependencies and unresolved questions
+  in the candidate. Never fake observations.
 - **Reviewer (simulated/advisory):** inspect this exact candidate against
   its criteria, evidence, cross-cell trace, applicable standards, internal
   consistency, risks and missing evidence. Record findings with rationale,
@@ -146,15 +153,20 @@ For one eligible cell perform these phases in separate, explicit steps:
   This is a chat-based phase; it is not an independent execution context.
 - **Handoff:** complete the local draft processing only after advisory
   findings and material conflicts have a recorded disposition. State what
-  downstream cells may use, unresolved non-material gaps, references and
-  the exact revision. For cross-layer handoff, synthesize all six outputs
+  downstream cells may use, unresolved gaps including justified deferrals,
+  references and the exact revision. Retain the issue descriptions and
+  advisory decisions when passing a handoff to a dependent cell. For
+  cross-layer handoff, synthesize all six outputs
   and check adjacent receiving needs in a bounded integration step.
 
 When a material conflict cannot be resolved, pause the affected cell and
 its dependent progression. Present the issue, options, impacts and the
 specific user decision needed. Record the user's explicit decision and
 rationale as advisory and unsigned. Do not fabricate a user decision or
-use it as permission for a formal lifecycle action. Revise previously
+use it as permission for a formal lifecycle action. When a decision changes
+the required candidate, use `revise`, then the setter, author and simulated
+reviewer phases on the affected cell. Record a justified deferral and its
+remaining impact explicitly if an unchanged candidate can proceed. Revise previously
 processed cells only where necessary. Preserve old versions or export
 before replacing them; mark changed predecessor dependencies and evidence
 for reevaluation and retain unaffected work. Repeating unchanged material
@@ -296,6 +308,11 @@ python3 scripts/sabsa_draft_state.py step references/matrix.json draft-state.jso
 For `cell-context`, provide `cell_id` and optional exact `predecessor_ids`
 whose complete draft is needed. The script selects the current cell, its
 local prerequisites, prior row handoff and referenced evidence and standards.
+`predecessor_issues` supplies the exact recorded findings, conflicts and
+unsigned decisions of dependency ancestors, even when their full drafts
+are omitted. Carry relevant deferred issues and limitations forward in each
+handoff. In text-only mode select these issue records by the same canonical
+dependencies, without loading unrelated draft narratives.
 For `step`, provide `cell_id`, `action` and `payload`. Phase payloads are:
 
 - `setter`: criteria, standard_ids, evidence_ids.
@@ -535,7 +552,7 @@ def _role_projection(snapshot, digest):
 
 
 def _logical(snapshot, inputs, path, raw, reference, sources, identifier=None):
-    source_paths = sorted(set(sources) | {_SELF})
+    source_paths = sorted(set(sources) | {_SELF, _NAMING})
     hashes = {source: ir._sha(inputs[source]) if source in inputs else snapshot["sources"][source]["sha256"]
               for source in source_paths}
     source_digest = ir._sha(ir.encode(hashes)) if len(hashes) != 1 else next(iter(hashes.values()))
@@ -552,7 +569,7 @@ def _inputs(root):
     version = snapshot["package"]["release"]
     matrix, catalogue = _matrix(root, version)
     role_files, role_origins, role_digest = _role_projection(snapshot, digest)
-    generators = {_SELF, _CATALOGUE, _LIFECYCLE, _AUTHORING, _STANDARD_GUIDANCE, _COMMAND, _STATE, _SCHEMA, _BUDGET,
+    generators = {_SELF, _NAMING, _CATALOGUE, _LIFECYCLE, _AUTHORING, _STANDARD_GUIDANCE, _COMMAND, _STATE, _SCHEMA, _BUDGET,
                   ".ai/setup/web/ir.py", ".ai/setup/web/routing/route.py", ".ai/runtime/tools/role_context_contract.py",
                   ".ai/setup/web/routing/compiler.py", ".ai/setup/web/packaging_archive.py",
                   ".ai/setup/web/package.schema.json", ".ai/setup/web/adapters/chatgpt.py",
@@ -560,7 +577,8 @@ def _inputs(root):
                   ".ai/setup/web/assurance/profiles.py", ".ai/setup/web/assurance/contracts.py"}
     inputs = {path: _read(root, path) for path in generators if path not in snapshot["sources"]}
     # The canonical policy and projections must be read from the same source as the running code.
-    for module in (lifecycle, sabsa_authoring, sabsa_draft_state, compiler, route, archive, chatgpt, standalone_skill, profiles, ir):
+    for module in (lifecycle, sabsa_authoring, sabsa_draft_state, compiler, route, archive, chatgpt, standalone_skill,
+                   profiles, ir, distribution_naming):
         path = Path(module.__file__).resolve().relative_to(_ROOT).as_posix()
         if _read(root, path) != Path(module.__file__).read_bytes():
             raise ValueError(f"source tree generator differs from running generator: {path}")
@@ -617,24 +635,71 @@ def _inputs(root):
     return plans, limits, inventory_bytes, version
 
 
-def build_draft(root):
-    """Build both reproducible development packages from trusted JAI source root.
+def archive_name(release, target, *, development=True):
+    """Return the external ZIP name for an available SABSA Draft format.
+
+    Args:
+        release: Exact JAI release version.
+        target: ChatGPT private plugin or Claude standalone skill layout.
+        development: Include the development status component when true.
+    Returns:
+        Platform-specific archive filename.
+    Raises:
+        ValueError: Unsupported target or malformed naming component.
+    """
+    if target not in _TARGETS:
+        raise ValueError("unsupported SABSA Draft target")
+    return distribution_naming.platform_archive_name(_NAME, release, target,
+                                                     status="development" if development else None)
+
+
+def build_draft(root, *, development=True, targets=_TARGETS):
+    """Build reproducible draft packages for the selected portable layouts.
 
     Args:
         root: Repository root containing the canonical source and current generators.
+        development: Include the development status component in archive filenames.
+        targets: Nonempty collection of unique supported platform names.
     Returns:
-        Mapping of development archive names to deterministic PackageResult objects.
+        Mapping of platform-specific archive names to deterministic PackageResult objects.
     Raises:
-        ValueError, OSError: A canonical input, package plan or member is invalid.
+        ValueError, OSError: A target, canonical input, package plan or member is invalid.
     """
+    wanted = tuple(targets)
+    if not wanted or len(set(wanted)) != len(wanted) or set(wanted) - set(_TARGETS):
+        raise ValueError("select unique supported SABSA Draft targets")
     plans, limits, canonical_inventory, version = _inputs(Path(root))
-    packages = archive.build_many(plans, limits=limits, inventory=canonical_inventory)
-    base = f"{_NAME}-{version}-development"
-    return dict(zip((base + ".zip", base + "-skill.zip"), packages, strict=True))
+    selected = [(target, plan) for target, plan in zip(_TARGETS, plans, strict=True) if target in wanted]
+    packages = archive.build_many((plan for _, plan in selected), limits=limits, inventory=canonical_inventory)
+    names = (archive_name(version, target, development=development) for target, _ in selected)
+    return dict(zip(names, packages, strict=True))
+
+
+def build_export(root, *, development=True, targets=_TARGETS):
+    """Build the selected SABSA Draft archives with their exact verification sidecars.
+
+    Args:
+        root: Trusted checkout or full universal release tree.
+        development: Include the development status component in export filenames.
+        targets: Nonempty collection of unique supported platform names.
+    Returns:
+        Exact JAI version and a flat mapping of export filenames to bytes.
+    Raises:
+        ValueError, OSError: A target, canonical input, package plan or member is invalid.
+    """
+    packages = build_draft(root, development=development, targets=targets)
+    release = ir._decode(next(iter(packages.values())).manifest)["release"]
+    files = {}
+    for name, package in packages.items():
+        stem = name.removesuffix(".zip")
+        files.update({name: package.archive, stem + ".manifest.json": package.manifest,
+                      stem + ".envelope.json": package.envelope,
+                      stem + ".sha256": (package.sha256 + "  " + name + "\n").encode()})
+    return release, files
 
 
 def main(argv=None):
-    """Build both previews offline into an empty output directory.
+    """Build selected draft packages offline into an empty output directory.
 
     Args:
         argv: Optional arguments selecting source and output directories.
@@ -646,15 +711,13 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=_ROOT)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--target", action="append", choices=_TARGETS,
+                        help="Select a platform (repeat for multiple platforms; default: both).")
+    parser.add_argument("--release-names", action="store_true", help="Omit development status from filenames.")
     args = parser.parse_args(argv)
     try:
-        packages = build_draft(args.root)
+        _, names = build_export(args.root, development=not args.release_names, targets=args.target or _TARGETS)
         args.output.mkdir(parents=True, exist_ok=True)
-        names = {name: package.archive for name, package in packages.items()}
-        for name, package in packages.items():
-            stem = name.removesuffix(".zip")
-            names.update({stem + ".manifest.json": package.manifest, stem + ".envelope.json": package.envelope,
-                          stem + ".sha256": (package.sha256 + "  " + name + "\n").encode()})
         if any((args.output / name).exists() or (args.output / name).is_symlink() for name in names):
             raise ValueError("development package destination already exists")
         for name, content in names.items():
@@ -662,8 +725,9 @@ def main(argv=None):
                 stream.write(content)
     except (ValueError, OSError) as exc:
         parser.exit(1, str(exc) + "\n")
-    for name in packages:
-        print(args.output / name)
+    for name in names:
+        if name.endswith(".zip"):
+            print(args.output / name)
     return 0
 
 

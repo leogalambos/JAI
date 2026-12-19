@@ -9,6 +9,7 @@ from io import BytesIO
 import json
 from pathlib import Path
 import re
+import sys
 from tempfile import TemporaryDirectory
 from zipfile import BadZipFile, ZIP_STORED, ZipFile, ZipInfo
 
@@ -18,6 +19,9 @@ if __package__:
 else:
     from prepare_lite_release import _REVISION, _SHA256, _asset, _json_bytes, _write_release_metadata
     from render_lite_modular_catalogue import render_catalogue
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / '.ai/setup/web'))
+from distribution_naming import platform_archive_name, platform_stem
 
 
 _PREFIX = "jai-lite-modular-"
@@ -113,7 +117,7 @@ def _agents(catalogue, directory, archives, modules, skill_assets, release, prov
         agent_id = row["id"]
         skills = row["modules"]
         application_id = row["application_id"]
-        archive = f"{_AGENT_PREFIX}{agent_id}-{release}-copilot.zip"
+        archive = platform_archive_name(_AGENT_PREFIX.removesuffix('-'), release, 'copilot', module=agent_id)
         if (row["kind"] != "recommended" or not _MODULE.fullmatch(agent_id)
                 or agent_id in seen or application_id in applications or row["archive"] != archive
                 or not skills or len(set(skills)) != len(skills) or set(skills) - modules.keys()
@@ -163,8 +167,7 @@ def _agents(catalogue, directory, archives, modules, skill_assets, release, prov
 
 
 def _format(directory, target, release, revision, *, archives=None, source_state="clean"):
-    suffix = _FORMATS[target][0]
-    stem = f"{_PREFIX}{release}{suffix}"
+    stem = platform_stem(_PREFIX.removesuffix("-"), release, target)
     catalogue_name = stem + ".catalogue.json"
     catalogue = _read(directory / catalogue_name)
     if (catalogue["schema_version"], catalogue["release"], catalogue["target"], catalogue["complete_family"]) != (
@@ -182,7 +185,7 @@ def _format(directory, target, release, revision, *, archives=None, source_state
         module_id = row["id"]
         if not isinstance(module_id, str) or not _MODULE.fullmatch(module_id) or module_id in modules:
             raise ValueError(f"invalid or duplicate modular release ID: {module_id!r}")
-        archive = f"{_PREFIX}{module_id}-{release}{suffix}.zip"
+        archive = platform_archive_name(_PREFIX.removesuffix("-"), release, target, module=module_id)
         if row["archive"] != archive or row["skill_name"] != _PREFIX + module_id:
             raise ValueError(f"unexpected archive name or skill identity for module {module_id}")
         package = _package(directory, archives or directory, row, archive, _FORMATS[target][1:], release, provenance)

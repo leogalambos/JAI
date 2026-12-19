@@ -15,9 +15,11 @@ import pytest
 
 from test_prepare_lite_modular_release import (REVISION, agent_fixture, configuration_fixture,
                                                export_fixture, lite_zip_fixture)
+from test_sabsa_draft_release import draft_zip_fixture
 from scripts import prepare_release as release
 from scripts.prepare_lite_release import _asset, _json_bytes
 from scripts.prepare_lite_modular_release import _verification_archive
+from distribution_naming import distribution_filename
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -127,8 +129,12 @@ def test_release_builds_and_verifies_chat_packages_in_the_tagged_run():
     assert '.ai/setup/web/lite_package.py --root . verify' in lite['run']
     assert 'scripts/prepare_lite_release.py --export-dir "$lite"' in lite['run']
     assert '--source-revision "$(git rev-parse HEAD)"' in lite['run']
-    assert 'sha256sum --strict -c "jai-chatgpt-lite-$RELEASE_VERSION.sha256"' in lite['run']
-    assert '"$RUNNER_TEMP/jai-release-lite/jai-chatgpt-lite-$RELEASE_VERSION"' in assemble['run']
+    assert 'distribution_naming.py lite-complete "$RELEASE_VERSION"' in lite['run']
+    assert 'sha256sum --strict -c "${archive%.zip}.sha256"' in lite['run']
+    assert 'distribution_naming.py lite-complete "$RELEASE_VERSION"' in assemble['run']
+    assert '"$RUNNER_TEMP/jai-release-lite/${lite_archive%.zip}"' in assemble['run']
+    assert 'distribution_naming.py read-only "$RELEASE_VERSION"' in assemble['run']
+    assert 'distribution_naming.py "$product" "$RELEASE_VERSION"' in assemble['run']
     assert 'bash ./install.sh --export-chatgpt-mcp-read-only "$read_only"' in read_only['run']
     assert 'sh ./read-only-chatgpt.sh verify-package --distribution "$read_only"' in read_only['run']
 
@@ -159,6 +165,20 @@ def test_release_builds_and_verifies_modular_formats_before_assembly():
     assert '--copilot-dir "$RUNNER_TEMP/jai-lite-modular-copilot"' in assemble['run']
     assert '--source-revision "$RELEASE_SOURCE_REVISION"' in assemble['run']
     assert docs['env']['JAI_LITE_MODULAR_RELEASE_DIR'] == '${{ github.workspace }}/dist'
+
+
+def test_release_builds_both_draft_formats_before_selecting_admitted_assets():
+    """The tagged workflow builds both candidates before common scoped admission."""
+    workflow = yaml.load((ROOT / '.github/workflows/release.yml').read_text(), Loader=yaml.BaseLoader)
+    steps = workflow['jobs']['validate']['steps']
+    build = next(step for step in steps if step.get('name') == 'Build SABSA Draft layouts from the tagged source')
+    assemble = next(step for step in steps if step.get('name') == 'Assemble release downloads')
+    assert steps.index(build) < steps.index(assemble)
+    assert 'for target in chatgpt claude; do' in build['run']
+    assert '--export-jai-sabsa-draft "$draft/$target"' in build['run']
+    assert '--sabsa-draft-target "$target" --sabsa-draft-release-names' in build['run']
+    assert '--sabsa-draft-directory "$RUNNER_TEMP/jai-sabsa-draft"' in assemble['run']
+    subprocess.run(['bash', '-n', '-c', build['run']], check=True)
 
 
 def test_agent_component_pin_binds_all_embedded_skills_and_app_metadata():
@@ -219,8 +239,9 @@ def test_release_publication_includes_all_assets_in_the_public_create_call(tmp_p
     (root / '.ai/setup').mkdir(parents=True)
     web = root / '.ai/setup/web'
     web.mkdir()
+    admitted_draft = not local_candidate and version == '26.12.4'
     for path in (ROOT / '.ai/setup/web').iterdir():
-        if path.name not in {'inventory.py', '__pycache__'}:
+        if path.name not in {'inventory.py', '__pycache__', 'sabsa_draft_package.py'}:
             (web / path.name).symlink_to(path, target_is_directory=path.is_dir())
     synthetic_inventory = {'package': {'source_sha256': 'a' * 64}}
     (web / 'inventory.py').write_text('def compile_inventory(root):\n    return ' + repr(synthetic_inventory) + '\n')
@@ -230,13 +251,49 @@ def test_release_publication_includes_all_assets_in_the_public_create_call(tmp_p
     distributions = {family: {'status': 'PASS', 'gates': dict.fromkeys(gates, 'PASS'),
                               'lineage': 'Synthetic fixture', 'artifact_sha256': {}}
                      for family, gates in release.FAMILIES.items()}
+    draft_payloads = {}
+    for family, (platform, _, _) in release.SABSA_DRAFT_FORMATS.items():
+        distributions[family] = {'status': 'BLOCKED', 'platform': platform}
+        if admitted_draft and platform == 'chatgpt':
+            name = release._draft_name(version, family)
+            raw = draft_zip_fixture(platform, 'a' * 64, ir_digest)
+            draft_payloads[name] = raw
+            distributions[family] = {'status': 'PASS', 'platform': platform,
+                'gates': dict.fromkeys(release.SABSA_DRAFT_GATES, 'PASS'), 'lineage': 'Synthetic qualification fixture',
+                'artifact_sha256': {name: sha256(raw).hexdigest()},
+                'component_sha256': {name: release.sabsa_draft_component_digest(raw, 'a' * 64, ir_digest, platform=platform)}}
+    # A disposable source-bound generator fixture exercises the actual release
+    # assembler and restored-set verification without building unrelated products.
+    (web / 'sabsa_draft_package.py').write_text(
+        'import json, hashlib, subprocess\nfrom types import SimpleNamespace\n'
+        f'archives={draft_payloads!r}\nversion={version!r}\nir_digest={ir_digest!r}\n'
+        'def encode(value): return (json.dumps(value, indent=2, sort_keys=True)+"\\n").encode()\n'
+        'def build_draft(root, *, development, targets):\n'
+        '    assert not development and list(targets)==["chatgpt"]\n'
+        '    revision=subprocess.check_output(["git", "-C", root, "rev-parse", "HEAD"], text=True).strip()\n'
+        '    result={}\n'
+        '    for name, raw in archives.items():\n'
+        '        manifest=encode({"release":version,"source_revision":revision,"source_state":"clean",'
+        '"source_digest":"a"*64,"ir_sha256":ir_digest,"profile":"C","host":"chatgpt","surface":"work"})\n'
+        '        envelope=encode({"schema_version":"jai-web-package-envelope/1","artifact_digest":hashlib.sha256(raw).hexdigest(),'
+        '"manifest_sha256":hashlib.sha256(manifest).hexdigest()})\n'
+        '        result[name]=SimpleNamespace(archive=raw, manifest=manifest, envelope=envelope)\n'
+        '    return result\n')
+    # A source-matched decision can retain a historical external filename as
+    # long as its exact bytes/component remain applicable to the new filename.
+    legacy_pins = version == '26.12.4'
     for family, name in release._mcp_names(version).items():
-        distributions[family]['artifact_sha256'] = {name: sha256(name.encode()).hexdigest()}
-    lite_names = {'lite-complete': [f'jai-chatgpt-lite-{version}'],
+        pin_name = release._mcp_names(version, legacy=legacy_pins)[family]
+        distributions[family]['artifact_sha256'] = {pin_name: sha256(name.encode()).hexdigest()}
+    lite_filename = distribution_filename('lite-complete', version)
+    lite = lite_filename.removesuffix('.zip')
+    lite_names = {'lite-complete': [lite],
                   'lite-modular': [f'jai-lite-modular-{module}-{version}{suffix}'
                                    for module in modules for suffix in ('-chatgpt', '-claude', '-copilot')]}
     for family, names in lite_names.items():
         expected_payloads = {name + '.zip': lite_zip_fixture(name, 'a' * 64, ir_digest) for name in names}
+        if family == 'lite-complete' and legacy_pins:
+            expected_payloads = {distribution_filename(family, version, legacy=True): expected_payloads[lite_filename]}
         if family == 'lite-modular':
             agent, raw = agent_fixture(version, modules, expected_payloads)
             expected_payloads[agent['archive']] = raw
@@ -268,6 +325,23 @@ def test_release_publication_includes_all_assets_in_the_public_create_call(tmp_p
     records = dist / 'verification'
     (records / 'universal').mkdir(parents=True)
     (records / 'universal/SBOM.spdx.json').write_text('{}')
+    draft_exports = tmp_path / 'draft-exports'
+    if admitted_draft:
+        work_export = draft_exports / 'chatgpt'
+        work_export.mkdir(parents=True)
+        for name, raw in draft_payloads.items():
+            stem = name.removesuffix('.zip')
+            manifest = _json_bytes({'release': version, 'source_revision': revision, 'source_state': source_state,
+                'source_digest': 'a' * 64, 'ir_sha256': ir_digest, 'profile': 'C', 'host': 'chatgpt', 'surface': 'work'})
+            (work_export / name).write_bytes(raw)
+            (work_export / (stem + '.manifest.json')).write_bytes(manifest)
+            (work_export / (stem + '.envelope.json')).write_bytes(_json_bytes({'schema_version': 'jai-web-package-envelope/1',
+                'artifact_digest': sha256(raw).hexdigest(), 'manifest_sha256': sha256(manifest).hexdigest()}))
+            (work_export / (stem + '.sha256')).write_bytes(release._checksums({name: raw}))
+        # A generated, unqualified Claude archive must not enter the asset set.
+        (draft_exports / 'claude').mkdir()
+        (draft_exports / 'claude' / f'jai-sabsa-draft-{version}-claude.zip').write_bytes(
+            draft_zip_fixture('claude', 'a' * 64, ir_digest))
     universal = f'ai-it-house-universal-{version}'
     (dist / (universal + '.zip')).write_bytes(_verification_archive({
         universal + '/.ai/setup/source-identity.json': _json_bytes({'package': {
@@ -275,7 +349,6 @@ def test_release_publication_includes_all_assets_in_the_public_create_call(tmp_p
     }))
     (records / 'universal' / (universal + '.sha256')).write_bytes(
         release._checksums({universal + '.zip': (dist / (universal + '.zip')).read_bytes()}))
-    lite = f'jai-chatgpt-lite-{version}'
     (dist / (lite + '.zip')).write_bytes(lite_zip_fixture(lite, 'a' * 64, ir_digest))
     (records / 'lite').mkdir()
     lite_records = records / 'lite'
@@ -299,7 +372,7 @@ def test_release_publication_includes_all_assets_in_the_public_create_call(tmp_p
         for path, raw in data.items():
             (records / family / path).write_bytes(raw)
         if family == 'read-only':
-            (dist / f'jai-chatgpt-read-only-{version}.zip').write_bytes(_verification_archive(data | {name: payload}))
+            (dist / distribution_filename('read-only', version)).write_bytes(_verification_archive(data | {name: payload}))
         else:
             (dist / name).write_bytes(payload)
     work, skills, copilot = tmp_path / 'work', tmp_path / 'skills', tmp_path / 'copilot'
@@ -321,7 +394,8 @@ def test_release_publication_includes_all_assets_in_the_public_create_call(tmp_p
     extra = records / 'unreviewed-record.txt'
     extra.write_text('unexpected record')
     with pytest.raises(ValueError, match='verification record inventory'):
-        release.assemble(root, dist, version, revision, local_candidate=local_candidate)
+        release.assemble(root, dist, version, revision, local_candidate=local_candidate,
+                         sabsa_draft_directory=draft_exports)
     extra.unlink()
     # A source-matched record must also pin each generated setup document.
     wrong_pins = deepcopy(original_plan)
@@ -330,10 +404,64 @@ def test_release_publication_includes_all_assets_in_the_public_create_call(tmp_p
     # Isolate pin enforcement from the independent clean-checkout gate, which
     # would reject changing the tracked qualification record itself.
     _, decisions = release.qualification(root, version)
+    # A legacy singleton name is accepted only for its exact family/version.
+    # Mixed spellings, the read-only wrapper, and another release are not pin aliases.
+    mixed_lite = deepcopy(original_plan)
+    lite_row = mixed_lite['distributions']['lite-complete']
+    for key in ('artifact_sha256', 'component_sha256'):
+        existing, digest = next(iter(lite_row[key].items()))
+        alias = distribution_filename('lite-complete', version, legacy=existing == lite_filename)
+        lite_row[key][alias] = digest
+    plan.write_bytes(_json_bytes(mixed_lite))
+    assert release.qualification(root, version)[1]['lite-complete'] == 'BLOCKED'
+    wrong_nested_pin = deepcopy(original_plan)
+    digest = next(iter(wrong_nested_pin['distributions']['read-only']['artifact_sha256'].values()))
+    wrong_nested_pin['distributions']['read-only']['artifact_sha256'] = {
+        distribution_filename('read-only', version, legacy=legacy_pins): digest}
+    plan.write_bytes(_json_bytes(wrong_nested_pin))
+    assert release.qualification(root, version)[1]['read-only'] == 'BLOCKED'
+    wrong_version = deepcopy(original_plan)
+    digest = next(iter(wrong_version['distributions']['persistent-workflow-management']['artifact_sha256'].values()))
+    wrong_version['distributions']['persistent-workflow-management']['artifact_sha256'] = {
+        distribution_filename('persistent-workflow-management', '26.01.1', legacy=legacy_pins): digest}
+    plan.write_bytes(_json_bytes(wrong_version))
+    assert release.qualification(root, version)[1]['persistent-workflow-management'] == 'BLOCKED'
+    plan.write_bytes(_json_bytes(original_plan))
+    # The compatible external name must not hide an archive/component digest mismatch.
+    bad_archive = deepcopy(original_plan)
+    pin_name = next(iter(bad_archive['distributions']['read-only']['artifact_sha256']))
+    bad_archive['distributions']['read-only']['artifact_sha256'][pin_name] = 'f' * 64
+    with monkeypatch.context() as patch:
+        patch.setattr(release, '_admission', lambda *args, **kwargs: (bad_archive, decisions))
+        with pytest.raises(ValueError, match='read-only: archive differs from the qualified candidate'):
+            release.assemble(root, dist, version, revision, local_candidate=local_candidate,
+                             sabsa_draft_directory=draft_exports)
+    bad_component = deepcopy(original_plan)
+    pin_name = next(iter(bad_component['distributions']['lite-complete']['component_sha256']))
+    bad_component['distributions']['lite-complete']['component_sha256'][pin_name] = 'f' * 64
+    with monkeypatch.context() as patch:
+        patch.setattr(release, '_admission', lambda *args, **kwargs: (bad_component, decisions))
+        with pytest.raises(ValueError, match='lite-complete: archive differs from the qualified components'):
+            release.assemble(root, dist, version, revision, local_candidate=local_candidate,
+                             sabsa_draft_directory=draft_exports)
+    # Even a checksum-consistent legacy wrapper is not a canonical new download.
+    readonly_path = dist / distribution_filename('read-only', version)
+    readonly_raw = readonly_path.read_bytes()
+    renamed_nested = release._read_zip(readonly_raw)
+    renamed_nested[distribution_filename('read-only-mcp', version, legacy=True)] = renamed_nested.pop(
+        distribution_filename('read-only-mcp', version))
+    renamed_nested.pop('SHA256SUMS')
+    renamed_nested['SHA256SUMS'] = release._checksums(renamed_nested)
+    readonly_path.write_bytes(_verification_archive(renamed_nested))
+    with pytest.raises(ValueError, match='read-only archive inventory mismatch'):
+        release.assemble(root, dist, version, revision, local_candidate=local_candidate,
+                         sabsa_draft_directory=draft_exports)
+    readonly_path.write_bytes(readonly_raw)
     with monkeypatch.context() as patch:
         patch.setattr(release, '_admission', lambda *args, **kwargs: (wrong_pins, decisions))
         with pytest.raises(ValueError, match='Copilot setup documents differ from the qualified components'):
-            release.assemble(root, dist, version, revision, local_candidate=local_candidate)
+            release.assemble(root, dist, version, revision, local_candidate=local_candidate,
+                             sabsa_draft_directory=draft_exports)
     agent_pins = deepcopy(original_plan)
     agent_name = next(name for name in agent_pins['distributions']['lite-modular']['component_sha256']
                       if release.modular._is_agent(name))
@@ -341,7 +469,8 @@ def test_release_publication_includes_all_assets_in_the_public_create_call(tmp_p
     with monkeypatch.context() as patch:
         patch.setattr(release, '_admission', lambda *args, **kwargs: (agent_pins, decisions))
         with pytest.raises(ValueError, match='archive differs from the qualified components'):
-            release.assemble(root, dist, version, revision, local_candidate=local_candidate)
+            release.assemble(root, dist, version, revision, local_candidate=local_candidate,
+                             sabsa_draft_directory=draft_exports)
     # A prior skill-only qualification must not admit complete agent publication.
     missing_agent = deepcopy(original_plan)
     for key in ('artifact_sha256', 'component_sha256'):
@@ -349,9 +478,37 @@ def test_release_publication_includes_all_assets_in_the_public_create_call(tmp_p
     plan.write_bytes(_json_bytes(missing_agent))
     _, missing_decisions = release.qualification(root, version)
     assert missing_decisions['lite-modular'] == 'BLOCKED'
+    # A prospective source qualification cannot silently omit a platform decision.
+    missing_draft = deepcopy(original_plan)
+    missing_draft['distributions'].pop('sabsa-draft-claude')
+    plan.write_bytes(_json_bytes(missing_draft))
+    with pytest.raises(ValueError, match='complete reviewed release source'):
+        release.qualification(root, version)
     # Reconstitute the precise reviewed fixture contents for the next source-state gate.
     plan.write_bytes(_json_bytes(original_plan))
-    assets = release.assemble(root, dist, version, revision, local_candidate=local_candidate)
+    if admitted_draft:
+        name = next(iter(draft_payloads))
+        qualified = deepcopy(original_plan)
+        qualified['distributions']['sabsa-draft-chatgpt']['component_sha256'][name] = 'f' * 64
+        with monkeypatch.context() as patch:
+            patch.setattr(release, '_admission', lambda *args, **kwargs: (qualified, decisions))
+            with pytest.raises(ValueError, match='sabsa-draft-chatgpt: archive differs from the qualified components'):
+                release.assemble(root, dist, version, revision, sabsa_draft_directory=draft_exports)
+        envelope = draft_exports / 'chatgpt' / name.replace('.zip', '.envelope.json')
+        original_envelope = envelope.read_bytes()
+        envelope.write_bytes(b'{}')
+        with pytest.raises(ValueError, match='sabsa-draft-chatgpt: archive or verification records differ'):
+            release.assemble(root, dist, version, revision, sabsa_draft_directory=draft_exports)
+        envelope.write_bytes(original_envelope)
+        assert not (dist / name).exists()
+    assets = release.assemble(root, dist, version, revision, local_candidate=local_candidate,
+                              sabsa_draft_directory=draft_exports)
+    assert {name for name in assets if name.startswith('jai-sabsa-draft-')} == set(draft_payloads)
+    for family in ('lite-complete', 'read-only', 'persistent-workflow-management', 'governed-workflow-execution'):
+        assert distribution_filename(family, version) in assets
+        assert distribution_filename(family, version, legacy=True) not in assets
+    assert distribution_filename('read-only-mcp', version) not in assets
+    assert distribution_filename('read-only-mcp', version, legacy=True) not in assets
     checksum = f'jai-release-{version}.sha256'
     checksum_text = (dist / checksum).read_text()
     # The upload paths share dist/ as their common root.
@@ -361,6 +518,11 @@ def test_release_publication_includes_all_assets_in_the_public_create_call(tmp_p
                 shutil.copyfile(path, candidate / path.name)
     assert set(assets) == {path.name for path in candidate.iterdir()}
     assert release.verify(root, candidate, version, revision, local_candidate=local_candidate) == assets
+    extra_alias = candidate / distribution_filename('lite-complete', version, legacy=True)
+    shutil.copyfile(candidate / lite_filename, extra_alias)
+    with pytest.raises(ValueError, match='candidate inventory does not match the complete public release'):
+        release.verify(root, candidate, version, revision, local_candidate=local_candidate)
+    extra_alias.unlink()
     with pytest.raises(ValueError, match="qualification does not identify"):
         release.verify(root, candidate, "00.01.0", revision, local_candidate=local_candidate)
     if local_candidate:
@@ -423,6 +585,11 @@ printf '%s\\n' "$@" > "$GH_CAPTURE"
     notes = Path(arguments[arguments.index('--notes-file') + 1]).read_text()
     assert f'jai-lite-modular-{version}.modules.md' in notes
     assert f'jai-release-{version}.verification.zip' in notes
+    assert (f'jai-sabsa-draft-{version}-chatgpt.zip' in notes) == admitted_draft
+    assert f'jai-sabsa-draft-{version}-claude.zip' not in notes
+    for family in ('lite-complete', 'read-only', 'persistent-workflow-management', 'governed-workflow-execution'):
+        assert distribution_filename(family, version) in notes
+        assert distribution_filename(family, version, legacy=True) not in notes
     assert 'getting-started/jai-lite-modular.md' in notes
     assert 'complete preconfigured' in notes
     assert '### Version changes' in notes
@@ -457,7 +624,9 @@ printf '%s\\n' "$@" > "$GH_CAPTURE"
     plan.write_bytes(_json_bytes(original_plan))
     _, decisions = release.qualification(root, version)
     assert decisions['governed-workflow-execution'] == 'BLOCKED'
-    assert all(value == 'PASS' for key, value in decisions.items() if key != 'governed-workflow-execution')
+    assert all(decisions[key] == 'PASS' for key in release.FAMILIES if key != 'governed-workflow-execution')
+    assert decisions['sabsa-draft-chatgpt'] == ('PASS' if admitted_draft else 'BLOCKED')
+    assert decisions['sabsa-draft-claude'] == 'BLOCKED'
     assert publish().returncode != 0
     assert not capture.exists()
 
@@ -519,9 +688,10 @@ def test_lite_dispatch_checks_dispatched_source_and_only_uploads_the_verified_di
     assert '--qualification-scope-sha256 "$QUALIFICATION_SCOPE_SHA256"' in assemble['run']
 
     assert steps[-1]['uses'] == 'actions/upload-artifact@v4'
-    assert steps[-1]['with']['name'] == 'jai-chatgpt-lite-${{ steps.version.outputs.version }}'
+    assert 'distribution_naming.py lite-complete "$version"' in commands
+    assert steps[-1]['with']['name'] == '${{ steps.version.outputs.stem }}'
     assert steps[-1]['with']['path'] == (
-        '${{ steps.version.outputs.export_dir }}/jai-chatgpt-lite-${{ steps.version.outputs.version }}.*'
+        '${{ steps.version.outputs.export_dir }}/${{ steps.version.outputs.stem }}.*'
     )
     assert 'git status --porcelain' in commands
     assert 'scripts/prepare_lite_release.py --verify' in commands
@@ -623,7 +793,8 @@ def test_persistent_and_governed_workflow_candidates_are_reproducible_and_publis
     assemble = next(step['run'] for step in validate['steps'] if step.get('name') == 'Assemble release downloads')
     assert 'scripts/assemble_read_only_download.py --export-dir "$read_only"' in assemble
     assert 'scripts/prepare_release.py assemble' in assemble
-    assert 'cp -- "$candidate/jai-$product-$RELEASE_VERSION.zip" "$dist/"' in assemble
+    assert 'distribution_naming.py "$product" "$RELEASE_VERSION"' in assemble
+    assert 'cp -- "$candidate/$archive" "$dist/"' in assemble
     subprocess.run(['bash', '-n', '-c', assemble], check=True)
     assert 'python3 -m zipfile -e "$dist/$universal.zip" "$universal_source"' in assemble
     assert 'for product in read-only persistent-workflow-management; do' in assemble

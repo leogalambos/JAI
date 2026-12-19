@@ -5,6 +5,13 @@ to install the dependencies and obtain the plugin ZIP. The operator commands
 below are included in the universal JAI archive. Run them from its extracted
 directory, using the Python environment prepared in that guide.
 
+For new distributions, the outer read-only download
+`jai-read-only-<version>-chatgpt.zip` contains the inner plugin
+`jai-read-only-mcp-<version>-chatgpt.zip` and its verification files. Releases
+through 26.12.5 retain the original outer `jai-chatgpt-read-only-<version>.zip`
+and inner `jai-chatgpt-mcp-<version>.zip`. Extract the outer download and verify
+the retained inner package before preparing the service.
+
 JAI runs on your Linux workstation. OpenAI's tunnel client makes an outbound
 connection so ChatGPT can reach JAI without a public listener. JAI and the
 tunnel client authenticate each other locally with certificates. You control
@@ -101,7 +108,7 @@ the window expires or the tunnel loses readiness.
 ## Import and connect in ChatGPT Work
 
 1. In the reviewed workspace, open **Plugins → + → Add ZIP file** and upload
-   the verified export. A managed workspace can require an administrator to
+   the verified inner plugin ZIP. A managed workspace can require an administrator to
    use **Admin console → Plugins → Add → Upload plugin**.
 2. Open **Plugins → + → Add custom MCP server**, choose **Tunnel** and select
    the reviewed tunnel. Choose **No authentication** only for the approved

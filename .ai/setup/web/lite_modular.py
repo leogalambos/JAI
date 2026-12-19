@@ -17,6 +17,7 @@ import sys
 from urllib.parse import urlsplit
 from zipfile import ZipFile
 
+import distribution_naming
 import ir
 import lite_package as lite
 import packaging_archive as archive
@@ -28,6 +29,7 @@ _PREFIX = "jai-lite-modular-"
 _WEB = ".ai/setup/web/"
 _POLICY = _WEB + "lite-modular-policy.json"
 _IMPLEMENTATION = _WEB + "lite_modular.py"
+_NAMING = _WEB + "distribution_naming.py"
 _STANDALONE = _WEB + "adapters/standalone_skill.py"
 _COPILOT = _WEB + "adapters/copilot.py"
 _COPILOT_CONFIG = _WEB + "lite_copilot_config.py"
@@ -709,7 +711,8 @@ def build_export(root, *, modules=(), target="chatgpt-work", policy_path=None, a
         raise ValueError("select unique module IDs from: " + ", ".join(partition))
     selected = [partition[key] for key in sorted(wanted or partition.keys())]
     inputs = source.build_inputs | {_POLICY: raw_policy}
-    generators = [(_IMPLEMENTATION, __file__), (_STANDALONE, standalone_skill.__file__)]
+    generators = [(_IMPLEMENTATION, __file__), (_NAMING, distribution_naming.__file__),
+                  (_STANDALONE, standalone_skill.__file__)]
     if target == "copilot":
         import lite_copilot_config as copilot_config
         generators.extend([(_COPILOT, copilot.__file__), (_COPILOT_CONFIG, copilot_config.__file__)])
@@ -722,7 +725,6 @@ def build_export(root, *, modules=(), target="chatgpt-work", policy_path=None, a
              for module, description in zip(selected, descriptions)]
     results = archive.build_many((plan for plan, _ in plans), limits=limits, inventory=source.inventory)
     release = source.snapshot["package"]["release"]
-    suffix = "-" + target
     files, records = {}, []
     for module, ((plan, _, _, _), index), description in zip(selected, plans, descriptions):
         try:
@@ -734,7 +736,8 @@ def build_export(root, *, modules=(), target="chatgpt-work", policy_path=None, a
                 raise ValueError(f"{module.identifier}: {error}. Largest planned members: {detail}. "
                                  "Move an intact workflow or a canonical role branch to its own stable module ID.") from error
             raise ValueError(f"{module.identifier}: {error}") from error
-        name = f"{_PREFIX}{module.identifier}-{release}{suffix}"
+        name = distribution_naming.platform_stem(_PREFIX.removesuffix("-"), release, target,
+                                                  module=module.identifier)
         record = _module_record(module, index, package, policy, description) | {"archive": name + ".zip"}
         if target == "copilot":
             record["starter_prompts"] = copilot_config.module_prompts(index)
@@ -752,7 +755,7 @@ def build_export(root, *, modules=(), target="chatgpt-work", policy_path=None, a
             from adapters import copilot_agent
             catalogue["agents"], app_files = copilot_agent.build_agents(root, catalogue, files, agent_mode)
             files.update(app_files)
-    stem = f"{_PREFIX}{release}{suffix}"
+    stem = distribution_naming.platform_stem(_PREFIX.removesuffix("-"), release, target)
     files[f"{stem}.catalogue.json"] = ir.encode(catalogue)
     files[f"{stem}.catalogue.md"] = _catalogue_markdown(catalogue)
     files[f"{stem}.sha256"] = "".join(f"{ir._sha(raw)}  {name}\n" for name, raw in sorted(files.items())).encode()

@@ -13,7 +13,7 @@ for argument do
     case "$argument" in
         --e*)
             # The installer parser also accepts unambiguous long-option prefixes.
-            case --export-chatgpt-lite:--export-jai-lite-modular:--export-chatgpt-mcp-b-read:--export-chatgpt-mcp-read-only:--export-chatgpt-persistent-workflow-management:--export-jai-governed-workflow-execution-preview:--export-jai-governed-workflow-execution in
+            case --export-chatgpt-lite:--export-jai-lite-modular:--export-jai-sabsa-draft:--export-chatgpt-mcp-b-read:--export-chatgpt-mcp-read-only:--export-chatgpt-persistent-workflow-management:--export-jai-governed-workflow-execution-preview:--export-jai-governed-workflow-execution in
                 "${argument%%=*}"*|*:"${argument%%=*}"*)
                     export PYTHONDONTWRITEBYTECODE=1
                     break

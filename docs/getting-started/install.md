@@ -64,10 +64,12 @@ for managed-file controls and model configuration.
 
 For ChatGPT Work, choose [JAI Lite Complete](#export-chatgpt-work-lite),
 [JAI Lite Modular](#export-jai-lite-modular),
+[JAI SABSA Draft](#export-jai-sabsa-draft),
 [read-only access](#export-read-only-access-for-chatgpt-work) or
 [persistent workflow management](#export-persistent-workflow-management).
 For Claude and other compatible MCP clients, use the existing Lite packages
-where supported or [configure a local or remote MCP connection](claude-mcp.md)
+where supported, evaluate the offline-verified Claude SABSA Draft format, or
+[configure a local or remote MCP connection](claude-mcp.md)
 for read-only access or persistent workflow drafts. See [JAI Governed Workflow Execution](#jai-governed-workflow-execution)
 for the status of the separate chat-connected execution option.
 
@@ -524,6 +526,9 @@ location or add a new destination directory. The Lite guide covers direct
 download, supported export environments, integrity checks and workspace
 import. [JAI Lite for ChatGPT Work](chatgpt-lite.md)
 
+New exports produce `jai-lite-complete-<version>-chatgpt.zip`. Published
+releases through 26.12.5 retain `jai-chatgpt-lite-<version>.zip`.
+
 ## Export JAI Lite Modular
 
 Run `./install.sh --export-jai-lite-modular --dry-run` to preview all
@@ -539,6 +544,31 @@ exported files. Preview changes with `--dry-run`.
 The historical selectors `chatgpt-work` and `standalone-skill` remain supported.
 [Module selection, export and import](jai-lite-modular.md)
 
+## Export JAI SABSA Draft
+
+Export the structured architecture draft skill separately from native JAI.
+Choose `--sabsa-draft-target chatgpt` for private ChatGPT plugin installation or
+`--sabsa-draft-target claude` for the Claude custom skill folder. Both formats
+contain the same canonical SABSA Draft workflow and portable checkpoints.
+Export requires a POSIX filesystem. Use Linux, macOS or Windows Subsystem for
+Linux (WSL), with the [local source-export prerequisites](chatgpt-lite.md#export-from-the-standard-jai-archive).
+Use a fresh destination and an existing parent directory.
+
+```bash
+./install.sh --export-jai-sabsa-draft "$HOME/jai-sabsa-draft-chatgpt" --sabsa-draft-target chatgpt --dry-run
+./install.sh --export-jai-sabsa-draft "$HOME/jai-sabsa-draft-chatgpt" --sabsa-draft-target chatgpt
+```
+
+The export writes `jai-sabsa-draft-<version>-development-chatgpt.zip` or
+`jai-sabsa-draft-<version>-development-claude.zip`, plus its manifest,
+provenance envelope and SHA-256 checksum. The matching future release can
+include independently qualified platform ZIPs named without `-development`.
+The installer needs no provider sign-in to build the files. Actual private
+ChatGPT Work workflow use has been observed. The Claude layout is verified
+offline and actual Claude interoperability remains unobserved. All draft
+products carry **DRAFT / INCOMPLETE — NOT GOVERNED**.
+[JAI SABSA Draft installation and checkpoint guidance](jai-sabsa-draft.md).
+
 ## Export read-only access for ChatGPT Work
 
 Run `./install.sh --export-chatgpt-mcp-read-only "$HOME/jai-read-only-export" --dry-run` to preview a local
@@ -549,10 +579,20 @@ for Linux (WSL) use the same shell entry point. The deployment
 guide covers account eligibility, separate runtime setup and the limits of
 qualification. [Read-only ChatGPT deployment](chatgpt-mcp-read-only.md)
 
+New local exports produce the importable `jai-read-only-mcp-<version>-chatgpt.zip`.
+The public download `jai-read-only-<version>-chatgpt.zip` contains that plugin
+and its verification files. Published releases through 26.12.5 retain the
+outer `jai-chatgpt-read-only-<version>.zip` and inner
+`jai-chatgpt-mcp-<version>.zip`. Keep the inner ZIP and its matching metadata
+together.
+
 ## Export Persistent Workflow Management
 
-Download the Persistent Workflow Management ZIP from the matching GitHub
-Release and verify its SHA-256 against the shared release checksums. The
+For platform-suffix distributions, download
+`jai-persistent-workflow-management-<version>-chatgpt.zip` from the
+matching GitHub Release. Published releases through 26.12.5 retain
+`jai-persistent-workflow-management-<version>.zip`.
+Verify its SHA-256 against that release's shared checksums. The
 JAI **{{ JAI_VERSION }}** installer can also export the unbound persistent
 workflow distribution offline on Linux x86-64 with the source-build
 dependencies installed. Use a fresh destination with an existing parent.
@@ -566,6 +606,9 @@ dependencies installed. Use a fresh destination with an existing parent.
 The export writes the ZIP with its licence, plus a manifest, provenance
 envelope, software bill of materials and checksums. Remote use requires
 separate configuration and authorization for the dedicated private connection.
+The platform suffix identifies ChatGPT Work plugin installation. Claude and
+other compatible MCP clients use the universal runtime and separately approved
+connection configurations described below.
 [Persistent workflow management](../operations/persistent-workflow-management.md)
 
 ## Prepare an MCP connection { #prepare-a-claude-mcp-connection }
@@ -599,9 +642,15 @@ independently.
 
 ### Export the unbound candidate
 
-The matching GitHub Release provides the unbound installation ZIP
-with the qualified Codex route and locally verified additional carriers. Verify it
-using the shared [release checksums](../reference/versioning.md#verify-a-download).
+For platform-suffix distributions, look under the matching GitHub Release's
+assets for `jai-governed-workflow-execution-<version>-chatgpt.zip` with the qualified Codex
+route and locally verified additional carriers. Published releases through
+26.12.5 retain `jai-governed-workflow-execution-<version>.zip`. Verify the
+download using the matching [release checksums](../reference/versioning.md#verify-a-download).
+The `-chatgpt.zip` suffix identifies the client plugin installation format.
+The execution carrier is selected independently on the service host. A Claude
+remote connection uses its separately approved configuration with the common
+runtime.
 To build the matching source candidate locally from a Linux checkout, use a
 fresh destination with an existing parent.
 
@@ -635,8 +684,12 @@ destination with an existing parent directory.
 
 The export runs offline and writes selected implementation sources in a ZIP
 with a licence, plus a manifest, provenance envelope, software bill of
-materials and checksums. The archive supports source inspection and build verification only. Its
-manifest records the unbound, unqualified status.
+materials and checksums. Its local platform-specific engineering preview ZIP is
+`jai-governed-workflow-execution-26.12.4-preview-chatgpt.zip`, using the preview's
+declared version. Earlier exports use
+`jai-governed-workflow-execution-preview-26.12.4.zip`. The archive supports
+source inspection and build verification only. Its manifest records the unbound,
+unqualified status. This preview stays outside the public release inventory.
 Binding, runtime activation and live tools are disabled.
 
 To remove the unchanged files listed in the preview checksum manifest, run
@@ -689,6 +742,7 @@ Operational limits control the work and do not guarantee its cost.
 | `--claude-only` | Install/update only the Claude-facing surface plus common runtime. |
 | `--export-chatgpt-lite [DIRECTORY]` | Export JAI Lite Complete for private import. Defaults to `exports/chatgpt-lite/` in the resolved installation house. An explicit directory requires an existing parent. Supports `--dry-run`. |
 | `--export-jai-lite-modular [DIRECTORY]` | Export or incrementally update JAI Lite Modular. Defaults to `exports/jai-lite-modular/` in the resolved installation house. Accepts `--module ID`, `--modular-target`, `--modular-agent selected` or `--modular-agent recommended`, `--modular-policy PATH`, `--dry-run` and `--force` for backed-up eligible conflicts. |
+| `--export-jai-sabsa-draft [DIRECTORY]` | Export the development ChatGPT plugin or Claude custom skill format. Defaults to `exports/jai-sabsa-draft/` in the resolved installation house and target `chatgpt`. Accepts `--sabsa-draft-target chatgpt` or `claude` and `--dry-run`. |
 | `--export-chatgpt-mcp-read-only [DIRECTORY]` | Export the unbound read-only ChatGPT Work distribution. Use a fresh directory with an existing parent for an explicit export location. Supports `--dry-run`. |
 | `--export-chatgpt-persistent-workflow-management [DIRECTORY]` | Export the unbound persistent workflow management distribution. Use a fresh directory with an existing parent for an explicit export location. Supports `--dry-run`. |
 | `--export-jai-governed-workflow-execution-preview [DIRECTORY]` | Export the unbound source and build preview on Linux. An explicit directory requires an existing parent. Supports `--dry-run`. |

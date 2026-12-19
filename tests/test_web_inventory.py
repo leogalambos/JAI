@@ -108,6 +108,25 @@ def test_independent_relocated_builds_match(checkout, tmp_path):
     assert str(tmp_path).encode() not in _bundle(first)[0]
 
 
+def test_unversioned_source_identity_binds_draft_export_inputs(compiled, checkout):
+    # A universal archive carries this identity; exercise the relocated source
+    # boundary without assembling a release archive or calling a provider.
+    from release_bundle import SOURCE_IDENTITY
+
+    assert {'.ai/setup/web/distribution_naming.py', '.ai/setup/web/sabsa_draft_package.py',
+            '.ai/setup/web/sabsa_draft_state.py', '.ai/setup/web/sabsa-draft-checkpoint.schema.json',
+            '.ai/runtime/sabsa/governed-catalogue.json', '.ai/runtime/tools/sabsa_authoring.py'} <= inventory.BUILD_SOURCE_PATHS
+    identity = {'schema_version': 'jai-universal-source-identity/1', 'package': compiled['package'],
+                'build_sources': {path: ir._sha((checkout / path).read_bytes())
+                                  for path in inventory.BUILD_SOURCE_PATHS}}
+    (checkout / SOURCE_IDENTITY).write_bytes(ir.encode(identity))
+    assert _bundle(inventory.compile_inventory(checkout)) == _bundle(compiled)
+    helper = checkout / '.ai/setup/web/sabsa_draft_state.py'
+    helper.write_bytes(helper.read_bytes() + b'\n# source identity mutation\n')
+    with pytest.raises(ValueError, match='does not match the build input'):
+        inventory.compile_inventory(checkout)
+
+
 def test_projection_renderer_accepts_relocated_source_and_rejects_missing_baseline(checkout):
     composition = compose(checkout)
     entries = render_projections(composition, checkout)

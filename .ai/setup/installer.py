@@ -27,6 +27,7 @@ from provider_projection import (split_frontmatter, model_mapping, model_selecto
 SCHEMA=1
 LITE_EXPORT_PATH = Path('exports/chatgpt-lite')
 MODULAR_EXPORT_PATH = Path('exports/jai-lite-modular')
+SABSA_DRAFT_EXPORT_PATH = Path('exports/jai-sabsa-draft')
 B_READ_EXPORT_PATH = Path('exports/chatgpt-mcp-b-read')
 WORKFLOW_EXPORT_PATH = Path('exports/chatgpt-persistent-workflow-management')
 GOVERNED_PREVIEW_EXPORT_PATH = Path('exports/jai-governed-workflow-execution-preview')
@@ -482,11 +483,12 @@ def _installation_homes():
 
 def _build_lite_export(pkg):
     """Return the release version and managed files from the Lite builder."""
+    from distribution_naming import distribution_filename
     from lite_package import build_lite
 
     package = build_lite(pkg)
     version = json.loads(package.manifest)['release']
-    stem = 'jai-chatgpt-lite-' + version
+    stem = distribution_filename('lite-complete', version).removesuffix('.zip')
     files = {
         stem + '.zip': package.archive,
         stem + '.manifest.json': package.manifest,
@@ -506,6 +508,13 @@ def _build_mcp_export(pkg, *, profile, governed_candidate=False):
     package = build(plan, adapter, **options)
     name = _filename(adapter)
     return adapter.version, {name: package.archive, **_sidecars(package, adapter)}
+
+
+def _build_sabsa_draft_export(pkg, *, target, development):
+    """Return the version and verification files for a portable draft skill."""
+    from sabsa_draft_package import build_export
+
+    return build_export(pkg, development=development, targets=(target,))
 
 
 def _export_packages(pkg, destination, *, dry_run, default_house, profile, slug, build, verify_staged,
@@ -596,7 +605,7 @@ def _export_packages(pkg, destination, *, dry_run, default_house, profile, slug,
         if 'SHA256SUMS' in files:
             print('Checksum verification passed for the ZIP, sidecars and SHA256SUMS.')
         else:
-            print('Checksum verification passed for all staged Modular export files.')
+            print(f'Checksum verification passed for all staged {profile.removeprefix("JAI Lite ").removeprefix("JAI ")} export files.')
     else:
         print('Export complete.')
     for name in files:
@@ -615,6 +624,22 @@ def _export_chatgpt_lite(pkg, destination, *, dry_run, default_house=None):
     if result == 0 and not dry_run:
         print('In an eligible ChatGPT Work workspace, open plugin management and upload the ZIP as a private plugin.')
         print('Keep the verification files locally, then select the jai-lite skill in ChatGPT Work.')
+    return result
+
+
+def _export_sabsa_draft(pkg, destination, *, dry_run, target, development, default_house=None):
+    """Export the selected advisory draft layout using the common staged exporter."""
+    if os.name != 'posix':
+        print('JAI SABSA Draft export requires a POSIX filesystem. On Windows, use WSL.', file=sys.stderr)
+        return 1
+    result = _export_packages(pkg, destination, dry_run=dry_run, default_house=default_house,
+                              profile='JAI SABSA Draft', slug='jai-sabsa-draft',
+                              build=partial(_build_sabsa_draft_export, target=target, development=development),
+                              verify_staged=True, host=None)
+    if result == 0:
+        print('DRAFT / INCOMPLETE — NOT GOVERNED')
+        print('Use private plugin installation in ChatGPT Work.' if target == 'chatgpt' else
+              'Use Claude custom skill installation where available; live interoperability remains unverified.')
     return result
 
 
@@ -722,6 +747,13 @@ def main():
                    metavar='DIRECTORY',
                    help='export or update thematic JAI Lite ZIPs in a directory '
                         '(default: AI_IT_HOUSE/exports/jai-lite-modular). Supports --dry-run.')
+    g.add_argument('--export-jai-sabsa-draft', nargs='?', default=argparse.SUPPRESS, type=Path,
+                   metavar='DIRECTORY', help='export a SABSA Draft skill to a fresh directory '
+                        '(default: AI_IT_HOUSE/exports/jai-sabsa-draft). Supports --dry-run.')
+    ap.add_argument('--sabsa-draft-target', choices=('chatgpt', 'claude'),
+                    help='select the SABSA Draft platform (default: chatgpt)')
+    ap.add_argument('--sabsa-draft-release-names', action='store_true',
+                    help='use distribution filenames without the development marker; no publication authorization')
     ap.add_argument('--module', action='append', metavar='ID',
                     help='select a module for JAI Lite Modular export (repeatable, defaults to all modules)')
     ap.add_argument('--modular-target', choices=('chatgpt', 'claude', 'copilot', 'chatgpt-work', 'standalone-skill'),
@@ -766,6 +798,8 @@ def main():
     # These prefixes selected model-config before the Modular options were added.
     ap.add_argument('--m', '--mo', '--mod', dest='model_config', help=argparse.SUPPRESS)
     a=ap.parse_args()
+    if not hasattr(a, 'export_jai_sabsa_draft') and (a.sabsa_draft_target is not None or a.sabsa_draft_release_names):
+        ap.error('--sabsa-draft-target and --sabsa-draft-release-names require --export-jai-sabsa-draft')
     modular_selected = hasattr(a, 'export_jai_lite_modular')
     if not modular_selected and any(value is not None for value in (
         a.module, a.modular_target, a.modular_policy, a.modular_agent
@@ -783,6 +817,9 @@ def main():
         ('export_jai_lite_modular', '--export-jai-lite-modular', MODULAR_EXPORT_PATH,
          partial(_export_lite_modular, modules=tuple(a.module or ()), target=a.modular_target or 'chatgpt',
                  policy_path=a.modular_policy, agent_mode=a.modular_agent, force=a.force)),
+        ('export_jai_sabsa_draft', '--export-jai-sabsa-draft', SABSA_DRAFT_EXPORT_PATH,
+         partial(_export_sabsa_draft, target=a.sabsa_draft_target or 'chatgpt',
+                 development=not a.sabsa_draft_release_names)),
         ('export_chatgpt_mcp_b_read', '--export-chatgpt-mcp-read-only', B_READ_EXPORT_PATH,
          partial(_export_chatgpt_mcp, profile='B-read', label='Read-only',
                  slug='chatgpt-mcp-read-only', guide='read-only')),
@@ -970,6 +1007,7 @@ def main():
         print('Run these commands from the JAI source directory.')
     print('  JAI Lite: ./install.sh --export-chatgpt-lite')
     print('  JAI Lite Modular: ./install.sh --export-jai-lite-modular')
+    print('  JAI SABSA Draft: ./install.sh --export-jai-sabsa-draft --sabsa-draft-target chatgpt')
     print('  JAI with read-only access: ./install.sh --export-chatgpt-mcp-read-only')
     print('For dependencies and setup, see docs/getting-started/deployment-options.md.')
     print('The read-only package connects to a separately configured private JAI service.')

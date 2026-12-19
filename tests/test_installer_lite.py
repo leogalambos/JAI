@@ -58,7 +58,7 @@ def test_installer_exports_work_lite_with_exact_sidecars(installer_command, tmp_
     result = installer_command("--export-chatgpt-lite", destination.name)
     assert result.returncode == 0, result.stderr
     version = (ROOT / "VERSION").read_text().strip()
-    stem = f"jai-chatgpt-lite-{version}"
+    stem = f"jai-lite-complete-{version}-chatgpt"
     archive, manifest, envelope = (
         destination / f"{stem}.{suffix}" for suffix in ("zip", "manifest.json", "envelope.json")
     )
@@ -108,7 +108,7 @@ def test_installer_lite_defaults_to_resolved_installation_house(installer_comman
     result = installer_command("--export-chatgpt-lite", homes=homes)
     assert result.returncode == 0, result.stderr
     destination = tmp_path / house / "exports/chatgpt-lite"
-    archive = destination / f"jai-chatgpt-lite-{(ROOT / 'VERSION').read_text().strip()}.zip"
+    archive = destination / f"jai-lite-complete-{(ROOT / 'VERSION').read_text().strip()}-chatgpt.zip"
     assert archive.is_file()
     assert f"ZIP: {archive}" in result.stdout
     assert "Export complete." in result.stdout
@@ -208,7 +208,7 @@ def test_installer_lite_rolls_back_after_write_failure(tmp_path, monkeypatch, ca
 
     def fail_second(path, data):
         if path.name.endswith(".manifest.json"):
-            assert tuple(path.parent.iterdir()) == (path.parent / "jai-chatgpt-lite-26.12.0.zip",)
+            assert tuple(path.parent.iterdir()) == (path.parent / "jai-lite-complete-26.12.0-chatgpt.zip",)
             assert not destination.exists()
             raise OSError("injected write failure")
         write(path, data)
@@ -230,7 +230,7 @@ def test_installer_lite_exports_without_rereading_staged_checksums(tmp_path, mon
 
     monkeypatch.setattr(installer, "sha_file", reject_readback)
     assert installer._export_chatgpt_lite(ROOT, destination, dry_run=False, default_house=house) == 0
-    stem = "jai-chatgpt-lite-26.12.0"
+    stem = "jai-lite-complete-26.12.0-chatgpt"
     expected = {stem + ".zip": package.archive, stem + ".manifest.json": package.manifest,
                 stem + ".envelope.json": package.envelope}
     assert {name: (destination / name).read_bytes() for name in expected} == expected
@@ -288,7 +288,7 @@ def test_universal_archive_preserves_exact_checkout_lite_export(tmp_path):
     assert result.returncode == 0, result.stdout + result.stderr
     expected = lite_package.build_lite(ROOT)
     for directory in (default, explicit):
-        stem = f"jai-chatgpt-lite-{(ROOT / 'VERSION').read_text().strip()}"
+        stem = f"jai-lite-complete-{(ROOT / 'VERSION').read_text().strip()}-chatgpt"
         assert (directory / f"{stem}.zip").read_bytes() == expected.archive
         assert (directory / f"{stem}.manifest.json").read_bytes() == expected.manifest
         assert (directory / f"{stem}.envelope.json").read_bytes() == expected.envelope

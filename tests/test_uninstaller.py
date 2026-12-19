@@ -63,6 +63,39 @@ def test_cleanup_rejects_malformed_checksum_manifest(lite_export, monkeypatch):
     assert len(list(lite_export.iterdir())) == 4
 
 
+@pytest.mark.parametrize(('profile', 'family'), [
+    ('Lite', 'lite-complete'),
+    ('Read-only', 'read-only-mcp'),
+    ('Persistent Workflow Management', 'persistent-workflow-management'),
+    ('Governed Workflow Execution', 'governed-workflow-execution'),
+    ('Governed Workflow Execution preview', 'governed-workflow-execution-preview'),
+])
+@pytest.mark.parametrize('legacy', [False, True])
+def test_cleanup_accepts_exact_platform_and_historical_exports(tmp_path, profile, family, legacy):
+    from distribution_naming import distribution_filename
+
+    directory = tmp_path / 'export'
+    directory.mkdir()
+    archive = distribution_filename(family, '26.12.5', legacy=legacy)
+    stem = archive.removesuffix('.zip')
+    sidecars = (f'{stem}.manifest.json', f'{stem}.envelope.json') if profile == 'Lite' else (
+        'manifest.json', 'envelope.json', 'sbom.cdx.json')
+    contents = {name: name.encode() for name in (archive, *sidecars)}
+    for name, payload in contents.items():
+        (directory / name).write_bytes(payload)
+    checksums = directory / 'SHA256SUMS'
+    checksums.write_text(''.join(f'{hashlib.sha256(raw).hexdigest()}  {name}\n' for name, raw in contents.items()))
+    assert uninstaller._remove_portable_export(directory, dry_run=True, profile=profile) == 0
+    assert set(path.name for path in directory.iterdir()) == {*contents, 'SHA256SUMS'}
+    # A mixed current/legacy inventory is not owned by one export.
+    other = distribution_filename(family, '26.12.5', legacy=not legacy)
+    checksums.write_text(checksums.read_text() + f'{hashlib.sha256(b"unowned").hexdigest()}  {other}\n')
+    assert uninstaller._remove_portable_export(directory, dry_run=False, profile=profile) == 1
+    checksums.write_text(''.join(f'{hashlib.sha256(raw).hexdigest()}  {name}\n' for name, raw in contents.items()))
+    assert uninstaller._remove_portable_export(directory, dry_run=False, profile=profile) == 0
+    assert not directory.exists()
+
+
 def test_native_uninstall_file_helpers(tmp_path):
     path = tmp_path / "settings.json"
     assert uninstaller.load(path, {}) == {}

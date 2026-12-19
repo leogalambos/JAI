@@ -38,6 +38,11 @@ building the site. Generated HTML is not edited afterward.
 
 ## Contract identities and history
 
+The source transition retains prior source-bound distribution qualification
+and its exact artifact identities. Admission of a new release requires qualification
+bound to the new reviewed source and exact release artifacts. Applicable retained
+functional evidence may support that later qualification.
+
 A product version is separate from a schema, protocol, journal or artifact-contract
 version. Change those identities only when their own contracts change. Updating
 `VERSION` must not rewrite existing records or make historical acceptance apply
@@ -98,7 +103,8 @@ and builds from the clean tagged source. Each distribution must have applicable
 qualification and pass its packaging and integrity checks. The workflow assembles
 the universal archive, Lite Complete, three Modular platform formats, read-only access,
 Persistent Workflow Management and Governed Workflow Execution for a public
-release. Existing releases are protected against replacement.
+release. Independently qualified SABSA Draft platform distributions enter the
+same release asset inventory. Existing releases are protected against replacement.
 
 The software distribution uses source provenance, reproducible builds, SHA-256
 checksums, manifests and software inventories. GitHub build attestations are
@@ -154,6 +160,30 @@ JAI_GITHUB_REPOSITORY=YOUR_OWNER/JAI python3 -m mkdocs build --strict
 Protect release tags and the main branch. Check that the documentation is
 suitable for public access before pushing changes to the deployment branch.
 
+## Platform-specific distribution filenames
+
+New and harmonized platform-specific distributions use
+`product[-module]-version[-status]-platform.extension`. The platform is the
+last component before the extension. Keep the existing names of platform-neutral
+distributions and the original assets and checksums of published releases.
+
+The following table derives current filenames from this source's `VERSION`
+and the maintained naming rule. The historical column records the original
+names of release 26.12.5, also used in earlier published releases of each
+distribution. The local engineering preview retains its fixed 26.12.4 version
+and stays outside the release inventory. Asset availability is determined
+by the actual published release. The table contains filename references for
+the source checkout and for historical verification.
+
+{{ JAI_CHATGPT_DISTRIBUTION_PACKAGES }}
+
+The ChatGPT suffix identifies the private plugin installation format. For
+connected products, the service runtime, MCP client and authorized execution
+carrier have independent compatibility and deployment requirements. Lite
+Complete's owner-observed Anthropic compatibility retains its original scope.
+[Choose your JAI setup](../getting-started/deployment-options.md) ·
+[JAI Releases](https://github.com/leogalambos/JAI/releases).
+
 ## Read-only ChatGPT Work distribution
 
 The workflow uses the [offline read-only export](../getting-started/chatgpt-mcp-read-only.md)
@@ -203,6 +233,40 @@ Provider import qualification remains separate from offline verification.
 Published releases 26.12.3 through 26.12.5 contain the original ChatGPT
 and standalone Claude formats. Their historical asset names are unchanged.
 [JAI Lite Modular](../getting-started/jai-lite-modular.md) · [Module catalogue](../getting-started/jai-lite-modular-catalogue.md)
+
+## JAI SABSA Draft and platform-specific filenames
+
+The release build exports the applicable SABSA Draft plugin and skill formats.
+The ChatGPT Work ZIP is named `jai-sabsa-draft-<version>-chatgpt.zip`, and the
+Claude custom skill ZIP is named `jai-sabsa-draft-<version>-claude.zip`. Local
+development exports use `-development-chatgpt.zip` and
+`-development-claude.zip`. The external filename convention preserves the
+internal `jai-sabsa-draft` skill identity, workflow and checkpoint contract.
+The release workflow uses the installer export with `--sabsa-draft-release-names`
+to omit the development component from the filename. This option selects the
+filename convention; publication remains subject to reviewed source qualification.
+
+The observed ChatGPT Work development package has passed its bounded draft
+workflow qualification. Verified equivalent package content may reuse that
+evidence. The source-bound release qualification record evaluates
+`sabsa-draft-chatgpt` and `sabsa-draft-claude` independently, using offline layout,
+canonical coverage, archive integrity, host feasibility, distribution and
+capability-declaration results alongside exact archive and component hashes.
+The `sabsa-draft-components` action of `scripts/prepare_release.py` derives
+the archive and component identities from reviewed platform exports.
+The Claude layout has independent offline package
+verification. Its public admission requires applicable independent acceptance.
+A blocked optional format is omitted from the release inventory, allowing a
+separately accepted format to be included. Neither package is an installation
+asset of the published 26.12.5 release.
+
+The tag-driven build includes admitted platform ZIPs individually in the public
+asset inventory, lists them in the shared release checksum file and retains
+package manifests, envelopes and integrity information in the consolidated
+verification archive. The owner's reviewed source commit and release tag retain
+the publication authority described above. All SABSA Draft outputs retain the
+classification **DRAFT / INCOMPLETE — NOT GOVERNED**.
+[JAI SABSA Draft installation and observations](../getting-started/jai-sabsa-draft.md).
 
 ## Diagnostics
 

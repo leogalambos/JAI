@@ -9,6 +9,7 @@ from uuid import NAMESPACE_URL, uuid5
 from zipfile import BadZipFile, ZIP_STORED, ZipFile
 
 import ir
+import distribution_naming
 import lite_copilot_config as config
 from adapters import copilot
 from packaging_archive import _paths, _zip
@@ -24,6 +25,7 @@ _ICON_SOURCE_SHA256 = '5ceb59deecc0335882cfefc9712ce7732b6acecbd1e6c76f7a7ca6c5e
 _GENERATOR = '.ai/setup/web/adapters/copilot_agent.py'
 _CONFIG = '.ai/setup/web/lite_copilot_config.py'
 _MODULAR = '.ai/setup/web/lite_modular.py'
+_NAMING = '.ai/setup/web/distribution_naming.py'
 _PROJECT = 'https://leogalambos.github.io/JAI/'
 _IDENTITY_ROOT = 'https://github.com/leogalambos/JAI/copilot-agents/'
 _AGENT_MANIFEST = 'declarativeAgent.json'
@@ -37,8 +39,10 @@ def _assets(root):
                 or struct.unpack('>II', raw[16:24]) != (size, size) or raw[25] != 6):
             raise ValueError(f'Copilot application icon {name} must be a {size}×{size} RGBA PNG')
         assets[name] = raw
-    inputs = {path: ir._sha(route._read(root, path, route.MAX_BYTES)) for path in (_GENERATOR, _CONFIG, _MODULAR, _LOGO)}
-    if inputs[_GENERATOR] != ir._sha(Path(__file__).read_bytes()) or inputs[_CONFIG] != ir._sha(Path(config.__file__).read_bytes()):
+    inputs = {path: ir._sha(route._read(root, path, route.MAX_BYTES)) for path in (_GENERATOR, _CONFIG, _MODULAR, _NAMING, _LOGO)}
+    if (inputs[_GENERATOR] != ir._sha(Path(__file__).read_bytes())
+            or inputs[_CONFIG] != ir._sha(Path(config.__file__).read_bytes())
+            or inputs[_NAMING] != ir._sha(Path(distribution_naming.__file__).read_bytes())):
         raise ValueError('source Copilot agent generator differs from the loaded generator')
     if inputs[_LOGO] != _ICON_SOURCE_SHA256:
         raise ValueError('canonical JAI logo changed; regenerate Copilot app icons and update their source digest')
@@ -160,7 +164,7 @@ def _app(catalogue, setup, rows, files, assets, inputs):
     digest = ir._sha(raw)
     envelope = ir.encode({'schema_version': 'jai-web-package-envelope/1', 'artifact_digest': digest,
                           'manifest_sha256': ir._sha(manifest)})
-    name = f'jai-lite-agent-{setup.identifier}-{catalogue["release"]}-copilot'
+    name = distribution_naming.platform_stem('jai-lite-agent', catalogue['release'], 'copilot', module=setup.identifier)
     row = {'id': setup.identifier, 'kind': setup.kind, 'name': setup.name, 'modules': list(setup.modules),
            'application_id': app_id, 'archive': name + '.zip', 'archive_sha256': digest, 'archive_bytes': len(raw),
            'members': len(members), 'skill_members': count}

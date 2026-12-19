@@ -1,12 +1,15 @@
 # JAI — AI IT House
 
 Human-governed AI assistance for enterprise IS/IT, architecture, security and
-delivery through Claude Code and Codex. JAI 26.12.5 includes JAI Lite Complete
+delivery through Claude Code and Codex. JAI includes Lite Complete
 and Modular advisory packages, read-only MCP access, Persistent Workflow
 Management and Governed Workflow Execution. It adds local stdio and Claude
 remote MCP connections, Claude Code and direct OpenAI and Anthropic API
-governed execution carriers, and an offline SABSA Draft preview. Actual
-additional carrier and host interoperability remains unobserved.
+governed execution carriers, and an offline SABSA Draft preview. The updated
+SABSA Draft exporter provides separate ChatGPT and Claude formats. The private
+ChatGPT Work development package has observed checkpoint continuity and draft
+workflow qualification. The Claude layout is verified offline. Actual
+additional carrier and other host interoperability remains unobserved.
 
 [Choose your JAI setup](docs/getting-started/deployment-options.md) ·
 [Check AI provider account requirements](docs/getting-started/provider-access.md).
@@ -109,8 +112,10 @@ costs are under analysis. Use Fabric report to inspect existing journals.
 
 Compare the ways to use JAI before installing it. [Choose your JAI setup](docs/getting-started/deployment-options.md).
 
-JAI Lite starts with release 26.12.1. Download the Lite ZIP and its checksum
-under **Assets** on the official releases page.
+JAI Lite starts with release 26.12.1. For platform-suffix distributions, find
+`jai-lite-complete-<version>-chatgpt.zip` and its release checksum under
+**Assets**. Published releases through 26.12.5 retain
+`jai-chatgpt-lite-<version>.zip`.
 You can also export it from a universal JAI archive that supports Lite with
 `./install.sh --export-chatgpt-lite`.
 [JAI Releases](https://github.com/leogalambos/JAI/releases) · [JAI Lite guide](docs/getting-started/chatgpt-lite.md)

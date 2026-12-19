@@ -193,6 +193,7 @@ def _validate_cell(key, cell, checkpoint, contract):
         _require(cell == _empty_cell(), f'Pending cell contains draft results: {key}')
         return
     _require(cell['revision'] > 0 and set(pins) == set(dependencies), f'Incomplete dependency state: {key}')
+    _require(all(0 < rev < cell['revision'] for rev in pins.values()), f'Invalid dependency revision order: {key}')
     if status != 'stale':
         _require(_handoff_ready(checkpoint, contract), f'Missing integrated predecessor handoff: {key}')
         _require(all(checkpoint['cells'][dep]['status'] == 'reviewed'
@@ -470,6 +471,8 @@ def cell_context(checkpoint, matrix, cell_id, *, predecessor_ids=()):
         predecessor_ids: Optional exact previous-layer dependencies whose full draft is needed.
     Returns:
         Bounded advisory context containing no unrelated candidate or standards material.
+        Ancestor findings, conflicts and unsigned decisions remain visible even when
+        full predecessor candidates are omitted in favor of a row handoff summary.
     Raises:
         ValueError: Invalid checkpoint or unknown cell ID.
     """
@@ -485,11 +488,25 @@ def cell_context(checkpoint, matrix, cell_id, *, predecessor_ids=()):
     selected = local | set(predecessor_ids)
     predecessors = {key: {field: checkpoint['cells'][key][field] for field in ('revision', 'candidate', 'handoff')}
                     for key in sorted(selected) if checkpoint['cells'][key]['status'] == 'reviewed'}
+    # A justified deferral is free-text draft content. Preserve its exact decision
+    # along the dependency chain rather than guessing whether it resolved the issue.
+    ancestors, remaining = set(), set(contract['dependencies'])
+    while remaining:
+        ancestors.update(remaining)
+        remaining = {dep for key in remaining for dep in matrix['cells'][key]['dependencies']} - ancestors
+    predecessor_issues = {}
+    for key in sorted(ancestors):
+        source = checkpoint['cells'][key]
+        findings = source['review']['findings'] if source['review'] is not None else []
+        if findings or source['conflicts']:
+            predecessor_issues[key] = {'status': source['status'], 'revision': source['revision'],
+                                       'findings': findings, 'conflicts': source['conflicts'],
+                                       'decisions': source['decisions']}
     return deepcopy({'assurance': ASSURANCE, 'engagement': checkpoint['engagement'],
                      'methodology': checkpoint['methodology'], 'cell_id': cell_id, 'contract': contract,
                      'progress': index['cells'][cell_id], 'draft': cell, 'standards': standards,
                      'evidence': {key: checkpoint['evidence'][key] for key in evidence_ids},
-                     'predecessors': predecessors,
+                     'predecessors': predecessors, 'predecessor_issues': predecessor_issues,
                      'row_handoff': checkpoint['row_handoffs'].get(f"L{contract['layer'] - 1}")})
 
 

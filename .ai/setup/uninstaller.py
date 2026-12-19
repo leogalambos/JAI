@@ -8,7 +8,9 @@ import argparse,json,os,re,shutil,sys,time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent / 'web'))
 from managed_config import hook_cmds as cmds, remove_recorded_json as remove_recorded
+from distribution_naming import distribution_version
 
 def sha(p):
  import hashlib
@@ -106,14 +108,14 @@ def _read_export_checksums(checksums, profile):
         raise ValueError(f'invalid {profile} export checksum manifest')
     entries = [(row[1], row[2]) for row in rows]
     names = {name for _, name in entries}
-    slug = {
-        'Lite': 'jai-chatgpt-lite',
-        'Read-only': 'jai-chatgpt-mcp',
-        'Persistent Workflow Management': 'jai-persistent-workflow-management',
-        'Governed Workflow Execution preview': 'jai-governed-workflow-execution-preview',
-        'Governed Workflow Execution': 'jai-governed-workflow-execution',
+    family = {
+        'Lite': 'lite-complete',
+        'Read-only': 'read-only-mcp',
+        'Persistent Workflow Management': 'persistent-workflow-management',
+        'Governed Workflow Execution preview': 'governed-workflow-execution-preview',
+        'Governed Workflow Execution': 'governed-workflow-execution',
     }[profile]
-    archives = {name for name in names if re.fullmatch(rf'{slug}-[0-9]+\.[0-9]+\.[0-9]+\.zip', name)}
+    archives = {name for name in names if distribution_version(family, name) is not None}
     if len(archives) != 1:
         raise ValueError(f'invalid {profile} export checksum manifest')
     archive = archives.pop()

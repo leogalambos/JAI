@@ -30,6 +30,14 @@
       "category": "integration",
       "rationale": "Canonical 36-cell projection and deterministic development archives across portable layouts."
     },
+    "tests/test_distribution_naming.py": {
+      "category": "unit",
+      "rationale": "Shared platform-final artifact name construction and validation across modular and draft distributions."
+    },
+    "tests/test_sabsa_draft_release.py": {
+      "category": "integration",
+      "rationale": "Draft platform exporter, exact component rebind and independent optional release asset admission."
+    },
     "tests/test_deployment_comparison.py": {
       "category": "contract",
       "rationale": "Public product capability tables reflect canonical profile operation ceilings."
@@ -2277,6 +2285,45 @@
     },
     {
       "paths": [
+        ".ai/setup/web/distribution_naming.py"
+      ],
+      "tests": [
+        "tests/test_distribution_naming.py",
+        "tests/test_installer_lite.py",
+        "tests/test_installer_mcp_b_read.py",
+        "tests/test_uninstaller.py",
+        "tests/test_prepare_lite_release.py",
+        "tests/test_assemble_read_only_download.py",
+        "tests/test_mcp_package.py",
+        "tests/test_copilot_agent_app.py",
+        "tests/test_lite_copilot_config.py",
+        "tests/test_sabsa_draft_package.py",
+        "tests/test_sabsa_draft_release.py",
+        "tests/test_web_lite_modular.py",
+        "tests/test_prepare_lite_modular_release.py",
+        "tests/test_render_lite_modular_catalogue.py",
+        "tests/test_release_workflow.py",
+        "tests/test_jai_pages_and_release.py"
+      ],
+      "reason": "Platform-final naming is shared by portable producers, legacy filename readers, export and cleanup, nested downloads, release verification and catalogue rendering."
+    },
+    {
+      "paths": [
+        ".ai/setup/installer.py",
+        "install.sh",
+        ".ai/setup/web/inventory.py",
+        ".ai/setup/web/sabsa_draft_package.py",
+        "scripts/prepare_release.py",
+        ".github/workflows/release.yml",
+        ".ai/runtime/release/distribution-qualification.json"
+      ],
+      "tests": [
+        "tests/test_sabsa_draft_release.py"
+      ],
+      "reason": "Draft exports and independently admitted platform release assets share source identity, integrity and the existing installer and tagged release path."
+    },
+    {
+      "paths": [
         ".ai/setup/web/sabsa_draft_state.py",
         ".ai/setup/web/sabsa-draft-checkpoint.schema.json"
       ],
@@ -2330,6 +2377,17 @@
         "tests/test_docs_contract.py"
       ],
       "reason": "Deployment comparison and guide depend on canonical assurance ceilings and documentation navigation."
+    },
+    {
+      "paths": [
+        "docs/reference/limitations.md",
+        "docs/configuration/system-architecture.md"
+      ],
+      "tests": [
+        "tests/test_documentation_navigation.py",
+        "tests/test_docs_contract.py"
+      ],
+      "reason": "Provider-specific draft qualification and architecture boundaries are public documentation contracts."
     },
     {
       "paths": [

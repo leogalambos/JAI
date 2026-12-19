@@ -9,8 +9,8 @@ separate JAI server or model developer account.
 Lite is for advice and drafts. For durable project work, separate reviewers
 and signed decisions, see [Choose your JAI setup](deployment-options.md).
 
-**JAI Lite Complete** contains the full advisory library in the original
-`jai-chatgpt-lite-<version>.zip`. **JAI Lite Modular** lets you select and
+**JAI Lite Complete** contains the full advisory library in
+`jai-lite-complete-<version>-chatgpt.zip`. **JAI Lite Modular** lets you select and
 install smaller packages by professional area, starting with JAI 26.12.3.
 Both use the same JAI role and workflow sources. Follow the Complete
 instructions below or [choose modules](jai-lite-modular.md).
@@ -24,6 +24,9 @@ and skill selection. An administrator may need to grant separate upload and
 use permissions. The JAI owner has also observed the Complete ZIP working
 with Anthropic products, with exact products and versions unrecorded. JAI has
 no individual Anthropic plan or client qualification for Complete.
+The `-chatgpt.zip` suffix identifies the private plugin installation format.
+The earlier Anthropic compatibility observations remain applicable to their
+original observed scope.
 
 Your chat account's usage limits and any subscription or additional usage
 charges still apply. The verified download can be imported without running
@@ -31,8 +34,10 @@ the local export commands below.
 
 ## Get the plugin ZIP
 
-Starting with JAI 26.12.1, look under **Assets** for
-`jai-chatgpt-lite-<version>.zip`. [JAI Releases](https://github.com/leogalambos/JAI/releases)
+For new distributions, look under **Assets** for
+`jai-lite-complete-<version>-chatgpt.zip`. Published releases 26.12.1 through
+26.12.5 retain `jai-chatgpt-lite-<version>.zip`.
+[JAI Releases](https://github.com/leogalambos/JAI/releases)
 
 [Check the ZIP before importing it](../reference/versioning.md#verify-a-download).
 If the Lite ZIP is absent, use the local export from the matching universal

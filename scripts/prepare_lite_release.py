@@ -12,10 +12,12 @@ from hashlib import file_digest, sha1, sha256
 import json
 from pathlib import Path
 import re
+import sys
 from zipfile import BadZipFile, ZipFile
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / '.ai/setup/web'))
+from distribution_naming import distribution_version
 
-_ARCHIVE = re.compile(r"(jai-chatgpt-lite-([0-9]{2}\.(?:0[1-9]|1[0-2])\.[0-9]+))\.zip")
 _SHA256 = re.compile(r"[a-f0-9]{64}")
 _REVISION = re.compile(r"[a-f0-9]{40}|[a-f0-9]{64}")
 
@@ -34,10 +36,12 @@ def _export(directory):
     if directory.is_symlink() or not directory.is_dir():
         raise ValueError("the export directory must be a real directory")
     contents = {path.name: path for path in directory.iterdir()}
-    archives = [match for name in contents if (match := _ARCHIVE.fullmatch(name))]
+    archives = [(name, version) for name in contents
+                if (version := distribution_version('lite-complete', name)) is not None]
     if len(archives) != 1:
         raise ValueError("expected one versioned Lite ZIP")
-    stem, version = archives[0].groups()
+    archive_name, version = archives[0]
+    stem = archive_name.removesuffix('.zip')
     names = [f"{stem}.{suffix}" for suffix in ("zip", "manifest.json", "envelope.json")]
     if contents.keys() != {*names, "SHA256SUMS"} or any(
         path.is_symlink() or not path.is_file() for path in contents.values()
@@ -215,11 +219,11 @@ def _assemble(directory, qualified_zip_sha256, qualification_scope_sha256):
 def _verify(manifest_path, source_revision, *, source_state="clean"):
     suffix = ".release-manifest.json"
     stem = manifest_path.name.removesuffix(suffix)
-    match = _ARCHIVE.fullmatch(stem + ".zip")
-    if manifest_path.name != stem + suffix or not match or manifest_path.is_symlink() or not manifest_path.is_file():
+    version = distribution_version('lite-complete', stem + '.zip')
+    if manifest_path.name != stem + suffix or version is None or manifest_path.is_symlink() or not manifest_path.is_file():
         raise ValueError("expected a versioned Lite release manifest")
     manifest = json.loads(manifest_path.read_bytes())
-    if manifest.get("release") != match.group(2):
+    if manifest.get("release") != version:
         raise ValueError("release manifest version does not match its filename")
     if source_revision is not None:
         provenance = manifest["provenance"]

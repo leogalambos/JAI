@@ -8,15 +8,12 @@ import argparse
 from hashlib import sha256
 import json
 from pathlib import Path
-import re
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / ".ai/setup/web"))
 
 from packaging_archive import _zip
-
-
-_DOWNLOAD = re.compile(r"jai-chatgpt-read-only-([0-9]{2}\.(?:0[1-9]|1[0-2])\.[0-9]+)\.zip")
+from distribution_naming import distribution_filename, distribution_version
 
 
 def assemble(export_dir: Path, output: Path) -> None:
@@ -29,15 +26,16 @@ def assemble(export_dir: Path, output: Path) -> None:
         ValueError: Unexpected files, version metadata or checksum mismatch.
         OSError: An input cannot be read or the output cannot be created exclusively.
     """
-    match = _DOWNLOAD.fullmatch(output.name)
-    if match is None:
+    version = distribution_version("read-only", output.name, allow_legacy=False)
+    if version is None:
         raise ValueError("the read-only download filename must include its release version")
-    version = match[1]
-    archive = f"jai-chatgpt-mcp-{version}.zip"
-    names = {archive, "SHA256SUMS", "manifest.json", "envelope.json", "sbom.cdx.json"}
     if export_dir.is_symlink() or not export_dir.is_dir():
         raise ValueError("the export directory must be a real directory")
     inputs = {path.name: path for path in export_dir.iterdir()}
+    archive = distribution_filename("read-only-mcp", version)
+    historical = distribution_filename("read-only-mcp", version, legacy=True)
+    selected = archive if archive in inputs else historical
+    names = {selected, "SHA256SUMS", "manifest.json", "envelope.json", "sbom.cdx.json"}
     if inputs.keys() != names or any(path.is_symlink() or not path.is_file() for path in inputs.values()):
         raise ValueError("expected exactly the read-only ZIP and its regular sidecar files")
     data = {name: path.read_bytes() for name, path in inputs.items()}
@@ -50,9 +48,17 @@ def assemble(export_dir: Path, output: Path) -> None:
     if (type(manifest) is not dict or type(envelope) is not dict
             or (manifest.get("release"), manifest.get("host"), manifest.get("surface"), manifest.get("profile"))
             != (version, "chatgpt", "work", "B-read")
-            or envelope.get("artifact_digest") != digests[archive]
+            or envelope.get("artifact_digest") != digests[selected]
             or envelope.get("manifest_sha256") != digests["manifest.json"]):
         raise ValueError("the envelope and manifest must identify the exact read-only package")
+    if selected != archive:
+        # A legacy input is still verified against its exact original records.
+        # Rebind only the nested filename and the dependent checksum line.
+        data[archive] = data.pop(selected)
+        digests[archive] = digests.pop(selected)
+        data["SHA256SUMS"] = "".join(
+            f"{digest}  {name}\n" for name, digest in sorted(digests.items())
+        ).encode("ascii")
     result = _zip(data)
     with output.open("xb") as stream:
         stream.write(result)

@@ -18,40 +18,77 @@ assignments, independent review and formal human authority.
 
 ## Get started
 
-JAI 26.12.5 includes the SABSA Draft preview source and generator. Production
-qualification requires actual host feasibility evidence, so the two preview
-ZIPs are withheld from the public installation assets. A technical operator
-can generate them offline from the matching universal source:
+The two platform-specific ZIPs use the same canonical professional references,
+SABSA workflow, draft checker and portable checkpoint format. Choose the
+platform where you work.
+
+{{ JAI_SABSA_DRAFT_PACKAGES }}
+
+The published JAI 26.12.5 release includes the original preview source and
+generator. Its public installation assets contain neither SABSA Draft ZIP.
+For subsequent releases, check the exact release's **Assets** for individually
+admitted distributions. Verify downloads against `jai-release-<version>.sha256`
+and obtain manifests and provenance from the shared verification archive.
+[JAI Releases](https://github.com/leogalambos/JAI/releases) ·
+[Verify a download](../reference/versioning.md#verify-a-download).
+
+A technical operator can generate either development ZIP offline from the
+updated source without installing native JAI. Use a POSIX filesystem on Linux
+or macOS, or Windows Subsystem for Linux (WSL), with the
+[local source-export prerequisites](chatgpt-lite.md#export-from-the-standard-jai-archive):
 
 ```bash
-python3 .ai/setup/web/sabsa_draft_package.py --output build/sabsa-draft
+./install.sh --export-jai-sabsa-draft "$HOME/jai-sabsa-draft-chatgpt" --sabsa-draft-target chatgpt
+./install.sh --export-jai-sabsa-draft "$HOME/jai-sabsa-draft-claude" --sabsa-draft-target claude
 ```
 
-Ask that operator for the development ZIP and its checksum. Compare the
-checksum using a trusted local file-verification tool available to you.
-The checksum detects changes to bytes when compared with a trusted reference.
+Use a fresh destination with an existing parent directory. The exporter writes
+the ZIP, its checksum, manifest and provenance envelope. Ask that operator for
+the development ZIP and its checksum. Compare the checksum using a trusted local
+file-verification tool available to you.
 
-| If your chat supports | Choose |
-| --- | --- |
-| Private plugin upload in ChatGPT Work | `jai-sabsa-draft-26.12.5-development.zip` |
-| Standalone custom Agent Skills with reference files | `jai-sabsa-draft-26.12.5-development-skill.zip` |
+### Install in ChatGPT Work
 
-Use the upload controls in your AI account, if offered. Keep the ZIP intact
-and select the `jai-sabsa-draft` skill explicitly in a new conversation.
-For the existing provider upload procedures, see [JAI Lite Modular](jai-lite-modular.md).
+Keep the `-chatgpt.zip` file intact and use private plugin installation in your
+eligible account. Check the [ChatGPT plugin and account requirements](provider-access.md#plugins-and-mcp-connections).
+In ChatGPT Work, open **Plugins → Add ZIP file** (or the administrator's private
+plugin upload control), then select the `jai-sabsa-draft` skill explicitly in a
+new conversation. For provider upload controls see
+[JAI Lite Modular](jai-lite-modular.md#import-in-chatgpt-work).
+
+### Install a custom skill in Claude
+
+Keep the `-claude.zip` file's single named skill folder intact. Check the
+[Claude account and skill requirements](provider-access.md#claude-subscriptions).
+Use **Customize → Skills → + → Create skill → Upload a skill** or the newer
+**Plugins → Add → Upload plugin** control for a custom skill folder, where
+available. Enable `jai-sabsa-draft` and select it for an advisory task.
+[Claude custom skill installation](jai-lite-modular.md#import-a-custom-skill-in-claude).
+The layout has passed offline packaging checks. Actual SABSA Draft import and
+workflow interoperability in Claude remain unobserved.
+
 The skill and its references must be accessible to your chat. A compatible
-host with access to Markdown references can follow the text-only workflow.
-Optional Python tooling can initialize the checkpoint, calculate eligible
-steps, select cell context, update draft state and check its integrity if
-the host offers script and file access. You can use the chat workflow without installing a validator,
-server, local execution carrier or signing tools or obtaining an API key.
+host with access to Markdown and JSON references can follow the text-only
+workflow. Optional packaged Python tooling can initialize the checkpoint,
+calculate eligible steps, select cell context, update draft state and check
+its integrity if the host offers script and file access. The chat workflow
+requires no MCP server, local execution carrier, signing tools or API key.
 
 Check the [provider account and permission requirements](provider-access.md)
-for private plugin or custom skill uploads. The draft packages have offline
-development checks. Actual import, reference loading, activation, script
-execution and chat continuation remain unobserved. Ordinary ChatGPT Chat and
-Microsoft Copilot compatibility are unverified. Provider usage and billing
-terms apply to the AI work.
+for private plugin or custom skill uploads. An owner-operated observation of
+the private ChatGPT Work development plugin demonstrated import, reference
+access and selection, dependent cell progression, advisory conflict resolution,
+portable checkpoint continuity in a fresh conversation, evidence-only native
+transfer and refusal of formal governed acceptance and release.
+The exported checkpoints passed deterministic offline validation. The model
+identity and host execution traces were unavailable. Actual host script
+execution, strict schema-constrained generation and independently isolated
+review remain unverified. The Claude custom skill layout is verified
+offline. Actual custom skill import remains unobserved. Workflow
+interoperability in Claude, Microsoft Copilot and ordinary ChatGPT Chat
+remains unverified. The observation applies to the exact development
+distribution and surface used.
+Provider usage and billing terms apply to the AI work.
 
 ## Start an architecture engagement
 
@@ -78,12 +115,13 @@ evidence separately when your chat can handle files.
 
 With local script execution, the assistant can send only the engagement
 metadata and professional phase result to the packaged checkpoint script.
-It supplies cell revisions, dependency pins, statuses and checksums from
-validated state. The assistant can then request progress or the exact cell
-context from the saved checkpoint instead of reproducing the entire state
-in the conversation. These operations are covered by offline tests. Actual
-execution within a chat host remains unobserved, and professional review
-remains advisory.
+The script supplies cell revisions, dependency pins, statuses and checksums
+from validated state. The assistant can then request progress or the exact
+cell context from the saved checkpoint. These operations are covered by
+offline tests. Actual script execution within a chat host remains unobserved, and
+professional review remains advisory. On text-only hosts, the instructions
+ask the model to follow the schema. Strict schema-constrained generation
+requires a supported host interface. Prompts alone cannot enforce the schema.
 
 ## Develop individual cells
 
@@ -104,6 +142,10 @@ The author phase develops a candidate from the relevant inputs. The reviewer
 phase checks the candidate against the draft criteria and identifies missing
 or conflicting evidence. Each phase is advisory work in your AI session.
 The session should mark its outputs **DRAFT / INCOMPLETE — NOT GOVERNED**.
+After all six cells of a layer are reviewed, record their integrated advisory
+handoff before starting the adjacent layer. Revisions identify affected
+dependencies and handoffs for reevaluation. Keep unresolved material conflicts
+visible and pause the affected progression until their disposition is recorded.
 
 ## Review, resolve issues and revise
 
@@ -127,6 +169,8 @@ and isolated execution contexts with recorded evidence.
 
 A checkpoint is a structured file using JavaScript Object Notation (JSON).
 It contains the current draft state and the references needed to resume it.
+Keep your saved files in your own storage. The standalone draft capability
+does not provide automatic durable server persistence.
 
 > Export my engagement as a portable JSON draft checkpoint. Include the scope,
 > standard versions, cell status, draft candidates, review findings, unresolved
@@ -145,15 +189,26 @@ source inputs and required evidence. Try:
 > capability. Check compatibility, missing or changed inputs and conflicts.
 > Show me its progress and the next eligible cell before continuing.
 
-If deterministic tooling is available, the assistant can check schema and
-checksum locally. Ask for the actual result of that operation. With text-only
-access the assistant can inspect the structure and report issues, and must
-label the imported data unverified and ask you to review it explicitly before
-continuing. A checksum aids integrity checking. A trusted comparison or
-calculation is required before claiming that it passed. A valid checkpoint
-remains untrusted draft evidence. Incompatible, structurally invalid or damaged checkpoints require a corrected,
-compatible checkpoint. A valid checkpoint with unresolved material conflicts
-requires a recorded advisory user decision.
+If deterministic tooling is available, the assistant can check structure and
+checksum locally. Ask for the actual result of that operation. A technical
+operator can also verify the exported file offline using the helper and matrix
+from a trusted copy of the exact matching package. From its extracted skill
+directory, run:
+
+```bash
+python3 scripts/sabsa_draft_state.py validate references/matrix.json draft-state.json
+```
+
+With text-only access the assistant can inspect the structure and report
+issues. A text-only export uses a null checksum and the assistant must label
+an import unverified and ask you to review it explicitly before continuing.
+A checksum aids integrity checking. A trusted comparison or calculation is
+required before claiming that it passed. A valid checkpoint remains untrusted
+draft evidence. Incompatible, structurally invalid or damaged checkpoints
+require a corrected, compatible checkpoint. The validator rejects these
+inputs before continuation. Unresolved material conflicts remain in valid
+checkpoints and affected draft progression requires a recorded advisory user
+decision.
 
 Transfer preserves the draft information and its recorded dependencies,
 provenance and revision. Source and evidence files may need to be supplied
@@ -161,6 +216,45 @@ again. The previous conversation's implicit context, provider-specific
 state, independent review assurance and formal authority are unavailable in
 this portable checkpoint. Unchanged draft material can be reused after the
 inputs and dependency basis are checked.
+
+## Worked example — payment dispute service
+
+Consider the fictional Cedar Bank, a small regulated retail bank. The service
+receives payment dispute submissions, stores the disputed payment reference
+and case evidence, and records the agent's decision and timestamp in a dispute
+audit record. Use synthetic evidence and an original user-supplied authoring
+standard called Cedar Bank Draft Criteria, version 1. Its contextual criteria
+require traceable asset identification, measurable business attributes and
+explicit disposition of material conflicts. They assert no actual legal
+or regulatory requirement.
+
+1. Select the skill, initialize an engagement and draft `L1.what` (`L1.1`),
+   contextual business assets and information. Record the inventory and
+   its evidence, exclusions and unknown operating facts. Review it in the
+   advisory phase and record its handoff.
+2. Draft `L1.why` (`L1.2`), contextual business drivers and qualities, using
+   the exact reviewed `L1.what` revision. The fictional Privacy Lead requires
+   deletion of every copy of the complete dispute audit record within 24
+   hours after closure. The fictional Compliance Lead requires preservation
+   of that same complete record, unaltered and retrievable, for seven years
+   after closure. Both requirements refer to the same asset. The simulated
+   reviewer should identify the incompatible thresholds and pause the cell.
+3. Give an explicit unsigned advisory decision to retain the complete audit
+   record for seven years for dispute accountability. Record that the original
+   privacy requirement must be revised for this record, with its trade-off
+   and unverified regulatory applicability. Save the checkpoint with this
+   decision, original requirements and pending revision.
+4. Open a new conversation, select the same skill and upload the checkpoint
+   and unchanged synthetic inputs. After inspection or validation, ask the
+   assistant to revise and review only `L1.why`, preserving the earlier
+   `L1.what` work and its revision. Export the updated checkpoint.
+
+The owner-operated ChatGPT Work development observation followed this
+two-cell progression. Offline validation established the unchanged
+`L1.what` revision and the subsequent revised `L1.why` draft, including the
+recorded conflict and advisory decision. The assurance classification stayed
+**DRAFT / INCOMPLETE — NOT GOVERNED**. The other 34 cells were outside the
+observed workflow's scope.
 
 ## Move toward governed work
 

@@ -7,6 +7,7 @@ from __future__ import annotations
 import importlib.util
 import os
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -92,6 +93,73 @@ class ReleaseTagTests(unittest.TestCase):
                     f'release@{version}/evil'):
             with self.subTest(tag=bad), self.assertRaises(ValueError):
                 tags.version_for_tag(ROOT, bad)
+
+
+class SabsaDraftDownloadTests(unittest.TestCase):
+    def test_platform_filenames_render_from_current_version_without_asset_links(self):
+        version = (ROOT / 'VERSION').read_text().strip()
+        expected = links.render_sabsa_draft_packages(ROOT)
+        for platform in ('chatgpt', 'claude'):
+            self.assertIn(f'`jai-sabsa-draft-{version}-development-{platform}.zip`', expected)
+            self.assertIn(f'`jai-sabsa-draft-{version}-{platform}.zip`', expected)
+        self.assertNotIn('releases/download', expected)
+        self.assertNotIn('copilot.zip', expected)
+
+        raw = (ROOT / 'docs/getting-started/jai-sabsa-draft.md').read_text()
+        fake_page = type('Page', (), {'file': type('File', (), {'src_uri': 'getting-started/jai-sabsa-draft.md'})()})()
+        rendered = links.on_page_markdown(raw, page=fake_page, config=None, files=None)
+        self.assertIn(expected, rendered)
+        self.assertNotIn(links.SABSA_DRAFT_PACKAGES_TOKEN, rendered)
+
+    def test_source_version_changes_both_formats_and_invalid_versions_are_rejected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            naming = root / '.ai/setup/web/distribution_naming.py'
+            naming.parent.mkdir(parents=True)
+            naming.write_bytes((ROOT / '.ai/setup/web/distribution_naming.py').read_bytes())
+            (root / 'VERSION').write_text('27.01.10\n')
+            rendered = links.render_sabsa_draft_packages(root)
+            self.assertIn('jai-sabsa-draft-27.01.10-development-chatgpt.zip', rendered)
+            self.assertIn('jai-sabsa-draft-27.01.10-claude.zip', rendered)
+            (root / 'VERSION').write_text('27.13.10\n')
+            with self.assertRaises(ValueError):
+                links.render_sabsa_draft_packages(root)
+
+
+class ChatGPTDistributionFilenameTests(unittest.TestCase):
+    def test_source_and_historical_filenames_render_without_asset_links(self):
+        version = (ROOT / 'VERSION').read_text().strip()
+        expected = links.render_chatgpt_distribution_packages(ROOT)
+        for product in ('jai-lite-complete', 'jai-read-only', 'jai-read-only-mcp',
+                        'jai-persistent-workflow-management', 'jai-governed-workflow-execution'):
+            self.assertIn(f'`{product}-{version}-chatgpt.zip`', expected)
+        for legacy in ('jai-chatgpt-lite', 'jai-chatgpt-read-only', 'jai-chatgpt-mcp',
+                       'jai-persistent-workflow-management', 'jai-governed-workflow-execution'):
+            self.assertIn(f'`{legacy}-26.12.5.zip`', expected)
+        self.assertIn('`jai-governed-workflow-execution-26.12.4-preview-chatgpt.zip`', expected)
+        self.assertIn('`jai-governed-workflow-execution-preview-26.12.4.zip`', expected)
+        self.assertNotIn('releases/download', expected)
+        raw = (ROOT / 'docs/reference/versioning.md').read_text()
+        page = type('Page', (), {'file': type('File', (), {'src_uri': 'reference/versioning.md'})()})()
+        rendered = links.on_page_markdown(raw, page=page, config=None, files=None)
+        self.assertIn(expected, rendered)
+        self.assertNotIn(links.CHATGPT_DISTRIBUTION_PACKAGES_TOKEN, rendered)
+
+    def test_source_version_changes_current_names_only_and_rejects_malformed_version(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            naming = root / '.ai/setup/web/distribution_naming.py'
+            naming.parent.mkdir(parents=True)
+            naming.write_bytes((ROOT / '.ai/setup/web/distribution_naming.py').read_bytes())
+            (root / 'VERSION').write_text('27.01.10\n')
+            rendered = links.render_chatgpt_distribution_packages(root)
+            self.assertIn('jai-lite-complete-27.01.10-chatgpt.zip', rendered)
+            self.assertIn('jai-chatgpt-lite-26.12.5.zip', rendered)
+            self.assertIn('jai-governed-workflow-execution-26.12.4-preview-chatgpt.zip', rendered)
+            self.assertNotIn('27.01.10-preview-chatgpt.zip', rendered)
+            (root / 'VERSION').write_text('27.13.10\n')
+            with self.assertRaises(ValueError):
+                links.render_chatgpt_distribution_packages(root)
 
 
 if __name__ == '__main__':

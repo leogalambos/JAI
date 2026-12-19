@@ -89,10 +89,13 @@ All published distributions use the canonical professional catalogue, workflow
 and policy sources. Native installations render the provider-specific commands
 and skills for Codex and Claude Code. Portable Lite packages provide selected
 references to eligible chat clients for professional advice and draft guidance.
-The 26.12.5 SABSA Draft preview adds a portable structured
-checkpoint and evidence transfer. Its review, conflict decisions and checkpoint
-checks are advisory. Native assignment, independent review, formal validation
-and human decisions remain necessary for governed promotion.
+The 26.12.5 SABSA Draft preview adds a portable structured checkpoint and
+evidence transfer. The updated source exports the same professional draft
+workflow in ChatGPT private plugin and Claude custom skill formats. Its review,
+conflict decisions and architecture content are advisory. The packaged helper
+checks checkpoint structure and integrity deterministically when executed.
+Native assignment, independent review, formal validation and human decisions
+remain necessary for governed promotion.
 
 Connected products use Model Context Protocol (MCP), a standard interface
 between an AI client and a tool service on the operator's host. Read-only

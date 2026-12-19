@@ -93,13 +93,17 @@ installation, use its approved package files and the
 
 ### 2. Get the read-only package
 
-Download `jai-chatgpt-read-only-<version>.zip` for the same published JAI version
-as your universal archive. [JAI Releases](https://github.com/leogalambos/JAI/releases)
+Download `jai-read-only-<version>-chatgpt.zip` for the same published JAI version
+as your universal archive. Published releases through 26.12.5 retain
+`jai-chatgpt-read-only-<version>.zip`.
+[JAI Releases](https://github.com/leogalambos/JAI/releases)
 
 [Check the download](../reference/versioning.md#verify-a-download), then extract
 it and set `JAI_DIST` to the directory containing the extracted files. Keep
 those files together. When ChatGPT Work asks for the plugin, upload the inner
-`jai-chatgpt-mcp-<version>.zip`.
+`jai-read-only-mcp-<version>-chatgpt.zip`. Historical downloads contain the
+inner `jai-chatgpt-mcp-<version>.zip`. Verify each download using the checksum
+records issued with that exact release.
 
 If you already have the universal archive and prefer to work offline, run
 this in the same terminal to create the ZIP and the matching files. The

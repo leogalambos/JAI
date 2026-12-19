@@ -1,6 +1,6 @@
 # Connect JAI to Claude and other MCP clients
 
-**JAI 26.12.5.** Local stdio and Claude remote MCP access are implemented
+**JAI {{ JAI_VERSION }}.** Local stdio and Claude remote MCP access are implemented
 and locally verified. Actual Claude client interoperability remains unobserved.
 The [ChatGPT Work private route](chatgpt-mcp-read-only.md) remains available.
 Use a verified matching universal archive or source checkout for these commands.
@@ -101,7 +101,7 @@ operation.
 
 ### Prepare the local runtime and client configuration
 
-Use a verified JAI 26.12.5 universal source checkout. Keep the source tree available at a stable
+Use a verified JAI {{ JAI_VERSION }} universal source checkout. Keep the source tree available at a stable
 absolute path. Use the approved Python executable with the pinned runtime
 dependencies from `.ai/setup/web/requirements-read-only.txt` already
 installed, and an approved OpenSSL installation for the native verification
@@ -406,7 +406,7 @@ not been live-tested by JAI.
 
 ## Prepare the remote JAI connection offline { #prepare-jai-offline }
 
-Use a verified matching JAI 26.12.5 universal source checkout. The common installer and the
+Use a verified matching JAI {{ JAI_VERSION }} universal source checkout. The common installer and the
 existing Lite Complete and Modular exports remain independent of provider
 accounts. A Claude remote custom connector uses its URL and sign-in settings
 instead of an additional Claude-specific JAI ZIP.

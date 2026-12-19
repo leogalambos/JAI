@@ -1,5 +1,17 @@
 # Troubleshooting
 
+## Portable package filenames
+
+Check which JAI release or source export you are using. New portable
+distributions use platform-suffix names. Published releases through 26.12.5
+retain their original filenames and checksum records. Use the matching
+release or export's complete verification files. For read-only ChatGPT Work,
+extract the outer download and upload the verified inner plugin ZIP. For
+Persistent Workflow Management and Governed Workflow Execution, the ChatGPT
+suffix identifies the private plugin installation format. The service runtime,
+MCP client and chosen execution carrier have their own applicable requirements.
+[Current and historical package names](../reference/versioning.md#platform-specific-distribution-filenames).
+
 ## JAI Lite Modular uploads
 
 Select the platform-specific ZIP for ChatGPT, Claude or Copilot from the

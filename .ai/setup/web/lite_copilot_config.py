@@ -8,6 +8,7 @@ from hashlib import sha256
 import re
 
 from adapters.copilot import MAX_MEMBERS
+from distribution_naming import platform_archive_name, platform_stem
 
 
 _PREFIX = "jai-lite-modular-"
@@ -99,7 +100,7 @@ def _modules(catalogue):
     rows = {}
     for row in catalogue["modules"]:
         identifier = row["id"]
-        expected = f'{_PREFIX}{identifier}-{catalogue["release"]}-copilot.zip'
+        expected = platform_archive_name(_PREFIX.removesuffix('-'), catalogue['release'], 'copilot', module=identifier)
         if (not _ID.fullmatch(identifier) or identifier in rows or row["archive"] != expected
                 or row["area"] not in catalogue["areas"]):
             raise ValueError(f"invalid Copilot module identity or archive: {identifier}")
@@ -369,6 +370,6 @@ def build_configs(catalogue):
         filename = row["archive"].removesuffix(".zip") + ".conf"
         outputs[filename] = (_INTRO + "\n\n" + _sections(configuration)).encode("utf-8")
     if catalogue["complete_family"]:
-        filename = f'{_PREFIX}{catalogue["release"]}-copilot.agents.md'
+        filename = platform_stem(_PREFIX.removesuffix('-'), catalogue['release'], 'copilot') + '.agents.md'
         outputs[filename] = _combined_document(catalogue, rows)
     return outputs

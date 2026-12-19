@@ -28,6 +28,8 @@ REPOSITORY_TOKEN = "__JAI_GITHUB_REPOSITORY__"
 PRODUCT_VERSION_TOKEN = "{{ JAI_VERSION }}"
 PRODUCT_VERSION_RE = re.compile(r"[0-9]{2}\.(?:0[1-9]|1[0-2])\.[0-9]+\Z")
 RELEASE_INVENTORY_TOKEN = "{{ JAI_RELEASE_INVENTORY }}"
+CHATGPT_DISTRIBUTION_PACKAGES_TOKEN = "{{ JAI_CHATGPT_DISTRIBUTION_PACKAGES }}"
+SABSA_DRAFT_PACKAGES_TOKEN = "{{ JAI_SABSA_DRAFT_PACKAGES }}"
 HOME_NAV_TOKEN = "<!-- JAI_CANONICAL_NAVIGATION -->"
 _navigation = None
 
@@ -217,6 +219,73 @@ def render_release_inventory(root: Path) -> str:
     rows.extend(["", "## Registered agent procedures", "", "| Agent identifier |", "| --- |"])
     rows.extend(f"| `{name}` |" for name in manifest["agents"])
     return "\n".join(rows)
+
+
+def render_sabsa_draft_packages(root: Path) -> str:
+    """Render development and future-release SABSA Draft package filenames.
+
+    Args:
+        root: Source checkout containing VERSION and the distribution name rule.
+    Returns:
+        Markdown table of exact platform-specific filenames for the source version.
+    Raises:
+        ValueError: The authoritative version or a distribution name is invalid.
+        OSError: VERSION or the maintained naming source cannot be read.
+    """
+    version = (root / 'VERSION').read_text(encoding='utf-8').strip()
+    original = sys.path[:]
+    sys.path.insert(0, str(root / '.ai/setup/web'))
+    try:
+        from distribution_naming import platform_archive_name
+
+        rows = ['| Installation format | Development ZIP | Release ZIP if admitted |',
+                '| --- | --- | --- |']
+        for platform, label in (('chatgpt', 'ChatGPT Work private plugin'), ('claude', 'Claude custom skill')):
+            development = platform_archive_name('jai-sabsa-draft', version, platform, status='development')
+            release = platform_archive_name('jai-sabsa-draft', version, platform)
+            rows.append(f'| {label} | `{development}` | `{release}` |')
+        return '\n'.join(rows)
+    finally:
+        sys.path[:] = original
+
+
+def render_chatgpt_distribution_packages(root: Path) -> str:
+    """Render exact current and last-published ChatGPT distribution filenames.
+
+    Args:
+        root: Source checkout containing VERSION and the maintained naming rule.
+    Returns:
+        Markdown table of source-version filenames and original 26.12.5 names.
+        The engineering preview uses its fixed 26.12.4 version in both columns.
+    Raises:
+        ValueError: The authoritative version or distribution name is invalid.
+        OSError: VERSION or the maintained naming source cannot be read.
+    """
+    version = (root / 'VERSION').read_text(encoding='utf-8').strip()
+    original = sys.path[:]
+    sys.path.insert(0, str(root / '.ai/setup/web'))
+    try:
+        from distribution_naming import distribution_filename
+
+        rows = ['| Distribution | Current source filename | Original published filename |',
+                '| --- | --- | --- |']
+        for family, label in (
+            ('lite-complete', 'Lite Complete plugin'),
+            ('read-only', 'Read-only download'),
+            ('read-only-mcp', 'Read-only inner plugin'),
+            ('persistent-workflow-management', 'Persistent Workflow Management plugin'),
+            ('governed-workflow-execution', 'Governed Workflow Execution plugin'),
+        ):
+            current = distribution_filename(family, version)
+            historic = distribution_filename(family, '26.12.5', legacy=True)
+            rows.append(f'| {label} | `{current}` | `{historic}` |')
+        family = 'governed-workflow-execution-preview'
+        current = distribution_filename(family, '26.12.4')
+        historic = distribution_filename(family, '26.12.4', legacy=True)
+        rows.append(f'| Governed engineering preview (local only) | `{current}` | Original local export `{historic}` |')
+        return '\n'.join(rows)
+    finally:
+        sys.path[:] = original
 
 
 def _role_inventory(root, *, packaged=False):
@@ -478,6 +547,10 @@ def on_page_markdown(markdown, *, page, config, files):
     markdown = _expand_catalogue_counts(markdown, root)
     if RELEASE_INVENTORY_TOKEN in markdown:
         markdown = markdown.replace(RELEASE_INVENTORY_TOKEN, render_release_inventory(root))
+    if CHATGPT_DISTRIBUTION_PACKAGES_TOKEN in markdown:
+        markdown = markdown.replace(CHATGPT_DISTRIBUTION_PACKAGES_TOKEN, render_chatgpt_distribution_packages(root))
+    if SABSA_DRAFT_PACKAGES_TOKEN in markdown:
+        markdown = markdown.replace(SABSA_DRAFT_PACKAGES_TOKEN, render_sabsa_draft_packages(root))
     if "{{ JAI_ROLE_COVERAGE }}" in markdown:
         markdown = markdown.replace("{{ JAI_ROLE_COVERAGE }}", render_role_coverage(root))
     if "{{ JAI_PACKAGED_ROLE_COVERAGE }}" in markdown:

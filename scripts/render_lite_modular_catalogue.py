@@ -8,6 +8,10 @@ import argparse
 import json
 from pathlib import Path
 import re
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / '.ai/setup/web'))
+from distribution_naming import platform_archive_name
 
 
 _REPOSITORY = "https://github.com/leogalambos/JAI"
@@ -73,7 +77,9 @@ def _paired_modules(work, standalone, copilot=None):
             if not _MODULE.fullmatch(module) or module in rows:
                 raise ValueError(f"invalid or duplicate catalogue module: {module}")
             name = f"jai-lite-modular-{module}"
-            if row["skill_name"] != name or row["archive"] != f"{name}-{release}{suffix}.zip":
+            expected_archive = (platform_archive_name(name, release, target) if copilot is not None
+                                else f"{name}-{release}{suffix}.zip")
+            if row["skill_name"] != name or row["archive"] != expected_archive:
                 raise ValueError(f"catalogue archive identity differs for {module}")
             rows[module] = row
         by_target.append(rows)
@@ -107,7 +113,7 @@ def _agent_downloads(catalogue, modules, base):
     names, covered = set(), set()
     for row in sorted(agents, key=lambda item: item["id"]):
         identifier, selected = row["id"], row["modules"]
-        archive = f'jai-lite-agent-{identifier}-{catalogue["release"]}-copilot.zip'
+        archive = platform_archive_name('jai-lite-agent', catalogue['release'], 'copilot', module=identifier)
         if (row["kind"] != "recommended" or not _MODULE.fullmatch(identifier)
                 or identifier in names or row["archive"] != archive
                 or not selected or len(selected) != len(set(selected))

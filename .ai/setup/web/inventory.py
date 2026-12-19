@@ -64,13 +64,17 @@ _RUNTIME_FILES = {
     "policy/managed-policy.json", "artifacts/contracts/commercial-specialists.native-v3.json",
     "artifacts/contracts/role-deliverables.v2.json",
 }
-# These build-time inputs affect Lite exports even when absent from their catalogues.
+# These build-time inputs affect portable exports even when absent from their catalogues.
 BUILD_SOURCE_PATHS = frozenset({
     ".ai/setup/web/adapters/chatgpt.py", ".ai/setup/web/adapters/work_references.py",
     ".ai/setup/web/assurance/contracts.py", ".ai/setup/web/assurance/contract.schema.json",
     ".ai/setup/web/assurance/profiles.py", ".ai/setup/web/inventory.py",
     ".ai/setup/web/ir.py", ".ai/setup/web/ir.schema.json", ".ai/setup/web/lite_package.py",
+    ".ai/setup/web/distribution_naming.py",
     ".ai/setup/web/lite_modular.py", ".ai/setup/web/lite-modular-policy.json",
+    ".ai/setup/web/sabsa_draft_package.py", ".ai/setup/web/sabsa_draft_state.py",
+    ".ai/setup/web/sabsa-draft-checkpoint.schema.json", ".ai/runtime/sabsa/governed-catalogue.json",
+    ".ai/runtime/tools/sabsa_authoring.py",
     ".ai/setup/web/adapters/standalone_skill.py", ".ai/setup/web/adapters/copilot.py",
     ".ai/setup/web/lite_copilot_config.py",
     ".ai/setup/web/adapters/copilot_agent.py", ".ai/setup/web/adapters/copilot_assets/color.png",

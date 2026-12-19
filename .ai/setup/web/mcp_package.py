@@ -13,6 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "runtime/tools"))
 
 from adapters import chatgpt
 from assurance import contracts, profiles
+import distribution_naming
 import inventory
 import ir
 from mcp_b0 import registry
@@ -24,6 +25,7 @@ from routing import route
 _WEB = ".ai/setup/web/"
 _MODULES = {
     _WEB + "mcp_package.py": __file__,
+    _WEB + "distribution_naming.py": distribution_naming.__file__,
     _WEB + "adapters/chatgpt.py": chatgpt.__file__,
     _WEB + "assurance/profiles.py": profiles.__file__,
     _WEB + "mcp_b0/registry.py": registry.__file__,
@@ -72,6 +74,7 @@ _WORKFLOW_TOOLS = frozenset({
 })
 _REMOTE_MODULES = {
     _WEB + "mcp_package.py": __file__,
+    _WEB + "distribution_naming.py": distribution_naming.__file__,
     _WEB + "inventory.py": inventory.__file__,
     _WEB + "ir.py": ir.__file__,
     _WEB + "assurance/contracts.py": contracts.__file__,
@@ -94,6 +97,7 @@ _WORKFLOW_RUNTIME_INPUTS = tuple(sorted({
         "authentication/workflow_admission.py", "authority/relay.py", "daemon/jobs.py", "daemon/material.py",
         "daemon/native.py", "routing/route.py", "routing/route.schema.json", "ir.py",
         "requirements-read-only.txt", "mcp_binding.py", "mcp_package.py", "read_only_operator.py",
+        "distribution_naming.py",
     )),
     *(".ai/runtime/" + name for name in (
         "fabric/fabric.py", "tools/governed_delivery.py", "tools/lifecycle.py", "tools/lifecycle_projection.py",
@@ -504,12 +508,20 @@ def package_plan(root, *, profile="B-read", governed_candidate=False):
     return plan, adapter, {"surface": "work", "profile": profile, "inventory": (raw, envelope)}
 
 
-def _filename(adapter):
-    return f"{adapter.name}-{adapter.version}.zip"
+def _filename(adapter, *, legacy=False):
+    """Return the platform archive name, optionally selecting a historical read alias."""
+    families = {
+        "jai-chatgpt-mcp": "read-only-mcp",
+        _WORKFLOW_NAME: "persistent-workflow-management",
+        _GOVERNED_NAME: "governed-workflow-execution",
+        _GOVERNED_PREVIEW_NAME: "governed-workflow-execution-preview",
+    }
+    return distribution_naming.distribution_filename(families[adapter.name], adapter.version, legacy=legacy)
 
 
-def _sidecars(result, adapter):
-    name = _filename(adapter)
+def _sidecars(result, adapter, *, legacy=False):
+    """Return the package records with checksums bound to the selected filename."""
+    name = _filename(adapter, legacy=legacy)
     component = {
         "type": "application", "bom-ref": adapter.name, "name": adapter.name,
         "version": adapter.version, "hashes": [{"alg": "SHA-256", "content": result.sha256}],
@@ -553,10 +565,18 @@ def _sidecars(result, adapter):
 
 
 def _verify(directory, plan, adapter, options):
+    """Validate the exact canonical package and its current or historical sidecars."""
+    # Read historical exports under their original checksum-bearing filename.
+    # Two aliases would leave the input identity ambiguous.
+    candidates = [(legacy, _filename(adapter, legacy=legacy)) for legacy in (False, True)]
+    present = [(legacy, name) for legacy, name in candidates if os.path.lexists(directory / name)]
+    if len(present) != 1:
+        raise ValueError("expected one platform-specific distribution or its historical archive")
+    legacy, name = present[0]
     limit = archive._wire_limit(archive.Limits())
-    raw = route._read_checked(directory, _filename(adapter), limit)
+    raw = route._read_checked(directory, name, limit)
     result = archive.validate_archive(raw, plan, adapter, **options)
-    for name, data in _sidecars(result, adapter).items():
+    for name, data in _sidecars(result, adapter, legacy=legacy).items():
         if route._read(directory, name, len(data)) != data:
             raise ValueError("distribution sidecar differs from the trusted plan")
     return result
