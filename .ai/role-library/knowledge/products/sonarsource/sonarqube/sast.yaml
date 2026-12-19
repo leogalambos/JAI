@@ -1,0 +1,39 @@
+# SPDX-License-Identifier: BSD-4-Clause
+# Copyright (c) 2026 Leo Galambos and the Egothor team
+# https://www.egothor.org
+schema_version: 1
+id: products/sonarsource/sonarqube/sast
+title: SonarQube Server SAST product profile
+version: 1.0.0
+includes: []
+applicability: SonarQube Server 2026.6 public documentation; confirm exact edition and installed version.
+sections:
+- id: professional-evidence-profile
+  delivery: optional
+  reference: sast-profile.md
+  read_when: The declared assignment product is SonarQube Server SAST; confirm applicable capability and
+    evidence.
+  source: sonarqube-primary
+  applicability: SonarQube Server 2026.6 public documentation; confirm exact edition and installed version.
+  exclusions: Unconfirmed deployment or entitlement, live execution, reserved authority and independent
+    acceptance.
+  owner: JAI application security practice maintainers
+  reviewed: '2026-12-19'
+  scope:
+    product:
+    - sonarqube
+  classification:
+    reviewer: Independent professional content reviewer (applicability classification)
+    rule_version: 1
+    binding_sha256: 36c166a6e57e9457434f93db70d0a900c4643c67c78acfe9612190c5466b96b8
+sources:
+  sonarqube-primary:
+    publisher: SonarSource
+    authority: Public maintainer documentation
+    title: SonarQube Server project analysis setup
+    applicability: SonarQube Server 2026.6 public documentation; confirm exact edition and installed version.
+    reviewed: '2026-12-19'
+    owner: JAI application security practice maintainers
+    use_restrictions: Use public locators and original paraphrases.
+    review_trigger: the applicable product version, support, or professional control method changes
+    url: https://docs.sonarsource.com/sonarqube-server/analyzing-source-code/overview

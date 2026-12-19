@@ -637,11 +637,20 @@ def test_all_composed_roles_are_installed_and_discoverable(tmp_path):
                 assert ('references/' + row['slug'] + '.md').encode() in outputs[str(skill)]
 
                 for section in compilation.manifest['roles'][row['slug']]['context_sections']:
-                    if section['reference'] is not None:
+                    raw = instructions[row['slug']]
+                    block = raw[section['start']:section['end']]
+                    direct = outputs[str(provider_home / row['path'])]
+                    if not section['scope']:
+                        assert block in direct
                         continue
-                    reference = f'direct/{row["slug"]}/{section["id"]}.md'
+                    reference = section['reference']
+                    if reference is None:
+                        reference = f'direct/{row["slug"]}/{section["id"]}.md'
+                    else:
+                        reference = reference.removeprefix('knowledge/')
                     knowledge = provider_home / Path(row['path']).parent / 'knowledge'
                     index = outputs[str(knowledge / 'direct' / f'{row["slug"]}.md')]
                     assert ('../' + reference).encode() in index
-                    raw = instructions[row['slug']]
-                    assert outputs[str(knowledge / reference)] == raw[section['start']:section['end']]
+                    assert block not in direct
+                    if section['reference'] is None:
+                        assert outputs[str(knowledge / reference)] == block

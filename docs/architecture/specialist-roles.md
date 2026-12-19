@@ -19,6 +19,17 @@ Environment names can direct discovery. Confirm the actual remit before
 choosing the role. Keep cross-product guidance on the applicable base role
 when the same professional competence and output suffice.
 
+For application security, static analysis, dynamic analysis and composition
+analysis have distinct engineering evidence and activation conditions. Each
+method specialist inherits Application Security Engineer deliverables. A product
+knowledge module adds an optional, scope-matched reference to that method role.
+To extend the supported products, add a classified knowledge module and include
+it on the applicable method specialist, identifying its product facet, source
+revision, support limitations and evidence requirements. The method remains
+applicable when a particular product is absent; the optional reference requires
+an exact product scope and selection. See the application security profiles in
+`docs/reference/product-specializations.md` in the matching source checkout.
+
 A registered specialization inherits its professional contract and permitted
 work mode. For a governed workflow step, use an existing compatibility
 profile only where the workflow supports it and the reviewed enrollment

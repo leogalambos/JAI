@@ -1,0 +1,118 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="ai-inline-diagram-svg" viewBox="0 0 996 1406" role="img" aria-labelledby="workflow-application-security-control-assurance-title workflow-application-security-control-assurance-description">
+<!-- SPDX-License-Identifier: BSD-4-Clause; Copyright (c) 2026 Leo Galambos and the Egothor team; https://www.egothor.org -->
+<title id="workflow-application-security-control-assurance-title">Enterprise application security integration and control assurance (SAST and SCA)</title>
+<desc id="workflow-application-security-control-assurance-description">An independently reviewed, human-dispositioned application security control baseline with evidenced scope, protected delivery integration, accountable operations and remediation referrals. Arrows show the ordinary numbered stages. Follow the applicable path table for variant-only stages.</desc>
+<defs><marker id="workflow-application-security-control-assurance-arrow" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto"><path d="M0,0 L10,4 L0,8 z" fill="#147eaa"/></marker></defs>
+<rect width="100%" height="100%" rx="16" fill="#f6fafc" stroke="#cbdde8"/>
+<text x="30" y="38" font-family="Arial,Helvetica,sans-serif" font-size="23" fill="#102d43" font-weight="700" text-anchor="start">Enterprise application security integration and control assurance</text>
+<text x="30" y="62" font-family="Arial,Helvetica,sans-serif" font-size="23" fill="#102d43" font-weight="700" text-anchor="start">(SAST and SCA)</text>
+<path d="M318,242 L346,242" fill="none" stroke="#147eaa" stroke-width="3" marker-end="url(#workflow-application-security-control-assurance-arrow)"/>
+<path d="M642,242 L670,242" fill="none" stroke="#147eaa" stroke-width="3" marker-end="url(#workflow-application-security-control-assurance-arrow)"/>
+<path d="M822,384 L822,432" fill="none" stroke="#147eaa" stroke-width="3" marker-end="url(#workflow-application-security-control-assurance-arrow)"/>
+<path d="M678,608 L650,608" fill="none" stroke="#147eaa" stroke-width="3" marker-end="url(#workflow-application-security-control-assurance-arrow)"/>
+<path d="M354,608 L326,608" fill="none" stroke="#147eaa" stroke-width="3" marker-end="url(#workflow-application-security-control-assurance-arrow)"/>
+<path d="M174,774 L174,822" fill="none" stroke="#147eaa" stroke-width="3" marker-end="url(#workflow-application-security-control-assurance-arrow)"/>
+<path d="M318,938 L346,938" fill="none" stroke="#147eaa" stroke-width="3" marker-end="url(#workflow-application-security-control-assurance-arrow)"/>
+<path d="M642,938 L670,938" fill="none" stroke="#147eaa" stroke-width="3" marker-end="url(#workflow-application-security-control-assurance-arrow)"/>
+<g data-step="1"><rect x="30" y="100" width="288" height="284" rx="12" fill="#145776"/>
+<text x="46" y="129" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="700" text-anchor="start">1. Named authority</text>
+<text x="46" y="166" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="400" text-anchor="start">Record the application owner</text>
+<text x="46" y="190" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="400" text-anchor="start">mandate, intended use,</text>
+<text x="46" y="214" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="400" text-anchor="start">applicable policies, resources</text>
+<text x="46" y="238" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="400" text-anchor="start">and permitted change scope.</text>
+</g>
+<g data-step="2"><rect x="354" y="100" width="288" height="284" rx="12" fill="#145776"/>
+<text x="370" y="129" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="700" text-anchor="start">2. Solution Architect</text>
+<text x="370" y="166" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="400" text-anchor="start">Inventory applications,</text>
+<text x="370" y="190" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="400" text-anchor="start">repositories, build and</text>
+<text x="370" y="214" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="400" text-anchor="start">artifact boundaries, owners,</text>
+<text x="370" y="238" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="400" text-anchor="start">delivery mechanisms and</text>
+<text x="370" y="262" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="400" text-anchor="start">current controls. Compare</text>
+<text x="370" y="286" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="400" text-anchor="start">integration options and decide</text>
+<text x="370" y="310" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="400" text-anchor="start">readiness with the applicable</text>
+<text x="370" y="334" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="400" text-anchor="start">constraints.</text>
+</g>
+<g data-step="3"><rect x="678" y="100" width="288" height="284" rx="12" fill="#145776"/>
+<text x="694" y="129" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="700" text-anchor="start">3. Secure Delivery /</text>
+<text x="694" y="153" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="700" text-anchor="start">DevSecOps Architect</text>
+<text x="694" y="190" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="400" text-anchor="start">Translate security</text>
+<text x="694" y="214" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="400" text-anchor="start">architecture and risk</text>
+<text x="694" y="238" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="400" text-anchor="start">requirements into the delivery</text>
+<text x="694" y="262" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="400" text-anchor="start">control design, policy,</text>
+<text x="694" y="286" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="400" text-anchor="start">evidence interface, exception</text>
+<text x="694" y="310" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="400" text-anchor="start">governance, qualification</text>
+<text x="694" y="334" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="400" text-anchor="start">criteria and protected</text>
+<text x="694" y="358" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="400" text-anchor="start">delivery decisions.</text>
+</g>
+<g data-step="4"><rect x="678" y="442" width="288" height="332" rx="12" fill="#145776"/>
+<text x="694" y="471" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="700" text-anchor="start">4. Application Security</text>
+<text x="694" y="495" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="700" text-anchor="start">Engineer</text>
+<text x="694" y="532" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="400" text-anchor="start">Prepare the applicable method</text>
+<text x="694" y="556" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="400" text-anchor="start">profile, configuration and</text>
+<text x="694" y="580" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="400" text-anchor="start">tuning with the approved scope</text>
+<text x="694" y="604" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="400" text-anchor="start">and product documentation.</text>
+<text x="694" y="628" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="400" text-anchor="start">Where a specialist is assigned</text>
+<text x="694" y="652" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="400" text-anchor="start">separately, consume the</text>
+<text x="694" y="676" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="400" text-anchor="start">versioned specialist evidence</text>
+<text x="694" y="700" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="400" text-anchor="start">record and record the</text>
+<text x="694" y="724" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="400" text-anchor="start">accountable base-role</text>
+<text x="694" y="748" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="400" text-anchor="start">disposition.</text>
+</g>
+<g data-step="5"><rect x="354" y="442" width="288" height="332" rx="12" fill="#145776"/>
+<text x="370" y="471" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="700" text-anchor="start">5. CI/ CD Platform Engineer</text>
+<text x="370" y="508" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="400" text-anchor="start">Integrate control evidence</text>
+<text x="370" y="532" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="400" text-anchor="start">into governed build, review,</text>
+<text x="370" y="556" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="400" text-anchor="start">repository and release paths</text>
+<text x="370" y="580" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="400" text-anchor="start">within approved change scope.</text>
+<text x="370" y="604" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="400" text-anchor="start">Coordinate protected gate</text>
+<text x="370" y="628" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="400" text-anchor="start">ownership and recovery with</text>
+<text x="370" y="652" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="400" text-anchor="start">release engineering.</text>
+</g>
+<g data-step="6"><rect x="30" y="442" width="288" height="332" rx="12" fill="#145776"/>
+<text x="46" y="471" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="700" text-anchor="start">6. Test Manager</text>
+<text x="46" y="508" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="400" text-anchor="start">Independently qualify method</text>
+<text x="46" y="532" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="400" text-anchor="start">coverage, validity,</text>
+<text x="46" y="556" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="400" text-anchor="start">integration and gate</text>
+<text x="46" y="580" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="400" text-anchor="start">effectiveness against the</text>
+<text x="46" y="604" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="400" text-anchor="start">design using controlled</text>
+<text x="46" y="628" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="400" text-anchor="start">fixtures and supplied</text>
+<text x="46" y="652" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="400" text-anchor="start">attributable evidence.</text>
+</g>
+<g data-step="7"><rect x="30" y="832" width="288" height="212" rx="12" fill="#145776"/>
+<text x="46" y="861" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="700" text-anchor="start">7. Control Owner</text>
+<text x="46" y="898" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="400" text-anchor="start">Consolidate exact design,</text>
+<text x="46" y="922" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="400" text-anchor="start">configuration, integration and</text>
+<text x="46" y="946" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="400" text-anchor="start">qualification records with</text>
+<text x="46" y="970" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="400" text-anchor="start">coverage gaps, exceptions,</text>
+<text x="46" y="994" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="400" text-anchor="start">support, metrics and lifecycle</text>
+<text x="46" y="1018" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="400" text-anchor="start">responsibilities.</text>
+</g>
+<g data-step="8"><rect x="354" y="832" width="288" height="212" rx="12" fill="#145776"/>
+<text x="370" y="861" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="700" text-anchor="start">8. Internal IT Auditor</text>
+<text x="370" y="898" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="400" text-anchor="start">Independently examine the</text>
+<text x="370" y="922" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="400" text-anchor="start">exact qualification or</text>
+<text x="370" y="946" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="400" text-anchor="start">periodic review dossier and</text>
+<text x="370" y="970" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="400" text-anchor="start">assess evidence reliability,</text>
+<text x="370" y="994" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="400" text-anchor="start">coverage, control</text>
+<text x="370" y="1018" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="400" text-anchor="start">effectiveness and ownership.</text>
+</g>
+<g data-step="9"><rect x="678" y="832" width="288" height="212" rx="12" fill="#145776"/>
+<text x="694" y="861" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="700" text-anchor="start">9. Named authority</text>
+<text x="694" y="898" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="400" text-anchor="start">Record the exact human</text>
+<text x="694" y="922" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="400" text-anchor="start">acceptance or rejection of the</text>
+<text x="694" y="946" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="400" text-anchor="start">reviewed control scope and the</text>
+<text x="694" y="970" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="400" text-anchor="start">accountable owner operational</text>
+<text x="694" y="994" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="400" text-anchor="start">takeover or periodic</text>
+<text x="694" y="1018" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="400" text-anchor="start">disposition.</text>
+</g>
+<g data-step="10"><rect x="678" y="1102" width="288" height="236" rx="12" fill="#145776"/>
+<text x="694" y="1131" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="700" text-anchor="start">10. Control Owner</text>
+<text x="694" y="1168" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="400" text-anchor="start">Review operating evidence for</text>
+<text x="694" y="1192" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="400" text-anchor="start">drift, missed analysis,</text>
+<text x="694" y="1216" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="400" text-anchor="start">coverage loss, disputed</text>
+<text x="694" y="1240" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="400" text-anchor="start">findings, expired exceptions,</text>
+<text x="694" y="1264" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="400" text-anchor="start">policy changes and remediation</text>
+<text x="694" y="1288" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="400" text-anchor="start">referrals. Identify the</text>
+<text x="694" y="1312" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#ffffff" font-weight="400" text-anchor="start">requalification scope.</text>
+</g>
+</svg>

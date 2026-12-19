@@ -1,0 +1,57 @@
+# SPDX-License-Identifier: BSD-4-Clause
+# Copyright (c) 2026 Leo Galambos and the Egothor team
+# https://www.egothor.org
+schema_version: 1
+id: methods/application-security/sca
+title: Enterprise SCA professional practice
+version: 1.0.0
+includes: []
+applicability: Enterprise SCA control engineering and qualification for the declared software delivery
+  boundary.
+sections:
+- id: method-obligations
+  delivery: required
+  text: Reconcile resolved dependencies, component inventory and SBOM with immutable candidate artifacts.
+    Pin supported analysis route, policy and intelligence context; establish actual enforcement and record
+    exceptions. Distinguish detected components from deployed runtime exposure and proven exploitability.
+    Verify remediation on exact rebuilt artifacts.
+  source: jai-sca-practice
+  applicability: Enterprise SCA control engineering and qualification for the declared software delivery
+    boundary.
+  exclusions: Offensive testing authority, independent assurance of own work, risk acceptance and release
+    decisions.
+  owner: JAI application security practice maintainers
+  reviewed: '2026-12-19'
+  scope: {}
+  classification:
+    reviewer: Independent professional content reviewer (applicability classification)
+    rule_version: 1
+    binding_sha256: de84cd083da046438ffc745c45e4d436029dda7e3d17a29e1edc18705d9e8723
+- id: professional-evidence-profile
+  delivery: optional
+  reference: sca-evidence.md
+  read_when: Read for intake, coverage design, integration, qualification, triage or operational review.
+  source: jai-sca-practice
+  applicability: Enterprise SCA control engineering and qualification for the declared software delivery
+    boundary.
+  exclusions: Offensive testing authority, independent assurance of own work, risk acceptance and release
+    decisions.
+  owner: JAI application security practice maintainers
+  reviewed: '2026-12-19'
+  scope: {}
+  classification:
+    reviewer: Independent professional content reviewer (applicability classification)
+    rule_version: 1
+    binding_sha256: 8a9a472917051fa637fe1931e1889e11b7b3ad39ef779f348a64954cdf06ac1c
+sources:
+  jai-sca-practice:
+    publisher: JAI
+    authority: Canonical professional guidance
+    title: Application Security Engineer professional guidance
+    applicability: Enterprise SCA control engineering and qualification for the declared software delivery
+      boundary.
+    reviewed: '2026-12-19'
+    owner: JAI application security practice maintainers
+    use_restrictions: Use public locators and original paraphrases.
+    review_trigger: the applicable product version, support, or professional control method changes
+    locator: .ai/skills/it-roles-security-operations-and-defensive-security/references/application-security-engineer.md

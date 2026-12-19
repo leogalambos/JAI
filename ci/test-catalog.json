@@ -1682,6 +1682,8 @@
     {
       "paths": [
         ".ai/role-library/roles/products/**",
+        ".ai/role-library/roles/methods/application-security/**",
+        ".ai/role-library/knowledge/methods/application-security/**",
         ".ai/role-library/knowledge/products/**",
         "docs/reference/product-specializations.md"
       ],

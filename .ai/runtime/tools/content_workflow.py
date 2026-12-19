@@ -24,6 +24,7 @@ from infrastructure_workflow_definitions import DELIVERY, EVIDENCE
 
 # Numbers are editorial selections of canonical role deliverables, not title matching.
 SELECTIONS = {
+'application-security-control-assurance': ['source','4','2','2','1','2','2','3','source','3'],
 'technical-security-evidence-assessment': ['source','source','source','source'],
 'network-security-segmentation-assessment': ['source'] * 8,
 'fraud-monitoring-platform-security-assessment': ['source'] * 8,

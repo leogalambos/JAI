@@ -236,12 +236,14 @@ def _assessment_pages(snapshot, index, files):
         row = workflows[identifier]
         for name in names:
             path = "assessments/" + name
-            source = snapshot["resources"][inventory.ASSESSMENT_REFERENCE_ROOT + name]
+            source_path = inventory.ROLE_ASSESSMENT_REFERENCES.get(name, inventory.ASSESSMENT_REFERENCE_ROOT + name)
+            source = snapshot["resources"][source_path]
             originals[path] = source["content"].encode("utf-8")
             pages[path] = originals[path]
         for path in {row["navigation"], *(step["constraints"] for step in row["steps"])}:
             links = ["\n## Applicable assessment references\n",
-                     "Use these packaged references for the selected assessment and authorized supplied evidence. "
+                     "Select the reference matching the assessment method and confirmed product scope. "
+                     "Use the packaged guidance with authorized supplied evidence. "
                      "Commands describe a separate authorized native operator environment. "
                      "Lite supplies advisory guidance and cannot execute local analyses, validate permissions, "
                      "perform independent review, or grant authority. External citations identify sources.\n"]
@@ -311,7 +313,7 @@ def _origins(snapshot, index):
         ref = _record_ref(canonical)
         paths = _record_sources(snapshot, canonical)
         for name in inventory.ASSESSMENT_REFERENCES.get(identifier, ()):
-            source = inventory.ASSESSMENT_REFERENCE_ROOT + name
+            source = inventory.ROLE_ASSESSMENT_REFERENCES.get(name, inventory.ASSESSMENT_REFERENCE_ROOT + name)
             paths.add(source)
             origins["assessments/" + name] = (source, {source}, None)
         all_sources = paths.copy()

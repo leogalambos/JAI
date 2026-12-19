@@ -253,6 +253,41 @@ def test_partition_keeps_existing_roles_when_new_canonical_items_are_added(canon
     assert all(after[key].workflows == before.workflows for key, before in partition.items())
 
 
+def test_application_security_methods_and_product_profiles(export, tmp_path):
+    """Expose advisory profiles while retaining the execution-tier handoff."""
+    _, files, catalogue = export
+    module = next(row for row in catalogue['modules'] if row['id'] == 'application-security')
+    assert set(module['workflows']) == {'application-security-control-assurance', 'dast-control-assurance'}
+    manifest = json.loads(files[module['archive'].removesuffix('.zip') + '.manifest.json'])
+    assert any(row['canonical_ref'] == '.ai/skills/it-role-workflows/references/dast-methodology.md'
+               for row in manifest['files'])
+    reader = _reader(files, module, tmp_path)
+    members = _members(files[module['archive']])
+    for role, product, query, profile, workflow in (
+        ('static-application-security-testing-specialist', 'sonarqube', 'SonarQube source analysis',
+         'sonarqube-sast-profile.md', 'application-security-control-assurance'),
+        ('dynamic-application-security-testing-specialist', 'webinspect', 'OpenText WebInspect',
+         'webinspect-dast-profile.md', 'dast-control-assurance'),
+        ('software-composition-analysis-specialist', 'jfrog-xray', 'JFrog Xray',
+         'xray-sca-profile.md', 'application-security-control-assurance'),
+    ):
+        assert module['roles'][role]['primary']
+        assert reader.shortlist(role, kind='role')['result']['candidates'][0]['id'] == role
+        assert reader.shortlist(query, kind='role')['result']['candidates'][0]['id'] == role
+        assert reader.shortlist(product.replace('-', ' '), kind='role')['result']['candidates'][0]['id'] == role
+        record = reader.index['entries']['role'][role]
+        assert 'application-security-engineer' in record['ancestry']
+        assert record['status'] == 'HANDOFF_REQUIRED' and not record['knowledge']
+        with pytest.raises(route.RouteError) as error:
+            reader.context('role', role, scope={'product': product})
+        assert error.value.code == 'UNSUPPORTED_CAPABILITY'
+        source = lite.inventory.ROLE_ASSESSMENT_REFERENCES[profile]
+        declared = next(row for row in manifest['files'] if row['canonical_ref'] == source)
+        assert members[declared['path']] == (ROOT / source).read_bytes()
+        context = reader.context('workflow', workflow, step=1)
+        assert any(profile in entry['content'] for entry in context['result']['files'])
+
+
 def test_over_budget_modules_report_semantic_partition_inputs(tmp_path):
     """Reject a complete workflow or category over budget without writing an archive."""
     policy, _, _ = modular._policy(ROOT, None)

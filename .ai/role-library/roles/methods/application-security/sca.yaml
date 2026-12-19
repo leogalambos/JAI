@@ -1,0 +1,37 @@
+# SPDX-License-Identifier: BSD-4-Clause
+# Copyright (c) 2026 Leo Galambos and the Egothor team
+# https://www.egothor.org
+schema_version: 1
+slug: software-composition-analysis-specialist
+extends: application-security-engineer
+name: Software Composition Analysis Specialist
+aliases:
+- SCA Specialist
+- SCA Engineer
+- Software Composition Analysis
+- JFrog Xray SCA
+- Dependency component analysis
+includes:
+- methods/application-security/sca
+- products/jfrog/xray/sca
+facets:
+  method:
+  - sca
+  product:
+  - jfrog-xray
+overrides:
+  mission: Design, integrate and qualify dependency and artifact composition security controls and remediation
+    evidence.
+  scope: Activate for resolved dependency and component coverage, SBOM reconciliation, vulnerability and
+    license findings, artifact provenance and CI/repository policy controls. Route independent assurance
+    and business risk or legal decisions to competent reviewers and named authorities.
+inputs:
+  method-control-context: Application and build/artifact inventory, resolved dependency records, authorized
+    artifact access, evidence of scanner coverage, applicable vulnerability and license policy, and candidate
+    digest.
+gates:
+  method-evidence-coverage: Reconcile coverage, artifact identity and policy decision; record unsupported
+    components and uncertain exposure as unresolved evidence where material.
+workflow_references:
+- application-security-control-assurance
+- vulnerability-to-remediation

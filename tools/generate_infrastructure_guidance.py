@@ -55,6 +55,10 @@ def _render(compilation, root=_ROOT):
 
 def _provider_instruction(path, raw, sections, provider_files):
     """Defer assignment-scoped passages to individually linked provider references."""
+    has_generic_knowledge = any(not section['scope'] for section in sections)
+    sections = [section for section in sections if section['scope']]
+    if not sections:
+        return raw
     role = Path(path)
     index = f'knowledge/direct/{role.stem}.md'
     links = []
@@ -68,7 +72,8 @@ def _provider_instruction(path, raw, sections, provider_files):
         links.append(f'- [{section["id"]}](../{reference.removeprefix("knowledge/")}) ({scope})')
     for section in sorted(sections, key=lambda entry: entry['start'], reverse=True):
         raw = raw[:section['start']] + raw[section['end']:]
-    raw = raw.replace(b'## Professional knowledge\n\n', b'', 1)
+    if not has_generic_knowledge:
+        raw = raw.replace(b'## Professional knowledge\n\n', b'', 1)
     provider_files[(role.parent / index).as_posix()] = (
         '# Task-specific professional knowledge\n\n'
         'Read a reference only if the assigned work matches the scope listed for it.\n\n'

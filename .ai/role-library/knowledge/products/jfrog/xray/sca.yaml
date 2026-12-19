@@ -1,0 +1,41 @@
+# SPDX-License-Identifier: BSD-4-Clause
+# Copyright (c) 2026 Leo Galambos and the Egothor team
+# https://www.egothor.org
+schema_version: 1
+id: products/jfrog/xray/sca
+title: JFrog Xray SCA product profile
+version: 1.0.0
+includes: []
+applicability: JFrog Xray public rolling documentation; confirm installed release, license and integration
+  versions.
+sections:
+- id: professional-evidence-profile
+  delivery: optional
+  reference: sca-profile.md
+  read_when: The declared assignment product is JFrog Xray SCA; confirm applicable capability and evidence.
+  source: jfrog-xray-primary
+  applicability: JFrog Xray public rolling documentation; confirm installed release, license and integration
+    versions.
+  exclusions: Unconfirmed deployment or entitlement, live execution, reserved authority and independent
+    acceptance.
+  owner: JAI application security practice maintainers
+  reviewed: '2026-12-19'
+  scope:
+    product:
+    - jfrog-xray
+  classification:
+    reviewer: Independent professional content reviewer (applicability classification)
+    rule_version: 1
+    binding_sha256: 2b0636024db3e575ba67bb30bcac0c9794e6171d77aee1faa0bae371455a14ea
+sources:
+  jfrog-xray-primary:
+    publisher: JFrog
+    authority: Public maintainer documentation
+    title: JFrog Xray supported technologies
+    applicability: JFrog Xray public rolling documentation; confirm installed release, license and integration
+      versions.
+    reviewed: '2026-12-19'
+    owner: JAI application security practice maintainers
+    use_restrictions: Use public locators and original paraphrases.
+    review_trigger: the applicable product version, support, or professional control method changes
+    url: https://docs.jfrog.com/security/docs/supported-technologies-xray

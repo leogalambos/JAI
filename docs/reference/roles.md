@@ -19,7 +19,7 @@ For choosing between role knowledge and a registered specialist, see [Designing 
 
 The standard distribution includes **{{ JAI_PACKAGED_ROLE_COVERAGE }}**,
 including **{{ JAI_SPECIALIZATION_COVERAGE }}**. Select a specialization in the
-table to see its product-specific scope, practices and evidence. The professional
+table to see its method or product scope, practices and evidence. The professional
 base link opens the inherited output contracts.
 
 The [product specialization profiles](product-specializations.md) chapter groups these details in one place.

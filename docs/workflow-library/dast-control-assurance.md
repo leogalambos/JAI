@@ -6,6 +6,13 @@
 
 An existing containerised CI/CD pipeline needs a DAST control introduced, qualified, reassessed or evaluated for release.
 
+For application and interface coverage, test identity and session evidence,
+and the optional OpenText WebInspect product profile, consult the
+[Dynamic Application Security Testing Specialist](../reference/product-specializations.md#dynamic-application-security-testing-specialist).
+The role inherits the Application Security Engineer's professional contract.
+Apply the established DAST methodology and separately authorized assessment
+operation for the actual target and scope.
+
 ## Intended outcome
 
 An implemented and qualified DAST integration with operational takeover, or a bounded qualification, release evidence or continuous assurance decision.

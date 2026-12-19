@@ -143,8 +143,8 @@ def case():
 def test_all_canonical_handoffs_have_explicit_sources_receivers_and_contracts():
     catalog=load_bindings(ROOT)
     assert catalog==build(ROOT)
-    assert catalog['handoff_count']==256
-    assert catalog['workflow_count']==28
+    assert catalog['handoff_count']==266
+    assert catalog['workflow_count']==29
     workflows={w['key']:w for w in json.loads((ROOT/'.ai/runtime/workflows.json').read_text())['workflows']}
     for row in catalog['bindings']:
         source=workflows[row['workflow_id']]
@@ -167,7 +167,7 @@ def test_draft_receiving_cli_cannot_claim_acceptance(tmp_path,capsys):
     a.write_text(json.dumps(model));b.write_text(json.dumps(report))
     assert main(['--root',str(ROOT),'check','semantic-to-enterprise-publication:1',str(a),str(b)])==2
     assert main(['--root',str(ROOT),'list'])==0
-    assert '256' in capsys.readouterr().out
+    assert '266' in capsys.readouterr().out
 
 
 def test_wrong_contract_and_forged_rehashed_qa_are_not_accepted():
@@ -1315,6 +1315,35 @@ def test_dast_integration_qualification_requires_workstream_evidence_and_path(de
     result = check(row['handoff_id'], model, report, ROOT, trusted_executions=dispatcher)
     assert result['status'] == 'ACCEPTANCE_PENDING'
     assert finding in result['findings']
+
+
+@pytest.mark.parametrize('path, scope_field', [
+    ('sast-integration', 'repository_revisions'),
+    ('sca-integration', 'artifact_digests'),
+])
+def test_appsec_method_handoff_requires_exact_scoped_evidence(path, scope_field):
+    """Missing source or artifact identity cannot pass the chosen AppSec gate."""
+    row, model, spec, _ = _variant_case('application-security-control-assurance:4', path)
+    unit = row['variant_bindings'][path]['handoff_content_contract']['units'][0]
+    del model['semantic_units'][unit['semantic_field']][scope_field]
+    model, review, dispatcher, _ = _host_reviewed_workflow(model, spec)
+    report = evaluate(model, spec, reviewer=review, trusted_executions=dispatcher)
+    result = check(row['handoff_id'], model, report, ROOT, trusted_executions=dispatcher)
+    assert result['status'] == 'ACCEPTANCE_PENDING'
+    assert 'HANDOFF_CONTENT_MISSING_OR_INVALID' in result['findings']
+
+
+@pytest.mark.parametrize('path', ['sast-integration', 'sca-integration'])
+def test_appsec_periodic_review_cannot_complete_engineering_stage(path):
+    """Periodic assurance cannot pretend to execute an integration-only stage."""
+    row, model, spec, _ = _variant_case('application-security-control-assurance:4', path)
+    context = next(item['payload'] for item in model['evidence'] if item['id'] == 'SYN-CONTEXT')
+    periodic = path.replace('-integration', '-periodic-review')
+    context.update(variant=periodic, mechanism_variant=periodic, selected_path=periodic)
+    model, review, dispatcher, _ = _host_reviewed_workflow(model, spec)
+    report = evaluate(model, spec, reviewer=review, trusted_executions=dispatcher)
+    result = check(row['handoff_id'], model, report, ROOT, trusted_executions=dispatcher)
+    assert 'WORKFLOW_STAGE_OUTSIDE_SELECTED_PATH' in result['findings']
 
 
 @pytest.mark.parametrize("workflow, route, expected", [

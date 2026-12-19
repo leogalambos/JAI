@@ -448,6 +448,7 @@ The links below specify shared requirements. Role pages select the effective fou
 
 - [Access request to periodic review: source-owned handoff contracts](workflow-access-request-to-review.md)
 - [AI system from idea to approved production use: source-owned handoff contracts](workflow-ai-system-approval.md)
+- [Enterprise application security integration and control assurance (SAST and SCA): source-owned handoff contracts](workflow-application-security-control-assurance.md)
 - [Architecture model to repository governance: source-owned handoff contracts](workflow-architecture-model-to-repository-governance.md)
 - [Business case to realised benefits: source-owned handoff contracts](workflow-business-case-to-benefits.md)
 - [Inherited codebase takeover: source-owned handoff contracts](workflow-codebase-takeover.md)

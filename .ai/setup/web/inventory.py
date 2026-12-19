@@ -35,10 +35,23 @@ _PROJECT_LICENSE = "BSD-4-Clause"
 LITE_BRAND_SOURCE = "docs/assets/images/logo-mark.svg"
 # Advisory assessment requires local evidence guidance when external fetches are unavailable.
 ASSESSMENT_REFERENCE_ROOT = ".ai/skills/it-role-workflows/references/"
+# Explicit advisory references for security engineering handoffs. The sources
+# remain owned by the composed method/product knowledge library.
+ROLE_ASSESSMENT_REFERENCES = {
+    "sast-evidence.md": _LIBRARY + "knowledge/methods/application-security/sast-evidence.md",
+    "dast-evidence.md": _LIBRARY + "knowledge/methods/application-security/dast-evidence.md",
+    "sca-evidence.md": _LIBRARY + "knowledge/methods/application-security/sca-evidence.md",
+    "sonarqube-sast-profile.md": _LIBRARY + "knowledge/products/sonarsource/sonarqube/sast-profile.md",
+    "webinspect-dast-profile.md": _LIBRARY + "knowledge/products/opentext/webinspect/dast-profile.md",
+    "xray-sca-profile.md": _LIBRARY + "knowledge/products/jfrog/xray/sca-profile.md",
+}
 _COMMON_ASSESSMENT_REFERENCES = (
     "technical-security-evidence-assessment.md", "technical-security-evidence-methods.v1.json",
 )
 ASSESSMENT_REFERENCES = {
+    "dast-control-assurance": ("dast-methodology.md", "dast-evidence.md", "webinspect-dast-profile.md"),
+    "application-security-control-assurance": ("sast-evidence.md", "sca-evidence.md",
+        "sonarqube-sast-profile.md", "xray-sca-profile.md"),
     "technical-security-evidence-assessment": _COMMON_ASSESSMENT_REFERENCES,
     "network-security-segmentation-assessment": (*_COMMON_ASSESSMENT_REFERENCES,
         "network-segmentation-methods.md", "banking-ict-assessment-applicability.md"),
@@ -628,6 +641,8 @@ def compile_inventory(root):
         sources.record("policy", "native-agent-policy", policy, [_POLICY],
                        reference=sources.asset(_POLICY, export="reference-only"))
         _roles(sources, composition, packaged, policy)
+        for path in ROLE_ASSESSMENT_REFERENCES.values():
+            sources.asset(path)
         _contracts(sources)
         _workflows(sources, load_bindings)
         _runtime(sources)

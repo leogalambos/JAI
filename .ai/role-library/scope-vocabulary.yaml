@@ -51,7 +51,10 @@ dimensions:
   - telemetry-onboarding
   - workforce-sign-in-policy
   method:
+  - dast
   - sabsa
+  - sast
+  - sca
   product:
   - active-directory-domain-services
   - android
@@ -62,6 +65,7 @@ dimensions:
   - fortigate-fortios
   - ibm-qradar-siem
   - java-se
+  - jfrog-xray
   - keycloak
   - microsoft-entra-id
   - open-policy-agent
@@ -71,9 +75,11 @@ dimensions:
   - sap-abap-cloud
   - sap-cloud-erp
   - sentinel
+  - sonarqube
   - splunk-enterprise-security
   - splunk-platform
   - ubuntu-server-lts
+  - webinspect
   - windows-server
   - workforce-identity
   task:

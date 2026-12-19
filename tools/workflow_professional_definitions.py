@@ -9,6 +9,7 @@ source gates and do not establish external-standard conformance or approval.
 """
 
 SPECIALIST_WORKFLOW_KEYS = frozenset({
+    'application-security-control-assurance',
     'dast-control-assurance',
     'technical-security-evidence-assessment',
     'network-security-segmentation-assessment',
@@ -67,6 +68,18 @@ DAST_METHOD_SECTIONS = {
 
 
 HANDOFF_REQUIREMENTS = {
+    'application-security-control-assurance': [
+        ('appsec_mandate', 'mandate_ref application_scope intended_use policy_ref owners authorised_scope'),
+        ('appsec_current_state', 'mandate_ref application_inventory repository_inventory build_inventory artifact_inventory delivery_paths coverage_gaps owners architecture_decision_ref feasibility_evidence pending_prerequisites'),
+        ('appsec_design', 'scope_ref risk_refs requirements policy_ref product_applicability coverage_criteria evidence_validity exception_rules authority_matrix qualification_plan'),
+        ('appsec_method_baseline', 'design_ref scope_ref product_version profile_ref configuration_ref technical_observations finding_dispositions coverage_limits specialist_evidence_record'),
+        ('appsec_integration', 'design_ref profile_ref pipeline_revision repository_revision subject_binding evidence_integrity gate_policy integration_tests negative_results recovery'),
+        ('appsec_qualification', 'plan_ref tested_revisions expected_coverage observed_coverage positive_results negative_results validity_results limits verdict'),
+        ('appsec_dossier', 'design_ref implementation_refs qualification_ref qualified_scope unresolved_criteria exceptions findings_ref runbook owners metrics requalification_triggers'),
+        ('appsec_independent_review', 'reviewer independence dossier_ref criteria_refs evidence_refs findings limits verdict'),
+        ('appsec_disposition', 'review_ref exact_scope human_decision authority_ref effective_conditions exception_disposition runbook_ref accountable_owner review_date'),
+        ('appsec_periodic_review', 'baseline_ref review_period operating_evidence coverage_drift invalid_runs unresolved_findings exception_status remediation_refs requalification_scope owners'),
+    ],
     'technical-security-evidence-assessment': [
         ('technical_assessment_scope', 'scope_ref intended_use subjects accountable_duties policy_ref custody_scope evidence_availability'),
         ('technical_assessment_plan', 'plan_ref scope_ref assessment_objectives examination_objects criteria_refs method_refs evidence_requirements independence_requirements'),
@@ -387,6 +400,16 @@ HANDOFF_REQUIREMENTS.update({
 # distinct entry questions, normal variants and failure/exit semantics.
 # Tuple: required inputs; variant -> mechanism/evidence; rework; stop; exit.
 WORKFLOW_PROFILES = {
+    'application-security-control-assurance': (
+        ['Exact application and delivery scope, product version and edition, confirmed applicability, policy, control owner and human decision authority',
+         'Versioned inventory, evidence and existing qualification if applicable'],
+        [('sast-integration', 'Introduce or materially requalify static application security testing', 'Mandate, repository and build scope, analysis configuration, protected integration, coverage and validity qualification, independent review and takeover'),
+         ('sca-integration', 'Introduce or materially requalify software composition analysis', 'Mandate, component and artifact scope, SBOM and policy evidence, protected integration, qualification, independent review and takeover'),
+         ('sast-periodic-review', 'Assess operation of a qualified SAST control', 'Accepted baseline, actual analysis scope, missed or invalid runs, finding and exception dispositions, independent review and human disposition'),
+         ('sca-periodic-review', 'Assess operation of a qualified SCA control', 'Accepted baseline, exact artifact and component coverage, vulnerability and licence policy operation, exceptions, independent review and human disposition')],
+        'Return missing evidence, unsupported scope and failed qualification to accountable owners. Reuse unchanged scoped evidence and requalify materially changed scope.',
+        'Hold mandatory gaps, untrusted evidence or absent human authority. Use supplied evidence and authorised synthetic fixtures only. Workflow selection grants no live testing, production change or release authority.',
+        'Bind the exact reviewed scope and human decision to operational ownership. Refer confirmed findings through vulnerability-to-remediation; keep unresolved findings and time-bound exceptions visible.'),
     'network-security-segmentation-assessment': (
         ['Exact network and enforcement scope, intended use, named accountable duties and evidence authority',
          'Approved zoning and stage guidelines, communication matrix and exception/assignment revisions',
@@ -594,6 +617,8 @@ WORKFLOW_MECHANISM_BASES = {('production-change', 'abap-cloud'): 'application'}
 ONBOARDING_OVERLAYS = {'data-ai', 'critical-regulated'}
 ONBOARDING_MECHANISMS = ['cloud-native', 'saas-cots', 'existing-platform']
 WORKFLOW_PATH_STEPS = {
+    ('application-security-control-assurance', 'sast-periodic-review'): [10, 8, 9],
+    ('application-security-control-assurance', 'sca-periodic-review'): [10, 8, 9],
     ('dast-control-assurance', 'integration'): [9, 1, 2, 10, 11, 12, 13, 14, 15, 16, 17, 18, 3, 4, 5, 19],
     ('dast-control-assurance', 'qualification'): [1, 2, 3, 4, 5, 19],
     ('dast-control-assurance', 'release-evidence'): [6, 7],
@@ -615,6 +640,30 @@ WORKFLOW_PATH_STEPS = {
 # functional producing duty. A duty is a host-assigned responsibility, not a
 # restriction on which professional a layer/entity may choose to perform it.
 VARIANT_HANDOFF_REQUIREMENTS = {
+    ('application-security-control-assurance', 4, 'sast-integration'): (
+        'sast_method_baseline', 'design_ref repository_revisions language_framework_inventory module_inventory build_prerequisites product_version product_edition product_profile_ref analyzer_profile rule_revision analysis_mode baseline_ref scope_exclusions finding_dispositions coverage_limits specialist_evidence_record',
+        'Reconcile the repository and module inventory, supported languages and frameworks, source and build prerequisites, full or incremental analysis, rules, exclusions and baseline. Bind product guidance and installed version and edition to confirmed applicability. Keep security findings distinct from code quality; record attributed triage and unresolved coverage. Reference the versioned specialist evidence record when the specialist contributes separately and record the accountable base-role disposition; otherwise identify the actual enrolled producer and its method evidence.',
+        ['application-security-engineer:2'], 'application-security-engineer'),
+    ('application-security-control-assurance', 4, 'sca-integration'): (
+        'sca_method_baseline', 'design_ref artifact_digests resolved_dependency_inventory package_ecosystems product_version product_edition product_profile_ref profile_ref sbom_ref provenance_ref vulnerability_data_ref licence_policy finding_dispositions coverage_limits specialist_evidence_record',
+        'Reconcile resolved direct and transitive components, supported ecosystems and applicable binary or container scope to exact artifacts. Bind product guidance and installed version and edition to confirmed applicability. Record SBOM scope, provenance, vulnerability and licence policy and triage. Component detection alone cannot establish runtime exposure or exploitability. Reference the versioned specialist evidence record when the specialist contributes separately and record the accountable base-role disposition; otherwise identify the actual enrolled producer and its method evidence.',
+        ['application-security-engineer:2'], 'application-security-engineer'),
+    ('application-security-control-assurance', 6, 'sast-integration'): (
+        'sast_qualification', 'plan_ref source_revision build_revision analyzer_revision expected_module_scope observed_analysis_scope coverage_results finding_validation gate_negative_results rescan_evidence limits verdict',
+        'Independent qualification reconciles module and language coverage, build requirements, baseline validity, partial runs, rule behavior and evidence binding to exact source. Missing, stale, partial or failed mandatory analysis and disputed gate outcomes are tested. Preserve limits and actual observations.',
+        ['test-manager:2'], 'test-manager'),
+    ('application-security-control-assurance', 6, 'sca-integration'): (
+        'sca_qualification', 'plan_ref artifact_digests sbom_ref expected_component_scope observed_component_scope dependency_resolution_results provenance_results vulnerability_licence_results gate_negative_results rebuild_rescan_evidence limits verdict',
+        'Independent qualification reconciles direct and transitive components, applicable containers and binaries and SBOM scope to exact released artifact identities. Test wrong digest, stale data, incomplete coverage and policy or exception enforcement. Record rebuild and rescan evidence without inferring runtime exposure.',
+        ['test-manager:2'], 'test-manager'),
+    ('application-security-control-assurance', 10, 'sast-periodic-review'): (
+        'sast_periodic_review', 'baseline_ref review_period repository_module_inventory analysis_runs coverage_drift rule_changes invalid_runs unresolved_findings exception_status remediation_rescan_refs requalification_scope owners',
+        'Assess actual analysis scope, invalid or missed runs, rule and baseline drift, findings, exceptions and remediation rescanning against the qualified baseline. Identify newly unsupported repositories or technologies and requalification needs.',
+        ['control-owner:3'], 'control-owner'),
+    ('application-security-control-assurance', 10, 'sca-periodic-review'): (
+        'sca_periodic_review', 'baseline_ref review_period artifact_inventory component_coverage sbom_scope evidence_runs vulnerability_data_changes licence_policy_changes unresolved_findings exception_status remediation_rebuild_refs requalification_scope owners',
+        'Assess exact released artifact and component coverage, SBOM scope, detection and policy changes, vulnerability and licence findings, exceptions and rebuild verification against the qualified baseline. Identify evidence gaps, requalification needs and accountable remediation referrals.',
+        ['control-owner:3'], 'control-owner'),
     ('idea-to-production', 7, 'mobile-delivery'): (
         'mobile_build', 'candidate_build_ref source_revision sdk_scope device_scope peer_review test_results telemetry rollback_path',
         'The immutable mobile build matches the reviewed source, SDK and device scope, with observed verification, telemetry and rollback evidence.',
@@ -733,6 +782,7 @@ VARIANT_HANDOFF_REQUIREMENTS = {
 # needed at a boundary. Unlisted combinations share actual outcome information;
 # a scope-limited variant terminates before work it does not authorise or require.
 VARIANT_SCOPE_ASSESSMENTS = {
+    'application-security-control-assurance': 'Select SAST for source analysis or SCA for component and artifact analysis. Select integration for new or materially changed control scope; periodic review references a currently accepted control baseline. Both methods applying to one application retain distinct scoped evidence. Product choice supplements the method; unknown product applicability remains pending.',
     'network-security-segmentation-assessment': 'Select supplied-evidence for an approved zoning or stage policy baseline and a normalized network assessment. Select adapters only for their documented formats and supported semantics. Missing topology, NAT or policy ordering limits effective-policy and reachability conclusions.',
     'fraud-monitoring-platform-security-assessment': 'Select supplied-evidence for cybersecurity of a financial crime or fraud monitoring platform. Product profile and method applicability depend on attributable deployment facts; refer questions of commercial fraud detection effectiveness separately.',
     'technical-security-evidence-assessment': 'Select supplied-evidence for offline examination of an identified security claim. Select approved technology methods per asset and claim. Overlapping technology hints do not replace criteria or evidence. Route DAST control qualification and treatment of known findings to their existing workflows.',

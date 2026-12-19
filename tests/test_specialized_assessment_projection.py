@@ -48,7 +48,8 @@ def _assert_assessment_references(archive, manifest, selected):
             destinations = {normpath(join(dirname(path), link)) for link in links}
             assert {logical['assessments/' + name] for name in names} <= destinations
     for name in references:
-        source = '.ai/skills/it-role-workflows/references/' + name
+        source = lite.inventory.ROLE_ASSESSMENT_REFERENCES.get(
+            name, '.ai/skills/it-role-workflows/references/' + name)
         path = logical['assessments/' + name]
         raw = (ROOT / source).read_bytes()
         record = declared[prefix + path]
@@ -83,6 +84,9 @@ def test_complete_assessment_reference_projection():
     assert package.archive
     _assert_assessment_references(package.archive, package.manifest, {
         _NETWORK: _NETWORK_REFERENCES, _FRAUD: _FRAUD_REFERENCES, _GENERIC: _COMMON_REFERENCES,
+        'dast-control-assurance': {'dast-methodology.md', 'dast-evidence.md', 'webinspect-dast-profile.md'},
+        'application-security-control-assurance': {'sast-evidence.md', 'sca-evidence.md',
+                                                   'sonarqube-sast-profile.md', 'xray-sca-profile.md'},
     })
 
 

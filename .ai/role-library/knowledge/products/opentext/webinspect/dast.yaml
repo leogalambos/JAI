@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: BSD-4-Clause
+# Copyright (c) 2026 Leo Galambos and the Egothor team
+# https://www.egothor.org
+schema_version: 1
+id: products/opentext/webinspect/dast
+title: OpenText Fortify WebInspect DAST product profile
+version: 1.0.0
+includes: []
+applicability: OpenText Fortify WebInspect and ScanCentral DAST when applicable; confirm release, deployment
+  and entitlement.
+sections:
+- id: professional-evidence-profile
+  delivery: optional
+  reference: dast-profile.md
+  read_when: The declared assignment product is OpenText Fortify WebInspect DAST; confirm applicable capability
+    and evidence.
+  source: webinspect-primary
+  applicability: OpenText Fortify WebInspect and ScanCentral DAST when applicable; confirm release, deployment
+    and entitlement.
+  exclusions: Unconfirmed deployment or entitlement, live execution, reserved authority and independent
+    acceptance.
+  owner: JAI application security practice maintainers
+  reviewed: '2026-12-19'
+  scope:
+    product:
+    - webinspect
+  classification:
+    reviewer: Independent professional content reviewer (applicability classification)
+    rule_version: 1
+    binding_sha256: 841d7ebd496300ebd4a4fdb2e2b68f09ea4d5bf4f44e49533aabe58508d2766a
+sources:
+  webinspect-primary:
+    publisher: OpenText
+    authority: Public maintainer documentation
+    title: Fortify WebInspect 25.4.0 documentation
+    applicability: OpenText Fortify WebInspect and ScanCentral DAST when applicable; confirm release,
+      deployment and entitlement.
+    reviewed: '2026-12-19'
+    owner: JAI application security practice maintainers
+    use_restrictions: Use public locators and original paraphrases.
+    review_trigger: the applicable product version, support, or professional control method changes
+    url: https://www.microfocus.com/documentation/fortify-webinspect/2540/

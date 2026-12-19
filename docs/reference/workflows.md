@@ -52,6 +52,7 @@ See the standalone demonstrations for [inherited codebase takeover](../demonstra
 | [DAST integration and control assurance for containerised delivery](../workflow-library/dast-control-assurance.md) | An existing containerised CI/CD pipeline needs a DAST control introduced, qualified, reassessed or evaluated for release. | An implemented and qualified DAST integration with operational takeover, or a bounded qualification, release evidence or continuous assurance decision. |
 | [Network security segmentation assessment](../workflow-library/network-security-segmentation-assessment.md) | An owner requests an assessment of security-zone and stage separation, approved communications and firewall rules, such as Check Point, Azure Firewall or Palo Alto NGFW policies. | An independently reviewed zoning and network baseline, normalized evidence, communication comparison, enforcement coverage and prioritized technical and executive assessment reports with accountable disposition. |
 | [Fraud monitoring platform security assessment](../workflow-library/fraud-monitoring-platform-security-assessment.md) | An owner requests cybersecurity assessment of a financial crime or fraud monitoring platform, such as Feedzai, including transaction interfaces, privileged decisions or operational resilience. | An independently reviewed deployment and interface baseline, transaction integrity, privileged decision-logic and resilience findings, prioritized technical and executive assessment reports and accountable disposition. |
+| [Enterprise application security integration and control assurance (SAST and SCA)](../workflow-library/application-security-control-assurance.md) | An application owner requests integration, qualification or periodic assurance of enterprise static application security testing or software composition analysis controls. | An independently reviewed, human-dispositioned application security control baseline with evidenced scope, protected delivery integration, accountable operations and remediation referrals. |
 
 
 ## Idea to production
@@ -1185,4 +1186,47 @@ See the standalone demonstrations for [inherited codebase takeover](../demonstra
    **Output specifications:** [handoff/fraud-monitoring-platform-security-assessment:8](output-contracts/workflow-fraud-monitoring-platform-security-assessment.md#output-handoff-fraud-monitoring-platform-security-assessment-8); [fraud-monitoring-platform-security-assessment:8](output-contracts/workflow-fraud-monitoring-platform-security-assessment.md#output-fraud-monitoring-platform-security-assessment-8)
 
 [Roles, activities and acceptance gates for this chain](../workflow-library/fraud-monitoring-platform-security-assessment.md#workflow-steps-and-gates).
+
+## Enterprise application security integration and control assurance (SAST and SCA)
+
+**Workflow key:** `application-security-control-assurance`.
+
+**Start when:** An application owner requests integration, qualification or periodic assurance of enterprise static application security testing or software composition analysis controls.
+
+**Expected result:** An independently reviewed, human-dispositioned application security control baseline with evidenced scope, protected delivery integration, accountable operations and remediation referrals.
+
+**Concrete stage outputs and receiving conditions:**
+
+1. **Named authority:** integration mandate.
+   **Receiving condition:** An accountable human records the bounded mandate and permitted work. Production changes require separate current authority.
+   **Output specifications:** [handoff/application-security-control-assurance:1](output-contracts/workflow-application-security-control-assurance.md#output-handoff-application-security-control-assurance-1); [application-security-control-assurance:1](output-contracts/workflow-application-security-control-assurance.md#output-application-security-control-assurance-1)
+2. **Solution Architect:** current-state baseline and readiness architecture decision.
+   **Receiving condition:** The independent inventory denominator, exact revisions, current coverage and gaps reconcile to the requested scope. The readiness decision records the feasible integration option, evidence, constraints, and pending prerequisites.
+   **Output specifications:** [`solution-architect:4`](output-contracts/role-solution-architect.md#output-solution-architect-4); [handoff/application-security-control-assurance:2](output-contracts/workflow-application-security-control-assurance.md#output-handoff-application-security-control-assurance-2)
+3. **Secure Delivery / DevSecOps Architect:** security control design.
+   **Receiving condition:** Risk, mandatory coverage, evidence validity, decision authority and negative cases trace to testable requirements. Product edition and version applicability are confirmed or pending.
+   **Output specifications:** [`secure-delivery-devsecops-architect:2`](output-contracts/role-secure-delivery-devsecops-architect.md#output-secure-delivery-devsecops-architect-2); [handoff/application-security-control-assurance:3](output-contracts/workflow-application-security-control-assurance.md#output-handoff-application-security-control-assurance-3)
+4. **Application Security Engineer:** method control configuration and evidence baseline.
+   **Receiving condition:** The exact method, product, scope, analysis policy and exclusions are justified, versioned and attributable. Findings retain original evidence and limits. Specialist evidence is pinned to its producer, assignment scope, source revisions, findings and limits.
+   **Output specifications:** [`application-security-engineer:2`](output-contracts/role-application-security-engineer.md#output-application-security-engineer-2); [handoff/application-security-control-assurance:4](output-contracts/workflow-application-security-control-assurance.md#output-handoff-application-security-control-assurance-4)
+5. **CI/CD Platform Engineer:** reviewed delivery integration and gate evidence.
+   **Receiving condition:** Evidence binds immutable subjects to the policy and control run. Tested missing, failed, stale, mismatched and unauthorised evidence cannot satisfy mandatory promotion conditions.
+   **Output specifications:** [`ci-cd-platform-engineer:1`](output-contracts/role-ci-cd-platform-engineer.md#output-ci-cd-platform-engineer-1); [handoff/application-security-control-assurance:5](output-contracts/workflow-application-security-control-assurance.md#output-handoff-application-security-control-assurance-5)
+6. **Test Manager:** qualification verdict.
+   **Receiving condition:** Applicable positive and negative outcomes, coverage denominator, actual tested versions and untested scope trace to requirements. Failed or missing mandatory evidence blocks qualification.
+   **Output specifications:** [`test-manager:2`](output-contracts/role-test-manager.md#output-test-manager-2); [handoff/application-security-control-assurance:6](output-contracts/workflow-application-security-control-assurance.md#output-handoff-application-security-control-assurance-6)
+7. **Control Owner:** control qualification dossier.
+   **Receiving condition:** The versioned dossier has accountable owners, qualified scope, runbook, requalification triggers and referred findings. Unsupported effectiveness remains unresolved.
+   **Output specifications:** [`control-owner:2`](output-contracts/role-control-owner.md#output-control-owner-2); [handoff/application-security-control-assurance:7](output-contracts/workflow-application-security-control-assurance.md#output-handoff-application-security-control-assurance-7)
+8. **Internal IT Auditor:** independent assurance report.
+   **Receiving condition:** A distinct reviewer identifies actual reviewed versions, independence, criteria, findings, limitations and verdict. Mandatory failures return to the responsible producer.
+   **Output specifications:** [`internal-it-auditor:3`](output-contracts/role-internal-it-auditor.md#output-internal-it-auditor-3); [handoff/application-security-control-assurance:8](output-contracts/workflow-application-security-control-assurance.md#output-handoff-application-security-control-assurance-8)
+9. **Named authority:** formal control disposition and operating handoff.
+   **Receiving condition:** The decision binds the review, scope and effective conditions to the named human authority. Exceptions require separate current risk and policy decisions. This decision provides no release or production change authority.
+   **Output specifications:** [handoff/application-security-control-assurance:9](output-contracts/workflow-application-security-control-assurance.md#output-handoff-application-security-control-assurance-9); [application-security-control-assurance:9](output-contracts/workflow-application-security-control-assurance.md#output-application-security-control-assurance-9)
+10. **Control Owner:** periodic assurance dossier.
+   **Receiving condition:** The review references the current accepted baseline, operating period and actual evidence. Material changes trigger affected requalification and open findings retain accountable remediation ownership.
+   **Output specifications:** [`control-owner:3`](output-contracts/role-control-owner.md#output-control-owner-3); [handoff/application-security-control-assurance:10](output-contracts/workflow-application-security-control-assurance.md#output-handoff-application-security-control-assurance-10)
+
+[Roles, activities and acceptance gates for this chain](../workflow-library/application-security-control-assurance.md#workflow-steps-and-gates).
 <!-- JAI:OUTPUT-CONTRACTS:END -->

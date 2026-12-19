@@ -95,7 +95,15 @@
       "area": "cybersecurity-risk-compliance",
       "title": "Security assurance and authorized engagement handoff",
       "categories": ["offensive-security-and-adversarial-testing"],
-      "workflows": ["vulnerability-to-remediation", "dast-control-assurance"],
+      "workflows": ["vulnerability-to-remediation"],
+      "skills": []
+    },
+    "application-security": {
+      "area": "cybersecurity-risk-compliance",
+      "title": "Enterprise application security testing and control assurance",
+      "categories": [],
+      "role_branches": ["application-security-engineer"],
+      "workflows": ["application-security-control-assurance", "dast-control-assurance"],
       "skills": []
     },
     "technical-security-assessments": {

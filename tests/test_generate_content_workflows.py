@@ -16,9 +16,9 @@ SPEC.loader.exec_module(generator)
 
 def test_current_complete_catalogue_covers_all_explicit_stages():
     catalog = generator.build(ROOT)
-    assert catalog['workflow_count'] == 28
-    assert catalog['handoff_count'] == 256
-    assert len({row['handoff_id'] for row in catalog['bindings']}) == 256
+    assert catalog['workflow_count'] == 29
+    assert catalog['handoff_count'] == 266
+    assert len({row['handoff_id'] for row in catalog['bindings']}) == 266
 
 
 def test_mobile_delivery_inserts_automation_before_independent_verdict():
@@ -71,8 +71,8 @@ def test_every_boundary_has_source_specific_content_and_current_route_obligation
 
 def test_professional_workflows_selects_exact_intake_and_handoff_definitions():
     document = generator.professional_workflows(ROOT)
-    assert len(document['workflows']) == 28
-    assert sum(len(workflow['steps']) for workflow in document['workflows']) == 256
+    assert len(document['workflows']) == 29
+    assert sum(len(workflow['steps']) for workflow in document['workflows']) == 266
     assert set(generator.professional_projection(ROOT)) == {'.ai/runtime/workflows.json'}
     assert json.loads(generator.professional_projection(ROOT)['.ai/runtime/workflows.json']) == document
 
@@ -126,6 +126,38 @@ def test_technical_security_assessment_has_exact_consecutive_handoffs():
     assert all(row['source_content_contract'] for row in rows)
 
 
+def test_appsec_method_paths_keep_exact_professional_contracts_and_distinct_evidence():
+    """Both methods share engineering and assurance roles with method-specific gates."""
+    catalogue = generator.build(ROOT)
+    key = 'application-security-control-assurance'
+    profiles = {path['id']: path for path in catalogue['profiles'][key]['paths']}
+    rows = {row['step']: row for row in catalogue['bindings'] if row['workflow_id'] == key}
+    for method, scope in [('sast', 'repository_revisions'), ('sca', 'artifact_digests')]:
+        path = method + '-integration'
+        periodic = method + '-periodic-review'
+        assert profiles[path]['steps'] == list(range(1, 10))
+        assert profiles[periodic]['steps'] == [10, 8, 9]
+        assert profiles[path]['terminal_step'] == profiles[periodic]['terminal_step'] == 9
+        design = rows[3]['variant_bindings'][path]
+        assert design['producer_role'] == 'secure-delivery-devsecops-architect'
+        assert design['contract_ids'] == ['secure-delivery-devsecops-architect:2']
+        engineering = rows[4]['variant_bindings'][path]
+        assert engineering['producer_role'] == 'application-security-engineer'
+        assert engineering['contract_ids'] == ['application-security-engineer:2']
+        unit = engineering['handoff_content_contract']['units'][0]
+        assert unit['semantic_field'] == f'handoff_{method}_method_baseline'
+        assert scope in unit['required_fields']
+        assert 'specialist_evidence_record' in unit['required_fields']
+        assert rows[6]['variant_bindings'][path]['contract_ids'] == ['test-manager:2']
+        assert rows[10]['variant_bindings'][periodic]['next_step'] == 8
+        for selected in (path, periodic):
+            assert rows[8]['variant_bindings'][selected]['producer_role'] == 'internal-it-auditor'
+            assert rows[8]['variant_bindings'][selected]['receiving_role'] == 'engagement:named-authority'
+            assert rows[9]['variant_bindings'][selected]['next_step'] is None
+        assert periodic not in rows[4]['variant_bindings']
+    assert rows[1]['source_content_contract'] and rows[9]['source_content_contract']
+
+
 def test_specialist_discovery_groups_are_disjoint_and_leave_staged_siem_out():
     from workflow_professional_definitions import workflow_discovery_groups
 
@@ -133,6 +165,7 @@ def test_specialist_discovery_groups_are_disjoint_and_leave_staged_siem_out():
     groups = workflow_discovery_groups(registered)
     assert {row['key'] for row in groups['Specialist workflows']} == {
         'dast-control-assurance', 'technical-security-evidence-assessment',
+        'application-security-control-assurance',
         'network-security-segmentation-assessment', 'fraud-monitoring-platform-security-assessment',
     }
     flattened = [row['key'] for members in groups.values() for row in members]

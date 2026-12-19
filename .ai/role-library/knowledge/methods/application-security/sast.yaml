@@ -1,0 +1,58 @@
+# SPDX-License-Identifier: BSD-4-Clause
+# Copyright (c) 2026 Leo Galambos and the Egothor team
+# https://www.egothor.org
+schema_version: 1
+id: methods/application-security/sast
+title: Enterprise SAST professional practice
+version: 1.0.0
+includes: []
+applicability: Enterprise SAST control engineering and qualification for the declared software delivery
+  boundary.
+sections:
+- id: method-obligations
+  delivery: required
+  text: Reconcile the application and source/build inventory, effective analyzed scope and rule/policy
+    version with the candidate. Verify failure and stale-result handling and keep security findings, other
+    quality observations, remediation and exceptions distinct. Supply the inherited pipeline security
+    testing configuration and finding triage and remediation guidance with attributable scope and gate
+    evidence.
+  source: jai-sast-practice
+  applicability: Enterprise SAST control engineering and qualification for the declared software delivery
+    boundary.
+  exclusions: Offensive testing authority, independent assurance of own work, risk acceptance and release
+    decisions.
+  owner: JAI application security practice maintainers
+  reviewed: '2026-12-19'
+  scope: {}
+  classification:
+    reviewer: Independent professional content reviewer (applicability classification)
+    rule_version: 1
+    binding_sha256: d2468ffd94278f12d425ca84fc40e12f4fdb2313de7f63bcb49d9cf8e9b6d9d8
+- id: professional-evidence-profile
+  delivery: optional
+  reference: sast-evidence.md
+  read_when: Read for intake, coverage design, integration, qualification, triage or operational review.
+  source: jai-sast-practice
+  applicability: Enterprise SAST control engineering and qualification for the declared software delivery
+    boundary.
+  exclusions: Offensive testing authority, independent assurance of own work, risk acceptance and release
+    decisions.
+  owner: JAI application security practice maintainers
+  reviewed: '2026-12-19'
+  scope: {}
+  classification:
+    reviewer: Independent professional content reviewer (applicability classification)
+    rule_version: 1
+    binding_sha256: 14061e516baa63ef4971ac0c4a96e9f20a3c484838c785a2d4f3bb941ee3e5f2
+sources:
+  jai-sast-practice:
+    publisher: JAI
+    authority: Canonical professional guidance
+    title: Application Security Engineer professional guidance
+    applicability: Enterprise SAST control engineering and qualification for the declared software delivery
+      boundary.
+    reviewed: '2026-12-19'
+    owner: JAI application security practice maintainers
+    use_restrictions: Use public locators and original paraphrases.
+    review_trigger: the applicable product version, support, or professional control method changes
+    locator: .ai/skills/it-roles-security-operations-and-defensive-security/references/application-security-engineer.md

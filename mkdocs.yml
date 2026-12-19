@@ -482,6 +482,7 @@ nav:
           - "DAST integration and control assurance for containerised delivery": workflow-library/dast-control-assurance.md
           - "Network security segmentation assessment": workflow-library/network-security-segmentation-assessment.md
           - "Fraud monitoring platform security assessment": workflow-library/fraud-monitoring-platform-security-assessment.md
+          - "Enterprise application security integration and control assurance (SAST and SCA)": workflow-library/application-security-control-assurance.md
           # JAI:SPECIALIST-WORKFLOWS:END
           # JAI:WORKFLOW-METHODS:START
           - "DAST integration methodology for existing CI/CD pipelines": reference/dast-methodology.md
@@ -987,6 +988,7 @@ nav:
           - Source-owned workflow handoffs:
               - "Access request to periodic review: source-owned handoff contracts": reference/output-contracts/workflow-access-request-to-review.md
               - "AI system from idea to approved production use: source-owned handoff contracts": reference/output-contracts/workflow-ai-system-approval.md
+              - "Enterprise application security integration and control assurance (SAST and SCA): source-owned handoff contracts": reference/output-contracts/workflow-application-security-control-assurance.md
               - "Architecture model to repository governance: source-owned handoff contracts": reference/output-contracts/workflow-architecture-model-to-repository-governance.md
               - "Business case to realised benefits: source-owned handoff contracts": reference/output-contracts/workflow-business-case-to-benefits.md
               - "Inherited codebase takeover: source-owned handoff contracts": reference/output-contracts/workflow-codebase-takeover.md

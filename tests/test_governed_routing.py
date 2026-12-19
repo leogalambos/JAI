@@ -502,3 +502,64 @@ def test_classified_cloud_delivery_keeps_only_the_chosen_vendor(captured, target
     standalone['knowledge_targets'] = [{'task': ['normal/unknown-platform']}]
     with pytest.raises(lc.ERROR, match='exact normalized dimensions'):
         routing.standalone_knowledge_scope(standalone_assignment['owner'], standalone, standalone_ref, policy)
+
+
+def test_application_security_method_product_scope(captured):
+    """Select composed specialists with exactly their applicable product knowledge."""
+    import json
+    from pathlib import Path
+
+    from tools.compose_role_library import compose
+
+    host, source, snapshot, reference = captured
+    root = Path(__file__).resolve().parents[1]
+    composition = compose(root)
+    roles = {row['slug']: row for row in composition.registry['roles']}
+    specs = {
+        'static-application-security-testing-specialist': ('sast', 'sonarqube'),
+        'dynamic-application-security-testing-specialist': ('dast', 'webinspect'),
+        'software-composition-analysis-specialist': ('sca', 'jfrog-xray'),
+    }
+    indexes = json.loads(composition.files['.ai/runtime/role-indexes/facets.json'])['facets']
+    base = composition.manifest['roles']['application-security-engineer']
+    sections, references = {}, {}
+    for slug, (method, product) in specs.items():
+        specialist = composition.manifest['roles'][slug]
+        assert specialist['professional_parent'] == 'application-security-engineer'
+        assert specialist['controls'] == base['controls']
+        assert roles[slug]['inherited_outputs']['owner'] == 'application-security-engineer'
+        assert roles[slug]['primary_deliverables'] == roles['application-security-engineer']['primary_deliverables']
+        assert slug in indexes['product'][product]
+        assert slug in indexes['method'][method]
+        sections[slug] = specialist['context_sections']
+        references[slug] = {
+            section['reference']: composition.files[(Path('.ai') / Path(roles[slug]['path']).parent / section['reference']).as_posix()]
+            for section in sections[slug] if section['reference'] is not None
+        }
+
+    descriptor = snapshot['descriptor']
+    material = routing.capture_policy(
+        descriptor['policy_id'], lc.canonical(composition.registry),
+        host.store._blob(descriptor['models_blob_id']), composition.instructions,
+        descriptor['bootstrap'], descriptor['capabilities'], host.store.put_blob,
+        references=references, context_sections=sections)
+    policy = routing.load_policy({**source, 'material': material}, host.store._blob)
+    assignment = _assignment(host, reference)
+    scope_ref = {**reference, 'logical_id': routing.question_knowledge_scope_id(assignment['owner'])}
+    for slug, (method, product) in specs.items():
+        for target in (None, product, 'another-product'):
+            scope = None
+            if target is not None:
+                standalone = {'owner': assignment['owner'], 'knowledge_targets': [{'product': [target]}]}
+                scope = routing.standalone_knowledge_scope(assignment['owner'], standalone, scope_ref, policy)
+            execution = routing.select_execution(assignment, policy, _choice(reference, [slug]), knowledge_scope=scope)
+            execution.update(phase='work', snapshot=policy)
+            text = execution['instructions'][0]['text']
+            assert composition.instructions['application-security-engineer'].decode() in text
+            assert 'method-obligations' in text
+            expected = {f'{method}-evidence.md'}
+            if target == product:
+                expected.add(f'{method}-profile.md')
+            handles = routing.deferred_reference_handles(execution)
+            assert {handle.rsplit('/', 1)[1] for handle in handles} == expected
+            assert (f'{method}-profile.md' in text) == (target == product)

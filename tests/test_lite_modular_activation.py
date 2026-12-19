@@ -20,7 +20,9 @@ from test_web_lite_modular import ROOT, _reader, modular
 
 _SINGLE_DOMAIN = (
     ("Outline repository governance for a shared architecture model.", "architecture"),
-    ("Summarize vulnerability remediation and a DAST control assurance handoff.", "cyber-assurance"),
+    ("Summarize vulnerability remediation handoff.", "cyber-assurance"),
+    ("Summarize DAST control assurance handoff.", "application-security"),
+    ("Draft enterprise application security testing and control assurance.", "application-security"),
     ("Prepare an access review and incident response checklist for a possible breach.", "cyber-defense"),
     ("Draft a data product delivery plan and outline what an AI system needs before approval.", "data-ai-innovation"),
     ("Sketch cloud networking capacity needs before a production change.", "infrastructure"),
@@ -44,6 +46,10 @@ _CROSS_DOMAIN = (
     (
         ("Outline cutover readiness for an enterprise release.", "release-cutover"),
         ("Draft a privacy compliance and regulatory evidence summary.", "risk-compliance"),
+    ),
+    (
+        ("Draft DAST control assurance handoff.", "application-security"),
+        ("Draft a vulnerability remediation handoff.", "cyber-assurance"),
     ),
 )
 _COMMON_WORDS = frozenset(
@@ -90,12 +96,12 @@ def test_single_domain_description_signals(prompt, owner, descriptions):
 
 
 def test_vulnerability_remediation_signal_does_not_depend_on_dast_terms(descriptions):
-    """The secondary cyber-assurance workflow has its own discovery terms."""
+    """The remediation workflow retains its own discovery terms."""
     prompt = "Draft a vulnerability remediation handoff."
     assert _strongest_signals(prompt, descriptions) == {"cyber-assurance"}
 
 
-@pytest.mark.parametrize("clauses", _CROSS_DOMAIN, ids=("supplier-service", "cutover-compliance"))
+@pytest.mark.parametrize("clauses", _CROSS_DOMAIN, ids=("supplier-service", "cutover-compliance", "security-remediation"))
 def test_cross_domain_description_signals(clauses, descriptions):
     """Independent work items in a cross-domain request retain their different owners."""
     owners = [_strongest_signals(prompt, descriptions) for prompt, _ in clauses]

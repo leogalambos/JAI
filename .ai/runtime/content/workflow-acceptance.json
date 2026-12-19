@@ -1,8 +1,8 @@
 {
   "schema_version": "1.0.0",
   "status": "proposed",
-  "workflow_count": 28,
-  "handoff_count": 256,
+  "workflow_count": 29,
+  "handoff_count": 266,
   "profiles": {
     "idea-to-production": {
       "id": "workflow-profile/idea-to-production",
@@ -2960,6 +2960,119 @@
           "terminal_step": 8
         }
       ]
+    },
+    "application-security-control-assurance": {
+      "id": "workflow-profile/application-security-control-assurance",
+      "version": "1.0.0",
+      "basis": "JAI-authored professional intake and route practice; independent professional qualification remains separate.",
+      "entry_inputs": [
+        "Exact application and delivery scope, product version and edition, confirmed applicability, policy, control owner and human decision authority",
+        "Versioned inventory, evidence and existing qualification if applicable"
+      ],
+      "variants": [
+        {
+          "id": "sast-integration",
+          "mechanisms": "Introduce or materially requalify static application security testing",
+          "evidence": "Mandate, repository and build scope, analysis configuration, protected integration, coverage and validity qualification, independent review and takeover"
+        },
+        {
+          "id": "sca-integration",
+          "mechanisms": "Introduce or materially requalify software composition analysis",
+          "evidence": "Mandate, component and artifact scope, SBOM and policy evidence, protected integration, qualification, independent review and takeover"
+        },
+        {
+          "id": "sast-periodic-review",
+          "mechanisms": "Assess operation of a qualified SAST control",
+          "evidence": "Accepted baseline, actual analysis scope, missed or invalid runs, finding and exception dispositions, independent review and human disposition"
+        },
+        {
+          "id": "sca-periodic-review",
+          "mechanisms": "Assess operation of a qualified SCA control",
+          "evidence": "Accepted baseline, exact artifact and component coverage, vulnerability and licence policy operation, exceptions, independent review and human disposition"
+        }
+      ],
+      "routes": [
+        {
+          "id": "continue",
+          "trigger": "The current handoff criteria and applicable prerequisites are satisfied.",
+          "action": "Continue to the registered receiving duty with exact output and evidence references."
+        },
+        {
+          "id": "rework",
+          "trigger": "A current criterion fails or required information changes.",
+          "action": "Return missing evidence, unsupported scope and failed qualification to accountable owners. Reuse unchanged scoped evidence and requalify materially changed scope."
+        },
+        {
+          "id": "stop",
+          "trigger": "An applicable authority, legal, safety or mandatory-control boundary forbids the effect.",
+          "action": "Hold mandatory gaps, untrusted evidence or absent human authority. Use supplied evidence and authorised synthetic fixtures only. Workflow selection grants no live testing, production change or release authority."
+        },
+        {
+          "id": "exit",
+          "trigger": "The bounded outcome is accepted or the entitled owner rejects, cancels or defers the scope.",
+          "action": "Bind the exact reviewed scope and human decision to operational ownership. Refer confirmed findings through vulnerability-to-remediation; keep unresolved findings and time-bound exceptions visible."
+        }
+      ],
+      "context_policy": "Select intake and mechanism variant once per actual context version. Carry the reviewed record by versioned evidence reference. Reuse unchanged evidence; recheck mutable prerequisites only at the action they govern. A new context version requires its own relevant review, not reconstruction of historical work.",
+      "scope_assessment": "Select SAST for source analysis or SCA for component and artifact analysis. Select integration for new or materially changed control scope; periodic review references a currently accepted control baseline. Both methods applying to one application retain distinct scoped evidence. Product choice supplements the method; unknown product applicability remains pending.",
+      "paths": [
+        {
+          "id": "sast-integration",
+          "variant": "sast-integration",
+          "mechanism": "sast-integration",
+          "steps": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9
+          ],
+          "terminal_step": 9
+        },
+        {
+          "id": "sca-integration",
+          "variant": "sca-integration",
+          "mechanism": "sca-integration",
+          "steps": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9
+          ],
+          "terminal_step": 9
+        },
+        {
+          "id": "sast-periodic-review",
+          "variant": "sast-periodic-review",
+          "mechanism": "sast-periodic-review",
+          "steps": [
+            10,
+            8,
+            9
+          ],
+          "terminal_step": 9
+        },
+        {
+          "id": "sca-periodic-review",
+          "variant": "sca-periodic-review",
+          "mechanism": "sca-periodic-review",
+          "steps": [
+            10,
+            8,
+            9
+          ],
+          "terminal_step": 9
+        }
+      ]
     }
   },
   "bindings": [
@@ -5571,6 +5684,1764 @@
             "workflow_profile_hash": "d86129f4c24784331253d0a680247fbc7a4e52d208c19dd5f854e0a6f7928acb"
           },
           "next_step": null
+        }
+      }
+    },
+    {
+      "handoff_id": "application-security-control-assurance:1",
+      "workflow_id": "application-security-control-assurance",
+      "step": 1,
+      "producer_role": "engagement:named-authority",
+      "receiving_role": "solution-architect",
+      "handover": "integration mandate",
+      "acceptance_criterion": "An accountable human records the bounded mandate and permitted work. Production changes require separate current authority.",
+      "contract_ids": [],
+      "contract_selection": "explicit-source-contract",
+      "artifact_types": [],
+      "source_ref": ".ai/runtime/workflows.json",
+      "source_hash": "8657a2cc9cfdfcaf330dca0e2cf4eabc85f6cd506aa65ca0eddf0a3de504ba17",
+      "obligation_basis": "Existing workflow handover/gate and explicit professional contract mapping; proposed, pending domain approval.",
+      "receiver_checks": [
+        "exact-contract-binding",
+        "content-qa-replay",
+        "existing-gates-preserved",
+        "independent-receiver-attestation",
+        "specific-gate-evidence"
+      ],
+      "handoff_content_contract": {
+        "id": "handoff/application-security-control-assurance:1",
+        "version": "1.0.0",
+        "basis": "JAI-authored exact handoff information; complements the source gate and role obligations without granting authority.",
+        "units": [
+          {
+            "id": "handoff/application-security-control-assurance:1.appsec_mandate",
+            "semantic_field": "handoff_appsec_mandate",
+            "required_fields": [
+              "mandate_ref",
+              "application_scope",
+              "intended_use",
+              "policy_ref",
+              "owners",
+              "authorised_scope"
+            ],
+            "acceptance_criterion": "For integration mandate, supply the actual versioned appsec mandate record, including mandate_ref, application_scope, intended_use, policy_ref, owners, authorised_scope. Independently assess the evidence against this exact criterion: An accountable human records the bounded mandate and permitted work. Production changes require separate current authority.. Do not substitute a related policy, plan or claimed execution for the required work product and observations."
+          },
+          {
+            "id": "handoff/application-security-control-assurance:1.workflow_context",
+            "semantic_field": "workflow_context",
+            "required_fields": [
+              "context_ref",
+              "route",
+              "input_refs",
+              "route_evidence"
+            ],
+            "acceptance_criterion": "Reference the already-reviewed versioned intake context and selected mechanism variant; identify actual input versions and current continue/rework/stop/exit disposition with evidence. Do not reconstruct unchanged intake or historical decisions. Recheck only mutable prerequisites governing this action; a context reference cannot grant approval."
+          }
+        ],
+        "subject": "integration mandate",
+        "workflow_profile_hash": "c7c8b76af762ef4ae079e8129309cd117cd995e684f0fbd4fe6e5d733f376d3d"
+      },
+      "variant_bindings": {
+        "sast-integration": {
+          "contract_ids": [],
+          "producer_role": "engagement:named-authority",
+          "receiving_role": "solution-architect",
+          "acceptance_criterion": "An accountable human records the bounded mandate and permitted work. Production changes require separate current authority.",
+          "handoff_content_contract": {
+            "id": "handoff/application-security-control-assurance:1",
+            "version": "1.0.0",
+            "basis": "JAI-authored exact handoff information; complements the source gate and role obligations without granting authority.",
+            "units": [
+              {
+                "id": "handoff/application-security-control-assurance:1.appsec_mandate",
+                "semantic_field": "handoff_appsec_mandate",
+                "required_fields": [
+                  "mandate_ref",
+                  "application_scope",
+                  "intended_use",
+                  "policy_ref",
+                  "owners",
+                  "authorised_scope"
+                ],
+                "acceptance_criterion": "For integration mandate, supply the actual versioned appsec mandate record, including mandate_ref, application_scope, intended_use, policy_ref, owners, authorised_scope. Independently assess the evidence against this exact criterion: An accountable human records the bounded mandate and permitted work. Production changes require separate current authority.. Do not substitute a related policy, plan or claimed execution for the required work product and observations."
+              },
+              {
+                "id": "handoff/application-security-control-assurance:1.workflow_context",
+                "semantic_field": "workflow_context",
+                "required_fields": [
+                  "context_ref",
+                  "route",
+                  "input_refs",
+                  "route_evidence"
+                ],
+                "acceptance_criterion": "Reference the already-reviewed versioned intake context and selected mechanism variant; identify actual input versions and current continue/rework/stop/exit disposition with evidence. Do not reconstruct unchanged intake or historical decisions. Recheck only mutable prerequisites governing this action; a context reference cannot grant approval."
+              }
+            ],
+            "subject": "integration mandate",
+            "workflow_profile_hash": "c7c8b76af762ef4ae079e8129309cd117cd995e684f0fbd4fe6e5d733f376d3d"
+          },
+          "next_step": 2
+        },
+        "sca-integration": {
+          "contract_ids": [],
+          "producer_role": "engagement:named-authority",
+          "receiving_role": "solution-architect",
+          "acceptance_criterion": "An accountable human records the bounded mandate and permitted work. Production changes require separate current authority.",
+          "handoff_content_contract": {
+            "id": "handoff/application-security-control-assurance:1",
+            "version": "1.0.0",
+            "basis": "JAI-authored exact handoff information; complements the source gate and role obligations without granting authority.",
+            "units": [
+              {
+                "id": "handoff/application-security-control-assurance:1.appsec_mandate",
+                "semantic_field": "handoff_appsec_mandate",
+                "required_fields": [
+                  "mandate_ref",
+                  "application_scope",
+                  "intended_use",
+                  "policy_ref",
+                  "owners",
+                  "authorised_scope"
+                ],
+                "acceptance_criterion": "For integration mandate, supply the actual versioned appsec mandate record, including mandate_ref, application_scope, intended_use, policy_ref, owners, authorised_scope. Independently assess the evidence against this exact criterion: An accountable human records the bounded mandate and permitted work. Production changes require separate current authority.. Do not substitute a related policy, plan or claimed execution for the required work product and observations."
+              },
+              {
+                "id": "handoff/application-security-control-assurance:1.workflow_context",
+                "semantic_field": "workflow_context",
+                "required_fields": [
+                  "context_ref",
+                  "route",
+                  "input_refs",
+                  "route_evidence"
+                ],
+                "acceptance_criterion": "Reference the already-reviewed versioned intake context and selected mechanism variant; identify actual input versions and current continue/rework/stop/exit disposition with evidence. Do not reconstruct unchanged intake or historical decisions. Recheck only mutable prerequisites governing this action; a context reference cannot grant approval."
+              }
+            ],
+            "subject": "integration mandate",
+            "workflow_profile_hash": "c7c8b76af762ef4ae079e8129309cd117cd995e684f0fbd4fe6e5d733f376d3d"
+          },
+          "next_step": 2
+        }
+      },
+      "source_content_contract": {
+        "id": "application-security-control-assurance:1",
+        "version": "1.0.0",
+        "basis": "JAI-authored source handoff practice; supplements the existing workflow gate without granting authority.",
+        "required": [
+          "Record the named application owner mandate, exact application and delivery scope, applicable policies, resources and permitted work.",
+          "Identify accountable human authorities, delivery and control owners. Production changes require separate current authority."
+        ],
+        "conditional": [],
+        "optional": []
+      }
+    },
+    {
+      "handoff_id": "application-security-control-assurance:2",
+      "workflow_id": "application-security-control-assurance",
+      "step": 2,
+      "producer_role": "solution-architect",
+      "receiving_role": "secure-delivery-devsecops-architect",
+      "handover": "current-state baseline and readiness architecture decision",
+      "acceptance_criterion": "The independent inventory denominator, exact revisions, current coverage and gaps reconcile to the requested scope. The readiness decision records the feasible integration option, evidence, constraints, and pending prerequisites.",
+      "contract_ids": [
+        "solution-architect:4"
+      ],
+      "contract_selection": "registered-contracts",
+      "artifact_types": [
+        "architecture-decision"
+      ],
+      "source_ref": ".ai/runtime/workflows.json",
+      "source_hash": "8657a2cc9cfdfcaf330dca0e2cf4eabc85f6cd506aa65ca0eddf0a3de504ba17",
+      "obligation_basis": "Existing workflow handover/gate and explicit professional contract mapping; proposed, pending domain approval.",
+      "receiver_checks": [
+        "exact-contract-binding",
+        "content-qa-replay",
+        "existing-gates-preserved",
+        "independent-receiver-attestation",
+        "specific-gate-evidence"
+      ],
+      "handoff_content_contract": {
+        "id": "handoff/application-security-control-assurance:2",
+        "version": "1.0.0",
+        "basis": "JAI-authored exact handoff information; complements the source gate and role obligations without granting authority.",
+        "units": [
+          {
+            "id": "handoff/application-security-control-assurance:2.appsec_current_state",
+            "semantic_field": "handoff_appsec_current_state",
+            "required_fields": [
+              "mandate_ref",
+              "application_inventory",
+              "repository_inventory",
+              "build_inventory",
+              "artifact_inventory",
+              "delivery_paths",
+              "coverage_gaps",
+              "owners",
+              "architecture_decision_ref",
+              "feasibility_evidence",
+              "pending_prerequisites"
+            ],
+            "acceptance_criterion": "For current-state baseline and readiness architecture decision, supply the actual versioned appsec current state record, including mandate_ref, application_inventory, repository_inventory, build_inventory, artifact_inventory, delivery_paths, coverage_gaps, owners, architecture_decision_ref, feasibility_evidence, pending_prerequisites. Independently assess the evidence against this exact criterion: The independent inventory denominator, exact revisions, current coverage and gaps reconcile to the requested scope. The readiness decision records the feasible integration option, evidence, constraints, and pending prerequisites.. Do not substitute a related policy, plan or claimed execution for the required work product and observations."
+          },
+          {
+            "id": "handoff/application-security-control-assurance:2.workflow_context",
+            "semantic_field": "workflow_context",
+            "required_fields": [
+              "context_ref",
+              "route",
+              "input_refs",
+              "route_evidence"
+            ],
+            "acceptance_criterion": "Reference the already-reviewed versioned intake context and selected mechanism variant; identify actual input versions and current continue/rework/stop/exit disposition with evidence. Do not reconstruct unchanged intake or historical decisions. Recheck only mutable prerequisites governing this action; a context reference cannot grant approval."
+          }
+        ],
+        "subject": "current-state baseline and readiness architecture decision",
+        "workflow_profile_hash": "c7c8b76af762ef4ae079e8129309cd117cd995e684f0fbd4fe6e5d733f376d3d"
+      },
+      "variant_bindings": {
+        "sast-integration": {
+          "contract_ids": [
+            "solution-architect:4"
+          ],
+          "producer_role": "solution-architect",
+          "receiving_role": "secure-delivery-devsecops-architect",
+          "acceptance_criterion": "The independent inventory denominator, exact revisions, current coverage and gaps reconcile to the requested scope. The readiness decision records the feasible integration option, evidence, constraints, and pending prerequisites.",
+          "handoff_content_contract": {
+            "id": "handoff/application-security-control-assurance:2",
+            "version": "1.0.0",
+            "basis": "JAI-authored exact handoff information; complements the source gate and role obligations without granting authority.",
+            "units": [
+              {
+                "id": "handoff/application-security-control-assurance:2.appsec_current_state",
+                "semantic_field": "handoff_appsec_current_state",
+                "required_fields": [
+                  "mandate_ref",
+                  "application_inventory",
+                  "repository_inventory",
+                  "build_inventory",
+                  "artifact_inventory",
+                  "delivery_paths",
+                  "coverage_gaps",
+                  "owners",
+                  "architecture_decision_ref",
+                  "feasibility_evidence",
+                  "pending_prerequisites"
+                ],
+                "acceptance_criterion": "For current-state baseline and readiness architecture decision, supply the actual versioned appsec current state record, including mandate_ref, application_inventory, repository_inventory, build_inventory, artifact_inventory, delivery_paths, coverage_gaps, owners, architecture_decision_ref, feasibility_evidence, pending_prerequisites. Independently assess the evidence against this exact criterion: The independent inventory denominator, exact revisions, current coverage and gaps reconcile to the requested scope. The readiness decision records the feasible integration option, evidence, constraints, and pending prerequisites.. Do not substitute a related policy, plan or claimed execution for the required work product and observations."
+              },
+              {
+                "id": "handoff/application-security-control-assurance:2.workflow_context",
+                "semantic_field": "workflow_context",
+                "required_fields": [
+                  "context_ref",
+                  "route",
+                  "input_refs",
+                  "route_evidence"
+                ],
+                "acceptance_criterion": "Reference the already-reviewed versioned intake context and selected mechanism variant; identify actual input versions and current continue/rework/stop/exit disposition with evidence. Do not reconstruct unchanged intake or historical decisions. Recheck only mutable prerequisites governing this action; a context reference cannot grant approval."
+              }
+            ],
+            "subject": "current-state baseline and readiness architecture decision",
+            "workflow_profile_hash": "c7c8b76af762ef4ae079e8129309cd117cd995e684f0fbd4fe6e5d733f376d3d"
+          },
+          "next_step": 3
+        },
+        "sca-integration": {
+          "contract_ids": [
+            "solution-architect:4"
+          ],
+          "producer_role": "solution-architect",
+          "receiving_role": "secure-delivery-devsecops-architect",
+          "acceptance_criterion": "The independent inventory denominator, exact revisions, current coverage and gaps reconcile to the requested scope. The readiness decision records the feasible integration option, evidence, constraints, and pending prerequisites.",
+          "handoff_content_contract": {
+            "id": "handoff/application-security-control-assurance:2",
+            "version": "1.0.0",
+            "basis": "JAI-authored exact handoff information; complements the source gate and role obligations without granting authority.",
+            "units": [
+              {
+                "id": "handoff/application-security-control-assurance:2.appsec_current_state",
+                "semantic_field": "handoff_appsec_current_state",
+                "required_fields": [
+                  "mandate_ref",
+                  "application_inventory",
+                  "repository_inventory",
+                  "build_inventory",
+                  "artifact_inventory",
+                  "delivery_paths",
+                  "coverage_gaps",
+                  "owners",
+                  "architecture_decision_ref",
+                  "feasibility_evidence",
+                  "pending_prerequisites"
+                ],
+                "acceptance_criterion": "For current-state baseline and readiness architecture decision, supply the actual versioned appsec current state record, including mandate_ref, application_inventory, repository_inventory, build_inventory, artifact_inventory, delivery_paths, coverage_gaps, owners, architecture_decision_ref, feasibility_evidence, pending_prerequisites. Independently assess the evidence against this exact criterion: The independent inventory denominator, exact revisions, current coverage and gaps reconcile to the requested scope. The readiness decision records the feasible integration option, evidence, constraints, and pending prerequisites.. Do not substitute a related policy, plan or claimed execution for the required work product and observations."
+              },
+              {
+                "id": "handoff/application-security-control-assurance:2.workflow_context",
+                "semantic_field": "workflow_context",
+                "required_fields": [
+                  "context_ref",
+                  "route",
+                  "input_refs",
+                  "route_evidence"
+                ],
+                "acceptance_criterion": "Reference the already-reviewed versioned intake context and selected mechanism variant; identify actual input versions and current continue/rework/stop/exit disposition with evidence. Do not reconstruct unchanged intake or historical decisions. Recheck only mutable prerequisites governing this action; a context reference cannot grant approval."
+              }
+            ],
+            "subject": "current-state baseline and readiness architecture decision",
+            "workflow_profile_hash": "c7c8b76af762ef4ae079e8129309cd117cd995e684f0fbd4fe6e5d733f376d3d"
+          },
+          "next_step": 3
+        }
+      }
+    },
+    {
+      "handoff_id": "application-security-control-assurance:3",
+      "workflow_id": "application-security-control-assurance",
+      "step": 3,
+      "producer_role": "secure-delivery-devsecops-architect",
+      "receiving_role": "application-security-engineer",
+      "handover": "security control design",
+      "acceptance_criterion": "Risk, mandatory coverage, evidence validity, decision authority and negative cases trace to testable requirements. Product edition and version applicability are confirmed or pending.",
+      "contract_ids": [
+        "secure-delivery-devsecops-architect:2"
+      ],
+      "contract_selection": "registered-contracts",
+      "artifact_types": [
+        "control-design"
+      ],
+      "source_ref": ".ai/runtime/workflows.json",
+      "source_hash": "8657a2cc9cfdfcaf330dca0e2cf4eabc85f6cd506aa65ca0eddf0a3de504ba17",
+      "obligation_basis": "Existing workflow handover/gate and explicit professional contract mapping; proposed, pending domain approval.",
+      "receiver_checks": [
+        "exact-contract-binding",
+        "content-qa-replay",
+        "existing-gates-preserved",
+        "independent-receiver-attestation",
+        "specific-gate-evidence"
+      ],
+      "handoff_content_contract": {
+        "id": "handoff/application-security-control-assurance:3",
+        "version": "1.0.0",
+        "basis": "JAI-authored exact handoff information; complements the source gate and role obligations without granting authority.",
+        "units": [
+          {
+            "id": "handoff/application-security-control-assurance:3.appsec_design",
+            "semantic_field": "handoff_appsec_design",
+            "required_fields": [
+              "scope_ref",
+              "risk_refs",
+              "requirements",
+              "policy_ref",
+              "product_applicability",
+              "coverage_criteria",
+              "evidence_validity",
+              "exception_rules",
+              "authority_matrix",
+              "qualification_plan"
+            ],
+            "acceptance_criterion": "For security control design, supply the actual versioned appsec design record, including scope_ref, risk_refs, requirements, policy_ref, product_applicability, coverage_criteria, evidence_validity, exception_rules, authority_matrix, qualification_plan. Independently assess the evidence against this exact criterion: Risk, mandatory coverage, evidence validity, decision authority and negative cases trace to testable requirements. Product edition and version applicability are confirmed or pending.. Do not substitute a related policy, plan or claimed execution for the required work product and observations."
+          },
+          {
+            "id": "handoff/application-security-control-assurance:3.workflow_context",
+            "semantic_field": "workflow_context",
+            "required_fields": [
+              "context_ref",
+              "route",
+              "input_refs",
+              "route_evidence"
+            ],
+            "acceptance_criterion": "Reference the already-reviewed versioned intake context and selected mechanism variant; identify actual input versions and current continue/rework/stop/exit disposition with evidence. Do not reconstruct unchanged intake or historical decisions. Recheck only mutable prerequisites governing this action; a context reference cannot grant approval."
+          }
+        ],
+        "subject": "security control design",
+        "workflow_profile_hash": "c7c8b76af762ef4ae079e8129309cd117cd995e684f0fbd4fe6e5d733f376d3d"
+      },
+      "variant_bindings": {
+        "sast-integration": {
+          "contract_ids": [
+            "secure-delivery-devsecops-architect:2"
+          ],
+          "producer_role": "secure-delivery-devsecops-architect",
+          "receiving_role": "application-security-engineer",
+          "acceptance_criterion": "Risk, mandatory coverage, evidence validity, decision authority and negative cases trace to testable requirements. Product edition and version applicability are confirmed or pending.",
+          "handoff_content_contract": {
+            "id": "handoff/application-security-control-assurance:3",
+            "version": "1.0.0",
+            "basis": "JAI-authored exact handoff information; complements the source gate and role obligations without granting authority.",
+            "units": [
+              {
+                "id": "handoff/application-security-control-assurance:3.appsec_design",
+                "semantic_field": "handoff_appsec_design",
+                "required_fields": [
+                  "scope_ref",
+                  "risk_refs",
+                  "requirements",
+                  "policy_ref",
+                  "product_applicability",
+                  "coverage_criteria",
+                  "evidence_validity",
+                  "exception_rules",
+                  "authority_matrix",
+                  "qualification_plan"
+                ],
+                "acceptance_criterion": "For security control design, supply the actual versioned appsec design record, including scope_ref, risk_refs, requirements, policy_ref, product_applicability, coverage_criteria, evidence_validity, exception_rules, authority_matrix, qualification_plan. Independently assess the evidence against this exact criterion: Risk, mandatory coverage, evidence validity, decision authority and negative cases trace to testable requirements. Product edition and version applicability are confirmed or pending.. Do not substitute a related policy, plan or claimed execution for the required work product and observations."
+              },
+              {
+                "id": "handoff/application-security-control-assurance:3.workflow_context",
+                "semantic_field": "workflow_context",
+                "required_fields": [
+                  "context_ref",
+                  "route",
+                  "input_refs",
+                  "route_evidence"
+                ],
+                "acceptance_criterion": "Reference the already-reviewed versioned intake context and selected mechanism variant; identify actual input versions and current continue/rework/stop/exit disposition with evidence. Do not reconstruct unchanged intake or historical decisions. Recheck only mutable prerequisites governing this action; a context reference cannot grant approval."
+              }
+            ],
+            "subject": "security control design",
+            "workflow_profile_hash": "c7c8b76af762ef4ae079e8129309cd117cd995e684f0fbd4fe6e5d733f376d3d"
+          },
+          "next_step": 4
+        },
+        "sca-integration": {
+          "contract_ids": [
+            "secure-delivery-devsecops-architect:2"
+          ],
+          "producer_role": "secure-delivery-devsecops-architect",
+          "receiving_role": "application-security-engineer",
+          "acceptance_criterion": "Risk, mandatory coverage, evidence validity, decision authority and negative cases trace to testable requirements. Product edition and version applicability are confirmed or pending.",
+          "handoff_content_contract": {
+            "id": "handoff/application-security-control-assurance:3",
+            "version": "1.0.0",
+            "basis": "JAI-authored exact handoff information; complements the source gate and role obligations without granting authority.",
+            "units": [
+              {
+                "id": "handoff/application-security-control-assurance:3.appsec_design",
+                "semantic_field": "handoff_appsec_design",
+                "required_fields": [
+                  "scope_ref",
+                  "risk_refs",
+                  "requirements",
+                  "policy_ref",
+                  "product_applicability",
+                  "coverage_criteria",
+                  "evidence_validity",
+                  "exception_rules",
+                  "authority_matrix",
+                  "qualification_plan"
+                ],
+                "acceptance_criterion": "For security control design, supply the actual versioned appsec design record, including scope_ref, risk_refs, requirements, policy_ref, product_applicability, coverage_criteria, evidence_validity, exception_rules, authority_matrix, qualification_plan. Independently assess the evidence against this exact criterion: Risk, mandatory coverage, evidence validity, decision authority and negative cases trace to testable requirements. Product edition and version applicability are confirmed or pending.. Do not substitute a related policy, plan or claimed execution for the required work product and observations."
+              },
+              {
+                "id": "handoff/application-security-control-assurance:3.workflow_context",
+                "semantic_field": "workflow_context",
+                "required_fields": [
+                  "context_ref",
+                  "route",
+                  "input_refs",
+                  "route_evidence"
+                ],
+                "acceptance_criterion": "Reference the already-reviewed versioned intake context and selected mechanism variant; identify actual input versions and current continue/rework/stop/exit disposition with evidence. Do not reconstruct unchanged intake or historical decisions. Recheck only mutable prerequisites governing this action; a context reference cannot grant approval."
+              }
+            ],
+            "subject": "security control design",
+            "workflow_profile_hash": "c7c8b76af762ef4ae079e8129309cd117cd995e684f0fbd4fe6e5d733f376d3d"
+          },
+          "next_step": 4
+        }
+      }
+    },
+    {
+      "handoff_id": "application-security-control-assurance:4",
+      "workflow_id": "application-security-control-assurance",
+      "step": 4,
+      "producer_role": "application-security-engineer",
+      "receiving_role": "ci-cd-platform-engineer",
+      "handover": "method control configuration and evidence baseline",
+      "acceptance_criterion": "The exact method, product, scope, analysis policy and exclusions are justified, versioned and attributable. Findings retain original evidence and limits. Specialist evidence is pinned to its producer, assignment scope, source revisions, findings and limits.",
+      "contract_ids": [
+        "application-security-engineer:2"
+      ],
+      "contract_selection": "registered-contracts",
+      "artifact_types": [
+        "prototype"
+      ],
+      "source_ref": ".ai/runtime/workflows.json",
+      "source_hash": "8657a2cc9cfdfcaf330dca0e2cf4eabc85f6cd506aa65ca0eddf0a3de504ba17",
+      "obligation_basis": "Existing workflow handover/gate and explicit professional contract mapping; proposed, pending domain approval.",
+      "receiver_checks": [
+        "exact-contract-binding",
+        "content-qa-replay",
+        "existing-gates-preserved",
+        "independent-receiver-attestation",
+        "specific-gate-evidence"
+      ],
+      "handoff_content_contract": {
+        "id": "handoff/application-security-control-assurance:4",
+        "version": "1.0.0",
+        "basis": "JAI-authored exact handoff information; complements the source gate and role obligations without granting authority.",
+        "units": [
+          {
+            "id": "handoff/application-security-control-assurance:4.appsec_method_baseline",
+            "semantic_field": "handoff_appsec_method_baseline",
+            "required_fields": [
+              "design_ref",
+              "scope_ref",
+              "product_version",
+              "profile_ref",
+              "configuration_ref",
+              "technical_observations",
+              "finding_dispositions",
+              "coverage_limits",
+              "specialist_evidence_record"
+            ],
+            "acceptance_criterion": "For method control configuration and evidence baseline, supply the actual versioned appsec method baseline record, including design_ref, scope_ref, product_version, profile_ref, configuration_ref, technical_observations, finding_dispositions, coverage_limits, specialist_evidence_record. Independently assess the evidence against this exact criterion: The exact method, product, scope, analysis policy and exclusions are justified, versioned and attributable. Findings retain original evidence and limits. Specialist evidence is pinned to its producer, assignment scope, source revisions, findings and limits.. Do not substitute a related policy, plan or claimed execution for the required work product and observations."
+          },
+          {
+            "id": "handoff/application-security-control-assurance:4.workflow_context",
+            "semantic_field": "workflow_context",
+            "required_fields": [
+              "context_ref",
+              "route",
+              "input_refs",
+              "route_evidence"
+            ],
+            "acceptance_criterion": "Reference the already-reviewed versioned intake context and selected mechanism variant; identify actual input versions and current continue/rework/stop/exit disposition with evidence. Do not reconstruct unchanged intake or historical decisions. Recheck only mutable prerequisites governing this action; a context reference cannot grant approval."
+          }
+        ],
+        "subject": "method control configuration and evidence baseline",
+        "workflow_profile_hash": "c7c8b76af762ef4ae079e8129309cd117cd995e684f0fbd4fe6e5d733f376d3d"
+      },
+      "variant_bindings": {
+        "sast-integration": {
+          "contract_ids": [
+            "application-security-engineer:2"
+          ],
+          "producer_role": "application-security-engineer",
+          "receiving_role": "ci-cd-platform-engineer",
+          "acceptance_criterion": "Reconcile the repository and module inventory, supported languages and frameworks, source and build prerequisites, full or incremental analysis, rules, exclusions and baseline. Bind product guidance and installed version and edition to confirmed applicability. Keep security findings distinct from code quality; record attributed triage and unresolved coverage. Reference the versioned specialist evidence record when the specialist contributes separately and record the accountable base-role disposition; otherwise identify the actual enrolled producer and its method evidence.",
+          "handoff_content_contract": {
+            "id": "handoff/application-security-control-assurance:4",
+            "version": "1.0.0",
+            "basis": "JAI-authored exact handoff information; complements the source gate and role obligations without granting authority.",
+            "units": [
+              {
+                "id": "handoff/application-security-control-assurance:4.sast_method_baseline",
+                "semantic_field": "handoff_sast_method_baseline",
+                "required_fields": [
+                  "design_ref",
+                  "repository_revisions",
+                  "language_framework_inventory",
+                  "module_inventory",
+                  "build_prerequisites",
+                  "product_version",
+                  "product_edition",
+                  "product_profile_ref",
+                  "analyzer_profile",
+                  "rule_revision",
+                  "analysis_mode",
+                  "baseline_ref",
+                  "scope_exclusions",
+                  "finding_dispositions",
+                  "coverage_limits",
+                  "specialist_evidence_record"
+                ],
+                "acceptance_criterion": "Reconcile the repository and module inventory, supported languages and frameworks, source and build prerequisites, full or incremental analysis, rules, exclusions and baseline. Bind product guidance and installed version and edition to confirmed applicability. Keep security findings distinct from code quality; record attributed triage and unresolved coverage. Reference the versioned specialist evidence record when the specialist contributes separately and record the accountable base-role disposition; otherwise identify the actual enrolled producer and its method evidence."
+              },
+              {
+                "id": "handoff/application-security-control-assurance:4.workflow_context",
+                "semantic_field": "workflow_context",
+                "required_fields": [
+                  "context_ref",
+                  "route",
+                  "input_refs",
+                  "route_evidence"
+                ],
+                "acceptance_criterion": "Reference the already-reviewed versioned intake context and selected mechanism variant; identify actual input versions and current continue/rework/stop/exit disposition with evidence. Do not reconstruct unchanged intake or historical decisions. Recheck only mutable prerequisites governing this action; a context reference cannot grant approval."
+              }
+            ],
+            "subject": "method control configuration and evidence baseline",
+            "workflow_profile_hash": "c7c8b76af762ef4ae079e8129309cd117cd995e684f0fbd4fe6e5d733f376d3d"
+          },
+          "next_step": 5
+        },
+        "sca-integration": {
+          "contract_ids": [
+            "application-security-engineer:2"
+          ],
+          "producer_role": "application-security-engineer",
+          "receiving_role": "ci-cd-platform-engineer",
+          "acceptance_criterion": "Reconcile resolved direct and transitive components, supported ecosystems and applicable binary or container scope to exact artifacts. Bind product guidance and installed version and edition to confirmed applicability. Record SBOM scope, provenance, vulnerability and licence policy and triage. Component detection alone cannot establish runtime exposure or exploitability. Reference the versioned specialist evidence record when the specialist contributes separately and record the accountable base-role disposition; otherwise identify the actual enrolled producer and its method evidence.",
+          "handoff_content_contract": {
+            "id": "handoff/application-security-control-assurance:4",
+            "version": "1.0.0",
+            "basis": "JAI-authored exact handoff information; complements the source gate and role obligations without granting authority.",
+            "units": [
+              {
+                "id": "handoff/application-security-control-assurance:4.sca_method_baseline",
+                "semantic_field": "handoff_sca_method_baseline",
+                "required_fields": [
+                  "design_ref",
+                  "artifact_digests",
+                  "resolved_dependency_inventory",
+                  "package_ecosystems",
+                  "product_version",
+                  "product_edition",
+                  "product_profile_ref",
+                  "profile_ref",
+                  "sbom_ref",
+                  "provenance_ref",
+                  "vulnerability_data_ref",
+                  "licence_policy",
+                  "finding_dispositions",
+                  "coverage_limits",
+                  "specialist_evidence_record"
+                ],
+                "acceptance_criterion": "Reconcile resolved direct and transitive components, supported ecosystems and applicable binary or container scope to exact artifacts. Bind product guidance and installed version and edition to confirmed applicability. Record SBOM scope, provenance, vulnerability and licence policy and triage. Component detection alone cannot establish runtime exposure or exploitability. Reference the versioned specialist evidence record when the specialist contributes separately and record the accountable base-role disposition; otherwise identify the actual enrolled producer and its method evidence."
+              },
+              {
+                "id": "handoff/application-security-control-assurance:4.workflow_context",
+                "semantic_field": "workflow_context",
+                "required_fields": [
+                  "context_ref",
+                  "route",
+                  "input_refs",
+                  "route_evidence"
+                ],
+                "acceptance_criterion": "Reference the already-reviewed versioned intake context and selected mechanism variant; identify actual input versions and current continue/rework/stop/exit disposition with evidence. Do not reconstruct unchanged intake or historical decisions. Recheck only mutable prerequisites governing this action; a context reference cannot grant approval."
+              }
+            ],
+            "subject": "method control configuration and evidence baseline",
+            "workflow_profile_hash": "c7c8b76af762ef4ae079e8129309cd117cd995e684f0fbd4fe6e5d733f376d3d"
+          },
+          "next_step": 5
+        }
+      }
+    },
+    {
+      "handoff_id": "application-security-control-assurance:5",
+      "workflow_id": "application-security-control-assurance",
+      "step": 5,
+      "producer_role": "ci-cd-platform-engineer",
+      "receiving_role": "test-manager",
+      "handover": "reviewed delivery integration and gate evidence",
+      "acceptance_criterion": "Evidence binds immutable subjects to the policy and control run. Tested missing, failed, stale, mismatched and unauthorised evidence cannot satisfy mandatory promotion conditions.",
+      "contract_ids": [
+        "ci-cd-platform-engineer:1"
+      ],
+      "contract_selection": "registered-contracts",
+      "artifact_types": [
+        "prototype"
+      ],
+      "source_ref": ".ai/runtime/workflows.json",
+      "source_hash": "8657a2cc9cfdfcaf330dca0e2cf4eabc85f6cd506aa65ca0eddf0a3de504ba17",
+      "obligation_basis": "Existing workflow handover/gate and explicit professional contract mapping; proposed, pending domain approval.",
+      "receiver_checks": [
+        "exact-contract-binding",
+        "content-qa-replay",
+        "existing-gates-preserved",
+        "independent-receiver-attestation",
+        "specific-gate-evidence"
+      ],
+      "handoff_content_contract": {
+        "id": "handoff/application-security-control-assurance:5",
+        "version": "1.0.0",
+        "basis": "JAI-authored exact handoff information; complements the source gate and role obligations without granting authority.",
+        "units": [
+          {
+            "id": "handoff/application-security-control-assurance:5.appsec_integration",
+            "semantic_field": "handoff_appsec_integration",
+            "required_fields": [
+              "design_ref",
+              "profile_ref",
+              "pipeline_revision",
+              "repository_revision",
+              "subject_binding",
+              "evidence_integrity",
+              "gate_policy",
+              "integration_tests",
+              "negative_results",
+              "recovery"
+            ],
+            "acceptance_criterion": "For reviewed delivery integration and gate evidence, supply the actual versioned appsec integration record, including design_ref, profile_ref, pipeline_revision, repository_revision, subject_binding, evidence_integrity, gate_policy, integration_tests, negative_results, recovery. Independently assess the evidence against this exact criterion: Evidence binds immutable subjects to the policy and control run. Tested missing, failed, stale, mismatched and unauthorised evidence cannot satisfy mandatory promotion conditions.. Do not substitute a related policy, plan or claimed execution for the required work product and observations."
+          },
+          {
+            "id": "handoff/application-security-control-assurance:5.workflow_context",
+            "semantic_field": "workflow_context",
+            "required_fields": [
+              "context_ref",
+              "route",
+              "input_refs",
+              "route_evidence"
+            ],
+            "acceptance_criterion": "Reference the already-reviewed versioned intake context and selected mechanism variant; identify actual input versions and current continue/rework/stop/exit disposition with evidence. Do not reconstruct unchanged intake or historical decisions. Recheck only mutable prerequisites governing this action; a context reference cannot grant approval."
+          }
+        ],
+        "subject": "reviewed delivery integration and gate evidence",
+        "workflow_profile_hash": "c7c8b76af762ef4ae079e8129309cd117cd995e684f0fbd4fe6e5d733f376d3d"
+      },
+      "variant_bindings": {
+        "sast-integration": {
+          "contract_ids": [
+            "ci-cd-platform-engineer:1"
+          ],
+          "producer_role": "ci-cd-platform-engineer",
+          "receiving_role": "test-manager",
+          "acceptance_criterion": "Evidence binds immutable subjects to the policy and control run. Tested missing, failed, stale, mismatched and unauthorised evidence cannot satisfy mandatory promotion conditions.",
+          "handoff_content_contract": {
+            "id": "handoff/application-security-control-assurance:5",
+            "version": "1.0.0",
+            "basis": "JAI-authored exact handoff information; complements the source gate and role obligations without granting authority.",
+            "units": [
+              {
+                "id": "handoff/application-security-control-assurance:5.appsec_integration",
+                "semantic_field": "handoff_appsec_integration",
+                "required_fields": [
+                  "design_ref",
+                  "profile_ref",
+                  "pipeline_revision",
+                  "repository_revision",
+                  "subject_binding",
+                  "evidence_integrity",
+                  "gate_policy",
+                  "integration_tests",
+                  "negative_results",
+                  "recovery"
+                ],
+                "acceptance_criterion": "For reviewed delivery integration and gate evidence, supply the actual versioned appsec integration record, including design_ref, profile_ref, pipeline_revision, repository_revision, subject_binding, evidence_integrity, gate_policy, integration_tests, negative_results, recovery. Independently assess the evidence against this exact criterion: Evidence binds immutable subjects to the policy and control run. Tested missing, failed, stale, mismatched and unauthorised evidence cannot satisfy mandatory promotion conditions.. Do not substitute a related policy, plan or claimed execution for the required work product and observations."
+              },
+              {
+                "id": "handoff/application-security-control-assurance:5.workflow_context",
+                "semantic_field": "workflow_context",
+                "required_fields": [
+                  "context_ref",
+                  "route",
+                  "input_refs",
+                  "route_evidence"
+                ],
+                "acceptance_criterion": "Reference the already-reviewed versioned intake context and selected mechanism variant; identify actual input versions and current continue/rework/stop/exit disposition with evidence. Do not reconstruct unchanged intake or historical decisions. Recheck only mutable prerequisites governing this action; a context reference cannot grant approval."
+              }
+            ],
+            "subject": "reviewed delivery integration and gate evidence",
+            "workflow_profile_hash": "c7c8b76af762ef4ae079e8129309cd117cd995e684f0fbd4fe6e5d733f376d3d"
+          },
+          "next_step": 6
+        },
+        "sca-integration": {
+          "contract_ids": [
+            "ci-cd-platform-engineer:1"
+          ],
+          "producer_role": "ci-cd-platform-engineer",
+          "receiving_role": "test-manager",
+          "acceptance_criterion": "Evidence binds immutable subjects to the policy and control run. Tested missing, failed, stale, mismatched and unauthorised evidence cannot satisfy mandatory promotion conditions.",
+          "handoff_content_contract": {
+            "id": "handoff/application-security-control-assurance:5",
+            "version": "1.0.0",
+            "basis": "JAI-authored exact handoff information; complements the source gate and role obligations without granting authority.",
+            "units": [
+              {
+                "id": "handoff/application-security-control-assurance:5.appsec_integration",
+                "semantic_field": "handoff_appsec_integration",
+                "required_fields": [
+                  "design_ref",
+                  "profile_ref",
+                  "pipeline_revision",
+                  "repository_revision",
+                  "subject_binding",
+                  "evidence_integrity",
+                  "gate_policy",
+                  "integration_tests",
+                  "negative_results",
+                  "recovery"
+                ],
+                "acceptance_criterion": "For reviewed delivery integration and gate evidence, supply the actual versioned appsec integration record, including design_ref, profile_ref, pipeline_revision, repository_revision, subject_binding, evidence_integrity, gate_policy, integration_tests, negative_results, recovery. Independently assess the evidence against this exact criterion: Evidence binds immutable subjects to the policy and control run. Tested missing, failed, stale, mismatched and unauthorised evidence cannot satisfy mandatory promotion conditions.. Do not substitute a related policy, plan or claimed execution for the required work product and observations."
+              },
+              {
+                "id": "handoff/application-security-control-assurance:5.workflow_context",
+                "semantic_field": "workflow_context",
+                "required_fields": [
+                  "context_ref",
+                  "route",
+                  "input_refs",
+                  "route_evidence"
+                ],
+                "acceptance_criterion": "Reference the already-reviewed versioned intake context and selected mechanism variant; identify actual input versions and current continue/rework/stop/exit disposition with evidence. Do not reconstruct unchanged intake or historical decisions. Recheck only mutable prerequisites governing this action; a context reference cannot grant approval."
+              }
+            ],
+            "subject": "reviewed delivery integration and gate evidence",
+            "workflow_profile_hash": "c7c8b76af762ef4ae079e8129309cd117cd995e684f0fbd4fe6e5d733f376d3d"
+          },
+          "next_step": 6
+        }
+      }
+    },
+    {
+      "handoff_id": "application-security-control-assurance:6",
+      "workflow_id": "application-security-control-assurance",
+      "step": 6,
+      "producer_role": "test-manager",
+      "receiving_role": "control-owner",
+      "handover": "qualification verdict",
+      "acceptance_criterion": "Applicable positive and negative outcomes, coverage denominator, actual tested versions and untested scope trace to requirements. Failed or missing mandatory evidence blocks qualification.",
+      "contract_ids": [
+        "test-manager:2"
+      ],
+      "contract_selection": "registered-contracts",
+      "artifact_types": [
+        "decision-paper"
+      ],
+      "source_ref": ".ai/runtime/workflows.json",
+      "source_hash": "8657a2cc9cfdfcaf330dca0e2cf4eabc85f6cd506aa65ca0eddf0a3de504ba17",
+      "obligation_basis": "Existing workflow handover/gate and explicit professional contract mapping; proposed, pending domain approval.",
+      "receiver_checks": [
+        "exact-contract-binding",
+        "content-qa-replay",
+        "existing-gates-preserved",
+        "independent-receiver-attestation",
+        "specific-gate-evidence"
+      ],
+      "handoff_content_contract": {
+        "id": "handoff/application-security-control-assurance:6",
+        "version": "1.0.0",
+        "basis": "JAI-authored exact handoff information; complements the source gate and role obligations without granting authority.",
+        "units": [
+          {
+            "id": "handoff/application-security-control-assurance:6.appsec_qualification",
+            "semantic_field": "handoff_appsec_qualification",
+            "required_fields": [
+              "plan_ref",
+              "tested_revisions",
+              "expected_coverage",
+              "observed_coverage",
+              "positive_results",
+              "negative_results",
+              "validity_results",
+              "limits",
+              "verdict"
+            ],
+            "acceptance_criterion": "For qualification verdict, supply the actual versioned appsec qualification record, including plan_ref, tested_revisions, expected_coverage, observed_coverage, positive_results, negative_results, validity_results, limits, verdict. Independently assess the evidence against this exact criterion: Applicable positive and negative outcomes, coverage denominator, actual tested versions and untested scope trace to requirements. Failed or missing mandatory evidence blocks qualification.. Do not substitute a related policy, plan or claimed execution for the required work product and observations."
+          },
+          {
+            "id": "handoff/application-security-control-assurance:6.workflow_context",
+            "semantic_field": "workflow_context",
+            "required_fields": [
+              "context_ref",
+              "route",
+              "input_refs",
+              "route_evidence"
+            ],
+            "acceptance_criterion": "Reference the already-reviewed versioned intake context and selected mechanism variant; identify actual input versions and current continue/rework/stop/exit disposition with evidence. Do not reconstruct unchanged intake or historical decisions. Recheck only mutable prerequisites governing this action; a context reference cannot grant approval."
+          }
+        ],
+        "subject": "qualification verdict",
+        "workflow_profile_hash": "c7c8b76af762ef4ae079e8129309cd117cd995e684f0fbd4fe6e5d733f376d3d"
+      },
+      "variant_bindings": {
+        "sast-integration": {
+          "contract_ids": [
+            "test-manager:2"
+          ],
+          "producer_role": "test-manager",
+          "receiving_role": "control-owner",
+          "acceptance_criterion": "Independent qualification reconciles module and language coverage, build requirements, baseline validity, partial runs, rule behavior and evidence binding to exact source. Missing, stale, partial or failed mandatory analysis and disputed gate outcomes are tested. Preserve limits and actual observations.",
+          "handoff_content_contract": {
+            "id": "handoff/application-security-control-assurance:6",
+            "version": "1.0.0",
+            "basis": "JAI-authored exact handoff information; complements the source gate and role obligations without granting authority.",
+            "units": [
+              {
+                "id": "handoff/application-security-control-assurance:6.sast_qualification",
+                "semantic_field": "handoff_sast_qualification",
+                "required_fields": [
+                  "plan_ref",
+                  "source_revision",
+                  "build_revision",
+                  "analyzer_revision",
+                  "expected_module_scope",
+                  "observed_analysis_scope",
+                  "coverage_results",
+                  "finding_validation",
+                  "gate_negative_results",
+                  "rescan_evidence",
+                  "limits",
+                  "verdict"
+                ],
+                "acceptance_criterion": "Independent qualification reconciles module and language coverage, build requirements, baseline validity, partial runs, rule behavior and evidence binding to exact source. Missing, stale, partial or failed mandatory analysis and disputed gate outcomes are tested. Preserve limits and actual observations."
+              },
+              {
+                "id": "handoff/application-security-control-assurance:6.workflow_context",
+                "semantic_field": "workflow_context",
+                "required_fields": [
+                  "context_ref",
+                  "route",
+                  "input_refs",
+                  "route_evidence"
+                ],
+                "acceptance_criterion": "Reference the already-reviewed versioned intake context and selected mechanism variant; identify actual input versions and current continue/rework/stop/exit disposition with evidence. Do not reconstruct unchanged intake or historical decisions. Recheck only mutable prerequisites governing this action; a context reference cannot grant approval."
+              }
+            ],
+            "subject": "qualification verdict",
+            "workflow_profile_hash": "c7c8b76af762ef4ae079e8129309cd117cd995e684f0fbd4fe6e5d733f376d3d"
+          },
+          "next_step": 7
+        },
+        "sca-integration": {
+          "contract_ids": [
+            "test-manager:2"
+          ],
+          "producer_role": "test-manager",
+          "receiving_role": "control-owner",
+          "acceptance_criterion": "Independent qualification reconciles direct and transitive components, applicable containers and binaries and SBOM scope to exact released artifact identities. Test wrong digest, stale data, incomplete coverage and policy or exception enforcement. Record rebuild and rescan evidence without inferring runtime exposure.",
+          "handoff_content_contract": {
+            "id": "handoff/application-security-control-assurance:6",
+            "version": "1.0.0",
+            "basis": "JAI-authored exact handoff information; complements the source gate and role obligations without granting authority.",
+            "units": [
+              {
+                "id": "handoff/application-security-control-assurance:6.sca_qualification",
+                "semantic_field": "handoff_sca_qualification",
+                "required_fields": [
+                  "plan_ref",
+                  "artifact_digests",
+                  "sbom_ref",
+                  "expected_component_scope",
+                  "observed_component_scope",
+                  "dependency_resolution_results",
+                  "provenance_results",
+                  "vulnerability_licence_results",
+                  "gate_negative_results",
+                  "rebuild_rescan_evidence",
+                  "limits",
+                  "verdict"
+                ],
+                "acceptance_criterion": "Independent qualification reconciles direct and transitive components, applicable containers and binaries and SBOM scope to exact released artifact identities. Test wrong digest, stale data, incomplete coverage and policy or exception enforcement. Record rebuild and rescan evidence without inferring runtime exposure."
+              },
+              {
+                "id": "handoff/application-security-control-assurance:6.workflow_context",
+                "semantic_field": "workflow_context",
+                "required_fields": [
+                  "context_ref",
+                  "route",
+                  "input_refs",
+                  "route_evidence"
+                ],
+                "acceptance_criterion": "Reference the already-reviewed versioned intake context and selected mechanism variant; identify actual input versions and current continue/rework/stop/exit disposition with evidence. Do not reconstruct unchanged intake or historical decisions. Recheck only mutable prerequisites governing this action; a context reference cannot grant approval."
+              }
+            ],
+            "subject": "qualification verdict",
+            "workflow_profile_hash": "c7c8b76af762ef4ae079e8129309cd117cd995e684f0fbd4fe6e5d733f376d3d"
+          },
+          "next_step": 7
+        }
+      }
+    },
+    {
+      "handoff_id": "application-security-control-assurance:7",
+      "workflow_id": "application-security-control-assurance",
+      "step": 7,
+      "producer_role": "control-owner",
+      "receiving_role": "internal-it-auditor",
+      "handover": "control qualification dossier",
+      "acceptance_criterion": "The versioned dossier has accountable owners, qualified scope, runbook, requalification triggers and referred findings. Unsupported effectiveness remains unresolved.",
+      "contract_ids": [
+        "control-owner:2"
+      ],
+      "contract_selection": "registered-contracts",
+      "artifact_types": [
+        "document"
+      ],
+      "source_ref": ".ai/runtime/workflows.json",
+      "source_hash": "8657a2cc9cfdfcaf330dca0e2cf4eabc85f6cd506aa65ca0eddf0a3de504ba17",
+      "obligation_basis": "Existing workflow handover/gate and explicit professional contract mapping; proposed, pending domain approval.",
+      "receiver_checks": [
+        "exact-contract-binding",
+        "content-qa-replay",
+        "existing-gates-preserved",
+        "independent-receiver-attestation",
+        "specific-gate-evidence"
+      ],
+      "handoff_content_contract": {
+        "id": "handoff/application-security-control-assurance:7",
+        "version": "1.0.0",
+        "basis": "JAI-authored exact handoff information; complements the source gate and role obligations without granting authority.",
+        "units": [
+          {
+            "id": "handoff/application-security-control-assurance:7.appsec_dossier",
+            "semantic_field": "handoff_appsec_dossier",
+            "required_fields": [
+              "design_ref",
+              "implementation_refs",
+              "qualification_ref",
+              "qualified_scope",
+              "unresolved_criteria",
+              "exceptions",
+              "findings_ref",
+              "runbook",
+              "owners",
+              "metrics",
+              "requalification_triggers"
+            ],
+            "acceptance_criterion": "For control qualification dossier, supply the actual versioned appsec dossier record, including design_ref, implementation_refs, qualification_ref, qualified_scope, unresolved_criteria, exceptions, findings_ref, runbook, owners, metrics, requalification_triggers. Independently assess the evidence against this exact criterion: The versioned dossier has accountable owners, qualified scope, runbook, requalification triggers and referred findings. Unsupported effectiveness remains unresolved.. Do not substitute a related policy, plan or claimed execution for the required work product and observations."
+          },
+          {
+            "id": "handoff/application-security-control-assurance:7.workflow_context",
+            "semantic_field": "workflow_context",
+            "required_fields": [
+              "context_ref",
+              "route",
+              "input_refs",
+              "route_evidence"
+            ],
+            "acceptance_criterion": "Reference the already-reviewed versioned intake context and selected mechanism variant; identify actual input versions and current continue/rework/stop/exit disposition with evidence. Do not reconstruct unchanged intake or historical decisions. Recheck only mutable prerequisites governing this action; a context reference cannot grant approval."
+          }
+        ],
+        "subject": "control qualification dossier",
+        "workflow_profile_hash": "c7c8b76af762ef4ae079e8129309cd117cd995e684f0fbd4fe6e5d733f376d3d"
+      },
+      "variant_bindings": {
+        "sast-integration": {
+          "contract_ids": [
+            "control-owner:2"
+          ],
+          "producer_role": "control-owner",
+          "receiving_role": "internal-it-auditor",
+          "acceptance_criterion": "The versioned dossier has accountable owners, qualified scope, runbook, requalification triggers and referred findings. Unsupported effectiveness remains unresolved.",
+          "handoff_content_contract": {
+            "id": "handoff/application-security-control-assurance:7",
+            "version": "1.0.0",
+            "basis": "JAI-authored exact handoff information; complements the source gate and role obligations without granting authority.",
+            "units": [
+              {
+                "id": "handoff/application-security-control-assurance:7.appsec_dossier",
+                "semantic_field": "handoff_appsec_dossier",
+                "required_fields": [
+                  "design_ref",
+                  "implementation_refs",
+                  "qualification_ref",
+                  "qualified_scope",
+                  "unresolved_criteria",
+                  "exceptions",
+                  "findings_ref",
+                  "runbook",
+                  "owners",
+                  "metrics",
+                  "requalification_triggers"
+                ],
+                "acceptance_criterion": "For control qualification dossier, supply the actual versioned appsec dossier record, including design_ref, implementation_refs, qualification_ref, qualified_scope, unresolved_criteria, exceptions, findings_ref, runbook, owners, metrics, requalification_triggers. Independently assess the evidence against this exact criterion: The versioned dossier has accountable owners, qualified scope, runbook, requalification triggers and referred findings. Unsupported effectiveness remains unresolved.. Do not substitute a related policy, plan or claimed execution for the required work product and observations."
+              },
+              {
+                "id": "handoff/application-security-control-assurance:7.workflow_context",
+                "semantic_field": "workflow_context",
+                "required_fields": [
+                  "context_ref",
+                  "route",
+                  "input_refs",
+                  "route_evidence"
+                ],
+                "acceptance_criterion": "Reference the already-reviewed versioned intake context and selected mechanism variant; identify actual input versions and current continue/rework/stop/exit disposition with evidence. Do not reconstruct unchanged intake or historical decisions. Recheck only mutable prerequisites governing this action; a context reference cannot grant approval."
+              }
+            ],
+            "subject": "control qualification dossier",
+            "workflow_profile_hash": "c7c8b76af762ef4ae079e8129309cd117cd995e684f0fbd4fe6e5d733f376d3d"
+          },
+          "next_step": 8
+        },
+        "sca-integration": {
+          "contract_ids": [
+            "control-owner:2"
+          ],
+          "producer_role": "control-owner",
+          "receiving_role": "internal-it-auditor",
+          "acceptance_criterion": "The versioned dossier has accountable owners, qualified scope, runbook, requalification triggers and referred findings. Unsupported effectiveness remains unresolved.",
+          "handoff_content_contract": {
+            "id": "handoff/application-security-control-assurance:7",
+            "version": "1.0.0",
+            "basis": "JAI-authored exact handoff information; complements the source gate and role obligations without granting authority.",
+            "units": [
+              {
+                "id": "handoff/application-security-control-assurance:7.appsec_dossier",
+                "semantic_field": "handoff_appsec_dossier",
+                "required_fields": [
+                  "design_ref",
+                  "implementation_refs",
+                  "qualification_ref",
+                  "qualified_scope",
+                  "unresolved_criteria",
+                  "exceptions",
+                  "findings_ref",
+                  "runbook",
+                  "owners",
+                  "metrics",
+                  "requalification_triggers"
+                ],
+                "acceptance_criterion": "For control qualification dossier, supply the actual versioned appsec dossier record, including design_ref, implementation_refs, qualification_ref, qualified_scope, unresolved_criteria, exceptions, findings_ref, runbook, owners, metrics, requalification_triggers. Independently assess the evidence against this exact criterion: The versioned dossier has accountable owners, qualified scope, runbook, requalification triggers and referred findings. Unsupported effectiveness remains unresolved.. Do not substitute a related policy, plan or claimed execution for the required work product and observations."
+              },
+              {
+                "id": "handoff/application-security-control-assurance:7.workflow_context",
+                "semantic_field": "workflow_context",
+                "required_fields": [
+                  "context_ref",
+                  "route",
+                  "input_refs",
+                  "route_evidence"
+                ],
+                "acceptance_criterion": "Reference the already-reviewed versioned intake context and selected mechanism variant; identify actual input versions and current continue/rework/stop/exit disposition with evidence. Do not reconstruct unchanged intake or historical decisions. Recheck only mutable prerequisites governing this action; a context reference cannot grant approval."
+              }
+            ],
+            "subject": "control qualification dossier",
+            "workflow_profile_hash": "c7c8b76af762ef4ae079e8129309cd117cd995e684f0fbd4fe6e5d733f376d3d"
+          },
+          "next_step": 8
+        }
+      }
+    },
+    {
+      "handoff_id": "application-security-control-assurance:8",
+      "workflow_id": "application-security-control-assurance",
+      "step": 8,
+      "producer_role": "internal-it-auditor",
+      "receiving_role": "engagement:named-authority",
+      "handover": "independent assurance report",
+      "acceptance_criterion": "A distinct reviewer identifies actual reviewed versions, independence, criteria, findings, limitations and verdict. Mandatory failures return to the responsible producer.",
+      "contract_ids": [
+        "internal-it-auditor:3"
+      ],
+      "contract_selection": "registered-contracts",
+      "artifact_types": [
+        "assurance-report"
+      ],
+      "source_ref": ".ai/runtime/workflows.json",
+      "source_hash": "8657a2cc9cfdfcaf330dca0e2cf4eabc85f6cd506aa65ca0eddf0a3de504ba17",
+      "obligation_basis": "Existing workflow handover/gate and explicit professional contract mapping; proposed, pending domain approval.",
+      "receiver_checks": [
+        "exact-contract-binding",
+        "content-qa-replay",
+        "existing-gates-preserved",
+        "independent-receiver-attestation",
+        "specific-gate-evidence"
+      ],
+      "handoff_content_contract": {
+        "id": "handoff/application-security-control-assurance:8",
+        "version": "1.0.0",
+        "basis": "JAI-authored exact handoff information; complements the source gate and role obligations without granting authority.",
+        "units": [
+          {
+            "id": "handoff/application-security-control-assurance:8.appsec_independent_review",
+            "semantic_field": "handoff_appsec_independent_review",
+            "required_fields": [
+              "reviewer",
+              "independence",
+              "dossier_ref",
+              "criteria_refs",
+              "evidence_refs",
+              "findings",
+              "limits",
+              "verdict"
+            ],
+            "acceptance_criterion": "For independent assurance report, supply the actual versioned appsec independent review record, including reviewer, independence, dossier_ref, criteria_refs, evidence_refs, findings, limits, verdict. Independently assess the evidence against this exact criterion: A distinct reviewer identifies actual reviewed versions, independence, criteria, findings, limitations and verdict. Mandatory failures return to the responsible producer.. Do not substitute a related policy, plan or claimed execution for the required work product and observations."
+          },
+          {
+            "id": "handoff/application-security-control-assurance:8.workflow_context",
+            "semantic_field": "workflow_context",
+            "required_fields": [
+              "context_ref",
+              "route",
+              "input_refs",
+              "route_evidence"
+            ],
+            "acceptance_criterion": "Reference the already-reviewed versioned intake context and selected mechanism variant; identify actual input versions and current continue/rework/stop/exit disposition with evidence. Do not reconstruct unchanged intake or historical decisions. Recheck only mutable prerequisites governing this action; a context reference cannot grant approval."
+          }
+        ],
+        "subject": "independent assurance report",
+        "workflow_profile_hash": "c7c8b76af762ef4ae079e8129309cd117cd995e684f0fbd4fe6e5d733f376d3d"
+      },
+      "variant_bindings": {
+        "sast-integration": {
+          "contract_ids": [
+            "internal-it-auditor:3"
+          ],
+          "producer_role": "internal-it-auditor",
+          "receiving_role": "engagement:named-authority",
+          "acceptance_criterion": "A distinct reviewer identifies actual reviewed versions, independence, criteria, findings, limitations and verdict. Mandatory failures return to the responsible producer.",
+          "handoff_content_contract": {
+            "id": "handoff/application-security-control-assurance:8",
+            "version": "1.0.0",
+            "basis": "JAI-authored exact handoff information; complements the source gate and role obligations without granting authority.",
+            "units": [
+              {
+                "id": "handoff/application-security-control-assurance:8.appsec_independent_review",
+                "semantic_field": "handoff_appsec_independent_review",
+                "required_fields": [
+                  "reviewer",
+                  "independence",
+                  "dossier_ref",
+                  "criteria_refs",
+                  "evidence_refs",
+                  "findings",
+                  "limits",
+                  "verdict"
+                ],
+                "acceptance_criterion": "For independent assurance report, supply the actual versioned appsec independent review record, including reviewer, independence, dossier_ref, criteria_refs, evidence_refs, findings, limits, verdict. Independently assess the evidence against this exact criterion: A distinct reviewer identifies actual reviewed versions, independence, criteria, findings, limitations and verdict. Mandatory failures return to the responsible producer.. Do not substitute a related policy, plan or claimed execution for the required work product and observations."
+              },
+              {
+                "id": "handoff/application-security-control-assurance:8.workflow_context",
+                "semantic_field": "workflow_context",
+                "required_fields": [
+                  "context_ref",
+                  "route",
+                  "input_refs",
+                  "route_evidence"
+                ],
+                "acceptance_criterion": "Reference the already-reviewed versioned intake context and selected mechanism variant; identify actual input versions and current continue/rework/stop/exit disposition with evidence. Do not reconstruct unchanged intake or historical decisions. Recheck only mutable prerequisites governing this action; a context reference cannot grant approval."
+              }
+            ],
+            "subject": "independent assurance report",
+            "workflow_profile_hash": "c7c8b76af762ef4ae079e8129309cd117cd995e684f0fbd4fe6e5d733f376d3d"
+          },
+          "next_step": 9
+        },
+        "sca-integration": {
+          "contract_ids": [
+            "internal-it-auditor:3"
+          ],
+          "producer_role": "internal-it-auditor",
+          "receiving_role": "engagement:named-authority",
+          "acceptance_criterion": "A distinct reviewer identifies actual reviewed versions, independence, criteria, findings, limitations and verdict. Mandatory failures return to the responsible producer.",
+          "handoff_content_contract": {
+            "id": "handoff/application-security-control-assurance:8",
+            "version": "1.0.0",
+            "basis": "JAI-authored exact handoff information; complements the source gate and role obligations without granting authority.",
+            "units": [
+              {
+                "id": "handoff/application-security-control-assurance:8.appsec_independent_review",
+                "semantic_field": "handoff_appsec_independent_review",
+                "required_fields": [
+                  "reviewer",
+                  "independence",
+                  "dossier_ref",
+                  "criteria_refs",
+                  "evidence_refs",
+                  "findings",
+                  "limits",
+                  "verdict"
+                ],
+                "acceptance_criterion": "For independent assurance report, supply the actual versioned appsec independent review record, including reviewer, independence, dossier_ref, criteria_refs, evidence_refs, findings, limits, verdict. Independently assess the evidence against this exact criterion: A distinct reviewer identifies actual reviewed versions, independence, criteria, findings, limitations and verdict. Mandatory failures return to the responsible producer.. Do not substitute a related policy, plan or claimed execution for the required work product and observations."
+              },
+              {
+                "id": "handoff/application-security-control-assurance:8.workflow_context",
+                "semantic_field": "workflow_context",
+                "required_fields": [
+                  "context_ref",
+                  "route",
+                  "input_refs",
+                  "route_evidence"
+                ],
+                "acceptance_criterion": "Reference the already-reviewed versioned intake context and selected mechanism variant; identify actual input versions and current continue/rework/stop/exit disposition with evidence. Do not reconstruct unchanged intake or historical decisions. Recheck only mutable prerequisites governing this action; a context reference cannot grant approval."
+              }
+            ],
+            "subject": "independent assurance report",
+            "workflow_profile_hash": "c7c8b76af762ef4ae079e8129309cd117cd995e684f0fbd4fe6e5d733f376d3d"
+          },
+          "next_step": 9
+        },
+        "sast-periodic-review": {
+          "contract_ids": [
+            "internal-it-auditor:3"
+          ],
+          "producer_role": "internal-it-auditor",
+          "receiving_role": "engagement:named-authority",
+          "acceptance_criterion": "A distinct reviewer identifies actual reviewed versions, independence, criteria, findings, limitations and verdict. Mandatory failures return to the responsible producer.",
+          "handoff_content_contract": {
+            "id": "handoff/application-security-control-assurance:8",
+            "version": "1.0.0",
+            "basis": "JAI-authored exact handoff information; complements the source gate and role obligations without granting authority.",
+            "units": [
+              {
+                "id": "handoff/application-security-control-assurance:8.appsec_independent_review",
+                "semantic_field": "handoff_appsec_independent_review",
+                "required_fields": [
+                  "reviewer",
+                  "independence",
+                  "dossier_ref",
+                  "criteria_refs",
+                  "evidence_refs",
+                  "findings",
+                  "limits",
+                  "verdict"
+                ],
+                "acceptance_criterion": "For independent assurance report, supply the actual versioned appsec independent review record, including reviewer, independence, dossier_ref, criteria_refs, evidence_refs, findings, limits, verdict. Independently assess the evidence against this exact criterion: A distinct reviewer identifies actual reviewed versions, independence, criteria, findings, limitations and verdict. Mandatory failures return to the responsible producer.. Do not substitute a related policy, plan or claimed execution for the required work product and observations."
+              },
+              {
+                "id": "handoff/application-security-control-assurance:8.workflow_context",
+                "semantic_field": "workflow_context",
+                "required_fields": [
+                  "context_ref",
+                  "route",
+                  "input_refs",
+                  "route_evidence"
+                ],
+                "acceptance_criterion": "Reference the already-reviewed versioned intake context and selected mechanism variant; identify actual input versions and current continue/rework/stop/exit disposition with evidence. Do not reconstruct unchanged intake or historical decisions. Recheck only mutable prerequisites governing this action; a context reference cannot grant approval."
+              }
+            ],
+            "subject": "independent assurance report",
+            "workflow_profile_hash": "c7c8b76af762ef4ae079e8129309cd117cd995e684f0fbd4fe6e5d733f376d3d"
+          },
+          "next_step": 9
+        },
+        "sca-periodic-review": {
+          "contract_ids": [
+            "internal-it-auditor:3"
+          ],
+          "producer_role": "internal-it-auditor",
+          "receiving_role": "engagement:named-authority",
+          "acceptance_criterion": "A distinct reviewer identifies actual reviewed versions, independence, criteria, findings, limitations and verdict. Mandatory failures return to the responsible producer.",
+          "handoff_content_contract": {
+            "id": "handoff/application-security-control-assurance:8",
+            "version": "1.0.0",
+            "basis": "JAI-authored exact handoff information; complements the source gate and role obligations without granting authority.",
+            "units": [
+              {
+                "id": "handoff/application-security-control-assurance:8.appsec_independent_review",
+                "semantic_field": "handoff_appsec_independent_review",
+                "required_fields": [
+                  "reviewer",
+                  "independence",
+                  "dossier_ref",
+                  "criteria_refs",
+                  "evidence_refs",
+                  "findings",
+                  "limits",
+                  "verdict"
+                ],
+                "acceptance_criterion": "For independent assurance report, supply the actual versioned appsec independent review record, including reviewer, independence, dossier_ref, criteria_refs, evidence_refs, findings, limits, verdict. Independently assess the evidence against this exact criterion: A distinct reviewer identifies actual reviewed versions, independence, criteria, findings, limitations and verdict. Mandatory failures return to the responsible producer.. Do not substitute a related policy, plan or claimed execution for the required work product and observations."
+              },
+              {
+                "id": "handoff/application-security-control-assurance:8.workflow_context",
+                "semantic_field": "workflow_context",
+                "required_fields": [
+                  "context_ref",
+                  "route",
+                  "input_refs",
+                  "route_evidence"
+                ],
+                "acceptance_criterion": "Reference the already-reviewed versioned intake context and selected mechanism variant; identify actual input versions and current continue/rework/stop/exit disposition with evidence. Do not reconstruct unchanged intake or historical decisions. Recheck only mutable prerequisites governing this action; a context reference cannot grant approval."
+              }
+            ],
+            "subject": "independent assurance report",
+            "workflow_profile_hash": "c7c8b76af762ef4ae079e8129309cd117cd995e684f0fbd4fe6e5d733f376d3d"
+          },
+          "next_step": 9
+        }
+      }
+    },
+    {
+      "handoff_id": "application-security-control-assurance:9",
+      "workflow_id": "application-security-control-assurance",
+      "step": 9,
+      "producer_role": "engagement:named-authority",
+      "receiving_role": "engagement:named-authority",
+      "handover": "formal control disposition and operating handoff",
+      "acceptance_criterion": "The decision binds the review, scope and effective conditions to the named human authority. Exceptions require separate current risk and policy decisions. This decision provides no release or production change authority.",
+      "contract_ids": [],
+      "contract_selection": "explicit-source-contract",
+      "artifact_types": [],
+      "source_ref": ".ai/runtime/workflows.json",
+      "source_hash": "8657a2cc9cfdfcaf330dca0e2cf4eabc85f6cd506aa65ca0eddf0a3de504ba17",
+      "obligation_basis": "Existing workflow handover/gate and explicit professional contract mapping; proposed, pending domain approval.",
+      "receiver_checks": [
+        "exact-contract-binding",
+        "content-qa-replay",
+        "existing-gates-preserved",
+        "independent-receiver-attestation",
+        "specific-gate-evidence"
+      ],
+      "handoff_content_contract": {
+        "id": "handoff/application-security-control-assurance:9",
+        "version": "1.0.0",
+        "basis": "JAI-authored exact handoff information; complements the source gate and role obligations without granting authority.",
+        "units": [
+          {
+            "id": "handoff/application-security-control-assurance:9.appsec_disposition",
+            "semantic_field": "handoff_appsec_disposition",
+            "required_fields": [
+              "review_ref",
+              "exact_scope",
+              "human_decision",
+              "authority_ref",
+              "effective_conditions",
+              "exception_disposition",
+              "runbook_ref",
+              "accountable_owner",
+              "review_date"
+            ],
+            "acceptance_criterion": "For formal control disposition and operating handoff, supply the actual versioned appsec disposition record, including review_ref, exact_scope, human_decision, authority_ref, effective_conditions, exception_disposition, runbook_ref, accountable_owner, review_date. Independently assess the evidence against this exact criterion: The decision binds the review, scope and effective conditions to the named human authority. Exceptions require separate current risk and policy decisions. This decision provides no release or production change authority.. Do not substitute a related policy, plan or claimed execution for the required work product and observations."
+          },
+          {
+            "id": "handoff/application-security-control-assurance:9.workflow_context",
+            "semantic_field": "workflow_context",
+            "required_fields": [
+              "context_ref",
+              "route",
+              "input_refs",
+              "route_evidence"
+            ],
+            "acceptance_criterion": "Reference the already-reviewed versioned intake context and selected mechanism variant; identify actual input versions and current continue/rework/stop/exit disposition with evidence. Do not reconstruct unchanged intake or historical decisions. Recheck only mutable prerequisites governing this action; a context reference cannot grant approval."
+          }
+        ],
+        "subject": "formal control disposition and operating handoff",
+        "workflow_profile_hash": "c7c8b76af762ef4ae079e8129309cd117cd995e684f0fbd4fe6e5d733f376d3d"
+      },
+      "variant_bindings": {
+        "sast-integration": {
+          "contract_ids": [],
+          "producer_role": "engagement:named-authority",
+          "receiving_role": "engagement:named-authority",
+          "acceptance_criterion": "The decision binds the review, scope and effective conditions to the named human authority. Exceptions require separate current risk and policy decisions. This decision provides no release or production change authority.",
+          "handoff_content_contract": {
+            "id": "handoff/application-security-control-assurance:9",
+            "version": "1.0.0",
+            "basis": "JAI-authored exact handoff information; complements the source gate and role obligations without granting authority.",
+            "units": [
+              {
+                "id": "handoff/application-security-control-assurance:9.appsec_disposition",
+                "semantic_field": "handoff_appsec_disposition",
+                "required_fields": [
+                  "review_ref",
+                  "exact_scope",
+                  "human_decision",
+                  "authority_ref",
+                  "effective_conditions",
+                  "exception_disposition",
+                  "runbook_ref",
+                  "accountable_owner",
+                  "review_date"
+                ],
+                "acceptance_criterion": "For formal control disposition and operating handoff, supply the actual versioned appsec disposition record, including review_ref, exact_scope, human_decision, authority_ref, effective_conditions, exception_disposition, runbook_ref, accountable_owner, review_date. Independently assess the evidence against this exact criterion: The decision binds the review, scope and effective conditions to the named human authority. Exceptions require separate current risk and policy decisions. This decision provides no release or production change authority.. Do not substitute a related policy, plan or claimed execution for the required work product and observations."
+              },
+              {
+                "id": "handoff/application-security-control-assurance:9.workflow_context",
+                "semantic_field": "workflow_context",
+                "required_fields": [
+                  "context_ref",
+                  "route",
+                  "input_refs",
+                  "route_evidence"
+                ],
+                "acceptance_criterion": "Reference the already-reviewed versioned intake context and selected mechanism variant; identify actual input versions and current continue/rework/stop/exit disposition with evidence. Do not reconstruct unchanged intake or historical decisions. Recheck only mutable prerequisites governing this action; a context reference cannot grant approval."
+              }
+            ],
+            "subject": "formal control disposition and operating handoff",
+            "workflow_profile_hash": "c7c8b76af762ef4ae079e8129309cd117cd995e684f0fbd4fe6e5d733f376d3d"
+          },
+          "next_step": null
+        },
+        "sca-integration": {
+          "contract_ids": [],
+          "producer_role": "engagement:named-authority",
+          "receiving_role": "engagement:named-authority",
+          "acceptance_criterion": "The decision binds the review, scope and effective conditions to the named human authority. Exceptions require separate current risk and policy decisions. This decision provides no release or production change authority.",
+          "handoff_content_contract": {
+            "id": "handoff/application-security-control-assurance:9",
+            "version": "1.0.0",
+            "basis": "JAI-authored exact handoff information; complements the source gate and role obligations without granting authority.",
+            "units": [
+              {
+                "id": "handoff/application-security-control-assurance:9.appsec_disposition",
+                "semantic_field": "handoff_appsec_disposition",
+                "required_fields": [
+                  "review_ref",
+                  "exact_scope",
+                  "human_decision",
+                  "authority_ref",
+                  "effective_conditions",
+                  "exception_disposition",
+                  "runbook_ref",
+                  "accountable_owner",
+                  "review_date"
+                ],
+                "acceptance_criterion": "For formal control disposition and operating handoff, supply the actual versioned appsec disposition record, including review_ref, exact_scope, human_decision, authority_ref, effective_conditions, exception_disposition, runbook_ref, accountable_owner, review_date. Independently assess the evidence against this exact criterion: The decision binds the review, scope and effective conditions to the named human authority. Exceptions require separate current risk and policy decisions. This decision provides no release or production change authority.. Do not substitute a related policy, plan or claimed execution for the required work product and observations."
+              },
+              {
+                "id": "handoff/application-security-control-assurance:9.workflow_context",
+                "semantic_field": "workflow_context",
+                "required_fields": [
+                  "context_ref",
+                  "route",
+                  "input_refs",
+                  "route_evidence"
+                ],
+                "acceptance_criterion": "Reference the already-reviewed versioned intake context and selected mechanism variant; identify actual input versions and current continue/rework/stop/exit disposition with evidence. Do not reconstruct unchanged intake or historical decisions. Recheck only mutable prerequisites governing this action; a context reference cannot grant approval."
+              }
+            ],
+            "subject": "formal control disposition and operating handoff",
+            "workflow_profile_hash": "c7c8b76af762ef4ae079e8129309cd117cd995e684f0fbd4fe6e5d733f376d3d"
+          },
+          "next_step": null
+        },
+        "sast-periodic-review": {
+          "contract_ids": [],
+          "producer_role": "engagement:named-authority",
+          "receiving_role": "engagement:named-authority",
+          "acceptance_criterion": "The decision binds the review, scope and effective conditions to the named human authority. Exceptions require separate current risk and policy decisions. This decision provides no release or production change authority.",
+          "handoff_content_contract": {
+            "id": "handoff/application-security-control-assurance:9",
+            "version": "1.0.0",
+            "basis": "JAI-authored exact handoff information; complements the source gate and role obligations without granting authority.",
+            "units": [
+              {
+                "id": "handoff/application-security-control-assurance:9.appsec_disposition",
+                "semantic_field": "handoff_appsec_disposition",
+                "required_fields": [
+                  "review_ref",
+                  "exact_scope",
+                  "human_decision",
+                  "authority_ref",
+                  "effective_conditions",
+                  "exception_disposition",
+                  "runbook_ref",
+                  "accountable_owner",
+                  "review_date"
+                ],
+                "acceptance_criterion": "For formal control disposition and operating handoff, supply the actual versioned appsec disposition record, including review_ref, exact_scope, human_decision, authority_ref, effective_conditions, exception_disposition, runbook_ref, accountable_owner, review_date. Independently assess the evidence against this exact criterion: The decision binds the review, scope and effective conditions to the named human authority. Exceptions require separate current risk and policy decisions. This decision provides no release or production change authority.. Do not substitute a related policy, plan or claimed execution for the required work product and observations."
+              },
+              {
+                "id": "handoff/application-security-control-assurance:9.workflow_context",
+                "semantic_field": "workflow_context",
+                "required_fields": [
+                  "context_ref",
+                  "route",
+                  "input_refs",
+                  "route_evidence"
+                ],
+                "acceptance_criterion": "Reference the already-reviewed versioned intake context and selected mechanism variant; identify actual input versions and current continue/rework/stop/exit disposition with evidence. Do not reconstruct unchanged intake or historical decisions. Recheck only mutable prerequisites governing this action; a context reference cannot grant approval."
+              }
+            ],
+            "subject": "formal control disposition and operating handoff",
+            "workflow_profile_hash": "c7c8b76af762ef4ae079e8129309cd117cd995e684f0fbd4fe6e5d733f376d3d"
+          },
+          "next_step": null
+        },
+        "sca-periodic-review": {
+          "contract_ids": [],
+          "producer_role": "engagement:named-authority",
+          "receiving_role": "engagement:named-authority",
+          "acceptance_criterion": "The decision binds the review, scope and effective conditions to the named human authority. Exceptions require separate current risk and policy decisions. This decision provides no release or production change authority.",
+          "handoff_content_contract": {
+            "id": "handoff/application-security-control-assurance:9",
+            "version": "1.0.0",
+            "basis": "JAI-authored exact handoff information; complements the source gate and role obligations without granting authority.",
+            "units": [
+              {
+                "id": "handoff/application-security-control-assurance:9.appsec_disposition",
+                "semantic_field": "handoff_appsec_disposition",
+                "required_fields": [
+                  "review_ref",
+                  "exact_scope",
+                  "human_decision",
+                  "authority_ref",
+                  "effective_conditions",
+                  "exception_disposition",
+                  "runbook_ref",
+                  "accountable_owner",
+                  "review_date"
+                ],
+                "acceptance_criterion": "For formal control disposition and operating handoff, supply the actual versioned appsec disposition record, including review_ref, exact_scope, human_decision, authority_ref, effective_conditions, exception_disposition, runbook_ref, accountable_owner, review_date. Independently assess the evidence against this exact criterion: The decision binds the review, scope and effective conditions to the named human authority. Exceptions require separate current risk and policy decisions. This decision provides no release or production change authority.. Do not substitute a related policy, plan or claimed execution for the required work product and observations."
+              },
+              {
+                "id": "handoff/application-security-control-assurance:9.workflow_context",
+                "semantic_field": "workflow_context",
+                "required_fields": [
+                  "context_ref",
+                  "route",
+                  "input_refs",
+                  "route_evidence"
+                ],
+                "acceptance_criterion": "Reference the already-reviewed versioned intake context and selected mechanism variant; identify actual input versions and current continue/rework/stop/exit disposition with evidence. Do not reconstruct unchanged intake or historical decisions. Recheck only mutable prerequisites governing this action; a context reference cannot grant approval."
+              }
+            ],
+            "subject": "formal control disposition and operating handoff",
+            "workflow_profile_hash": "c7c8b76af762ef4ae079e8129309cd117cd995e684f0fbd4fe6e5d733f376d3d"
+          },
+          "next_step": null
+        }
+      },
+      "source_content_contract": {
+        "id": "application-security-control-assurance:9",
+        "version": "1.0.0",
+        "basis": "JAI-authored source handoff practice; supplements the existing workflow gate without granting authority.",
+        "required": [
+          "Reference the exact independently reviewed qualification or operating dossier, accepted scope, named human decision, conditions and accountable operating owner.",
+          "Record the runbook, support responsibilities, referral ownership and review and requalification triggers. Acceptance grants no release or production change authority."
+        ],
+        "conditional": [
+          {
+            "when": "A permitted exception is relied upon.",
+            "requirement": "Reference the current exact policy and separate human risk decision while preserving original technical findings."
+          }
+        ],
+        "optional": []
+      }
+    },
+    {
+      "handoff_id": "application-security-control-assurance:10",
+      "workflow_id": "application-security-control-assurance",
+      "step": 10,
+      "producer_role": "control-owner",
+      "receiving_role": "internal-it-auditor",
+      "handover": "periodic assurance dossier",
+      "acceptance_criterion": "The review references the current accepted baseline, operating period and actual evidence. Material changes trigger affected requalification and open findings retain accountable remediation ownership.",
+      "contract_ids": [
+        "control-owner:3"
+      ],
+      "contract_selection": "registered-contracts",
+      "artifact_types": [
+        "decision-paper"
+      ],
+      "source_ref": ".ai/runtime/workflows.json",
+      "source_hash": "8657a2cc9cfdfcaf330dca0e2cf4eabc85f6cd506aa65ca0eddf0a3de504ba17",
+      "obligation_basis": "Existing workflow handover/gate and explicit professional contract mapping; proposed, pending domain approval.",
+      "receiver_checks": [
+        "exact-contract-binding",
+        "content-qa-replay",
+        "existing-gates-preserved",
+        "independent-receiver-attestation",
+        "specific-gate-evidence"
+      ],
+      "handoff_content_contract": {
+        "id": "handoff/application-security-control-assurance:10",
+        "version": "1.0.0",
+        "basis": "JAI-authored exact handoff information; complements the source gate and role obligations without granting authority.",
+        "units": [
+          {
+            "id": "handoff/application-security-control-assurance:10.appsec_periodic_review",
+            "semantic_field": "handoff_appsec_periodic_review",
+            "required_fields": [
+              "baseline_ref",
+              "review_period",
+              "operating_evidence",
+              "coverage_drift",
+              "invalid_runs",
+              "unresolved_findings",
+              "exception_status",
+              "remediation_refs",
+              "requalification_scope",
+              "owners"
+            ],
+            "acceptance_criterion": "For periodic assurance dossier, supply the actual versioned appsec periodic review record, including baseline_ref, review_period, operating_evidence, coverage_drift, invalid_runs, unresolved_findings, exception_status, remediation_refs, requalification_scope, owners. Independently assess the evidence against this exact criterion: The review references the current accepted baseline, operating period and actual evidence. Material changes trigger affected requalification and open findings retain accountable remediation ownership.. Do not substitute a related policy, plan or claimed execution for the required work product and observations."
+          },
+          {
+            "id": "handoff/application-security-control-assurance:10.workflow_context",
+            "semantic_field": "workflow_context",
+            "required_fields": [
+              "context_ref",
+              "route",
+              "input_refs",
+              "route_evidence"
+            ],
+            "acceptance_criterion": "Reference the already-reviewed versioned intake context and selected mechanism variant; identify actual input versions and current continue/rework/stop/exit disposition with evidence. Do not reconstruct unchanged intake or historical decisions. Recheck only mutable prerequisites governing this action; a context reference cannot grant approval."
+          }
+        ],
+        "subject": "periodic assurance dossier",
+        "workflow_profile_hash": "c7c8b76af762ef4ae079e8129309cd117cd995e684f0fbd4fe6e5d733f376d3d"
+      },
+      "variant_bindings": {
+        "sast-periodic-review": {
+          "contract_ids": [
+            "control-owner:3"
+          ],
+          "producer_role": "control-owner",
+          "receiving_role": "internal-it-auditor",
+          "acceptance_criterion": "Assess actual analysis scope, invalid or missed runs, rule and baseline drift, findings, exceptions and remediation rescanning against the qualified baseline. Identify newly unsupported repositories or technologies and requalification needs.",
+          "handoff_content_contract": {
+            "id": "handoff/application-security-control-assurance:10",
+            "version": "1.0.0",
+            "basis": "JAI-authored exact handoff information; complements the source gate and role obligations without granting authority.",
+            "units": [
+              {
+                "id": "handoff/application-security-control-assurance:10.sast_periodic_review",
+                "semantic_field": "handoff_sast_periodic_review",
+                "required_fields": [
+                  "baseline_ref",
+                  "review_period",
+                  "repository_module_inventory",
+                  "analysis_runs",
+                  "coverage_drift",
+                  "rule_changes",
+                  "invalid_runs",
+                  "unresolved_findings",
+                  "exception_status",
+                  "remediation_rescan_refs",
+                  "requalification_scope",
+                  "owners"
+                ],
+                "acceptance_criterion": "Assess actual analysis scope, invalid or missed runs, rule and baseline drift, findings, exceptions and remediation rescanning against the qualified baseline. Identify newly unsupported repositories or technologies and requalification needs."
+              },
+              {
+                "id": "handoff/application-security-control-assurance:10.workflow_context",
+                "semantic_field": "workflow_context",
+                "required_fields": [
+                  "context_ref",
+                  "route",
+                  "input_refs",
+                  "route_evidence"
+                ],
+                "acceptance_criterion": "Reference the already-reviewed versioned intake context and selected mechanism variant; identify actual input versions and current continue/rework/stop/exit disposition with evidence. Do not reconstruct unchanged intake or historical decisions. Recheck only mutable prerequisites governing this action; a context reference cannot grant approval."
+              }
+            ],
+            "subject": "periodic assurance dossier",
+            "workflow_profile_hash": "c7c8b76af762ef4ae079e8129309cd117cd995e684f0fbd4fe6e5d733f376d3d"
+          },
+          "next_step": 8
+        },
+        "sca-periodic-review": {
+          "contract_ids": [
+            "control-owner:3"
+          ],
+          "producer_role": "control-owner",
+          "receiving_role": "internal-it-auditor",
+          "acceptance_criterion": "Assess exact released artifact and component coverage, SBOM scope, detection and policy changes, vulnerability and licence findings, exceptions and rebuild verification against the qualified baseline. Identify evidence gaps, requalification needs and accountable remediation referrals.",
+          "handoff_content_contract": {
+            "id": "handoff/application-security-control-assurance:10",
+            "version": "1.0.0",
+            "basis": "JAI-authored exact handoff information; complements the source gate and role obligations without granting authority.",
+            "units": [
+              {
+                "id": "handoff/application-security-control-assurance:10.sca_periodic_review",
+                "semantic_field": "handoff_sca_periodic_review",
+                "required_fields": [
+                  "baseline_ref",
+                  "review_period",
+                  "artifact_inventory",
+                  "component_coverage",
+                  "sbom_scope",
+                  "evidence_runs",
+                  "vulnerability_data_changes",
+                  "licence_policy_changes",
+                  "unresolved_findings",
+                  "exception_status",
+                  "remediation_rebuild_refs",
+                  "requalification_scope",
+                  "owners"
+                ],
+                "acceptance_criterion": "Assess exact released artifact and component coverage, SBOM scope, detection and policy changes, vulnerability and licence findings, exceptions and rebuild verification against the qualified baseline. Identify evidence gaps, requalification needs and accountable remediation referrals."
+              },
+              {
+                "id": "handoff/application-security-control-assurance:10.workflow_context",
+                "semantic_field": "workflow_context",
+                "required_fields": [
+                  "context_ref",
+                  "route",
+                  "input_refs",
+                  "route_evidence"
+                ],
+                "acceptance_criterion": "Reference the already-reviewed versioned intake context and selected mechanism variant; identify actual input versions and current continue/rework/stop/exit disposition with evidence. Do not reconstruct unchanged intake or historical decisions. Recheck only mutable prerequisites governing this action; a context reference cannot grant approval."
+              }
+            ],
+            "subject": "periodic assurance dossier",
+            "workflow_profile_hash": "c7c8b76af762ef4ae079e8129309cd117cd995e684f0fbd4fe6e5d733f376d3d"
+          },
+          "next_step": 8
         }
       }
     },
@@ -50740,5 +52611,5 @@
       }
     }
   ],
-  "catalog_hash": "a45beafa775f20022d78357d53b85181869012fc9f1e73e3a50f07cfe06303f0"
+  "catalog_hash": "7c9ba9cc0766f6cd95cacc50ed7d4ef5bc4dc65d984e7186913e51ea5e06ecd3"
 }
