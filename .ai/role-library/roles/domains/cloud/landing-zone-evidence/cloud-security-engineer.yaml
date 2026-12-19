@@ -5,3 +5,4 @@ schema_version: 1
 slug: cloud-security-engineer
 includes:
 - domains/cloud/landing-zone-evidence
+- methods/zero-trust/resource-access

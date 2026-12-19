@@ -4,18 +4,18 @@
 schema_version: 1
 id: methods/zero-trust/resource-access
 title: Zero Trust resource access and transition
-version: 1.0.0
-applicability: Resource access design, migration or independent assessment with a versioned scoped baseline.
+version: 1.1.0
+applicability: Enterprise resource access design, staged transformation or independent assessment across applicable Zero Trust domains with a versioned scoped baseline.
 sections:
 - source: nist
-  applicability: Resource access design, migration or independent assessment with a versioned scoped baseline.
-  exclusions: Execution authority and independent acceptance.
+  applicability: Business-driven resource access architecture, domain inventory, policy decisions and enforcement mapping, cloud-native access when applicable, maturity and control effectiveness assessment.
+  exclusions: Production change authority and independent acceptance.
   owner: JAI infrastructure and security practice maintainers
-  reviewed: '2026-11-24'
+  reviewed: '2026-12-19'
   id: scoped-guidance
   delivery: optional
   reference: resource-access.md
-  read_when: The assignment asks for Zero Trust resource access design, migration or independent assessment.
+  read_when: The assignment asks for enterprise Zero Trust design, migration or independent assessment, including domain scope, cloud-native resource access when applicable, maturity and effectiveness measurement, and professional handoffs.
   scope:
     task:
     - zero-trust-assessment
@@ -24,41 +24,61 @@ sections:
   classification:
     reviewer: Codebase Reviewer (reviewed applicability assessment)
     rule_version: 1
-    binding_sha256: cd2e55280ffe241f3900498bf4914d464c1e971939ab01ab18c8fc244f1bd7ed
-- source: cisa
-  applicability: Zero Trust transition and reversal for the declared target.
-  exclusions: Execution authority and independent acceptance.
+    binding_sha256: fff0514511aaa9c5cd1b6c418a522be104301b7c827cd999bb7cf8ccf71bc89d
+- source: nist-implementation
+  applicability: Dependency-aware enterprise Zero Trust migration planning, coexistence, operational readiness and reversal.
+  exclusions: Production change authority and independent acceptance.
   owner: JAI infrastructure and security practice maintainers
-  reviewed: '2026-11-24'
+  reviewed: '2026-12-19'
   id: transition-and-reversal
   delivery: optional
   reference: transition-and-reversal.md
-  read_when: The assignment evaluates staged coexistence, exceptions, continuity or reversal.
+  read_when: The assignment evaluates staged migration, representative pilots, coexistence, exceptions, continuity, reversal or operational handoff.
   scope:
     task:
     - zero-trust-migration
   classification:
     reviewer: Codebase Reviewer (reviewed applicability assessment)
     rule_version: 1
-    binding_sha256: c6a1fc3c0bea487ab1bef7d4572da03f2783ee04db277a50b4ccdf01bea27cee
+    binding_sha256: 8603d821043722a20de957f662dd6363801d35825b52bfb6ff5134276a63ac06
 sources:
   nist:
     publisher: NIST
     authority: Primary publication
-    title: SP 800-207 Zero Trust Architecture
-    url: https://csrc.nist.gov/pubs/sp/800/207/final
-    applicability: Resource access design, migration or independent assessment with a versioned scoped baseline.
+    title: SP 800-207 Zero Trust Architecture (August 2020)
+    url: https://doi.org/10.6028/NIST.SP.800-207
+    applicability: Logical Zero Trust architecture, access principles and enterprise transition. Applicable laws, contracts and adopted policies determine binding obligations.
     owner: JAI infrastructure and security practice maintainers
-    reviewed: '2026-11-24'
+    reviewed: '2026-12-19'
+    use_restrictions: Use public locators and original paraphrases. Check rights before importing excerpts.
+    review_trigger: Recheck on a source revision or a change to the selected platform, deployment or use.
+  nist-cloud-native:
+    publisher: NIST
+    authority: Primary publication
+    title: SP 800-207A A Zero Trust Architecture Model for Access Control in Cloud-Native Applications in Multi-Location Environments (September 2023)
+    url: https://doi.org/10.6028/NIST.SP.800-207A
+    applicability: Application-level and network-tier access control patterns for cloud-native workloads in multiple locations, subject to platform and integration applicability.
+    owner: JAI infrastructure and security practice maintainers
+    reviewed: '2026-12-19'
+    use_restrictions: Use public locators and original paraphrases. Check rights before importing excerpts.
+    review_trigger: Recheck on a source revision or a change to the selected platform, deployment or use.
+  nist-implementation:
+    publisher: NIST
+    authority: Primary publication
+    title: SP 1800-35 Implementing a Zero Trust Architecture (June 2025)
+    url: https://doi.org/10.6028/NIST.SP.1800-35
+    applicability: Illustrative practice guide including incremental deployment, discovery, implementation demonstrations and verification. Example builds do not establish suitability of a specific enterprise implementation.
+    owner: JAI infrastructure and security practice maintainers
+    reviewed: '2026-12-19'
     use_restrictions: Use public locators and original paraphrases. Check rights before importing excerpts.
     review_trigger: Recheck on a source revision or a change to the selected platform, deployment or use.
   cisa:
     publisher: CISA
     authority: Primary publication
-    title: Zero Trust Maturity Model 2.0
+    title: Zero Trust Maturity Model 2.0 (April 2023)
     url: https://www.cisa.gov/resources-tools/resources/zero-trust-maturity-model
-    applicability: Resource access design, migration or independent assessment with a versioned scoped baseline.
+    applicability: Five domain and cross-cutting capability maturity roadmap designed for US federal agencies; adapt to enterprise scope, risk and applicable obligations.
     owner: JAI infrastructure and security practice maintainers
-    reviewed: '2026-11-24'
+    reviewed: '2026-12-19'
     use_restrictions: Use public locators and original paraphrases. Check rights before importing excerpts.
-    review_trigger: Recheck on a source revision or a change to the selected platform, deployment or use.
+    review_trigger: Recheck on a source revision or a change to the adopted maturity criteria or scope.

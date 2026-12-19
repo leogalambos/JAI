@@ -503,7 +503,14 @@ def test_infrastructure_guidance_matches_composed_native_role_references(tmp_pat
     homes = [tmp_path / name for name in ('house', 'claude', 'codex')]
     outputs, _ = installer.desired_outputs(ROOT, ['claude', 'codex'], *homes, registry)
     guidance = json.loads((ROOT / '.ai/runtime/knowledge/infrastructure-role-guidance.json').read_text())
-    assert len(guidance['roles']) == 12
+    assert {Path(path).stem for path in guidance['roles']} == {
+        'application-architect', 'ci-cd-platform-engineer', 'cloud-architect', 'cloud-engineer',
+        'cloud-security-engineer', 'data-architect', 'devops-engineer',
+        'gitops-and-continuous-delivery-engineer', 'identity-and-access-management-architect',
+        'infrastructure-as-code-engineer', 'network-architect', 'network-engineer',
+        'security-architect', 'security-assurance-and-measurement-architect', 'security-engineer',
+        'transformation-manager',
+    }
     for path in guidance['roles']:
         slug = Path(path).stem
         assert outputs[str(homes[0] / path)] == compilation.instructions[slug]

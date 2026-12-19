@@ -489,6 +489,71 @@ def test_infrastructure_routes_preserve_exact_boundaries():
         'security-assurance-and-measurement-architect')
 
 
+def test_zero_trust_paths_integrate_enterprise_evidence_and_preserve_authority():
+    """Protect enterprise transformation obligations and the independent assurance chain."""
+    catalogue = generator.build(ROOT)
+    workflow = 'design-to-operational-readiness'
+    rows = {row['step']: row['variant_bindings'] for row in catalogue['bindings']
+            if row['workflow_id'] == workflow}
+    expected = {
+        'zero-trust-migration': [
+            ('handoff_network_baseline', 'network-architect',
+             {'mandate_ref', 'critical_services', 'inventory_version', 'organizational_inventory',
+              'domain_applicability', 'data_assets', 'observed_flows', 'approved_flows',
+              'unresolved_dependencies', 'segmentation_inputs', 'maturity_assessment', 'gap_risks'}),
+            ('handoff_zero_trust_target', 'security-architect',
+             {'baseline_ref', 'business_attributes', 'requirement_control_traceability', 'target_architecture',
+              'policy_owners', 'proposed_target_flows', 'target_operating_model', 'transformation_roadmap'}),
+            ('handoff_transition_candidate', 'network-engineer',
+             {'design_ref', 'waves', 'pilot_populations', 'observation_or_simulation', 'acceptance_criteria',
+              'enforcement_monitoring', 'coexistence', 'exceptions', 'continuity_limits', 'reversal'}),
+            ('handoff_transition_observations', 'security-assurance-and-measurement-architect',
+             {'candidate_ref', 'implemented_controls', 'observed_enforcement', 'proven_effectiveness',
+              'evidence_gaps', 'allowed_paths', 'denied_paths', 'mandatory_dependencies', 'reversal'}),
+            ('handoff_transition_readiness', 'service-transition-and-operational-readiness-manager',
+             {'observations_ref', 'continuity_verdict', 'operating_model_readiness', 'residual_risk_route'}),
+            ('handoff_transition_change_route', 'change-manager',
+             {'readiness_ref', 'authority_scope', 'wave_authority_route', 'production_verification_plan'}),
+            ('handoff_transition_operational_handover', 'it-service-owner',
+             {'change_route_ref', 'production_evidence_status', 'continuous_improvement', 'residual_risks'}),
+        ],
+        'zero-trust-assessment': [
+            ('handoff_zero_trust_assessment_baseline', 'network-architect',
+             {'commission_ref', 'domain_applicability', 'inventory_version', 'segmentation_inputs', 'limitations'}),
+            ('handoff_zero_trust_estate_assessment', 'security-assurance-and-measurement-architect',
+             {'baseline_ref', 'documented_target', 'implemented_controls', 'observed_enforcement',
+              'proven_effectiveness', 'domain_capability_maturity', 'assessment_method', 'evidence_gaps',
+              'residual_risks', 'remediation_priorities', 'measurable_acceptance_criteria'}),
+            ('handoff_zero_trust_assessment_disposition', 'it-service-owner',
+             {'assessment_ref', 'risk_route', 'measurable_acceptance_criteria', 'transformation_inputs'}),
+        ],
+        'zero-trust-greenfield': [
+            ('handoff_zero_trust_requirements', 'network-architect',
+             {'domain_applicability', 'business_attributes', 'specialist_inputs', 'measurable_criteria'}),
+            ('handoff_zero_trust_greenfield_design', 'identity-and-access-management-architect',
+             {'requirements_ref', 'specialist_designs', 'requirement_control_traceability', 'policy_owners'}),
+            ('handoff_zero_trust_design_assessment', 'security-assurance-and-measurement-architect',
+             {'design_ref', 'domain_coverage', 'evidence_coverage', 'unresolved_requirements'}),
+        ],
+    }
+    paths = {path['id']: path['steps'] for path in catalogue['profiles'][workflow]['paths']}
+    for variant, stages in expected.items():
+        assert paths[variant] == list(range(1, len(stages) + 1))
+        for step, (field, role, required) in enumerate(stages, 1):
+            binding = rows[step][variant]
+            assert binding['producer_role'] == role
+            unit = binding['handoff_content_contract']['units'][0]
+            assert unit['semantic_field'] == field
+            assert required <= set(unit['required_fields'])
+            assert binding['receiving_role'] == (stages[step][1] if step < len(stages)
+                                                  else 'engagement:named-authority')
+            assert binding['next_step'] == (step + 1 if step < len(stages) else None)
+    migration = 'zero-trust-migration'
+    assert 'network-security-segmentation-assessment' in rows[1][migration]['acceptance_criterion']
+    assert 'zero-trust-assessment' in rows[1][migration]['acceptance_criterion']
+    assert 'production-change' in rows[6][migration]['acceptance_criterion']
+
+
 def test_dast_integration_requires_implemented_workstreams_before_acceptance():
     """Protect implementation dependencies and separate human decisions."""
     catalog = generator.build(ROOT)

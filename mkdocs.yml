@@ -428,6 +428,7 @@ nav:
           - Security and reliability:
               - Security assessment: examples/how-to-use-JAI/security-assessment.md
               - Network segmentation assessment: examples/how-to-use-JAI/network-segmentation-assessment.md
+              - Enterprise Zero Trust transformation: examples/how-to-use-JAI/enterprise-zero-trust-transformation.md
               - Fraud monitoring platform assessment: examples/how-to-use-JAI/fraud-monitoring-platform-assessment.md
               - Assessment and recurring findings: examples/security-assessment-recurring-findings.md
               - Incident diagnosis: examples/incident-diagnosis.md

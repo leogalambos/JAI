@@ -1700,6 +1700,25 @@
     },
     {
       "paths": [
+        ".ai/role-library/roles/methods/zero-trust/**",
+        ".ai/role-library/roles/domains/cloud/landing-zone-evidence/**",
+        ".ai/role-library/knowledge/methods/zero-trust/**"
+      ],
+      "tests": [
+        "tests/test_compose_role_library.py",
+        "tests/test_installer.py",
+        "tests/test_web_inventory.py",
+        "tests/test_web_routing.py",
+        "tests/test_web_lite_package.py",
+        "tests/test_web_lite_modular.py",
+        "tests/test_lite_copilot_config.py",
+        "tests/test_sabsa_draft_package.py",
+        "tests/test_documentation_navigation.py"
+      ],
+      "reason": "Zero Trust method overlays and affected cloud role definitions feed native and portable scoped references, role provenance, platform archive capacity and public discovery."
+    },
+    {
+      "paths": [
         "hooks/jai_base_role_profiles.py",
         "docs/reference/base-role-profiles.md",
         ".ai/runtime/roles.json",

@@ -10,8 +10,8 @@ PRODUCTION = 'production-change'
 # receiving duties. Production execution uses its separately governed workflow.
 VARIANTS = {
     READINESS: [
-        ('zero-trust-migration', 'Existing hybrid network transition',
-         'Versioned inventory, observed dependencies, policy and independently measured reversal evidence.'),
+        ('zero-trust-migration', 'Enterprise Zero Trust transformation of an existing estate',
+         'Business mandate, versioned domain inventory, independent maturity and gap assessment, traceable target architecture, dependency-aware waves and independently measured effectiveness and reversal.'),
     ],
 }
 PATH_STEPS = {}
@@ -27,62 +27,132 @@ def _register(workflow, selector, stages):
         EVIDENCE[workflow, path, step] = ('handoff_' + record, identity.split(), predecessor)
 
 
+# Keep the receiving chain and its version-bound verification scope. Domain
+# specialists contribute owned work products through the existing role contracts.
+# Each step integrates those references for the selected estate and bounded wave.
 _register(READINESS, 'zero-trust-migration', [
     (1, 'network-architect', (1,), 'network_baseline',
-     'estate_id identities devices workloads resources observed_flows dependencies owners observation_limits verification_scope',
-     'Record the exact existing estate, observations, ownership and unresolved dependencies before design.', 'estate_id verification_scope', None),
+     'estate_id mandate_ref business_objectives critical_services inventory_version organizational_inventory '
+     'domain_applicability assets identities devices workloads resources data_assets observed_flows approved_flows '
+     'unresolved_dependencies dependencies owners access_policies segmentation_inputs specialist_inputs '
+     'maturity_assessment gap_risks observation_limits verification_scope',
+     'Consolidate the versioned enterprise inventory and attributable specialist evidence against the business mandate. '
+     'Cover identity, devices, networks, applications and workloads, data, and cross-domain capabilities with owned '
+     'applicability decisions. Include on-premises, hybrid and multi-cloud estates, shared infrastructure, '
+     'production and non-production stages, suppliers, and management and operational planes where applicable. '
+     'Keep observed communications, approved communications with authority, and unresolved dependencies distinct. '
+     'Reference the existing network-security-segmentation-assessment outputs (zones, stages, firewall enforcement, '
+     'approved, configured and observed flows, and exceptions) and the independent zero-trust-assessment findings '
+     'on the same scope. Record domain and capability maturity, gaps, risks and evidence limits before design. '
+     'Unresolved critical dependencies or missing approval remain explicit planning constraints.',
+     'estate_id verification_scope', None),
     (2, 'security-architect', (1,), 'zero_trust_target',
-     'estate_id baseline_ref requirements trust_assumptions policy_decisions enforcement_points access_criteria verification_scope',
-     'Trace requirements and enforcement decisions to the accepted inventory and observed dependencies.', 'estate_id baseline_ref verification_scope', 'baseline_ref'),
+     'estate_id baseline_ref requirements business_attributes target_architecture requirement_control_traceability '
+     'trust_assumptions policy_decisions enforcement_points access_criteria policy_owners proposed_target_flows '
+     'specialist_designs target_operating_model transformation_roadmap verification_scope',
+     'Integrate the applicable specialist architectures into a resource-oriented enterprise target. Trace business '
+     'requirements and SABSA attributes to contextual policy decisions, enforcement mechanisms, accountable owners '
+     'and measurable acceptance criteria. Describe visibility, analytics, automation, risk governance and '
+     'independent assurance in the target operating model. Retain justified segmentation and defense-in-depth. '
+     'Separate proposed target communications from approved and observed communications in the accepted baseline. '
+     'Reference the Transformation Manager and enterprise owners’ dependency-aware roadmap, risk priorities and decision route.',
+     'estate_id baseline_ref verification_scope', 'baseline_ref'),
     (3, 'network-engineer', (2,), 'transition_candidate',
-     'estate_id baseline_ref design_ref waves coexistence exceptions continuity_limits reversal change_scope verification_scope',
-     'Supply a staged candidate with named exception owners and expiry, halt thresholds and scoped reversal.', 'estate_id baseline_ref verification_scope', 'design_ref'),
+     'estate_id baseline_ref design_ref waves specialist_candidates pilot_populations observation_or_simulation '
+     'enforcement_monitoring acceptance_criteria coexistence exceptions continuity_limits reversal change_scope verification_scope',
+     'Supply a dependency-ordered wave candidate with domain engineer contributions and bounded implementation scope. '
+     'Specify representative pilots, predeclared allow/deny and continuity criteria, observation or simulation where '
+     'appropriate, monitored enforcement, staged legacy coexistence, and named exception owners and expiry. '
+     'Protect shared services, production/non-production and management access; define halt thresholds, scoped '
+     'rollback and reversal. Candidate preparation and authorized bounded rehearsal confer no production authority.',
+     'estate_id baseline_ref verification_scope', 'design_ref'),
     (4, 'security-assurance-and-measurement-architect', (3,), 'transition_observations',
-     'estate_id baseline_ref candidate_ref allowed_paths denied_paths mandatory_dependencies readiness reversal verification_scope',
-     'Independently observe permitted and denied flows, establish mandatory dependency coverage and prove recovery.', 'estate_id baseline_ref verification_scope', 'candidate_ref'),
+     'estate_id baseline_ref candidate_ref implemented_controls observed_enforcement proven_effectiveness '
+     'evidence_gaps residual_risks allowed_paths denied_paths mandatory_dependencies readiness reversal verification_scope',
+     'Independently verify the exact candidate and bounded pilot or permitted rehearsal. Assess applicable domain '
+     'controls against the predeclared criteria, distinguish implemented controls, observed enforcement and demonstrated '
+     'effectiveness, and retain missing or inconclusive evidence and residual risks. Verify permitted and denied '
+     'resource access cases, mandatory dependency coverage and measured recovery against the exact verification scope. '
+     'A design, simulation or successful pilot alone cannot prove production-wide effectiveness.',
+     'estate_id baseline_ref verification_scope', 'candidate_ref'),
     (5, 'service-transition-and-operational-readiness-manager', (1,), 'transition_readiness',
-     'estate_id baseline_ref observations_ref continuity_verdict unresolved_items support_owner',
-     'Accept readiness only after reviewing candidate observations and establishing accountable support.', 'estate_id baseline_ref', 'observations_ref'),
+     'estate_id baseline_ref observations_ref continuity_verdict unresolved_items support_owner operating_model_readiness '
+     'residual_risk_route next_wave_criteria',
+     'Review independent observations and their limits, accountable support, operational runbooks, service continuity '
+     'thresholds, unresolved risks and wave exit criteria. Defer activation for blocking gaps or unmet continuity '
+     'criteria. Route risk decisions to the named human authority.',
+     'estate_id baseline_ref', 'observations_ref'),
     (6, 'change-manager', (1,), 'transition_change_route',
-     'estate_id baseline_ref readiness_ref change_record authority_scope window stop_conditions',
-     'Identify the change and its exact approval route, scope and halt criteria. Apply production authority in the governed change path.', 'estate_id baseline_ref', 'readiness_ref'),
+     'estate_id baseline_ref readiness_ref change_record authority_scope window stop_conditions wave_authority_route '
+     'rollback_boundary production_verification_plan',
+     'Identify each bounded change and exact approval route, window, stop and rollback criteria, and required '
+     'post-change independent verification. Production execution requires prior human authority in the separate '
+     'governed production-change workflow; this readiness route prepares the change package only.',
+     'estate_id baseline_ref', 'readiness_ref'),
     (7, 'it-service-owner', (1,), 'transition_operational_handover',
-     'estate_id baseline_ref change_route_ref named_owner monitoring recovery_obligations exceptions',
-     'Receive the qualified transition package, ownership, monitoring, exceptions and reversal responsibilities.', 'estate_id baseline_ref', 'change_route_ref'),
+     'estate_id baseline_ref change_route_ref named_owner monitoring recovery_obligations exceptions residual_risks '
+     'operating_model_follow_up continuous_improvement production_evidence_status',
+     'Receive the qualified transition package, accountable ownership, monitoring, exception and residual-risk '
+     'treatment, recovery responsibilities, and continuous improvement measures. Distinguish readiness from '
+     'activation and reference actual authorized change and independent production verification evidence before '
+     'claiming implemented operational effectiveness. Preserve outstanding verification and human risk decisions.',
+     'estate_id baseline_ref', 'change_route_ref'),
 ])
 
 VARIANTS[READINESS] += [
     ('zero-trust-greenfield', 'Requirements-led Zero Trust design',
-     'Attributable requirements, candidate enforcement design and independent verification of design coverage.'),
-    ('zero-trust-assessment', 'Independent existing Zero Trust or hybrid estate assessment',
-     'Commissioned scope, actual control observations, evidence gaps and prioritized remediation.'),
+     'Attributable business requirements, applicable domain designs and independent verification of design coverage.'),
+    ('zero-trust-assessment', 'Independent Zero Trust enterprise estate assessment',
+     'Commissioned domain and capability scope, documented and implemented control distinctions, demonstrated effectiveness, evidence gaps and prioritized measurable remediation.'),
 ]
 PATH_STEPS[READINESS, 'zero-trust-greenfield'] = [1, 2, 3]
 PATH_STEPS[READINESS, 'zero-trust-assessment'] = [1, 2, 3]
 
 _register(READINESS, 'zero-trust-greenfield', [
     (1, 'network-architect', (1,), 'zero_trust_requirements',
-     'estate_id requirements identity_population service_dependencies measurable_criteria owners',
-     'Derive candidate design criteria from accountable service and access requirements.', 'estate_id', None),
+     'estate_id requirements business_attributes domain_applicability identity_population service_dependencies '
+     'resource_classes environment_constraints specialist_inputs measurable_criteria owners',
+     'Derive candidate design criteria from accountable service and resource access requirements across applicable '
+     'enterprise domains. Reference the specialist inputs, retained defense-in-depth and measurable business attributes.',
+     'estate_id', None),
     (2, 'identity-and-access-management-architect', (3,), 'zero_trust_greenfield_design',
-     'estate_id requirements_ref trust_assumptions identity_lifecycle policy_decisions enforcement_points verification_plan',
-     'Trace intended access decisions and failure behavior to exact requirements.', 'estate_id', 'requirements_ref'),
+     'estate_id requirements_ref trust_assumptions identity_lifecycle policy_decisions enforcement_points '
+     'specialist_designs requirement_control_traceability policy_owners verification_plan',
+     'Supply the authorization and entitlement model with resource access and failure behavior traced to exact '
+     'requirements. Reference the other accountable domain architecture decisions and their test criteria; '
+     'establish integration with the enterprise security design.',
+     'estate_id', 'requirements_ref'),
     (3, 'security-assurance-and-measurement-architect', (2,), 'zero_trust_design_assessment',
-     'estate_id design_ref criteria evidence_coverage unresolved_requirements disposition',
-     'Independently assess design evidence against requirements and state limits on actual assurance.',
+     'estate_id design_ref criteria evidence_coverage domain_coverage unresolved_requirements disposition',
+     'Independently assess design evidence for applicable domains against requirements and state limits on actual '
+     'control implementation, enforcement and effectiveness assurance.',
      'estate_id', 'design_ref'),
 ])
 _register(READINESS, 'zero-trust-assessment', [
     (1, 'network-architect', (1,), 'zero_trust_assessment_baseline',
-     'estate_id commission_ref scope intended_controls observed_topology observation_window limitations',
-     'Record the commissioned scope, actual topology and evidence coverage.', 'estate_id', None),
+     'estate_id commission_ref scope domain_applicability inventory_version intended_controls observed_topology '
+     'specialist_inputs access_policies dependencies segmentation_inputs observation_window limitations',
+     'Record the commissioned scope, documented target and versioned actual inventory, topology, dependencies and '
+     'applicable domain evidence coverage. Reference specialist and segmentation assessment evidence, including '
+     'approved and observed communications as separate inputs. Identify unsupported scope and evidence gaps.',
+     'estate_id', None),
     (2, 'security-assurance-and-measurement-architect', (3,), 'zero_trust_estate_assessment',
-     'estate_id baseline_ref observed_controls supported_findings evidence_gaps residual_classic_paths exceptions remediation_priorities',
-     'Ground control findings in observations, locate unresolved gaps and prioritize owned remediation.',
+     'estate_id baseline_ref documented_target implemented_controls observed_controls observed_enforcement '
+     'proven_effectiveness domain_capability_maturity assessment_method supported_findings evidence_gaps '
+     'residual_classic_paths residual_risks exceptions remediation_priorities measurable_acceptance_criteria',
+     'Independently assess identity, devices, networks, applications and workloads, data and cross-domain '
+     'visibility, analytics, automation, governance, risk and assurance capabilities. Distinguish intended design, '
+     'implemented controls, observed enforcement, demonstrated effectiveness and missing or inconclusive evidence. '
+     'Record maturity for each applicable domain and capability against stated criteria and evidence, with '
+     'justified exclusions and no unexplained aggregate score. Link each finding, residual risk and priority '
+     'to source evidence, an accountable remediation owner and measurable acceptance criteria.',
      'estate_id', 'baseline_ref'),
     (3, 'it-service-owner', (1,), 'zero_trust_assessment_disposition',
-     'estate_id assessment_ref accountable_owner remediation_commitments risk_route follow_up',
-     'Receive independent findings and assign disposition, owners and follow-up.',
+     'estate_id assessment_ref accountable_owner remediation_commitments risk_route follow_up '
+     'measurable_acceptance_criteria transformation_inputs',
+     'Receive independent findings, assign owned remediation and measurable reassessment, and route residual risks '
+     'to the named human decision authority. Supply the reviewed assessment and gap evidence to transformation '
+     'planning without implying approval of a target design or implementation.',
      'estate_id', 'assessment_ref'),
 ])
 

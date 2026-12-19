@@ -17,7 +17,7 @@ detailed page with role hand-offs, gates and an operating prompt.
 | --- | --- |
 | Deliver a new product, data product or AI system | [Commented task walkthroughs](../examples/index.md), then the matching delivery chain in the workflow reference. |
 | Assess or improve an inherited system | [Inherited codebase walkthrough](../examples/inherited-codebase.md) and [executed demonstration](../demonstrations/codebase-takeover/index.md). |
-| Migrate an existing network to Zero Trust, design a new one or assess an existing estate | [Zero Trust readiness paths](../workflow-library/design-to-operational-readiness.md#zero-trust-and-cloud-readiness). Choose migration, greenfield or independent assessment according to the starting evidence. |
+| Transform an existing enterprise toward Zero Trust, design a new estate or assess existing controls | [Zero Trust readiness paths](../workflow-library/design-to-operational-readiness.md#zero-trust-and-cloud-readiness). Choose migration, greenfield or independent assessment according to the starting evidence. |
 | Prepare Terraform or assess or migrate AWS, Azure or Google Cloud infrastructure | [Terraform and cloud readiness paths](../workflow-library/design-to-operational-readiness.md#zero-trust-and-cloud-readiness). Provide the exact target and intended use. |
 | Promote an artifact through AWS, Azure or Google Cloud CI/CD | [Cloud delivery paths](../workflow-library/production-change.md#cloud-delivery-paths). Supply the reviewed artifact digest, deployment target and approval evidence. |
 | Deliver and validate a mobile app | [Idea to production](../workflow-library/idea-to-production.md#context-and-mechanism-applicability), path `mobile-delivery`. |
@@ -58,11 +58,14 @@ Ask explicitly for the workflow you want, or describe the situation so the syste
 
 > Use the `migration-and-cutover` workflow for our programme. Show the next gate, the accountable role, mandatory inputs, missing evidence and the artefacts required before cutover approval.
 
-For an existing network, ask for the `zero-trust-migration` path in
-`design-to-operational-readiness`. Provide the versioned estate inventory,
-observed dependencies and continuity requirements. Ask for the next receiving
-role, required flow evidence and the rehearsal reversal limit before
-preparing the production change.
+For an existing enterprise, ask for the `zero-trust-migration` path in
+`design-to-operational-readiness`. Provide the mandate, versioned inventory,
+current policy, observed dependencies, service-criticality and continuity
+requirements across identity, devices, networks, applications and workloads,
+and data. Request the receiving role, maturity and gap evidence, target policy
+traceability, dependency-aware waves and acceptance and reversal criteria.
+Use the independent `zero-trust-assessment` path for the assessment commission.
+Follow the [worked enterprise case](../examples/how-to-use-JAI/enterprise-zero-trust-transformation.md).
 
 ## Run specialist assessments in your JAI setup
 

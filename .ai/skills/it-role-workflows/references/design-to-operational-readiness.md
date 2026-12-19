@@ -2,9 +2,13 @@
 
 `workflow: design-to-operational-readiness`  ·  `steps: 7`  ·  `tool-tier: route`
 
-**Trigger.** A solution design is becoming build/release ready and must prove it can be operated safely before go-live.
+## Trigger
 
-**Outcome.** The receiving service organisation explicitly accepts an evidenced, supportable and recoverable service.
+A solution design is becoming build/release ready and must prove it can be operated safely before go-live.
+
+## Intended outcome
+
+The receiving service organisation explicitly accepts an evidenced, supportable and recoverable service.
 
 This chain is an enterprise hand-off model, not a rigid project schedule. Run steps in parallel where sensible, but do not skip the acceptance gate between accountable roles.
 
@@ -38,9 +42,9 @@ Use the actual bounded request, current environment and decision rights to selec
 | --- | --- | --- |
 | new-service | Establish complete receiving operations evidence | Runbooks, monitoring, access, recovery and support rehearsal |
 | existing-service-delta | Assess affected readiness and dependencies while reusing unchanged approved evidence | Exact design delta, impact and current evidence references |
-| zero-trust-migration | Existing hybrid network transition | Versioned inventory, observed dependencies, policy and independently measured reversal evidence. |
-| zero-trust-greenfield | Requirements-led Zero Trust design | Attributable requirements, candidate enforcement design and independent verification of design coverage. |
-| zero-trust-assessment | Independent existing Zero Trust or hybrid estate assessment | Commissioned scope, actual control observations, evidence gaps and prioritized remediation. |
+| zero-trust-migration | Enterprise Zero Trust transformation of an existing estate | Business mandate, versioned domain inventory, independent maturity and gap assessment, traceable target architecture, dependency-aware waves and independently measured effectiveness and reversal. |
+| zero-trust-greenfield | Requirements-led Zero Trust design | Attributable business requirements, applicable domain designs and independent verification of design coverage. |
+| zero-trust-assessment | Independent Zero Trust enterprise estate assessment | Commissioned domain and capability scope, documented and implemented control distinctions, demonstrated effectiveness, evidence gaps and prioritized measurable remediation. |
 | terraform-readiness | Terraform implementation and promotion readiness | Versioned configuration, state topology, reviewed immutable plan and bounded recovery evidence. |
 | aws-greenfield | AWS infrastructure greenfield | Validate the organization, organizational unit, account and Region against requirements and placement constraints and record independent receiving evidence. |
 | aws-migration | AWS infrastructure migration | Validate the organization, organizational unit, account and Region against on-premises inventory, dependency observations and migration constraints and record independent receiving evidence. |
@@ -93,3 +97,79 @@ New-service and changed-service readiness share evidence types; unchanged valid 
 
 A path with a separate mechanism requires that explicit mechanism selection in the versioned intake record. Unknown selection remains pending. Later out-of-scope stages cannot claim acceptance; a terminal exit still needs the registered exact-scope authority.
 <!-- END workflow-applicability -->
+
+<!-- BEGIN workflow-operator-guidance -->
+## Zero Trust and cloud readiness
+
+Select `zero-trust-migration` for a transformation of an existing estate,
+`zero-trust-greenfield` for requirements-led design, or
+`zero-trust-assessment` for independent assessment of an existing estate.
+These paths use professional guidance from NIST SP 800-207 (resource-oriented
+architecture), SP 800-207A (cloud-native application access control in hybrid
+and multi-cloud environments), SP 1800-35 (implementation examples), and
+CISA Zero Trust Maturity Model 2.0 (five pillars and cross-cutting capabilities).
+Determine applicability to the specific organization and jurisdiction. Retain
+SABSA business attributes, requirements, risk rationale and evidence traceability.
+
+For migration, establish the business mandate, critical services, current
+organizational and technical inventory, and versioned policy and dependency
+baseline. Cover identity, devices, networks, applications and workloads, and
+data, including visibility, analytics, orchestration, governance and assurance.
+Distinguish observed, approved, proposed target and unresolved communications.
+Reuse the independent `zero-trust-assessment` and
+[network segmentation assessment](network-security-segmentation-assessment.md)
+outputs, including actual zones, stage separation, approved-flow comparisons,
+firewall enforcement limitations and exceptions. Retain necessary segmentation
+and defense-in-depth as resource-oriented access decisions evolve.
+
+Integrate specialist designs through the Security Architect, with a requirement
+and business-attribute traceability matrix linking policy decisions, enforcement,
+owners and measurable criteria. Include an owned operating model and risk-based
+roadmap. Network, identity, device, application, cloud and data engineering
+contribute bounded wave candidates, representative pilots, coexistence,
+exception expiry, continuity limits, monitored enforcement and recovery plans.
+Use observation or simulation where appropriate. Route unresolved dependencies
+and failed acceptance criteria to accountable owners; hold affected waves until
+evidence and decisions permit continuation.
+
+The baseline's `verification_scope` includes exact `allowed_flow_ids`,
+`denied_flow_ids`, `dependency_ids` and `reversal_limit_seconds`. Use scenario
+identifiers for resource access as well as network flows. Carry that scope
+through target, candidate and independent observations. Evidence must cover
+each required allow, deny and dependency scenario and measured reversal against
+the declared limit. Separate independent control verification from design and
+implementation. The readiness receiver evaluates operational ownership,
+monitoring, residual risks, and the next-wave criteria. Actual activation and
+post-change verification use the applicable production-change process and
+human authority. Continue monitoring, exception review and improvement after
+handoff.
+
+For `zero-trust-assessment`, establish the commissioned domain and capability
+scope and assessed revision. Distinguish the documented target, implemented
+controls, observed enforcement, demonstrated effectiveness, missing or
+inconclusive evidence, and residual risk. Record maturity per applicable
+capability against stated criteria, with evidence, limitations and justified
+exclusions. Avoid an unexplained aggregate score. Link improvement priorities
+to owners, risks, source observations and measurable acceptance criteria.
+Greenfield uses the same domains and business traceability, with independent
+assessment of design coverage and explicit limits on effectiveness claims.
+
+The `terraform-readiness` path binds the saved plan digest to its target,
+environment, source version, toolchain and state identity. Protect the saved
+plan and state as sensitive. Replan after relevant drift or an input change.
+Identify the selected Terraform or OpenTofu edition and licensing separately.
+
+The `aws-*`, `azure-*` and `google-cloud-*` variants distinguish
+`greenfield`, `migration` and `assessment`. Pin the exact hierarchy,
+placement, identity, connectivity, policy, logging, data residency, recovery
+and operating model. For migration, capture the on-premises dependencies and
+continuity requirements. For assessment, compare intended controls with
+observed evidence under an independent receiving duty.
+
+- [NIST SP 800-207 Zero Trust Architecture](https://doi.org/10.6028/NIST.SP.800-207)
+- [NIST SP 800-207A Cloud-Native Application Access Control](https://doi.org/10.6028/NIST.SP.800-207A)
+- [NIST SP 1800-35 Implementing a Zero Trust Architecture](https://doi.org/10.6028/NIST.SP.1800-35)
+- [CISA Zero Trust Maturity Model 2.0](https://www.cisa.gov/resources-tools/resources/zero-trust-maturity-model)
+- [Terraform state locking](https://developer.hashicorp.com/terraform/language/state/locking)
+- [OpenTofu documentation](https://opentofu.org/docs/intro/)
+<!-- END workflow-operator-guidance -->

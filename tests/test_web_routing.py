@@ -198,6 +198,34 @@ def test_variant_context_includes_only_its_actual_draft_producer(catalogue):
            step=1, variant="aws-assessment", limit_bytes=1000)
 
 
+def test_enterprise_zero_trust_knowledge_is_task_scoped_and_preserves_role_boundaries(catalogue):
+    """Expose the enterprise method to each drafting duty and retain engineering handoffs."""
+    roles = catalogue.index["entries"]["role"]
+    module = "methods/zero-trust/resource-access/"
+    for slug in ("application-architect", "cloud-architect", "data-architect",
+                 "identity-and-access-management-architect", "network-architect", "security-architect",
+                 "security-assurance-and-measurement-architect", "transformation-manager"):
+        row = roles[slug]
+        sections = {part["id"]: part for part in row["knowledge"] if part["id"].startswith(module)}
+        scoped = sections[module + "scoped-guidance"]
+        transition = sections[module + "transition-and-reversal"]
+        assert scoped["delivery"] == transition["delivery"] == "optional"
+        assert set(scoped["scope"]["task"]) == {
+            "zero-trust-migration", "zero-trust-greenfield", "zero-trust-assessment",
+        }
+        assert transition["scope"]["task"] == ["zero-trust-migration"]
+        ordinary = catalogue.context("role", slug)
+        assert set(scoped["files"]).isdisjoint(file["path"] for file in ordinary["result"]["files"])
+        assessment = catalogue.context("role", slug, scope={"task": "zero-trust-assessment"},
+                                       sections=[scoped["id"]], limit_bytes=route.MAX_BYTES)
+        content = "\n".join(file["content"] for file in assessment["result"]["files"])
+        assert "SP 800-207A" in content and "independent measurement" in content
+        _error("UNSUPPORTED_CAPABILITY", catalogue.context, "role", slug,
+               scope={"task": "zero-trust-assessment"}, sections=[transition["id"]])
+    for slug in ("network-engineer", "cloud-security-engineer", "security-engineer"):
+        assert catalogue.context("role", slug)["status"] == "HANDOFF_REQUIRED"
+
+
 def test_guard_and_design_ceilings(catalogue, inputs):
     guard = "engagement-authorisation-guard"
     for role, record in inputs[0]["records"]["role"].items():

@@ -39,9 +39,13 @@ The [workflow guide](workflows.md#product-scope-and-versioned-outputs) shows
 where mobile and ABAP Cloud evidence enters a governed handoff.
 
 **Terraform Engineer** resolves to the Infrastructure as Code Engineer. Use
-its Terraform reference for plan, state and promotion obligations. The network,
-security, cloud and delivery roles also carry applicability cues for their
-Zero Trust and provider references. In a governed SABSA invocation, request
+its Terraform reference for plan, state and promotion obligations. The applicable security, identity, network, cloud, endpoint, data and
+enterprise transformation roles carry Zero Trust applicability cues or
+related professional responsibilities. For the enterprise method, select
+`zero-trust-migration`, `zero-trust-greenfield` or `zero-trust-assessment`
+and use the existing role output contracts for each domain. Keep design,
+engineering and independent assurance assignments separate. See the
+[worked enterprise example](../examples/how-to-use-JAI/enterprise-zero-trust-transformation.md). In a governed SABSA invocation, request
 an applicable named reference through the broker when the selected role
 needs its details. See [model-facing context](../operations/normal-layered-workflow.md#model-facing-context).
 

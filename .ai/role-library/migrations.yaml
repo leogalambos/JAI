@@ -59,3 +59,19 @@ migrations:
     source: roles/domains/cloud/delivery-pipelines/gitops-and-continuous-delivery-engineer.yaml
     legacy_row_sha256: 4167ffc7d37e87e5d2ea55c794cd96c6b09c039d959a45d454393848a839fd51
     legacy_instruction_sha256: 0969fcc69ef182581edc0819fc71ee9aa888b6142a3ab8a3b27d08153d218c6e
+  application-architect:
+    source: roles/methods/zero-trust/resource-access/application-architect.yaml
+    legacy_row_sha256: 34869d1790a4cf17047d8b3c3818c5b596d3f963ec89099975a0ad038be3d431
+    legacy_instruction_sha256: 9ab8bf5d3eb5f7860be122acd1988b8a97d00a23681b6e04181373886b7782f4
+  data-architect:
+    source: roles/methods/zero-trust/resource-access/data-architect.yaml
+    legacy_row_sha256: 9486dc21fa5e83f6c8e7b9b369271e351c0ca2d9e1d7a74d41ff4f0ccf938e02
+    legacy_instruction_sha256: 38bed00b81ec0ffabad778cc9adc192b49962379250568d17d8caf7395ad0e06
+  security-engineer:
+    source: roles/methods/zero-trust/resource-access/security-engineer.yaml
+    legacy_row_sha256: 63441b06b2a4d1ba41dc6ea23b3b46de72470676dfef617e9ea6541df0000a18
+    legacy_instruction_sha256: ae692783e834cedd15042d282a4ee355c2f7fd1330c9d97435ab179e971cbafc
+  transformation-manager:
+    source: roles/methods/zero-trust/resource-access/transformation-manager.yaml
+    legacy_row_sha256: d8c723c11694c04cd83ba3d3bd8f2581900a780c50be532a257cd63aaa3d4c91
+    legacy_instruction_sha256: ec923429adbb63abeb873215db9c2f0134e069f46585e1d57cfabb49503d749e

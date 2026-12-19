@@ -7,6 +7,35 @@ knowledge specifies the additional practices and evidence applicable to a
 bounded assignment. Confirm product and support facts against the linked primary
 sources for the actual deployment.
 
+## Enterprise Zero Trust transformation
+
+The existing Zero Trust resource-access method is available as task-scoped
+knowledge on eleven professional roles. Select the corresponding role's
+reference for `zero-trust-migration`, `zero-trust-greenfield` or
+`zero-trust-assessment`. Use their inherited artifact contracts and professional
+scope, including independent verification and human approval duties.
+
+| Professional role | Zero Trust contribution |
+| --- | --- |
+| [Security Architect](output-contracts/role-security-architect.md) | Enterprise reference architecture, business-attribute and control traceability, policy/enforcement map and residual risks |
+| [IAM Architect](output-contracts/role-identity-and-access-management-architect.md) | Human, privileged, non-human and workload identities, entitlement lifecycle, contextual authentication and authorization |
+| [Network Architect](output-contracts/role-network-architect.md) and [Network Engineer](output-contracts/role-network-engineer.md) | Approved and observed dependency baseline, existing segmentation and stage isolation, target network enforcement and bounded transition candidates |
+| [Cloud Architect](output-contracts/role-cloud-architect.md) and [Cloud Security Engineer](output-contracts/role-cloud-security-engineer.md) | Hybrid and multi-cloud workload identity, resource authorization, architecture and implementation evidence |
+| [Application Architect](output-contracts/role-application-architect.md) | Application and service dependencies, legacy integration limits, workload-to-workload authentication and authorization |
+| [Security Engineer](output-contracts/role-security-engineer.md) | Device inventory and posture, managed and unmanaged access, endpoint protection and telemetry evidence |
+| [Data Architect](output-contracts/role-data-architect.md) | Data classification and lineage, resource access and retention enforcement, data-owner and governance handoffs |
+| [Transformation Manager](output-contracts/role-transformation-manager.md) | Dependency-aware waves, adoption, target operating model, owned exceptions and operational handoff |
+| [Security Assurance and Measurement Architect](output-contracts/role-security-assurance-and-measurement-architect.md) | Independently assess current maturity, actual observed enforcement and effectiveness against measurable criteria |
+
+Use the [Zero Trust readiness paths](../workflow-library/design-to-operational-readiness.md#zero-trust-and-cloud-readiness)
+and [enterprise worked case](../examples/how-to-use-JAI/enterprise-zero-trust-transformation.md)
+for the common method and specialist handoffs. The existing Microsoft Entra
+identity architecture, implementation and assurance specializations below
+cover bounded identity-related work. Other products and controls may contribute
+specific architectural capabilities according to actual requirements, supported
+features and deployment evidence. An enterprise architecture combines these
+capabilities with governance, ongoing operations and independent assurance.
+
 ## Enterprise application security
 
 Select the method specialist according to the control and deliverable needed.

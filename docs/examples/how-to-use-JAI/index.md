@@ -34,6 +34,12 @@ segmentation specialist workflow, local adapters and reviewed findings to
 compare approved communications with configured rules, surface rule-quality
 and unresolved assignment issues, and prepare accountable recommendations.
 
+### Enterprise Zero Trust: plan a dependency-aware transformation
+
+[Plan a synthetic enterprise transformation](enterprise-zero-trust-transformation.md)
+connects evidence-based maturity across five domains, segmentation assessment,
+resource policy design, staged migration, independent verification and operations.
+
 ### Fraud monitoring: assess transaction and decision integrity
 
 [Assess a synthetic fraud monitoring platform](fraud-monitoring-platform-assessment.md)
