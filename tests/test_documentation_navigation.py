@@ -81,8 +81,13 @@ class CanonicalNavigationTests(unittest.TestCase):
         native = list(pages(installation["JAI for Codex and Claude Code"]))
         self.assertEqual(native[:2], ["getting-started/install.md", "getting-started/quick-start.md"])
         self.assertEqual(installation["JAI Lite in chat"], "getting-started/chatgpt-lite.md")
-        self.assertEqual(list(pages(installation["Read-only access in ChatGPT Work"])), [
+        mcp = dict(item for entry in installation["Connect JAI to MCP clients"] for item in entry.items())
+        self.assertEqual(list(mcp)[:4], ["MCP overview and shared setup", "ChatGPT", "Claude", "Codex"])
+        self.assertEqual(list(pages(installation["Connect JAI to MCP clients"])), [
+            "getting-started/mcp.md", "getting-started/chatgpt-mcp.md",
+            "getting-started/claude-mcp.md", "getting-started/codex-mcp.md",
             "getting-started/chatgpt-mcp-read-only.md", "operations/read-only-chatgpt-setup.md",
+            "operations/persistent-workflow-management.md",
         ])
         self.assertIn(coverage, list(pages(nav["Reference"])))
         self.assertIn("using/usage-modes.md", list(pages(nav["Work with JAI"])))

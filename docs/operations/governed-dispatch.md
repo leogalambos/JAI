@@ -10,7 +10,13 @@ JAI 26.12.5 includes the qualified Codex route and locally verified Claude
 Code, OpenAI API, Anthropic API and provider-neutral remote OAuth routes.
 Actual additional carrier execution and client interoperability remain unobserved.
 The [deployment overview](../getting-started/deployment-options.md) compares it
-with chat advice, read-only access and persistent draft management.
+with chat advice, read-only access and persistent draft management. The
+[MCP overview](../getting-started/mcp.md) distinguishes the client connection,
+service and execution carrier. For client setup see [ChatGPT](../getting-started/chatgpt-mcp.md)
+and [Claude](../getting-started/claude-mcp.md). Codex provides the managed
+App Server carrier and can act separately as a local MCP client for
+read-only access or persistent drafts. The governed capability requires the
+managed listener. [Codex setup](../getting-started/codex-mcp.md).
 
 The current unbound plugin export for private ChatGPT Work installation is
 `jai-governed-workflow-execution-<version>-chatgpt.zip`. Published releases
@@ -577,7 +583,7 @@ flag alone cannot authorize production dispatch.
 
 For remote access by a registered Claude client, select configuration schema
 `jai-web-governed-remote/1` and the governed resource path. Use the existing
-[remote OAuth settings](../getting-started/claude-mcp.md#remote-access-with-authentication),
+[remote OAuth settings](../getting-started/mcp.md#remote-access-with-authentication),
 including `connection`, `secret_until` and `idp_ca`, alongside the governed
 `carrier`, `native` and `qualification` settings above. The remote connection
 has a `product_receipt` instead of the private tunnel and plugin binding

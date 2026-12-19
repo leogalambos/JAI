@@ -2,7 +2,8 @@
 
 Start with [Set up JAI with read-only access](../getting-started/chatgpt-mcp-read-only.md)
 to install the dependencies and obtain the plugin ZIP. The operator commands
-below are included in the universal JAI archive. Run them from its extracted
+below are included in the universal JAI archive. For the other connected
+products see [Connect JAI to ChatGPT](../getting-started/chatgpt-mcp.md). Run them from its extracted
 directory, using the Python environment prepared in that guide.
 
 For new distributions, the outer read-only download

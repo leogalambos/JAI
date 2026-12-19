@@ -16,17 +16,15 @@ using a receipt signed by the protected native operator.
 ## Choose the connection
 
 ChatGPT Work uses the unbound persistent-workflow distribution and the
-private OpenAI connection described below. JAI 26.12.5 enables Claude and other compatible
-clients to use the same persistent workflow service through a separately approved local standard input/output
-(stdio) connection on Linux or authenticated remote MCP endpoint. Choose
-stdio where a compatible client can launch the server on the same host, and
-use the remote route for hosted Claude connectors. Follow
-[Connect JAI to Claude and other MCP clients](../getting-started/claude-mcp.md)
-for preparation, local trust or OAuth requirements and activation. The
-draft, recovery, validation, backup and native receipt procedures on this
-page apply to all these connections. Existing ChatGPT Work attachment
-evidence is specific to ChatGPT Work. Actual Claude connection and write
-operations remain unobserved.
+private OpenAI connection described below. Compatible local clients on Linux
+can launch the same persistent service through a separately approved standard
+input/output (stdio) connection. Hosted Claude connectors use the admitted
+remote OAuth route. Follow the [MCP overview and shared setup](../getting-started/mcp.md)
+and the appropriate [ChatGPT](../getting-started/chatgpt-mcp.md),
+[Claude](../getting-started/claude-mcp.md) or [Codex](../getting-started/codex-mcp.md)
+guide for configuration and activation. The draft, recovery, validation,
+backup and native receipt procedures on this page apply across connections.
+Actual client-specific writes and remote lifecycle relay remain unobserved.
 
 ## Build and export the distribution for ChatGPT Work { #build-and-export-the-distribution }
 

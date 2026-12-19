@@ -5,8 +5,8 @@
 Use this guide if you operate a private JAI installation and want ChatGPT Work
 to look up authorised information. Model Context Protocol (MCP) is a standard
 way for ChatGPT to ask JAI for information. The setup uses OpenAI Secure MCP
-Tunnel and is intended for one authorised operator. If you are still choosing
-an option, see [Choose your JAI setup](deployment-options.md).
+Tunnel and is intended for one authorised operator. For all three ChatGPT connected products, see [Connect JAI to ChatGPT](chatgpt-mcp.md).
+If you are still choosing an option, see [Choose your JAI setup](deployment-options.md).
 
 You can look up workflow and deliverable requirements. The workstation
 setup also supports checking engagement and artifact reads with approved

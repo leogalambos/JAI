@@ -67,9 +67,9 @@ For ChatGPT Work, choose [JAI Lite Complete](#export-chatgpt-work-lite),
 [JAI SABSA Draft](#export-jai-sabsa-draft),
 [read-only access](#export-read-only-access-for-chatgpt-work) or
 [persistent workflow management](#export-persistent-workflow-management).
-For Claude and other compatible MCP clients, use the existing Lite packages
+For Claude and other compatible clients, use the existing Lite packages
 where supported, evaluate the offline-verified Claude SABSA Draft format, or
-[configure a local or remote MCP connection](claude-mcp.md)
+[configure a local or remote MCP connection](mcp.md)
 for read-only access or persistent workflow drafts. See [JAI Governed Workflow Execution](#jai-governed-workflow-execution)
 for the status of the separate chat-connected execution option.
 
@@ -613,18 +613,18 @@ connection configurations described below.
 
 ## Prepare an MCP connection { #prepare-a-claude-mcp-connection }
 
-Read-only access and Persistent Workflow Management use Model Context
-Protocol (MCP) to call the JAI service. In JAI 26.12.5,
-a compatible client on Linux can
-launch the provider-independent local standard input/output connection,
-with independent machine approval and no publicly reachable endpoint,
-OAuth registration or tunnel. Hosted Claude custom connectors use the
-authenticated remote connection. The universal source supplies the runtime
-and canonical catalogue for both forms. Follow
-[Connect JAI to Claude and other MCP clients](claude-mcp.md) for offline
-preparation, eligibility, configuration, separate authorization, client
-registration and removal. Ordinary installation and export require no
-provider account or live credentials.
+Model Context Protocol (MCP) connects a compatible client to the JAI service.
+Read-only Access and Persistent Workflow Management use the provider-neutral
+local standard input/output (stdio) runtime on Linux or a separately approved
+remote connection. Governed Workflow Execution uses the managed protected
+listener. The universal archive supplies the shared server, configuration
+preparation tools and canonical catalogue. Native installation of Codex or
+Claude Code skills is a separate operation. Offline installation and export
+require no provider account or live credentials.
+
+Start with the [MCP overview and shared setup](mcp.md), then choose the client
+registration guide for [ChatGPT](chatgpt-mcp.md), [Claude](claude-mcp.md) or
+[Codex](codex-mcp.md).
 
 ## JAI Governed Workflow Execution
 

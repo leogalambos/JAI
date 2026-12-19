@@ -15,6 +15,9 @@ JAI service. Native command-line interface (CLI) access lets you work with
 local project files. Application programming interface (API) access lets an
 application submit model requests to a separately authorized developer account.
 Check each entitlement you actually need before choosing a subscription.
+For connected JAI products, see the [MCP overview](mcp.md) and the separate
+client setup guides for [ChatGPT](chatgpt-mcp.md), [Claude](claude-mcp.md) and
+[Codex](codex-mcp.md).
 
 ## OpenAI
 
@@ -43,7 +46,7 @@ permits local Codex before relying on this setup.
 | Business | Private plugin upload depends on workspace permission. Owners and administrators can create or publish eligible custom MCP apps on the web. |
 | Enterprise, Edu | Managed uploads and custom MCP creation depend on workspace policy. Role-based access control can delegate creation and testing to selected members. Administrators or owners publish to the workspace. |
 | ChatGPT Desktop | OpenAI documents local MCP apps on supported Desktop clients. Local apps are specific to the computer and are unavailable on the web or mobile. JAI Desktop interoperability remains unobserved. |
-| OpenAI Codex | The CLI documents local standard input/output (stdio) and remote Streamable HTTP MCP. Bearer authentication and Open Authorization (OAuth) depend on the selected server. JAI's local stdio path has offline protocol verification. Client-specific activation remains unobserved. |
+| OpenAI Codex | The CLI documents local standard input/output (stdio) and remote Streamable HTTP MCP. Bearer authentication and Open Authorization (OAuth) depend on the selected server. JAI's local stdio path supports read-only and persistent access with offline protocol verification. Codex remote registration and actual client activation remain unqualified. [Codex MCP setup](codex-mcp.md). |
 
 Workspace controls for **Use plugins**, **Upload plugins** and **Create
 plugins with MCPs** are separate. Check the exact surface and administrator

@@ -118,11 +118,15 @@ nav:
           - Set up JAI Lite Modular: getting-started/jai-lite-modular.md
           - Module catalogue: getting-started/jai-lite-modular-catalogue.md
       - JAI SABSA Draft: getting-started/jai-sabsa-draft.md
-      - Read-only access in ChatGPT Work:
-          - Set up read-only access: getting-started/chatgpt-mcp-read-only.md
-          - Run the private service: operations/read-only-chatgpt-setup.md
-      - Connect JAI to MCP clients: getting-started/claude-mcp.md
-      - Persistent workflow management: operations/persistent-workflow-management.md
+      - Connect JAI to MCP clients:
+          - MCP overview and shared setup: getting-started/mcp.md
+          - ChatGPT: getting-started/chatgpt-mcp.md
+          - Claude: getting-started/claude-mcp.md
+          - Codex: getting-started/codex-mcp.md
+          - Read-only access in ChatGPT Work:
+              - Set up read-only access: getting-started/chatgpt-mcp-read-only.md
+              - Run the private service: operations/read-only-chatgpt-setup.md
+          - Persistent workflow management: operations/persistent-workflow-management.md
       - Update or remove JAI: getting-started/update-uninstall.md
   - Work with JAI:
       - Roles, workflows and commands:

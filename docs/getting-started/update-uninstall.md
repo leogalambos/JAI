@@ -6,7 +6,7 @@ chat plugins and their export files, follow
 [JAI Lite Complete](#chatgpt-work-lite-exports),
 [JAI Lite Modular](#jai-lite-modular-exports),
 [read-only access in ChatGPT Work](#read-only-chatgpt-exports),
-[local and remote MCP connections](claude-mcp.md#update-and-remove) or
+[local and remote MCP connections](mcp.md#update-and-remove) or
 [JAI Persistent Workflow Management](#persistent-workflow-management-exports),
 [JAI Governed Workflow Execution](#governed-workflow-execution-exports) or
 [JAI SABSA Draft](jai-sabsa-draft.md#update-or-remove-the-skill).
@@ -168,7 +168,7 @@ entries and keep or delete the private JAI preparation directory and its
 state according to your retention requirements. To update, prepare the
 new release in a fresh directory, verify the product and obtain separate
 approval for the changed deployment. The
-[MCP connection guide](claude-mcp.md#update-and-remove) gives the provider
+[MCP connection guide](mcp.md#update-and-remove) gives the provider
 steps and backup requirements for both local and remote connections.
 
 ## Model override strategy
