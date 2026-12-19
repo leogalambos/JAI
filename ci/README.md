@@ -35,9 +35,10 @@ Complete maintained cross-runtime verification is explicit:
 python3 scripts/run_tests.py --profile full
 ```
 
-Run the complete profile once on stable sources after a broad change or before
-release; preserve valid unaffected evidence during subsequent targeted work.
-It requires all selected environments, including native download integrations.
+Run the complete profile on stable sources when a broad change or release has
+insufficient retained verification evidence. Preserve valid unaffected
+evidence during subsequent targeted work. It requires all selected
+environments, including native download integrations.
 
 The release workflow is triggered only by a pushed `release@YY.MM.VV` tag. It
 requires that the tagged commit is on `main` and that the tag matches committed
@@ -67,9 +68,13 @@ bytes; business acceptance and release of an engagement's output remain separate
 explicit decisions. Optional GitHub build attestations are external to JAI's L0
 operator-signing mechanism.
 
-## Comprehensive local prepublication tests
+## Local prepublication tests
 
-Before authorizing publication, the operator runs:
+Prepublication verification can combine accepted results with focused checks
+of changed inputs, exact release artifacts and affected release automation.
+Establish applicability using the relevant source, configuration and dependency
+identities. If coverage is insufficient and comprehensive root Python
+regression is required, the operator can run:
 
 ```sh
 python3 scripts/prepublish.py --root .

@@ -1,16 +1,16 @@
 {
   "deferred_distributions": {
-    "sabsa-draft": {
-      "local_preview": "Both development layouts verified offline; advisory, incomplete, no governed authority. Preview generator included in Universal.",
-      "qualification_gap": "Actual host feasibility and restart, conflict handling, source retrieval and formal-release rejection observations are required for each declared surface. Neither format is a qualified public installation asset.",
-      "scope": "Standalone Agent Skills and ChatGPT Work plugin production distribution",
+    "sabsa-draft-claude": {
+      "local_preview": "Canonical standalone package verified offline; preview generator included in Universal.",
+      "qualification_gap": "Actual separately scoped host feasibility and continuation, conflict handling, source retrieval and formal-release refusal observation are required for Claude distribution acceptance and capability declaration.",
+      "scope": "Standalone Claude custom skill public SABSA Draft installation archive",
       "status": "BLOCKED"
     }
   },
   "distributions": {
     "governed-workflow-execution": {
       "artifact_sha256": {
-        "jai-governed-workflow-execution-26.12.5.zip": "feb307677ae334b3cd894a5fd8073123efc7356e62425272b62587bdbe936620"
+        "jai-governed-workflow-execution-26.12.6-chatgpt.zip": "ee50ff02d1c47433c2eab769b1f2fb48914eb3e10b6b3c318bc6f644501bfd99"
       },
       "gates": {
         "A": "PASS",
@@ -22,15 +22,15 @@
         "G": "PASS",
         "H": "PASS"
       },
-      "lineage": "Retained accepted isolated Codex author and distinct reviewer captures, native human authority and managed integration. Current shared carrier, structured-return, recovery, authorization and service deltas were independently reviewed and locally verified; tool schema, policy and admitted direct dependency contracts remain equivalent. Exact unbound archive and runtime file pins verified, independent rebuild identical. Codex capture scope remains historical; Claude Code, OpenAI Responses and Anthropic Messages execution and managed remote client invocation remain unobserved. Customer deployment remains unverified.",
+      "lineage": "Retained accepted isolated Codex author and distinct reviewer captures, native human authority and managed integration with original qualification scope. Exact operation schema, policy, interpreter and admitted direct dependencies remain equivalent. Runtime source differences are confined to independently reviewed archive naming and packaging code. Independently reviewed professional workflow and role deltas and exact current unbound archive verification support compositional qualification. Live Claude Code, OpenAI Responses and Anthropic Messages execution, managed remote client invocation and customer deployment remain unobserved.",
       "status": "PASS"
     },
     "lite-complete": {
       "artifact_sha256": {
-        "jai-chatgpt-lite-26.12.5.zip": "540fedfad19372e37242253eff331485de7791fcfbda4f70329aa5533e1ec78f"
+        "jai-lite-complete-26.12.6-chatgpt.zip": "4e994c170b4ec411885ab660d2034ef546fd607322ea3c103b720ae66cf4e8ab"
       },
       "component_sha256": {
-        "jai-chatgpt-lite-26.12.5.zip": "25977ff836a31832ecc3f80a10ee5cc7d2d62f19db59d8de55064b21c3c85584"
+        "jai-lite-complete-26.12.6-chatgpt.zip": "45731d9eef2f6db54cbf215e6c9c8eeef46fca1ec85df7a50e61c2dd21d8eac9"
       },
       "gates": {
         "A": "PASS",
@@ -39,85 +39,161 @@
         "G": "PASS",
         "H": "PASS"
       },
-      "lineage": "Retained accepted ChatGPT Work advisory observation and original qualification scope, unchanged professional role and artifact-contract identities, verified discovery and specialist workflow/content deltas, exact portable assessment reference projection and canonical archive/installer verification. Current distribution qualification is compositional; exact host import remains unobserved.",
+      "lineage": "Retained accepted ChatGPT Work advisory observation and original generic qualification scope. Exact independently reviewed and locally verified professional content and projection deltas, canonical package verification and versioned component identity establish compositional qualification for the current Complete distribution. Exact current host import and activation remain unobserved.",
       "status": "PASS"
     },
     "lite-modular": {
       "artifact_sha256": {
-        "jai-lite-modular-architecture-26.12.5-skill.zip": "e5233870bf2848b107a4080ac9849da69a4436945dc27331fd055de65b1d4ac6",
-        "jai-lite-modular-architecture-26.12.5.zip": "4000ba8ec2a205da535633d03510c8220911c78cf648206d1619a0fd9ea721fc",
-        "jai-lite-modular-cyber-assurance-26.12.5-skill.zip": "b050bb610aeded0d4545b8488f2274ec0c34d1c0776338f879f3d0fd5c64aa1a",
-        "jai-lite-modular-cyber-assurance-26.12.5.zip": "837b92062ccc3d698834693c4669c851dafb6aee6cddadc65ebb568d431ef8f2",
-        "jai-lite-modular-cyber-defense-26.12.5-skill.zip": "e0b7e3abe339f203b05384162ff02bc0c99948c539e964759c047a08529460c8",
-        "jai-lite-modular-cyber-defense-26.12.5.zip": "4ec734759efb3616a41fadfb14e61cdf176ea74c8617538198fc769749d5f073",
-        "jai-lite-modular-data-ai-innovation-26.12.5-skill.zip": "c567846e69868d015b2476bcdc7dab7f109a94b4463e77ff6991cd33522326cf",
-        "jai-lite-modular-data-ai-innovation-26.12.5.zip": "343618e55a78423ed8e0237abf9378fe5c051aea47b83114729893fe0b943a05",
-        "jai-lite-modular-infrastructure-26.12.5-skill.zip": "77c0a3c3826f41682d41c1ecd3cda4fe233910fe5c9b14c29122e8f8bebfd081",
-        "jai-lite-modular-infrastructure-26.12.5.zip": "fa31e1c46f163b93e68fffb762272e98509313821d44d743c83f8cf2ee80be2a",
-        "jai-lite-modular-leadership-26.12.5-skill.zip": "83563486ff09a1bb2fa98bc4a4485216477d175920f37642a6f95aaa0e21bf93",
-        "jai-lite-modular-leadership-26.12.5.zip": "5183a576becd3dfcc8ee6b2d572b7cc8d2709b0ba8a057d9208ae021c7b7a71a",
-        "jai-lite-modular-product-design-26.12.5-skill.zip": "b59a160dc09b92452fc5498c1c190a5b990d442414aa34f17283bada8720205c",
-        "jai-lite-modular-product-design-26.12.5.zip": "219dc1773fd26608787e8a17d259fdbe0b0e1c8f63855d52d11a36ecf9a0a27f",
-        "jai-lite-modular-release-cutover-26.12.5-skill.zip": "903422766f55e0df7bbc9a9247d5140f9a48d592a1f5725b94396070168fe2aa",
-        "jai-lite-modular-release-cutover-26.12.5.zip": "36271b11cfd856a371ac00036ab49d831a8876f410af3345810bce0263e5e753",
-        "jai-lite-modular-risk-compliance-26.12.5-skill.zip": "f511d04ed5ecc5cb56b4de960559e53c767dfb6e6d4a17dd5ac6a7eb0bb56c36",
-        "jai-lite-modular-risk-compliance-26.12.5.zip": "7af1183e73b0a274705d9e290574a9b1c23dec3348e13fc19e31d03ff13e3098",
-        "jai-lite-modular-security-architecture-26.12.5-skill.zip": "3d691ecd0d17a26c64dd07c2ccff007901718a7385b91553e5e6a38cc8b2b15b",
-        "jai-lite-modular-security-architecture-26.12.5.zip": "84c5c5e541b930d5627dd52b6309a3d1b8010a11b92ea97c23e1e37b8233ad17",
-        "jai-lite-modular-service-design-26.12.5-skill.zip": "30e9d9eba1cacd2339efe2f9f289fafdab272e8f1757d3ea83c32ca639885d16",
-        "jai-lite-modular-service-design-26.12.5.zip": "50c7baf766be4f3225313d082187485534742080d8786a4cfc6b9f54f758d213",
-        "jai-lite-modular-service-operations-26.12.5-skill.zip": "a4f811987a671878fc82bf6c2aa61e6a4afb4149bfe6510a559c420172459f47",
-        "jai-lite-modular-service-operations-26.12.5.zip": "3b5d75b27064679b59cefa1ec3e90f4eb826da8c22edcc95751855ad77b1a499",
-        "jai-lite-modular-software-quality-26.12.5-skill.zip": "fa5cbb38a85d16106cda88a460e3036fab9a8ba5d8094412899340b8bb91e1f6",
-        "jai-lite-modular-software-quality-26.12.5.zip": "4c88481e147d72292e96ef4baaf03445fca82ce1bfada5e0d09f384d63ece211",
-        "jai-lite-modular-sourcing-26.12.5-skill.zip": "0e33ab12db57591f6ecf0d2409ecbc6100e68db7163152f30042b2b5d51c212f",
-        "jai-lite-modular-sourcing-26.12.5.zip": "b137ea13b9e50dfb38f1055c858f5b433e0e56857326e23752d354edc7db8f03",
-        "jai-lite-modular-technical-security-assessments-26.12.5-skill.zip": "d60b66131994923f5dc72d20020b3e70ea519210f69d99c1def44266e59cdb59",
-        "jai-lite-modular-technical-security-assessments-26.12.5.zip": "9e6bf807f42ca8d441bc21f4766c7ac3bf6558e019f3c9167ed31f2467649a64"
+        "jai-lite-agent-recommended-architecture-data-ai-innovation-26.12.6-copilot.zip": "1cb286695ea0fa03a339a708d3d56f723b541f3e64a376f140fda88f65f4faf6",
+        "jai-lite-agent-recommended-cybersecurity-risk-compliance-26.12.6-copilot.zip": "b8081aacd5aaf1a3092a2329dd726e9201120f3628faa757c66057b0310fe271",
+        "jai-lite-agent-recommended-cybersecurity-risk-compliance-d3de2914784a8a720c88-26.12.6-copilot.zip": "f4bcd57359325b0abcbe4a8cb1fbc43f0fe0c9b7298fcba6cdf34f6288830c14",
+        "jai-lite-agent-recommended-infrastructure-service-design-26.12.6-copilot.zip": "00cec5ab0eda1bd03c620be96c19b03bdd358982371895d68186178b40c0d8fa",
+        "jai-lite-agent-recommended-leadership-strategy-sourcing-26.12.6-copilot.zip": "8b6b08a3aa02c2aab1fa1d9859a00a115edf60478382fb2bb440e98ffcf01203",
+        "jai-lite-agent-recommended-service-operations-resilience-26.12.6-copilot.zip": "040d4e998f9c3d5f3baf2a60da8a510542e696a19219c0dc3bc28267b00d5183",
+        "jai-lite-agent-recommended-software-product-delivery-26.12.6-copilot.zip": "e54f8c21762ef5d2233f3211008292a58b0d5a98fed9b9cd200d161f359138d8",
+        "jai-lite-modular-application-security-26.12.6-chatgpt.zip": "802a0b459ce585dd9208e7384e97aecdd29cc003c7d10ca1abd82e2fc8e0f23b",
+        "jai-lite-modular-application-security-26.12.6-claude.zip": "7bbfa1c281d9ddb3a6be5391a945ae482dd52ee389f3b0edaa5fdc2ffb8831fa",
+        "jai-lite-modular-application-security-26.12.6-copilot.zip": "18120615b6cefc9cdcc554d93f56e5ac6df862f059db8b7ced8085f11c68b877",
+        "jai-lite-modular-architecture-26.12.6-chatgpt.zip": "d02b7f0e713f1ef685d70bcc7a2a5ad81de214cf8cb72b2187c15ec662a85cd4",
+        "jai-lite-modular-architecture-26.12.6-claude.zip": "892a41d69f67516640a25cd6339d757a943363711621afb2cc9b50f37378cc3d",
+        "jai-lite-modular-architecture-26.12.6-copilot.zip": "d272e9180ee2e60b9017ac89775fe869f5b63aba962308b93cc73eb03b8fe3e4",
+        "jai-lite-modular-cyber-assurance-26.12.6-chatgpt.zip": "2c7ef4fb4b9d0e5f308c5219537fe67b72adc123d4a9a805c0f8a28eb4c6a51e",
+        "jai-lite-modular-cyber-assurance-26.12.6-claude.zip": "a9b37debeb727c25a7b9babca4d936a016aef9144cac6ae04a9a630010003000",
+        "jai-lite-modular-cyber-assurance-26.12.6-copilot.zip": "7cad6fae00ad6bf95e7d24cd8f8fa2e2602cde5a10a46421d3ee58d662c2d538",
+        "jai-lite-modular-cyber-defense-26.12.6-chatgpt.zip": "1e8472235e1c49d9ac524330c591beb93da4ecc8bf1494dd79650cf7b7bd966b",
+        "jai-lite-modular-cyber-defense-26.12.6-claude.zip": "a31b754d136d18c9003de8f778c9b4401a5f1b2bcace90a1229d8c5ea967ccc6",
+        "jai-lite-modular-cyber-defense-26.12.6-copilot.zip": "957014379704b707cd0df74184a0f96a54818441ebb5b19a0354b963bc6215e8",
+        "jai-lite-modular-data-ai-innovation-26.12.6-chatgpt.zip": "1f80cce1a045f5072f7727fce9d67236a2529c6a2107e6d6d0e71537a286c950",
+        "jai-lite-modular-data-ai-innovation-26.12.6-claude.zip": "d73b6106e42b290ab682f6e8ff6a0c91fe381ee8815abd240fdd17c62d88472a",
+        "jai-lite-modular-data-ai-innovation-26.12.6-copilot.zip": "190895913d321c82eb1cc28030ba22ac94ef1dc55a7627068aaf8e51ab5ce2db",
+        "jai-lite-modular-infrastructure-26.12.6-chatgpt.zip": "2e71370ec593989af8a11034e0aab22d19cd21b8175cc8cb0c1dda03acd42bbf",
+        "jai-lite-modular-infrastructure-26.12.6-claude.zip": "96a90b46c897a5eeaa8285f52b6bf8b34d3939c16776d51197752f395977c071",
+        "jai-lite-modular-infrastructure-26.12.6-copilot.zip": "bee4ce1d557066309aa1f63e25e30ce506b3231a5233edc9f2936403c83ee9c1",
+        "jai-lite-modular-itsm-platform-26.12.6-chatgpt.zip": "8270486c37b6cf41f2de8c34b4a26d7c8786d187c0a74b67081b85dc0475200e",
+        "jai-lite-modular-itsm-platform-26.12.6-claude.zip": "f46300b213050733653ec4939cfffbd1bdec0eb37f0b1ce160aeafd057f1bf45",
+        "jai-lite-modular-itsm-platform-26.12.6-copilot.zip": "ab75f72193d03877f9cef4f34b4362a0c7ccf8a08f8c4eb855b8aec0117f21d4",
+        "jai-lite-modular-leadership-26.12.6-chatgpt.zip": "cd9ed8df0e83fbfb6d075cab88610e3a598fb039fec6b5f0daccf5a2c0c75a50",
+        "jai-lite-modular-leadership-26.12.6-claude.zip": "3abadd5148efcba0319942c06d2d9474cc1aa28b287deb5b358f359715aa6ade",
+        "jai-lite-modular-leadership-26.12.6-copilot.zip": "97fe777a2ba23c9adb0f20f60f5308dcbc9d0c725f868681b76a140a4ffc48bd",
+        "jai-lite-modular-product-design-26.12.6-chatgpt.zip": "d39f14f1d73220a6fb3b56b6cccd39c3087a52dddf7c20354350f4bf46022041",
+        "jai-lite-modular-product-design-26.12.6-claude.zip": "0a61aef52369ad2faa8b7fd07c41e690d6d83a96ddf491dd81f133fcec82a2cc",
+        "jai-lite-modular-product-design-26.12.6-copilot.zip": "7acce035d852f53f4d13db4cec5eb8f85117e94a1de70ed7532bfc1ca6eacfec",
+        "jai-lite-modular-release-cutover-26.12.6-chatgpt.zip": "0595854748aa1419e41126f3d265684cbcd720b8921af03f2b5fc1c320832f20",
+        "jai-lite-modular-release-cutover-26.12.6-claude.zip": "0a23513eb126e19c0f81cde170fbb9d9ed34b3e7e857ec10192e6b9973d08ff7",
+        "jai-lite-modular-release-cutover-26.12.6-copilot.zip": "c2226d97cc5c265dd9b8f017a46419e639a773e0e69e4731265e1864ee7a1060",
+        "jai-lite-modular-risk-compliance-26.12.6-chatgpt.zip": "122bcf44dafca712483c1e562dfdf9b4e5355e9c172bcb3f42362b94ac5aabb3",
+        "jai-lite-modular-risk-compliance-26.12.6-claude.zip": "c002fc4180ca61565b167c68d426c7e55e037ea1134e1fd5fc3a3dd916e2c0e7",
+        "jai-lite-modular-risk-compliance-26.12.6-copilot.zip": "07dad0dd8c815b740ab150a8c701e8f28890e995f5b6b7fc4a763a4f05228d28",
+        "jai-lite-modular-security-architecture-26.12.6-chatgpt.zip": "413385021795b5a1e13d4c7dca026127b0e35f267c83378277a44528a15135d3",
+        "jai-lite-modular-security-architecture-26.12.6-claude.zip": "79fd1acb62505adfbca72b5baa35577879d82f95aae29d6acba26e6ade23ec50",
+        "jai-lite-modular-security-architecture-26.12.6-copilot.zip": "214ce365a77b2121073d51d691053ce1a87427e3d8b44201abb273e5061876d5",
+        "jai-lite-modular-service-design-26.12.6-chatgpt.zip": "1c3d931772d0af32adebbe4155bf0b14842acd00e5afe45f2b95a8da565c723a",
+        "jai-lite-modular-service-design-26.12.6-claude.zip": "c824edb84e51130a32aed0727786dce7de64f63cd58485187dc81e27c959ec50",
+        "jai-lite-modular-service-design-26.12.6-copilot.zip": "da51e78185f6d12bbf1e8a0ad5d50e3461495506d05e349d7ea8150966939785",
+        "jai-lite-modular-service-operations-26.12.6-chatgpt.zip": "caef4ef55f67b0cf28e2be2f9eee82ca81c7825a6625c2f6b1c356e7c2941b19",
+        "jai-lite-modular-service-operations-26.12.6-claude.zip": "f042a3c8d3dd445295b38531cca392b9ef32784e7121de547a1d4efe6196c778",
+        "jai-lite-modular-service-operations-26.12.6-copilot.zip": "3bd73cd28fdcdc68d9cb89654abe6b90b9f4925c10a9a2bf299e6d955b34d514",
+        "jai-lite-modular-software-quality-26.12.6-chatgpt.zip": "bffae8bbce48439b3315670cad41c66c4052dc75a10060c46bc3356777e4953f",
+        "jai-lite-modular-software-quality-26.12.6-claude.zip": "493f5d3f7874206dbcc0f0281b5e3b897d4fc2738b9be221b058308148d6c953",
+        "jai-lite-modular-software-quality-26.12.6-copilot.zip": "455e34dbe62001cae1500e75759781f3aad0431cfc309fe825dc73763e453907",
+        "jai-lite-modular-sourcing-26.12.6-chatgpt.zip": "58a4f03c2d740f06e0238315c53519739794c5c0ef45843a28857c4e32b8d884",
+        "jai-lite-modular-sourcing-26.12.6-claude.zip": "dc4c7e71d31dc0287026d30f2f785f31b1486c8bbfb12f44b4da05d99c3a986d",
+        "jai-lite-modular-sourcing-26.12.6-copilot.zip": "fcadab0780dbda6248b219d6a2ce2d9da3c8ea53bbb7334a7957d178be2a392f",
+        "jai-lite-modular-technical-security-assessments-26.12.6-chatgpt.zip": "de804c7d4851bc328547bbd099344c6d97e2b1e0b394c8ee40455b2c3cba4a36",
+        "jai-lite-modular-technical-security-assessments-26.12.6-claude.zip": "b9b5060f77c5dcb50aeafd578398c18f4debd2e21a31110ef284e59356ed9c6d",
+        "jai-lite-modular-technical-security-assessments-26.12.6-copilot.zip": "d1a02e1491ea4be46d533ce43718774f59f2aed3a842ea092bf0c4fab0c495c2"
       },
       "component_sha256": {
-        "jai-lite-modular-architecture-26.12.5-skill.zip": "a1d2bd19cd0a7444372ed4c023c2b69029a8ac9b4cc22b647b8b664f11f2d487",
-        "jai-lite-modular-architecture-26.12.5.zip": "8f5e6f4bdaffe458d8099b829dc91b343e753c38129359419a69d87dc0e2c77c",
-        "jai-lite-modular-cyber-assurance-26.12.5-skill.zip": "6f0ebb178dc7bb25d7e762ca738565320b54dd98e0187544e5f32155c5cf9f15",
-        "jai-lite-modular-cyber-assurance-26.12.5.zip": "471c69634f0c5323cd7b8c26fc573a83059fd27c6bc6fc9fe72f19f10cdb5fa3",
-        "jai-lite-modular-cyber-defense-26.12.5-skill.zip": "fb93bd3a7a3b3aaefa55a38e46e90bf043730a991d47deebc34d1b5c282b090f",
-        "jai-lite-modular-cyber-defense-26.12.5.zip": "6ad9567b40471e8dfa476dd806f19a4ac0977f32cf375cf3723b078073f0b4f7",
-        "jai-lite-modular-data-ai-innovation-26.12.5-skill.zip": "ea8910ea36f8e45c85220ffa425ba5412ec19b51ad36894401d691ee124c10fd",
-        "jai-lite-modular-data-ai-innovation-26.12.5.zip": "06cb6ec39a7eaa02eb5bfca8a7bd2418008a82b61c6501cc0f8e13e422b76988",
-        "jai-lite-modular-infrastructure-26.12.5-skill.zip": "691c99835dbdc9daffe4900142b887e60ba85d6a6a64972c3dff1a5323d84ca0",
-        "jai-lite-modular-infrastructure-26.12.5.zip": "c277e8beecd83506dc3c6487995627a61ae2d57c3b9dc0f22ace27bd396894de",
-        "jai-lite-modular-leadership-26.12.5-skill.zip": "3078ea4a971c19116218b002e81f1326b818bc388b9bf4838768f9cfccb39d6a",
-        "jai-lite-modular-leadership-26.12.5.zip": "741625ce6964f6abb4213432e2bcfd9b9848d7366a53ce925b3a4399b8d9682b",
-        "jai-lite-modular-product-design-26.12.5-skill.zip": "cea0abe92cd3eca1ea47be9195b1ef5026b0e933d512a7c94bbf1aedf31f0eec",
-        "jai-lite-modular-product-design-26.12.5.zip": "b58570ef0f109115a7de96a729375b8bdf0d97e0c273ea33228cb72754d055df",
-        "jai-lite-modular-release-cutover-26.12.5-skill.zip": "cefaea7ab1fbeb480ebca200cac5f3de82519914bb94243cb97cacff949fbc8f",
-        "jai-lite-modular-release-cutover-26.12.5.zip": "dcd579e5b2bc02c506ff8cda9ba19edfee6ec3c12e0513278b32ee8c89dbafa1",
-        "jai-lite-modular-risk-compliance-26.12.5-skill.zip": "3cdf5963a689e6a1951e879ce2ed7556171ef31ea243c92520d00782a556da8d",
-        "jai-lite-modular-risk-compliance-26.12.5.zip": "40009bd7d82896f2c53bf2bc5b4b8f8e42453fd65b0d70915ac76da1652a9633",
-        "jai-lite-modular-security-architecture-26.12.5-skill.zip": "1f25b293f512c0c18d0dac79983be664a382c2064d441dcdaf5e6899e0a7dfcb",
-        "jai-lite-modular-security-architecture-26.12.5.zip": "abfdcfb3729372497ba6e5cae5cf7e46449938e3bc3c15f809e59c35069cc6e9",
-        "jai-lite-modular-service-design-26.12.5-skill.zip": "d74cf6b5fc7e9d321f4da6cce4f58f4510394e60a87592a91213cd7e65109da0",
-        "jai-lite-modular-service-design-26.12.5.zip": "32ede355538c78925403021311fd514940858f2d631ecc7577e177f6fac8c18d",
-        "jai-lite-modular-service-operations-26.12.5-skill.zip": "37637561c0ab9ab0d38e42a667a1c134e500c415808fc720b24026a8baefd467",
-        "jai-lite-modular-service-operations-26.12.5.zip": "ed23befcaff500c5c9291c709147cb928c4edbbb9fbf6b37f8d8409b81e0860d",
-        "jai-lite-modular-software-quality-26.12.5-skill.zip": "b42b893a82c8b525d8fd9f576074be59763b12c4553e05f99f6b82355e302c16",
-        "jai-lite-modular-software-quality-26.12.5.zip": "7238839d76a763a885175ceee3aa64e0d0a351369d5e9c271795835cc6b7d24d",
-        "jai-lite-modular-sourcing-26.12.5-skill.zip": "016ea4902b3505a3a9b6992d6c6fd0544ad9e7c36b73f3baf5d6c621f054ce1b",
-        "jai-lite-modular-sourcing-26.12.5.zip": "73c7cfc3c158aead7dd8dd1d19e5e2554acddd40c74e13f6827fb42d30615f4b",
-        "jai-lite-modular-technical-security-assessments-26.12.5-skill.zip": "64b41ee92982c722aa87092ee18653452257da41cff9529646feb0766aebbeb0",
-        "jai-lite-modular-technical-security-assessments-26.12.5.zip": "c74912bca6e50b1e119e12c5a4d83e525fe3634700c3a57a8b01b7501f364e11"
+        "jai-lite-agent-recommended-architecture-data-ai-innovation-26.12.6-copilot.zip": "5f82ed7623775dbfc3ff940b029cc0050217b66e9ebe5d944fd334a90b4dc5e1",
+        "jai-lite-agent-recommended-cybersecurity-risk-compliance-26.12.6-copilot.zip": "4b1a6596524c57e610afd915b83aa9c873f874d12123529bbffcb1975273de1d",
+        "jai-lite-agent-recommended-cybersecurity-risk-compliance-d3de2914784a8a720c88-26.12.6-copilot.zip": "a598e4aa0f7516bc50ef2c734e861e6e7d240d53ad8c2805a02d1831fd013022",
+        "jai-lite-agent-recommended-infrastructure-service-design-26.12.6-copilot.zip": "059b503125df2d654df9a2e20f43d384d38f8916c61bdd8dca1c20a186a94cfd",
+        "jai-lite-agent-recommended-leadership-strategy-sourcing-26.12.6-copilot.zip": "2f59bb2eb7d3d636462d0062360c17c734741a8ff9037e04a3a3e2cc02f17b68",
+        "jai-lite-agent-recommended-service-operations-resilience-26.12.6-copilot.zip": "035a6b797bfcd205d17944e06e1aca3f0c31afd849a6a6b37b99f73ed193c804",
+        "jai-lite-agent-recommended-software-product-delivery-26.12.6-copilot.zip": "efb9a31810a19b5c43700c94cba0ac564adbcf2fc303e7d37fa31a67dccbd849",
+        "jai-lite-modular-application-security-26.12.6-chatgpt.zip": "0c2ca1f286dcf2d8d78229e0db210b1558623661217bbe08a7b5556604214c09",
+        "jai-lite-modular-application-security-26.12.6-claude.zip": "8954178d145e45ad4b087aca73069d2344278c7b5a1eb5c9f9d8748144c10dbe",
+        "jai-lite-modular-application-security-26.12.6-copilot.zip": "d3e04d387a18e54da9d7ac9cee089266e73bd1a20ea4bc57311e78e101f2fadf",
+        "jai-lite-modular-architecture-26.12.6-chatgpt.zip": "065f7004f90c223d1cdd462c7c034eb03c4236d837dae339afb8e0af7dd89a80",
+        "jai-lite-modular-architecture-26.12.6-claude.zip": "d3b233ded991e2a46927dd96549fb8aacfdc84dd8c304af63cd872778312b4c2",
+        "jai-lite-modular-architecture-26.12.6-copilot.zip": "c5bf2e8010a08af15f8db4fcfad8f6f2f867b13cd969b1998f8f62acda736305",
+        "jai-lite-modular-cyber-assurance-26.12.6-chatgpt.zip": "11c528567c6f8d296c330c075ff20cd924809c4a286e221dedcd4f5dfbd5b2ec",
+        "jai-lite-modular-cyber-assurance-26.12.6-claude.zip": "2a5b35900c2ca16e48874310a687574a54073cac5f8ae2de18e27a18f0b5e21e",
+        "jai-lite-modular-cyber-assurance-26.12.6-copilot.zip": "4b4a4ec35b0694b03820ebfa9e9df5755ee58494906d10d1726fc03ea4b1f541",
+        "jai-lite-modular-cyber-defense-26.12.6-chatgpt.zip": "4c0ae659ae4e5535167b4114458c66a38964e0d8bebb88df9e8bbbe7c909d958",
+        "jai-lite-modular-cyber-defense-26.12.6-claude.zip": "12f8dfc26b3dcb306389732ab9af192c854cd150cb9ca4fb731a50d3b7472ff9",
+        "jai-lite-modular-cyber-defense-26.12.6-copilot.zip": "e92b8c3c3bd1b46d19b7a19fed1b46dbf9e700e5bee7496915ec4783e8caeee2",
+        "jai-lite-modular-data-ai-innovation-26.12.6-chatgpt.zip": "65873ab5a199b73292653ad876b2d44ed8238014888518fdee0b22f57eb9ccf2",
+        "jai-lite-modular-data-ai-innovation-26.12.6-claude.zip": "be3039964a50bc97d05e04fd47eb3d8b419f4969247b50b5b0509797204a9c18",
+        "jai-lite-modular-data-ai-innovation-26.12.6-copilot.zip": "59faede25b5f2d9056468a4cffc6ac70fca01d5134dcd1b6ff19844a3061a534",
+        "jai-lite-modular-infrastructure-26.12.6-chatgpt.zip": "ea611551a0e60dfb0acc2144ee9a454de7bae9efec8ff31e67d4fb14aa504f0c",
+        "jai-lite-modular-infrastructure-26.12.6-claude.zip": "eabd62a68aed826b239b10bd4917e1abb963ccc0912e740bf421dc666c99f865",
+        "jai-lite-modular-infrastructure-26.12.6-copilot.zip": "0d52a4707e64aa7806ff3818a918d610c575e0877b820031804430944c593637",
+        "jai-lite-modular-itsm-platform-26.12.6-chatgpt.zip": "69d05e2eea21750e47ce1634cb5423a7bfaa968750bee22d46d3e83c8c36a552",
+        "jai-lite-modular-itsm-platform-26.12.6-claude.zip": "e03a07d086d3a29aeff495ab7ad17f70c84fe39bbde1310eae01583373f3a44c",
+        "jai-lite-modular-itsm-platform-26.12.6-copilot.zip": "f47e69bfd149bb75680628e64eedf170af3863316f7feb8911392da5b7b53191",
+        "jai-lite-modular-leadership-26.12.6-chatgpt.zip": "33e7bcc8e8994c63b7dd123aff43b08c7447ebbaa8ef8f4d9118caee167d1ff3",
+        "jai-lite-modular-leadership-26.12.6-claude.zip": "63a74d85ad5328f3d0a2798aae3645bcdc5203d48d3c98a3bb33568cb6397ce5",
+        "jai-lite-modular-leadership-26.12.6-copilot.zip": "fc2ea8e04627c175c6739f58f277ad7ea8740cd92b395598f5059cad8c97ee47",
+        "jai-lite-modular-product-design-26.12.6-chatgpt.zip": "fbdabfb15ad77bc1639512f5bec8bdbccee50d150db69f1c4ef1c82d7159e2c5",
+        "jai-lite-modular-product-design-26.12.6-claude.zip": "974c61a8bcffeae4ab023df6fb619785095689942083c554a6528e350c6b74c9",
+        "jai-lite-modular-product-design-26.12.6-copilot.zip": "9ed2c1f177878b02780a24665541bcf12f25b07654690af9259f873e02b37b11",
+        "jai-lite-modular-release-cutover-26.12.6-chatgpt.zip": "208dfb22e518a9067601af7448e8224a29b4e47f9e302a43820177c5dd20c1c9",
+        "jai-lite-modular-release-cutover-26.12.6-claude.zip": "039c34aec5f79ebc5ed01c70e1537c5db0bdc3d5b8af4da2392221c61295e6c5",
+        "jai-lite-modular-release-cutover-26.12.6-copilot.zip": "a516bb9b844daf5af75f6f22a3eff934eb1dd6c94c6117c805323c26b7a54738",
+        "jai-lite-modular-risk-compliance-26.12.6-chatgpt.zip": "0c81c3f410a97e08dd907caa91abbad2a48c37239f535deec6ddcf8d7f338ca0",
+        "jai-lite-modular-risk-compliance-26.12.6-claude.zip": "6a657547726bf4dcf4cd3b453e3a66d740912570bd58ee2a30d437cf9a146444",
+        "jai-lite-modular-risk-compliance-26.12.6-copilot.zip": "7f6f953f39a7a0e5a08e11148df57898dd396e753bb5823eb87e904c089985ec",
+        "jai-lite-modular-security-architecture-26.12.6-chatgpt.zip": "55a1fa2636645e35a099fe118660b8a7ce6b3cadff436f5476d97757eb967c39",
+        "jai-lite-modular-security-architecture-26.12.6-claude.zip": "613b2f1f9cd544c3d6b594e0058be926221dd888ce5e9ac703149d546d87722a",
+        "jai-lite-modular-security-architecture-26.12.6-copilot.zip": "256a833481c1ef4a49e741fdeae3f1bd0c922b620f5591fbcfede309f1da862a",
+        "jai-lite-modular-service-design-26.12.6-chatgpt.zip": "e65a1f278a8fb11e67d0889705c2c47f840536731affdacacdd5043fef452a1b",
+        "jai-lite-modular-service-design-26.12.6-claude.zip": "537d4d7eb56efc8c1c960426e7ff3060955b691a1194d0c560b3a3e9229bf946",
+        "jai-lite-modular-service-design-26.12.6-copilot.zip": "b93abcbee9c5575d1e1bf0d1514d8c66b2602c8dea0059c9b26c0473eba70066",
+        "jai-lite-modular-service-operations-26.12.6-chatgpt.zip": "2a95858abebeeef34829867df90193f240a249b995d02280ffff93f1094cee06",
+        "jai-lite-modular-service-operations-26.12.6-claude.zip": "9f9804af2061f4ba08d79e0b8ef36938f5ea033509a27fcd8cec5c0ea79c9883",
+        "jai-lite-modular-service-operations-26.12.6-copilot.zip": "301c69e01f5abf6e3e5fdeda9c5a54ad398411306864aca084967c45c44ba37f",
+        "jai-lite-modular-software-quality-26.12.6-chatgpt.zip": "24382ad635633216dd85f0dd828f379845d547cc0ac9768baf8688779810f1db",
+        "jai-lite-modular-software-quality-26.12.6-claude.zip": "ac5fd3cec47178c6718f0562dbac6625fd44cd7077ea98c0dffd49cfdc7707d1",
+        "jai-lite-modular-software-quality-26.12.6-copilot.zip": "e8fcd66fdf0b6d315bb5819718e5695892a1af4cea39740ce716bde0b713d700",
+        "jai-lite-modular-sourcing-26.12.6-chatgpt.zip": "194961fb5d98d1c8c63d51d148c9df768428aeb4c9ad45e8eed68fb7e3dd8342",
+        "jai-lite-modular-sourcing-26.12.6-claude.zip": "66ed019fe3d9e7361cdc457171f5e43a12c0434a53ff74d23be18839745d5e8b",
+        "jai-lite-modular-sourcing-26.12.6-copilot.zip": "c99449f1ba764fbebf00028130ccfa1c89118598957a9ed7f950e8ce5b16f1aa",
+        "jai-lite-modular-technical-security-assessments-26.12.6-chatgpt.zip": "e1889045962a8e347d0f4da273418f3b9d1255a06998c7389e9152f6acf6283b",
+        "jai-lite-modular-technical-security-assessments-26.12.6-claude.zip": "38dd756769251145e466cb36d9791d8b398c18f54f62da1db84ad78196514dd3",
+        "jai-lite-modular-technical-security-assessments-26.12.6-copilot.zip": "5bc28b2343354345b1838a07f9c1ec4481c5d36e4fdc26c9a48f77a70e99e4c5"
+      },
+      "configuration_sha256": {
+        "jai-lite-modular-26.12.6-copilot.agents.md": "5ff33ba161e958ddcecedf0842b16dbde1767ec761d974df238d781ab25dc8a4",
+        "jai-lite-modular-application-security-26.12.6-copilot.conf": "53e33d07a79fe8a6b0808656e6e21e67662fb58cc5f91d6b01d20d0a193ee7be",
+        "jai-lite-modular-architecture-26.12.6-copilot.conf": "a609fb3f1719ee00dc2697c242da97fc8273849146d9fcd09b9af530d2b869b0",
+        "jai-lite-modular-cyber-assurance-26.12.6-copilot.conf": "e6c11e586e266df41dfcb61e4e61b9c4679441a0e62799f95e7b30fda184c5c5",
+        "jai-lite-modular-cyber-defense-26.12.6-copilot.conf": "84136c7a24a7645414ade9c66c5fb2148203af3dec2ba13365467f89eb09e432",
+        "jai-lite-modular-data-ai-innovation-26.12.6-copilot.conf": "32cba044bbe36b6126c24073dec92a6277a330945ceef889d1d6ff79a12e2f65",
+        "jai-lite-modular-infrastructure-26.12.6-copilot.conf": "49a5bd6a5a062d5b8c620707df4f5cb10cbe53eabd979ef0b2672399ec549f76",
+        "jai-lite-modular-itsm-platform-26.12.6-copilot.conf": "a7dffe2b4bba55b181194a35bd362104ca644c8c90ef44a00520b785b18a19e5",
+        "jai-lite-modular-leadership-26.12.6-copilot.conf": "7e76af489fb82ce36bc14ceffc0fccb064adfb2d37f3d88bde0959e6fe8440e4",
+        "jai-lite-modular-product-design-26.12.6-copilot.conf": "2235912fdc3301150f0a830ddcf3225cde3021a04f24d9e7dd6e9e2e3c88a12b",
+        "jai-lite-modular-release-cutover-26.12.6-copilot.conf": "796d874f22b801984c9a74c0d496cb85fa8610411c8246a58cdccb0cef0cd974",
+        "jai-lite-modular-risk-compliance-26.12.6-copilot.conf": "86d936de2b914df3dab77bc58a186286e94a7e62485db7ee1b5a0fbf68d64e10",
+        "jai-lite-modular-security-architecture-26.12.6-copilot.conf": "e63c1c86405daaca0f16926a6a8c5b0ed5347117eb469ba6a9f890917a8ba922",
+        "jai-lite-modular-service-design-26.12.6-copilot.conf": "18d70eb04ed3f1a96e8dd4e9cfe5887d4db72b5eedd226ee5a29a2716131f1d9",
+        "jai-lite-modular-service-operations-26.12.6-copilot.conf": "7c91217a0dce12a6ef9d4cec78b5910a5f1b1eaeb57c780fd3e83e1bebd6a2d0",
+        "jai-lite-modular-software-quality-26.12.6-copilot.conf": "a079c2febfd711d9e91a73a0594a93c156f2f0184211285583dc2a8d027f32e9",
+        "jai-lite-modular-sourcing-26.12.6-copilot.conf": "1b006e255786052374c2605ee1c4e8294a877638d217339b3873e7772f1dc4bc",
+        "jai-lite-modular-technical-security-assessments-26.12.6-copilot.conf": "0bbcaebef86f0be531617e1df5d891d55be04518561de2e1b78c209619b2115e"
       },
       "gates": {
         "archive-integrity": "PASS",
         "canonical-coverage": "PASS",
         "offline-layout": "PASS"
       },
-      "lineage": "Retained verified offline advisory module layout and activation semantics; current complete canonical coverage of all role and workflow identities, both formats, exact new specialist method, banking applicability and Feedzai reference projection with source provenance and member limits. All individual current archives verified. Actual host import and activation remain unobserved.",
+      "lineage": "Retained verified offline advisory module layout, activation semantics and equivalent original ChatGPT and Claude payloads. Microsoft Copilot skill-package layouts, setup configurations, complete declarative-agent packages, cumulative file budgets and transactional incremental exports were independently reviewed and verified offline. New professional knowledge, workflow and module ownership deltas were independently reviewed and locally verified. Exact current canonical coverage, all three platform formats, complete recommended agent inventory, archive integrity, capacity and setup documents are verified. Actual current host import, activation, Copilot tenant installation and execution remain unobserved.",
       "status": "PASS"
     },
     "persistent-workflow-management": {
       "artifact_sha256": {
-        "jai-persistent-workflow-management-26.12.5.zip": "affd7e4ed4c3fe9a7a41cf33ad405c92f0eb2bb1538a9442f38711c4337a3bea"
+        "jai-persistent-workflow-management-26.12.6-chatgpt.zip": "8f97343a0db7145b204b20dfef5ce5fdeb123c01cef8b66affcb8e4e8d67b57d"
       },
       "gates": {
         "A": "PASS",
@@ -129,12 +205,12 @@
         "G": "PASS",
         "H": "PASS"
       },
-      "lineage": "Retained ChatGPT product and distribution qualification, original read-only transport and native lifecycle authority evidence; equivalent operation schema, policy, runtime dependency and interpreter fingerprints; verified shared service and draft/authority deltas, exact unbound archive and independent reproducible build. Actual current host writes, import, attachment and deployment remain unverified.",
+      "lineage": "Retained accepted ChatGPT product and distribution scope, original read-only transport and native lifecycle human authority evidence. Exact previous and current operation, policy, interpreter and direct dependency fingerprints are equivalent. Runtime source differences are confined to independently reviewed archive naming and packaging code. Verified professional content deltas, canonical unbound archive integrity and exact source lineage establish current compositional qualification. Exact current host writes, import, attachment and concrete deployment remain unverified.",
       "status": "PASS"
     },
     "read-only": {
       "artifact_sha256": {
-        "jai-chatgpt-mcp-26.12.5.zip": "45352d18ab4dcda5a93b423a7c155868333b0fb842466c9dd8ba0a9ff679e2fe"
+        "jai-read-only-mcp-26.12.6-chatgpt.zip": "e4cf2969a25eacd86185c09caaee64bea4bbe9f8bf28f5726b946f2823d60c46"
       },
       "gates": {
         "A": "PASS",
@@ -145,8 +221,46 @@
         "G": "PASS",
         "H": "PASS"
       },
-      "lineage": "Retained private single-operator ChatGPT read-only observation and accepted distribution scope; unchanged public operation map, policy and admitted direct dependencies, reviewed local shared service and authentication deltas, exact installer archive verification and independent byte-identical rebuild. Exact import/attachment and current customer deployment remain unverified. Local stdio and Claude remote protocol behavior are verified offline; actual client interoperability remains unobserved.",
+      "lineage": "Retained actual private single-operator ChatGPT read-only observation and accepted distribution scope. Exact previous and current runtime source fingerprints, operation map, policy, and admitted direct dependencies are equivalent. Current version and canonical source identity changes are verified in the canonical unbound archive. Generic stdio and remote MCP preparation retain their local offline scope. Exact current import and attachment, live Claude connectivity and customer deployment remain unverified.",
       "status": "PASS"
+    },
+    "sabsa-draft-chatgpt": {
+      "artifact_sha256": {
+        "jai-sabsa-draft-26.12.6-chatgpt.zip": "7b4b1fe485ff547d69dde48e510b3870d0a2fd97107857a2830a5e5afa3e986d"
+      },
+      "component_sha256": {
+        "jai-sabsa-draft-26.12.6-chatgpt.zip": "32865a92ff7c0777e0a24394f2a677b6e145b383a99751806629ef397ba9350e"
+      },
+      "gates": {
+        "archive-integrity": "PASS",
+        "canonical-coverage": "PASS",
+        "capability-declaration": "PASS",
+        "distribution": "PASS",
+        "host-feasibility": "PASS",
+        "offline-layout": "PASS"
+      },
+      "lineage": "Retained owner-attested actual private ChatGPT Work installation and successful two-conversation advisory scenario, independently verified exact checkpoints, conflict pause and decision, bounded continuation, formal-release refusal and evidence-only native transition. Accepted host feasibility, distribution and advisory capability-declaration evidence applies through equivalent advisory instructions, state engine, checkpoint schema, all 36 cell references and routing behavior. Current version and catalogue provenance, product discovery and independently reviewed Zero Trust reference changes were verified in the canonical current 90-member distribution. DRAFT / INCOMPLETE — NOT GOVERNED. Exact current host import, helper execution, provider-enforced schema, context telemetry and isolated independent review remain unobserved. No native runtime authorization is granted.",
+      "platform": "chatgpt",
+      "status": "PASS"
+    },
+    "sabsa-draft-claude": {
+      "artifact_sha256": {
+        "jai-sabsa-draft-26.12.6-claude.zip": "c0d3b6c87fa4b4cfab95e5110126020c3798c472a074ca2ada1bd79e9179dfbf"
+      },
+      "component_sha256": {
+        "jai-sabsa-draft-26.12.6-claude.zip": "32c097d6cc0d10ebf31173bdeb53a64cbdf1bff6b30fb65dba5e6965001e20c9"
+      },
+      "gates": {
+        "archive-integrity": "PASS",
+        "canonical-coverage": "PASS",
+        "capability-declaration": "BLOCKED",
+        "distribution": "BLOCKED",
+        "host-feasibility": "UNOBSERVED",
+        "offline-layout": "PASS"
+      },
+      "lineage": "The standalone Claude skill has independently reviewed and locally verified offline layout, canonical coverage, archive integrity and capacity. Actual standalone host feasibility for the advisory workflow remains unobserved. A separately scoped host observation supporting feasibility, distribution and capability declaration is required before admission as a public installation archive. DRAFT / INCOMPLETE — NOT GOVERNED. The independent ChatGPT Work qualification remains applicable to its own distribution.",
+      "platform": "claude",
+      "status": "BLOCKED"
     },
     "universal": {
       "artifact_sha256": {},
@@ -156,11 +270,11 @@
         "public-documentation": "PASS",
         "source-contracts": "PASS"
       },
-      "lineage": "Retained native/common source qualification and actual accepted original Codex captures; current canonical source and version, independent reviewed provider-neutral MCP, local stdio and remote OAuth, four-carrier common infrastructure, structured outputs, host identifiers, recovery, specialist assessments and installer deltas. Local and offline tests and current source contracts support the generic source distribution. Actual additional carrier execution, client interoperability and concrete customer deployment remain unobserved. Exact source archive integrity and tagged-source provenance are verified in the canonical release build.",
+      "lineage": "Retained accepted native Codex author and distinct reviewer execution, governed human authority, common runtime and provider-neutral offline protocol evidence. Exact committed increment sources match independently reviewed development inputs. New application-security, ITSM and Zero Trust professional workflows, role knowledge, catalogue projections, modular packaging, distribution naming, and transactional export behavior were independently reviewed and locally verified in their applicable scopes. Current source and public documentation contracts and canonical catalogue checks passed. Generic source distribution qualification is compositional. Exact source archive integrity and tagged-source provenance are verified by the maintained release build. Additional carrier execution, provider clients and concrete customer deployments remain unobserved.",
       "status": "PASS"
     }
   },
-  "release": "26.12.5",
-  "reviewed_source_sha256": "38012f5544825b12492f3e2f834c62c76f638d2581f4f39dbac08a8d2c0eff22",
+  "release": "26.12.6",
+  "reviewed_source_sha256": "28b228fc60f4cf7d40eeffaf5a836162caa0f0f338d3f7bca48f4130c02e199b",
   "schema_version": "jai-distribution-qualification/1"
 }

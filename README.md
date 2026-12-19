@@ -2,11 +2,12 @@
 
 Human-governed AI assistance for enterprise IS/IT, architecture, security and
 delivery through Claude Code and Codex. JAI includes Lite Complete
-and Modular advisory packages, read-only MCP access, Persistent Workflow
-Management and Governed Workflow Execution. It adds local stdio and Claude
-remote MCP connections, Claude Code and direct OpenAI and Anthropic API
-governed execution carriers, and an offline SABSA Draft preview. The updated
-SABSA Draft exporter provides separate ChatGPT and Claude formats. The private
+and Modular advisory packages for chat, read-only MCP access, Persistent
+Workflow Management, Governed Workflow Execution and SABSA Draft. Modular
+packages support ChatGPT, Claude and Microsoft Copilot installation formats,
+including complete Copilot declarative agents. JAI provides local and remote
+MCP connections and separate native or API execution carriers. The SABSA
+Draft exporter provides separate ChatGPT and Claude formats. The private
 ChatGPT Work development package has observed checkpoint continuity and draft
 workflow qualification. The Claude layout is verified offline. Actual
 additional carrier and other host interoperability remains unobserved.
@@ -16,8 +17,8 @@ additional carrier and other host interoperability remains unobserved.
 
 JAI combines a complete professional role catalogue, maintained enterprise
 workflows and a dedicated workflow for governed SABSA security architecture.
-AI prepares work and evidence.
-accountable humans retain reserved decisions, deployment and publication authority.
+AI prepares work and evidence. Accountable humans retain reserved decisions,
+deployment and publication authority.
 
 ## Three ways to work with JAI
 

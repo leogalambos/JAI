@@ -108,6 +108,31 @@ def test_independent_relocated_builds_match(checkout, tmp_path):
     assert str(tmp_path).encode() not in _bundle(first)[0]
 
 
+def test_source_provenance_includes_documentation_only_changes(tmp_path):
+    """The release's source state covers every nonignored checkout path."""
+    root = tmp_path / "source"
+    root.mkdir()
+    subprocess.run(["git", "init", "-q", str(root)], check=True)
+
+    def git(*args):
+        return subprocess.check_output(
+            ["git", "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", *args],
+            cwd=root, text=True,
+        ).strip()
+
+    (root / ".gitignore").write_text("/build/\n")
+    (root / "CHANGELOG.md").write_text("Reviewed release\n")
+    git("add", ".gitignore", "CHANGELOG.md")
+    git("commit", "-qm", "Baseline")
+    revision = git("rev-parse", "HEAD")
+    assert inventory._git(root) == (revision, "clean")
+    (root / "build").mkdir()
+    (root / "build" / "candidate.zip").write_bytes(b"fixture")
+    assert inventory._git(root) == (revision, "clean")
+    (root / "CHANGELOG.md").write_text("Reviewed updated release\n")
+    assert inventory._git(root) == (revision, "dirty")
+
+
 def test_unversioned_source_identity_binds_draft_export_inputs(compiled, checkout):
     # A universal archive carries this identity; exercise the relocated source
     # boundary without assembling a release archive or calling a provider.

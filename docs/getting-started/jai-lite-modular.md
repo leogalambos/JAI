@@ -56,7 +56,7 @@ package manifests, provenance and detailed checksums.
 original unsuffixed ChatGPT plugin ZIP and the `-skill.zip` Claude layout.
 Use their original release catalogue and documentation. The 26.12.3 release
 uses `jai-lite-modular-26.12.3.verification.zip`. The three-platform naming
-applies to packages built from the updated source and future releases.
+applies from version 26.12.6.
 
 ## Import in ChatGPT Work
 
@@ -260,8 +260,7 @@ permissions and provider or tenant terms. Results remain advisory drafts.
 Earlier release catalogues link here because they supplied the Claude folder-root
 ZIP and described a local personal-skill repacking experiment. That experiment
 had unverified Microsoft import compatibility. Use the dedicated Copilot ZIP
-from an updated source export or matching future release for the installation
-routes above.
+from version 26.12.6 or later for the installation routes above.
 
 ## Use, update or remove modules
 

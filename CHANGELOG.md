@@ -1,5 +1,141 @@
 # Changelog
 
+## 26.12.6
+
+### Expanded ChatGPT, Claude and Copilot distributions
+
+- JAI Lite Modular now supplies 17 thematic modules in three installation
+  formats. Choose a private ChatGPT Work plugin, a Claude custom skill or a
+  Microsoft Copilot skill ZIP for your professional area. Each variant uses
+  the same canonical guidance, workflow ownership and necessary supporting
+  references. Eligible Copilot users can upload a personal skill directly,
+  or use the prepared configuration documents with Agent Builder. All three
+  package layouts have offline verification. Live Modular import,
+  activation and selection among installed modules remain unobserved.
+  [Choose and install modules](docs/getting-started/jai-lite-modular.md).
+
+### Ready-to-install Microsoft Copilot agents
+
+- Seven recommended thematic declarative agents combine related modules
+  with prepared instructions, conversation starters, icons and embedded
+  skills. Authorized administrators can use Microsoft's documented custom
+  agent upload route, and eligible users can use personal app upload where
+  the tenant allows it. Individual `.conf` setup files and a consolidated
+  recommended-agent setup guide remain available for manual Agent Builder
+  configuration. Local exporters can also create a complete agent for a
+  selected module combination. The complete app packages are verified
+  offline against Microsoft manifest and embedded-skill contracts. Actual
+  Microsoft tenant installation, activation and execution remain unobserved.
+  [Copilot installation and eligibility](docs/getting-started/jai-lite-modular.md#install-in-microsoft-copilot).
+
+### Platform-specific distribution naming
+
+- Choose the appropriate installation archive by its final `-chatgpt.zip`,
+  `-claude.zip` or `-copilot.zip` suffix. The convention also applies to the
+  separate Lite Complete, SABSA Draft and ChatGPT-connected products where
+  applicable. The read-only download contains a separately importable MCP
+  plugin. Stable internal plugin and skill names allow users to identify
+  installed copies during an update. The platform suffix identifies an
+  installation format. For connected governed execution, the separately
+  configured execution carrier determines how specialist work runs.
+  Earlier published releases retain their original filenames.
+  [Package names and verification](docs/reference/versioning.md).
+
+### Improved incremental export and update behavior
+
+- Reuse a local Modular export directory to add selected modules, other
+  platforms or complete Copilot agents. The exporter identifies managed
+  files from verified checksums, preserves earlier versions and unrelated
+  files, and reports conflicts before replacement. Preview changes with
+  `--dry-run`, or explicitly back up eligible conflicts with `--force`.
+  Transactional publication and recovery protect the accumulated collection
+  against interrupted exports. Cleanup uses the same ownership boundaries.
+  [Offline and incremental exports](docs/getting-started/jai-lite-modular.md#export-modules-offline).
+
+### SABSA Draft
+
+- Develop and revise the 36 architecture cells in an eligible chat session,
+  with draft criteria, dependency-aware work, advisory review, issue
+  decisions and portable checkpoints. Revised dependency handling preserves
+  unaffected reviewed drafts and blocks affected progression when material
+  conflicts remain unresolved. The ChatGPT Work development package has
+  observed import, reference access, dependent two-cell progression,
+  resolution of an advisory conflict, continuation in a fresh conversation,
+  evidence transfer and refusal of formal governed acceptance and release.
+  Exported checkpoints passed offline validation. Equivalent distribution
+  components can reuse that scoped observation. The ChatGPT Work ZIP is
+  included in the release. The Claude custom skill remains available for
+  offline source export, subject to separate distribution qualification.
+  Its layout is independently verified offline. Actual Claude interoperability,
+  host execution of the optional helper scripts, strict schema-constrained
+  generation and isolated independent review remain unobserved. Draft
+  results always carry **DRAFT / INCOMPLETE — NOT GOVERNED**. Transfer
+  candidates and sources as evidence to a new native governed engagement
+  for formal review and human decisions.
+  [Use SABSA Draft](docs/getting-started/jai-sabsa-draft.md).
+
+### Enterprise Application Security
+
+- Add Static Application Security Testing (SAST), Dynamic Application
+  Security Testing (DAST) and Software Composition Analysis (SCA)
+  specializations, with scoped SonarQube, OpenText WebInspect and JFrog Xray
+  reference profiles. Assess source analysis, authorized running-application
+  scan evidence and component analysis tied to delivered artifacts. Use
+  the new Application Security Control Assurance workflow for control
+  verification and periodic review, with the established DAST and
+  vulnerability remediation workflows for their respective tasks. The
+  professional guidance uses reviewed product documentation. Actual
+  deployment configuration, product edition, scan coverage and control
+  effectiveness require evidence from the assessed environment.
+  [Application security workflow](docs/workflow-library/application-security-control-assurance.md).
+
+### Enterprise ITSM and CMDB
+
+- Add IT service management (ITSM) platform, Configuration Management
+  Database (CMDB) and service mapping, and ITSM integration and automation
+  specializations. The ITSM Platform and Configuration Assurance workflow
+  supports platform implementation or migration, CMDB quality assessment,
+  integration and automation assurance, and periodic control review. Jira
+  Service Management Cloud guidance uses reviewed official product and plan
+  documentation. ServiceNow and BMC Helix ITSM profiles provide structured
+  evidence-discovery guidance, with detailed product-specific verification
+  still outstanding. Existing process ownership, independently reviewed
+  handoffs and authorized change decisions remain applicable.
+  [ITSM platform and configuration assurance](docs/workflow-library/itsm-platform-and-configuration-assurance.md).
+
+### Enterprise Zero Trust Transformation
+
+- Extend Zero Trust beyond identity and network access to enterprise
+  transformation across devices, networks, workloads, applications, data,
+  monitoring, automation, governance and independent assurance. Updated
+  migration, greenfield and assessment paths connect business requirements
+  to baseline inventory, target architecture, capability maturity, an
+  operating model, dependency-aware migration waves, and measurable
+  acceptance and reversal criteria. The method uses NIST and CISA primary
+  guidance and existing specialist work, including network segmentation
+  assessment and Microsoft Entra identity profiles. A worked example shows
+  a hybrid, multi-cloud estate with unresolved legacy dependencies and
+  bounded migration decisions.
+  [Enterprise Zero Trust transformation](docs/examples/how-to-use-JAI/enterprise-zero-trust-transformation.md).
+
+### Documentation and distribution usability
+
+- The canonical catalogue now comprises 320 unique professional roles
+  (286 base and 34 specialized), 24 source skills, 30 enterprise workflows,
+  103 operating paths, 276 registered handoffs, 44 knowledge modules and
+  98 classified knowledge sections. Updated role, specialization, workflow
+  and deployment guides help users choose a suitable professional task and
+  installation route. The Modular catalogue provides direct links to the
+  platform ZIPs, Copilot configurations and complete agents. One shared
+  checksum file and one consolidated verification archive support download
+  verification. Native Codex governed execution retains its accepted
+  observation. The other managed execution carriers remain locally
+  verified; actual provider execution and approval of specific connected
+  deployments require separate evidence and authorization.
+  [Deployment options](docs/getting-started/deployment-options.md) ·
+  [Product profiles](docs/reference/product-specializations.md) ·
+  [Canonical inventory](docs/reference/inventory.md).
+
 ## 26.12.5
 
 ### Expanded AI platform compatibility

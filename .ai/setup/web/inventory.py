@@ -579,7 +579,7 @@ def _markdown_references(sources):
             ir._member(target, sources.resources)
 
 
-def _git(root, paths):
+def _git(root):
     if not (root / ".git").exists():
         return None, "unversioned"
     env = {"PATH": os.defpath, "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull,
@@ -590,7 +590,9 @@ def _git(root, paths):
     if Path(run("rev-parse", "--show-toplevel")).resolve() != root:
         raise ValueError("Git metadata does not identify this source root")
     revision = run("rev-parse", "--verify", "HEAD")
-    dirty = run("status", "--porcelain=v1", "--untracked-files=all", "--", *sorted(paths))
+    # Release provenance identifies the complete reviewed checkout, including
+    # publication records and documentation outside the canonical catalogue.
+    dirty = run("status", "--porcelain=v1", "--untracked-files=all")
     return revision, "dirty" if dirty else "clean"
 
 
@@ -598,7 +600,7 @@ def _source_identity(root, sources, reader, version):
     from release_bundle import SOURCE_IDENTITY
 
     digest = ir._sha(ir.encode(sources))
-    revision, state = _git(root, set(sources) | BUILD_SOURCE_PATHS)
+    revision, state = _git(root)
     package = {"release": version, "revision": revision, "state": state, "source_sha256": digest}
     if revision is not None or not os.path.lexists(root / SOURCE_IDENTITY):
         return package

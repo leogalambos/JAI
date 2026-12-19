@@ -6,7 +6,7 @@ questions (what, why, how, who, where and when) at six levels of design and
 management. JAI SABSA Draft helps you develop and revise the resulting 36
 architecture cells through ordinary AI chat.
 
-**Development candidate — DRAFT / INCOMPLETE — NOT GOVERNED**
+**DRAFT / INCOMPLETE — NOT GOVERNED**
 
 Choose this optional product when you want a structured architecture draft
 that can be saved and resumed. JAI Lite offers general professional advice
@@ -24,16 +24,19 @@ platform where you work.
 
 {{ JAI_SABSA_DRAFT_PACKAGES }}
 
-The published JAI 26.12.5 release includes the original preview source and
-generator. Its public installation assets contain neither SABSA Draft ZIP.
-For subsequent releases, check the exact release's **Assets** for individually
-admitted distributions. Verify downloads against `jai-release-<version>.sha256`
+JAI 26.12.5 included the original preview source and generator. Its public
+installation assets contained neither SABSA Draft ZIP. Starting with version
+26.12.6, check the matching release's **Assets** for separately qualified
+platform distributions. Verify downloads against `jai-release-<version>.sha256`
 and obtain manifests and provenance from the shared verification archive.
+Version 26.12.6 includes the separately qualified ChatGPT Work distribution.
+The Claude layout remains available for offline source export pending its
+independent distribution qualification.
 [JAI Releases](https://github.com/leogalambos/JAI/releases) ·
 [Verify a download](../reference/versioning.md#verify-a-download).
 
 A technical operator can generate either development ZIP offline from the
-updated source without installing native JAI. Use a POSIX filesystem on Linux
+matching source without installing native JAI. Use a POSIX filesystem on Linux
 or macOS, or Windows Subsystem for Linux (WSL), with the
 [local source-export prerequisites](chatgpt-lite.md#export-from-the-standard-jai-archive):
 
@@ -277,7 +280,7 @@ progress gives no formal approval or certified compliance.
 
 Save the portable engagement checkpoints and supporting source material in
 your own storage before replacing or disabling the skill. Verify the
-replacement development ZIP and use your provider's skill or plugin manager
+replacement ZIP and use your provider's skill or plugin manager
 to replace the installed copy. Use the original matching matrix to validate
 existing checkpoints. An incompatible matrix requires fresh evaluation of
 the retained draft inputs. Remove the skill through the same provider

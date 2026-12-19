@@ -15,8 +15,8 @@ Persistent Workflow Management and Governed Workflow Execution. It implements
 local Model Context Protocol (MCP) access using standard input/output (stdio),
 Claude remote MCP access and the Claude Code, OpenAI application programming
 interface (API) and Anthropic API governed execution carriers. The universal
-source also includes the SABSA Draft preview generator. The updated exporter
-produces the ChatGPT and Claude formats with platform-specific filenames.
+source also includes the SABSA Draft exporter, which produces ChatGPT and
+Claude formats with platform-specific filenames.
 Provider-specific interoperability and distribution qualification of SABSA
 Draft are assessed separately.
 Each actual connected deployment requires separate approval.
@@ -24,8 +24,10 @@ Each actual connected deployment requires separate approval.
 [Check your account and provider permissions](provider-access.md).
 
 Current portable chat installation ZIPs use a final platform suffix such as
-`-chatgpt.zip` or `-claude.zip`. The suffix identifies the intended installation
-format. The matching published release determines the actual download filename.
+`-chatgpt.zip`, `-claude.zip` or `-copilot.zip`. The suffix identifies the
+intended installation format. For a connected governed service, select the
+execution carrier separately. The matching published release determines the
+actual download filename.
 [Current and historical package names](../reference/versioning.md#platform-specific-distribution-filenames).
 
 ## Find the right setup
@@ -82,8 +84,8 @@ packages through an authorized custom agent installation route. Account settings
 determine automatic module activation. All three ZIP layouts have offline verification.
 Live Modular import and multi-module selection remain unverified across all three
 providers. Published versions 26.12.3 through 26.12.5 supplied the original
-ChatGPT and Claude layouts. The three-platform layout is available from the
-updated source export and its matching future releases.
+ChatGPT and Claude layouts. The three-platform layout and complete Copilot
+agents are introduced in version 26.12.6.
 [Provider controls and example prompts](jai-lite-modular.md#use-update-or-remove-modules)
 
 Both distributions give draft advice using the material you supply. Private
@@ -107,8 +109,10 @@ packages use the same canonical source in private ChatGPT plugin (`-chatgpt.zip`
 and Claude custom skill (`-claude.zip`) formats. The owner observed the private
 ChatGPT Work development plugin completing a dependent two-cell draft with
 conflict resolution, checkpoint continuation and evidence export. The Claude
-package has offline verification. Neither ZIP is a published installation asset
-of release 26.12.5. Future release assets are admitted independently by platform.
+package has offline verification. Neither ZIP was a published installation
+asset of release 26.12.5. Version 26.12.6 includes the separately qualified
+ChatGPT ZIP, and Claude remains available for offline source export pending
+its independent distribution qualification.
 [Use JAI SABSA Draft](jai-sabsa-draft.md).
 
 ## JAI for Codex and Claude Code
@@ -345,7 +349,7 @@ product implementation. Provider-specific options can arrive later.
 | Product | AI provider or client | Earliest JAI version |
 | --- | --- | --- |
 | JAI Lite Complete | ChatGPT Work. Owner also observed Anthropic products with unspecified product versions. | 26.12.1 |
-| JAI Lite Modular | ChatGPT Work plugin, Claude custom skill, Microsoft Copilot skill or complete preconfigured declarative agent where eligible. | 26.12.3 (ChatGPT and Claude); updated source export (Copilot) |
+| JAI Lite Modular | ChatGPT Work plugin, Claude custom skill, Microsoft Copilot skill or complete preconfigured declarative agent where eligible. | 26.12.3 (ChatGPT and Claude); 26.12.6 (Copilot) |
 | JAI with read-only access (MCP) | ChatGPT Work, compatible local MCP clients and eligible Claude connectors. | 26.12.2 (ChatGPT Work), 26.12.5 (local/Claude routes) |
 | JAI Persistent Workflow Management | ChatGPT Work, eligible Claude connectors and compatible local MCP clients. | 26.12.3 (ChatGPT Work), 26.12.5 (local/Claude routes) |
 | JAI SABSA Draft | Owner-observed private ChatGPT Work development plugin. Claude custom skill format verified offline. | 26.12.5 development candidate |
