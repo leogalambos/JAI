@@ -3,7 +3,9 @@
 ## Current governed workflow and recovery
 
 Use `/sabsa` in Claude or `$workflow-sabsa` in Codex for governed SABSA
-security architecture with a selected cell authoring standard. Use
+security architecture. New dedicated engagements automatically enroll the
+versioned JAI SABSA Baseline Delivery Profile. A selected additional cell
+authoring standard is an optional extension. Use
 `/fabric-report` or `$workflow-fabric-report` for current and historical read-only
 audit. Ordinary analysis, development, research and domain work use their
 respective commands. The native parent handles runtime transport and exact
@@ -98,12 +100,16 @@ professional support, human acceptance and release permission are separate facts
 Changed inputs require owner-authorized version selection and fresh applicable
 verification; no force option or historical PASS fallback exists.
 
-For a selected SABSA content profile, `content-status /operator/output-use.json
---audience private` assesses exact current content. `content-views` takes the same
-arguments and produces deterministic JSON/Markdown views. The input file is an
+For a baseline SABSA engagement, `content-status /operator/output-use.json
+--audience private` assesses exact current content, scoped limitations, traceability
+and delivery readiness. The public audience returns counts and permission facts.
+Private `governed_layered.py export-result --session FILE --work-item ID --out DIR`
+includes the baseline report and exact result material. Historical engagements
+with the semantic content profile retain `content-status` and `content-views`
+for their original report and deterministic JSON/Markdown views. The input file is an
 exact output UsePoint (`ref` and `use_scope`), not a latest-by-name selector.
-`--audience public` applies confidentiality and publication restrictions; it grants
-no release permission. The source manual's `docs/operations/sabsa-content.md`
+`--audience public` applies confidentiality and publication restrictions. The
+source manual's `docs/operations/sabsa-content.md`
 explains the bounded content claim, business traces, operational observations,
 gaps and independent review. Local construction does not wait for future-layer
 content; the whole claim requires the complete current justification.
@@ -164,8 +170,8 @@ or demo topics).
 ## Operator versus runtime: read this first
 
 Choose the workflow for the actual deliverable. Use the domain command for
-ordinary work and request governed SABSA for security architecture with a
-selected cell authoring standard. Record the scope and named authority for
+ordinary work and request governed SABSA for security architecture. The baseline
+is built in; select an additional cell authoring standard when required. Record the scope and named authority for
 any review, acceptance or release.
 
 - **User interface:** type `/command` in **Claude Code** or
@@ -924,14 +930,16 @@ plan: `sha256sum -c experiments/<id>/PLAN.sha256`.
 
 ### /sabsa
 
-**What it does.** Builds a SABSA security architecture from material
+**Standalone library commands.** Build a SABSA security architecture from material
 about a client or environment, and updates, reviews, improves and
 documents it. The architecture is a library of small files — elements
 and the 36 cells of the SABSA matrix — from which the document is
 generated.
 
-For governed SABSA, see [row algorithm selection and blocked-row recovery](https://leogalambos.github.io/JAI/operations/gen2-deployment-recovery/#select-a-sabsa-row-algorithm)
-for the three modes, per-layer overrides and additional prerequisites.
+For dedicated native governed SABSA, see the
+[operator workflow](https://leogalambos.github.io/JAI/using/layered-engagement/)
+and [row algorithm selection and blocked-row recovery](https://leogalambos.github.io/JAI/operations/gen2-deployment-recovery/#select-a-sabsa-row-algorithm)
+for the supported modes, per-layer overrides and additional prerequisites.
 
 **Syntax.**
 

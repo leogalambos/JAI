@@ -1,0 +1,2728 @@
+{
+  "format": "jai-sabsa-baseline-delivery-profile/1",
+  "profile_id": "jai-sabsa-baseline-delivery",
+  "profile_version": "1",
+  "claim_boundary": "Original JAI delivery baseline; no SABSA endorsement, exhaustive official catalogue, accreditation or certification claim.",
+  "method_sources": {
+    "S1": {
+      "edition": "TSI-R101/1.0/2018",
+      "title": "SABSA Matrices 2018 Release Notes",
+      "status": "Previously cited by the maintained JAI profile; current detailed publisher text requires authorized access.",
+      "adopted_scope": "Architecture artefacts, management activities and updated Management Architecture terminology.",
+      "url": "https://sabsa.org/"
+    },
+    "S2": {
+      "edition": "TSI-W100/1995-2009",
+      "title": "Enterprise Security Architecture white paper",
+      "status": "Previously cited by the maintained JAI profile; current detailed publisher text requires authorized access.",
+      "adopted_scope": "Business attributes, architecture, lifecycle and assurance principles.",
+      "url": "https://sabsa.org/"
+    },
+    "S3": {
+      "edition": "Public publisher summary",
+      "title": "SABSA Executive Summary",
+      "status": "Public publisher summary",
+      "adopted_scope": "Scoped business-driven architecture, risk and opportunity balance, traceability and lifecycle.",
+      "url": "https://sabsa.org/sabsa-executive-summary/"
+    },
+    "S4": {
+      "edition": "January 2026 public publisher description",
+      "title": "W105 SABSA Enterprise Security Architecture Principles",
+      "status": "Public publisher description; detailed guidance not verified.",
+      "adopted_scope": "Link principles to business drivers, benefits and demonstrable business value.",
+      "url": "https://sabsa.org/w105-sabsa-enterprise-security-architecture-principles/"
+    },
+    "S5": {
+      "edition": "Public founder commentary",
+      "title": "The Attributers Blog — Traceable",
+      "status": "Public commentary; current authorized detailed BAP guidance not verified.",
+      "adopted_scope": "Tailored attributes with performance targets and objective measurement.",
+      "url": "https://sabsa.org/the-attributers-blog-traceable/"
+    },
+    "S6": {
+      "edition": "Not verified",
+      "title": "Current SABSA risk and opportunity management guidance",
+      "status": "Detailed authorized guidance unavailable in this review.",
+      "adopted_scope": "No additional detailed external claim adopted.",
+      "url": "https://sabsa.org/"
+    }
+  },
+  "rules": {
+    "normative_status": "JAI-owned operationalization of business-driven, risk-aware, traceable and through-life architecture; engagement contractual obligations additionally bind the agreed scope. Catalogue outputs and discovery sources are conditional, not universal requirements.",
+    "applicability": {
+      "applicable": "A relevant concern falls within the accepted deliverable and identifiable subject scope.",
+      "not-applicable": "A substantiated scoped reason demonstrates that the concern does not arise; unknown availability is insufficient.",
+      "undetermined": "Available information cannot establish applicability. Record the uncertainty and seek material clarification.",
+      "outside-scope": "The agreed scope explicitly excludes or does not encompass the concern. Do not silently narrow scope."
+    },
+    "information_sufficiency": {
+      "sufficient": "Available evidence or a legitimate proposed design basis supports the applicable intended content.",
+      "partial": "A useful supported result is possible but some intended content remains unresolved.",
+      "insufficient": "No meaningful result can be supported for the intended purpose.",
+      "undetermined": "The assessment basis is itself uncertain."
+    },
+    "delivery_status": {
+      "complete": "Substantive applicable content is present within the assessed scope.",
+      "partial": "The minimum useful content is supported, with limitations explicit.",
+      "insufficient-information": "The obstacle is recorded and dummy content is avoided.",
+      "undetermined-applicability": "Applicability remains unresolved and is documented.",
+      "not-required": "The concern is justifiably not applicable or outside accepted scope."
+    },
+    "contractual_minimum": "A mandatory artefact has a complete delivery minimum by default. An explicitly enrolled agreement can specify a useful partial delivery minimum for a particular type and scope. Authoring cannot lower an enrolled minimum. Remaining limitations and review requirements continue to apply.",
+    "provenance_states": {
+      "authoritative": "Source information comes from an appropriate authoritative source.",
+      "reported": "An attributable report remains unverified.",
+      "derived": "Conclusion has an explicit source and reasoning chain.",
+      "proposed": "Architecture design or target specification awaits decision or verification.",
+      "assumption": "A stated assumption with its effect and verification need.",
+      "unknown": "Unresolved information, represented as an omitted property with a gap in the delivery envelope.",
+      "observed": "Actual measurements or verified evidence with exact observation basis."
+    },
+    "lifecycle_stages": [
+      "exploration",
+      "conceptual",
+      "detailed-design",
+      "implementation-readiness",
+      "implementation-verification",
+      "operational-assurance"
+    ],
+    "coverage": "Assess identifiable in-scope subjects and requirements from the explicit scope, available sources, observed or inferred inventory and proposed architecture. State inventory authority and limits; absent evidence never establishes absence. An assessed concern requires a supported artefact, reutilized equivalent or explicit disposition. A justified group assessment may cover multiple exclusions.",
+    "authoring": "Produce or reuse applicable supported results, using partial records or recognizable gap dispositions when complete content cannot be developed. Verify relevance, evidence basis and the distinction between factual and proposed content. Reuse typed legacy records where their complete contracts apply, or structured semantic units for additional information. Do not relax legacy mandatory properties. Discovery routes and typed semantic relationships are not hard authoring prerequisites.",
+    "common_metadata": "Stable artefact and subject identities, engagement scope, matrix coordinates, contract and schema version, revision identity, evidence/provenance, author responsibility, actual or assigned owner when supported, assumptions, limitations, lifecycle and approval state, typed relationships.",
+    "review": "Independent competent review evaluates methodological appropriateness, business value, credibility, feasibility, measurement validity, relationship semantics, material gaps and intended lifecycle fitness. Structural validation, review, human acceptance and actual implementation verification are distinct states.",
+    "management": "Architecture management activities apply throughout the other five views. Each category is activated according to the same assessed applicability and information sufficiency. Use management.activity for definitions, management.measure for measurements, and management.observation only for actual supported results. Responsible and accountable role descriptions represent intended functions until assigned by appropriate authority.",
+    "gap_severities": [
+      "informational",
+      "non-blocking",
+      "material",
+      "blocking"
+    ],
+    "acceptance": "Explicit mandatory project or governance requirements cannot be silently waived. Non-blocking limitations may be acknowledged in scoped acceptance by existing human authority after independent review. Material limitations need consequences and intended-use restrictions; blocking deficiencies prevent incompatible acceptance. Operational claims require actual appropriate evidence and observations. Prior acceptance remains bound to its exact profile, scope and revisions.",
+    "validation": "The named required content properties are full intended content units. Conditional properties apply only when their explicit conditions hold. Minimum partial properties require substantive supported content, with unresolved full content represented in the assessment. Expert judgment remains necessary for source authority, applicability, materiality, causal relevance and adequacy of the actual content.",
+    "relationships": "The coordinate relations describe candidate architectural justification and realization routes, which can span columns and support many-to-many links. They are semantic rather than scheduler prerequisites. Real links need appropriate subject identities, relationship direction, trace rationale and version/provenance. Downstream missing realization at the relevant stage and unjustified downstream artefacts need explicit dispositions."
+  },
+  "cells": {
+    "L1.what": {
+      "title": "Contextual — What",
+      "group": "contextual.what",
+      "purpose": "Understand the business value, assets and requirements within the assessed boundary.",
+      "abstraction": "Contextual",
+      "artefacts": [
+        {
+          "id": "business-objectives",
+          "title": "Business objective, driver and requirement catalogue",
+          "record_types": [
+            "driver"
+          ],
+          "applicability": "Business outcomes or requirements are part of the agreed purpose.",
+          "prerequisites": [
+            "Engagement brief",
+            "Business strategy",
+            "Stakeholder requirements"
+          ],
+          "required_properties": {
+            "outcome": "Purpose and intended business outcome",
+            "requirements": "Identifiable requirements and their links to objectives and affected business subjects",
+            "source_basis": "Source and accountable owner or formally proposed role"
+          },
+          "conditional_properties": {
+            "ownership": {
+              "condition": "An accountable owner is identified or assigned",
+              "content": "Authority and accountability of the owner"
+            }
+          },
+          "partial_required_properties": [
+            "outcome"
+          ],
+          "partial_content": "Capture identifiable objectives and requirements, with limitations on their coverage.",
+          "validation": [
+            "Check traceability to evidence and known objectives; identify contradictions or recognizable requirement gaps."
+          ]
+        },
+        {
+          "id": "business-assets",
+          "title": "Business asset and value model",
+          "record_types": [],
+          "applicability": "The protection or enablement of identifiable business assets is relevant.",
+          "prerequisites": [
+            "Business asset descriptions",
+            "Asset inventory when available",
+            "Business value descriptions"
+          ],
+          "required_properties": {
+            "asset": "Identified asset and supported business purpose",
+            "value": "Value, criticality and consequences of loss or compromise",
+            "relationships": "Relationship to objectives and requirements"
+          },
+          "conditional_properties": {
+            "inventory_coverage": {
+              "condition": "An authoritative inventory is supplied",
+              "content": "Its scope and currency"
+            }
+          },
+          "partial_required_properties": [
+            "asset"
+          ],
+          "partial_content": "Record identifiable assets and impact considerations. Qualify ownership, valuation or criticality that is unavailable.",
+          "validation": [
+            "Review whether stated valuations and inventory coverage are supported."
+          ]
+        }
+      ],
+      "relationships": {
+        "upstream": [],
+        "downstream": [
+          "L1.why",
+          "L1.how",
+          "L2.what",
+          "L3.what"
+        ],
+        "purpose": "Business objectives justify requirements, asset protection and business attributes."
+      },
+      "management_activity": {
+        "category": "Business requirement maintenance",
+        "objective": "Maintain the fitness of business objectives, requirements and identified assets for the agreed architecture purpose.",
+        "managed_subject": "business objectives, requirements and identified assets",
+        "responsible_role": "Assigned architecture or service custodian",
+        "accountable_role": "Entitled owner of the managed subject",
+        "trigger": "Source or business strategy changes",
+        "timing": "At the stated trigger and any agreed review interval.",
+        "inputs": "Current objectives, requirements, asset information and stakeholder changes",
+        "outputs": "Revised requirement and asset trace",
+        "controls": "Maintain traceable revisions, authorized change and independent review where required.",
+        "required_evidence": "Exact source and affected revision, change assessment, decision or execution evidence as appropriate.",
+        "review_escalation": "Escalate conflicting or materially unsupported objectives to the business owner."
+      },
+      "authoring_role": "business-security-architect-sabsa-contextual-layer",
+      "reviewing_role": "Independent competent SABSA reviewer"
+    },
+    "L1.why": {
+      "title": "Contextual — Why",
+      "group": "contextual.why",
+      "purpose": "Identify relevant business risk, opportunity, constraints and tolerance context.",
+      "abstraction": "Contextual",
+      "artefacts": [
+        {
+          "id": "risk-opportunity-register",
+          "title": "Risk and opportunity register and assessment",
+          "record_types": [
+            "risk"
+          ],
+          "applicability": "Recognizable adverse or beneficial uncertainty affects an assessed business outcome.",
+          "prerequisites": [
+            "Business objectives and assets",
+            "Risk or threat assessments",
+            "Opportunity descriptions",
+            "Risk appetite when available"
+          ],
+          "required_properties": {
+            "scenario": "Cause, uncertainty event and affected business subjects",
+            "consequences": "Potential business consequences and existing controls where known",
+            "assessment": "Method, likelihood, impact, uncertainty and exposure assessment",
+            "accountability": "Risk owner and decision authority"
+          },
+          "conditional_properties": {
+            "risk_tolerance": {
+              "condition": "Authorized appetite or tolerance is established",
+              "content": "Source and applicable risk limits"
+            },
+            "residual_exposure": {
+              "condition": "Exposure after treatment can be assessed",
+              "content": "Assessment basis and uncertainty"
+            }
+          },
+          "partial_required_properties": [
+            "scenario"
+          ],
+          "partial_content": "Capture identifiable scenarios and qualified qualitative analysis or assessment needs.",
+          "validation": [
+            "Check assessment method and source consistency; verify disposition of known material scenarios.",
+            "Do not infer approved appetite, acceptance or opportunities."
+          ]
+        },
+        {
+          "id": "obligation-constraints",
+          "title": "Applicable obligation and constraint catalogue",
+          "record_types": [],
+          "applicability": "A regulatory, contractual, organizational or other constraint affects the defined scope.",
+          "prerequisites": [
+            "Applicable legislation and contracts",
+            "Organizational rules",
+            "Engagement constraints"
+          ],
+          "required_properties": {
+            "obligation": "Identified obligation or constraint and source reference",
+            "applicability": "Scope and affected requirements",
+            "consequences": "Relevant effects and decision responsibility"
+          },
+          "conditional_properties": {
+            "legal_basis": {
+              "condition": "A definitive legal requirement is asserted",
+              "content": "Authoritative provision and jurisdiction"
+            }
+          },
+          "partial_required_properties": [
+            "obligation"
+          ],
+          "partial_content": "Record recognizable constraints, qualifying uncertain applicability or inaccessible clauses.",
+          "validation": [
+            "Assess applicability and verify source authority against the actual claim."
+          ]
+        }
+      ],
+      "relationships": {
+        "upstream": [
+          "L1.what",
+          "L1.where",
+          "L1.how"
+        ],
+        "downstream": [
+          "L2.what",
+          "L2.why",
+          "L6.why"
+        ],
+        "purpose": "Scenarios affect identified business subjects and justify risk and opportunity treatment."
+      },
+      "management_activity": {
+        "category": "Risk and opportunity review",
+        "objective": "Maintain the fitness of business exposure and applicable obligations for the agreed architecture purpose.",
+        "managed_subject": "business exposure and applicable obligations",
+        "responsible_role": "Assigned architecture or service custodian",
+        "accountable_role": "Entitled owner of the managed subject",
+        "trigger": "Change in exposure, appetite, obligation or business objectives",
+        "timing": "At the stated trigger and any agreed review interval.",
+        "inputs": "Risk scenarios, assessment and applicable constraints",
+        "outputs": "Updated exposure assessment and treatment referral",
+        "controls": "Maintain traceable revisions, authorized change and independent review where required.",
+        "required_evidence": "Exact source and affected revision, change assessment, decision or execution evidence as appropriate.",
+        "review_escalation": "Escalate material risk, uncertain authority and conflicting tolerance."
+      },
+      "authoring_role": "business-security-architect-sabsa-contextual-layer",
+      "reviewing_role": "Independent competent SABSA reviewer"
+    },
+    "L1.how": {
+      "title": "Contextual — How",
+      "group": "contextual.how",
+      "purpose": "Describe the business functions and dependencies enabling value.",
+      "abstraction": "Contextual",
+      "artefacts": [
+        {
+          "id": "business-process-model",
+          "title": "Business capability, process and value-chain model",
+          "record_types": [
+            "business-process"
+          ],
+          "applicability": "Business capabilities, workflows or services relate to the selected purpose.",
+          "prerequisites": [
+            "Process descriptions",
+            "Capability models",
+            "Business workflows"
+          ],
+          "required_properties": {
+            "activity": "Identifiable capability or process, purpose and outcomes",
+            "flow": "Inputs, outputs, participants and information use",
+            "accountability": "Owner, responsibilities and critical activities",
+            "objectives": "Supported objectives and assets"
+          },
+          "conditional_properties": {},
+          "partial_required_properties": [
+            "activity"
+          ],
+          "partial_content": "Capture identifiable capabilities and processes with qualified coverage.",
+          "validation": [
+            "Check activity relationships, known objectives and critical dependencies."
+          ]
+        },
+        {
+          "id": "business-dependencies",
+          "title": "Business dependency catalogue",
+          "record_types": [
+            "business-process"
+          ],
+          "applicability": "Identified business activities have internal or external dependencies.",
+          "prerequisites": [
+            "Service descriptions",
+            "Process maps",
+            "Supplier or partner agreements"
+          ],
+          "required_properties": {
+            "dependency": "Dependent and providing activity or subject",
+            "impact": "Purpose, criticality and consequences of dependency failure",
+            "accountability": "Provider and consumer responsibilities"
+          },
+          "conditional_properties": {},
+          "partial_required_properties": [
+            "dependency"
+          ],
+          "partial_content": "Record identifiable dependencies and unresolved dependency assumptions.",
+          "validation": [
+            "Evaluate business relevance and critical dependencies without assuming a complete inventory."
+          ]
+        }
+      ],
+      "relationships": {
+        "upstream": [
+          "L1.what"
+        ],
+        "downstream": [
+          "L1.who",
+          "L2.how",
+          "L3.what"
+        ],
+        "purpose": "Business capabilities and activities justify protection and enablement strategies."
+      },
+      "management_activity": {
+        "category": "Business process change",
+        "objective": "Maintain the fitness of business capabilities, processes and dependencies for the agreed architecture purpose.",
+        "managed_subject": "business capabilities, processes and dependencies",
+        "responsible_role": "Assigned architecture or service custodian",
+        "accountable_role": "Entitled owner of the managed subject",
+        "trigger": "Process, supplier or capability change",
+        "timing": "At the stated trigger and any agreed review interval.",
+        "inputs": "Business service and process descriptions, objectives and dependencies",
+        "outputs": "Revised process and dependency model",
+        "controls": "Maintain traceable revisions, authorized change and independent review where required.",
+        "required_evidence": "Exact source and affected revision, change assessment, decision or execution evidence as appropriate.",
+        "review_escalation": "Escalate disruption of critical process outcomes or dependency changes."
+      },
+      "authoring_role": "business-security-architect-sabsa-contextual-layer",
+      "reviewing_role": "Independent competent SABSA reviewer"
+    },
+    "L1.who": {
+      "title": "Contextual — Who",
+      "group": "contextual.who",
+      "purpose": "Identify relevant stakeholders, roles and actual decision authorities.",
+      "abstraction": "Contextual",
+      "artefacts": [
+        {
+          "id": "stakeholders",
+          "title": "Stakeholder, business actor and organizational responsibility model",
+          "record_types": [
+            "business-actor"
+          ],
+          "applicability": "People, organizational units or external parties influence the engagement.",
+          "prerequisites": [
+            "Organization structures",
+            "Stakeholder mapping",
+            "Responsibility assignments",
+            "Supplier relationships"
+          ],
+          "required_properties": {
+            "actor": "Actor identity or role, type, interests and organization relationship",
+            "responsibilities": "Responsibilities and accountability",
+            "authority": "Delegations, approval authority and escalation arrangements"
+          },
+          "conditional_properties": {
+            "external_responsibility": {
+              "condition": "External parties have material responsibilities",
+              "content": "Party scope, accountability and interactions"
+            }
+          },
+          "partial_required_properties": [
+            "actor"
+          ],
+          "partial_content": "Identify supported roles and stakeholders, marking gaps and proposed assignments separately.",
+          "validation": [
+            "Check recognizable accountability gaps, conflicting assignments and evidence for claims of authority."
+          ]
+        }
+      ],
+      "relationships": {
+        "upstream": [
+          "L1.what",
+          "L1.how"
+        ],
+        "downstream": [
+          "L2.who",
+          "L3.who",
+          "L6.who"
+        ],
+        "purpose": "Responsibilities and external-party arrangements inform governance and identity models."
+      },
+      "management_activity": {
+        "category": "Stakeholder accountability",
+        "objective": "Maintain the fitness of stakeholder and authority model for the agreed architecture purpose.",
+        "managed_subject": "stakeholder and authority model",
+        "responsible_role": "Assigned architecture or service custodian",
+        "accountable_role": "Entitled owner of the managed subject",
+        "trigger": "Change in personnel, role, delegation or external arrangements",
+        "timing": "At the stated trigger and any agreed review interval.",
+        "inputs": "Organizational structures and authority records",
+        "outputs": "Updated responsibilities and escalation paths",
+        "controls": "Maintain traceable revisions, authorized change and independent review where required.",
+        "required_evidence": "Exact source and affected revision, change assessment, decision or execution evidence as appropriate.",
+        "review_escalation": "Escalate conflicting assignments and missing decision authority."
+      },
+      "authoring_role": "business-security-architect-sabsa-contextual-layer",
+      "reviewing_role": "Independent competent SABSA reviewer"
+    },
+    "L1.where": {
+      "title": "Contextual — Where",
+      "group": "contextual.where",
+      "purpose": "Establish business operating and jurisdictional boundaries.",
+      "abstraction": "Contextual",
+      "artefacts": [
+        {
+          "id": "business-location-model",
+          "title": "Business location, jurisdiction and operating-scope model",
+          "record_types": [
+            "business-location"
+          ],
+          "applicability": "Business activities have relevant geographic, organizational or jurisdictional contexts.",
+          "prerequisites": [
+            "Operating locations",
+            "Service delivery arrangements",
+            "Cross-border and jurisdictional information"
+          ],
+          "required_properties": {
+            "location": "Relevant locations and organizational boundaries",
+            "activities": "Business activity, service consumption and dependencies",
+            "jurisdiction": "Applicable jurisdiction and location-dependent constraints"
+          },
+          "conditional_properties": {
+            "residency": {
+              "condition": "Residency or cross-border restrictions apply",
+              "content": "Authoritative source and affected subjects"
+            }
+          },
+          "partial_required_properties": [
+            "location"
+          ],
+          "partial_content": "Describe known operating contexts, qualifying unresolved geography or law.",
+          "validation": [
+            "Check consistency of locations and activities, and authority for definitive legal or contractual claims."
+          ]
+        }
+      ],
+      "relationships": {
+        "upstream": [
+          "L1.what",
+          "L1.how"
+        ],
+        "downstream": [
+          "L2.where",
+          "L4.where",
+          "L6.where"
+        ],
+        "purpose": "Location constraints and scope boundaries inform domain and deployment decisions."
+      },
+      "management_activity": {
+        "category": "Scope review",
+        "objective": "Maintain the fitness of operating scope and location-dependent constraints for the agreed architecture purpose.",
+        "managed_subject": "operating scope and location-dependent constraints",
+        "responsible_role": "Assigned architecture or service custodian",
+        "accountable_role": "Entitled owner of the managed subject",
+        "trigger": "Boundary, jurisdiction, supplier location or delivery-model change",
+        "timing": "At the stated trigger and any agreed review interval.",
+        "inputs": "Operating context, contractual and jurisdictional information",
+        "outputs": "Revised location model and constraint assessment",
+        "controls": "Maintain traceable revisions, authorized change and independent review where required.",
+        "required_evidence": "Exact source and affected revision, change assessment, decision or execution evidence as appropriate.",
+        "review_escalation": "Escalate unresolved jurisdiction or residency implications."
+      },
+      "authoring_role": "business-security-architect-sabsa-contextual-layer",
+      "reviewing_role": "Independent competent SABSA reviewer"
+    },
+    "L1.when": {
+      "title": "Contextual — When",
+      "group": "contextual.when",
+      "purpose": "Identify time-dependent business requirements and tolerated disruption.",
+      "abstraction": "Contextual",
+      "artefacts": [
+        {
+          "id": "business-time-model",
+          "title": "Business temporal requirements and critical event model",
+          "record_types": [
+            "business-time-dependency"
+          ],
+          "applicability": "Business events, deadlines or service interruption affect an assessed outcome.",
+          "prerequisites": [
+            "Business impact analysis",
+            "Critical periods",
+            "Continuity requirements",
+            "Contractual timing"
+          ],
+          "required_properties": {
+            "event": "Event, deadline, critical period and affected objective",
+            "dependencies": "Temporal dependencies and required evaluation horizon",
+            "tolerances": "Time-dependent interruption or performance tolerance"
+          },
+          "conditional_properties": {
+            "recovery": {
+              "condition": "Recovery or data loss tolerance is relevant",
+              "content": "Approved or explicitly proposed RTO/RPO with units and scope"
+            }
+          },
+          "partial_required_properties": [
+            "event"
+          ],
+          "partial_content": "Capture recognizable temporal requirements and identify consequential unresolved values.",
+          "validation": [
+            "Check units, scope and consistency; distinguish requirements from design proposals."
+          ]
+        }
+      ],
+      "relationships": {
+        "upstream": [
+          "L1.what",
+          "L1.how"
+        ],
+        "downstream": [
+          "L2.when",
+          "L6.when"
+        ],
+        "purpose": "Business events and tolerances constrain security lifecycle, response, continuity and recovery."
+      },
+      "management_activity": {
+        "category": "Business timing management",
+        "objective": "Maintain the fitness of critical periods, business events and tolerances for the agreed architecture purpose.",
+        "managed_subject": "critical periods, business events and tolerances",
+        "responsible_role": "Assigned architecture or service custodian",
+        "accountable_role": "Entitled owner of the managed subject",
+        "trigger": "Business deadline, interruption tolerance or continuity requirement change",
+        "timing": "At the stated trigger and any agreed review interval.",
+        "inputs": "Business impact analysis, contracts and critical event descriptions",
+        "outputs": "Revised temporal targets and dependencies",
+        "controls": "Maintain traceable revisions, authorized change and independent review where required.",
+        "required_evidence": "Exact source and affected revision, change assessment, decision or execution evidence as appropriate.",
+        "review_escalation": "Escalate incompatible timing requirements or unapproved targets."
+      },
+      "authoring_role": "business-security-architect-sabsa-contextual-layer",
+      "reviewing_role": "Independent competent SABSA reviewer"
+    },
+    "L2.what": {
+      "title": "Conceptual — What",
+      "group": "conceptual.what",
+      "purpose": "Express required business qualities in measurable, business-specific terms.",
+      "abstraction": "Conceptual",
+      "artefacts": [
+        {
+          "id": "business-attributes-profile",
+          "title": "Business Attributes Profile and measurement specifications",
+          "record_types": [
+            "attribute"
+          ],
+          "applicability": "Business goals require assessable security or enablement outcomes, including an explicit BAP requirement.",
+          "prerequisites": [
+            "Business objectives and needs",
+            "Stakeholder expectations",
+            "Risks and obligations"
+          ],
+          "required_properties": {
+            "definition": "Tailored attribute and business justification, linked objectives and intended outcome",
+            "measurement": "Metric or objectively repeatable assessment method, unit or scale",
+            "target": "Target, acceptance criteria, evaluation horizon and applicable scope",
+            "accountability": "Accountable owner and approval status"
+          },
+          "conditional_properties": {
+            "baseline": {
+              "condition": "A relevant baseline is available",
+              "content": "Baseline value, observation period and source"
+            },
+            "thresholds": {
+              "condition": "Warning or breach distinctions are meaningful",
+              "content": "Threshold definitions and actions"
+            }
+          },
+          "partial_required_properties": [
+            "definition"
+          ],
+          "partial_content": "Derive defensible candidate attributes; identify or propose methods and targets and label proposals. Retain material limitations when a requested BAP is incomplete.",
+          "validation": [
+            "Check measurability and whether the method measures the intended business quality.",
+            "Check known objective coverage, target consistency, and status of authority."
+          ]
+        }
+      ],
+      "relationships": {
+        "upstream": [
+          "L1.what",
+          "L1.why",
+          "L1.how"
+        ],
+        "downstream": [
+          "L2.why",
+          "L2.how",
+          "L3.how",
+          "L6.how"
+        ],
+        "purpose": "A tailored Business Attributes Profile translates business requirements into assessable outcomes."
+      },
+      "management_activity": {
+        "category": "Business attribute maintenance",
+        "objective": "Maintain the fitness of business attributes and their assessment specifications for the agreed architecture purpose.",
+        "managed_subject": "business attributes and their assessment specifications",
+        "responsible_role": "Assigned architecture or service custodian",
+        "accountable_role": "Entitled owner of the managed subject",
+        "trigger": "Business objective, measurement method, performance target or scope changes",
+        "timing": "At the stated trigger and any agreed review interval.",
+        "inputs": "Business requirements, risks, stakeholders and measurement information",
+        "outputs": "Revised attributes, targets and linked measures",
+        "controls": "Maintain traceable revisions, authorized change and independent review where required.",
+        "required_evidence": "Exact source and affected revision, change assessment, decision or execution evidence as appropriate.",
+        "review_escalation": "Escalate unsupported targets, unsuitable proxies or missing accountable ownership."
+      },
+      "authoring_role": "conceptual-security-architect-sabsa-architect-s-view",
+      "reviewing_role": "Independent competent SABSA reviewer"
+    },
+    "L2.why": {
+      "title": "Conceptual — Why",
+      "group": "conceptual.why",
+      "purpose": "Select justified treatments, principles and control or enablement objectives.",
+      "abstraction": "Conceptual",
+      "artefacts": [
+        {
+          "id": "treatment-objectives",
+          "title": "Risk and opportunity treatment strategy, control and enablement objectives, and obligation mapping",
+          "record_types": [
+            "objective"
+          ],
+          "applicability": "Identifiable material risks, opportunities or obligations require an architecture response.",
+          "prerequisites": [
+            "Risk and opportunity register",
+            "Business attributes",
+            "Applicable obligations"
+          ],
+          "required_properties": {
+            "objective": "Addressed scenario or requirement, treatment, objective and supported attributes",
+            "effectiveness": "Expected business benefit, effectiveness and verification criteria",
+            "rationale": "Alternatives, trade-offs and decision authority"
+          },
+          "conditional_properties": {
+            "residual_exposure": {
+              "condition": "Residual exposure is assessable",
+              "content": "Target residual assessment and uncertainty"
+            }
+          },
+          "partial_required_properties": [
+            "objective"
+          ],
+          "partial_content": "Propose treatment and objectives based on known needs; mark unresolved exposure and acceptance.",
+          "validation": [
+            "Check known material scenario and obligation coverage, appetite consistency and authorization of risk acceptance."
+          ]
+        },
+        {
+          "id": "architecture-principles-decisions",
+          "title": "Architecture principles and decision records",
+          "record_types": [
+            "decision"
+          ],
+          "applicability": "A material design choice or enduring decision constraint is relevant.",
+          "prerequisites": [
+            "Architecture constraints",
+            "Business drivers",
+            "Treatment objectives and attributes"
+          ],
+          "required_properties": {
+            "decision": "Principle or decision and business requirement driving it",
+            "rationale": "Alternatives, trade-offs, expected advantages and decision reasoning",
+            "value_assessment": "Expected benefit and evaluation or verification method",
+            "authority": "Decision owner and approval status"
+          },
+          "conditional_properties": {},
+          "partial_required_properties": [
+            "decision"
+          ],
+          "partial_content": "Propose principles and alternatives, with rationale and uncertainties.",
+          "validation": [
+            "Check driver-to-principle-to-benefit trace; verify feasibility and authority without equating intention with realized value."
+          ]
+        }
+      ],
+      "relationships": {
+        "upstream": [
+          "L1.why",
+          "L2.what"
+        ],
+        "downstream": [
+          "L2.how",
+          "L2.who",
+          "L3.why",
+          "L6.why"
+        ],
+        "purpose": "Control and enablement objectives, design principles and decisions justify subsequent policy and capability choices."
+      },
+      "management_activity": {
+        "category": "Treatment governance",
+        "objective": "Maintain the fitness of treatments, control objectives and architecture principles for the agreed architecture purpose.",
+        "managed_subject": "treatments, control objectives and architecture principles",
+        "responsible_role": "Assigned architecture or service custodian",
+        "accountable_role": "Entitled owner of the managed subject",
+        "trigger": "Exposure, attribute target, obligation or proposed architectural decision changes",
+        "timing": "At the stated trigger and any agreed review interval.",
+        "inputs": "Risk, opportunity, attributes and adopted constraints",
+        "outputs": "Reviewed treatment and decision record",
+        "controls": "Maintain traceable revisions, authorized change and independent review where required.",
+        "required_evidence": "Exact source and affected revision, change assessment, decision or execution evidence as appropriate.",
+        "review_escalation": "Escalate material exposure, trade-off and authority questions."
+      },
+      "authoring_role": "conceptual-security-architect-sabsa-architect-s-view",
+      "reviewing_role": "Independent competent SABSA reviewer"
+    },
+    "L2.how": {
+      "title": "Conceptual — How",
+      "group": "conceptual.how",
+      "purpose": "Describe conceptual capabilities that enable and protect business activities.",
+      "abstraction": "Conceptual",
+      "artefacts": [
+        {
+          "id": "conceptual-security-strategy",
+          "title": "Security capability, process protection and conceptual architecture model",
+          "record_types": [
+            "strategy"
+          ],
+          "applicability": "A security or enablement capability is necessary for the agreed architecture scope.",
+          "prerequisites": [
+            "Business capabilities and processes",
+            "Attribute profile",
+            "Treatment objectives"
+          ],
+          "required_properties": {
+            "capability": "Required capability and strategic approach",
+            "outcomes": "Supported business processes, attributes and intended outcomes",
+            "rationale": "Strategic justification, dependencies and trade-offs",
+            "accountability": "Expected ownership"
+          },
+          "conditional_properties": {},
+          "partial_required_properties": [
+            "capability"
+          ],
+          "partial_content": "Propose justified capabilities and options, identifying unsettled dependencies.",
+          "validation": [
+            "Evaluate conceptual abstraction and coverage of identifiable business goals and control objectives."
+          ]
+        }
+      ],
+      "relationships": {
+        "upstream": [
+          "L1.how",
+          "L2.what",
+          "L2.why"
+        ],
+        "downstream": [
+          "L3.how",
+          "L3.why"
+        ],
+        "purpose": "Security strategies connect business desired outcomes and treatment objectives to technology-independent service design."
+      },
+      "management_activity": {
+        "category": "Strategy governance",
+        "objective": "Maintain the fitness of conceptual capabilities and strategies for the agreed architecture purpose.",
+        "managed_subject": "conceptual capabilities and strategies",
+        "responsible_role": "Assigned architecture or service custodian",
+        "accountable_role": "Entitled owner of the managed subject",
+        "trigger": "Change in business capability, strategy or control objective",
+        "timing": "At the stated trigger and any agreed review interval.",
+        "inputs": "Business activity model, treatment objectives and attributes",
+        "outputs": "Updated capability allocation and rationale",
+        "controls": "Maintain traceable revisions, authorized change and independent review where required.",
+        "required_evidence": "Exact source and affected revision, change assessment, decision or execution evidence as appropriate.",
+        "review_escalation": "Escalate unsupported capabilities and incompatible strategic dependencies."
+      },
+      "authoring_role": "conceptual-security-architect-sabsa-architect-s-view",
+      "reviewing_role": "Independent competent SABSA reviewer"
+    },
+    "L2.who": {
+      "title": "Conceptual — Who",
+      "group": "conceptual.who",
+      "purpose": "Establish governance and trust boundaries for the intended architecture.",
+      "abstraction": "Conceptual",
+      "artefacts": [
+        {
+          "id": "conceptual-governance",
+          "title": "Security governance and decision-authority model",
+          "record_types": [],
+          "applicability": "Security decisions or accountability are within the engagement.",
+          "prerequisites": [
+            "Stakeholder and responsibility model",
+            "Governance constraints"
+          ],
+          "required_properties": {
+            "roles": "Security roles and accountabilities",
+            "authority": "Decision and delegation authority, escalation and separation requirements"
+          },
+          "conditional_properties": {},
+          "partial_required_properties": [
+            "roles"
+          ],
+          "partial_content": "Propose responsibilities and authority functions, marking unsettled actual assignments.",
+          "validation": [
+            "Check responsibility consistency and known conflicts of authority."
+          ]
+        },
+        {
+          "id": "trust-relationships",
+          "title": "Conceptual trust relationship model",
+          "record_types": [
+            "trust"
+          ],
+          "applicability": "Trust or delegated reliance is needed between identified subjects.",
+          "prerequisites": [
+            "Business relationships",
+            "Domain and trust requirements"
+          ],
+          "required_properties": {
+            "relationship": "Trusting and trusted subjects, direction, basis and purpose",
+            "scope": "Trust scope, limitations and assurance requirements",
+            "revocation": "Review and revocation conditions"
+          },
+          "conditional_properties": {},
+          "partial_required_properties": [
+            "relationship"
+          ],
+          "partial_content": "Propose trust requirements and qualifications, including uncertain assignments.",
+          "validation": [
+            "Assess trust justification, assurance and scope; organizational membership alone does not establish trust."
+          ]
+        }
+      ],
+      "relationships": {
+        "upstream": [
+          "L1.who",
+          "L2.why",
+          "L2.where"
+        ],
+        "downstream": [
+          "L3.who",
+          "L3.where",
+          "L6.who"
+        ],
+        "purpose": "Trust and authority choices constrain domain crossings, identities and delegated decisions."
+      },
+      "management_activity": {
+        "category": "Trust management",
+        "objective": "Maintain the fitness of governance and directional trust relationships for the agreed architecture purpose.",
+        "managed_subject": "governance and directional trust relationships",
+        "responsible_role": "Assigned architecture or service custodian",
+        "accountable_role": "Entitled owner of the managed subject",
+        "trigger": "Change in delegation, assurance basis, ownership or trust relationship",
+        "timing": "At the stated trigger and any agreed review interval.",
+        "inputs": "Actor model, constraints and trust requirements",
+        "outputs": "Updated governance and trust decisions",
+        "controls": "Maintain traceable revisions, authorized change and independent review where required.",
+        "required_evidence": "Exact source and affected revision, change assessment, decision or execution evidence as appropriate.",
+        "review_escalation": "Escalate invalid delegation or an unsupported trust relationship."
+      },
+      "authoring_role": "conceptual-security-architect-sabsa-architect-s-view",
+      "reviewing_role": "Independent competent SABSA reviewer"
+    },
+    "L2.where": {
+      "title": "Conceptual — Where",
+      "group": "conceptual.where",
+      "purpose": "Partition security governance into conceptual domains.",
+      "abstraction": "Conceptual",
+      "artefacts": [
+        {
+          "id": "conceptual-domains",
+          "title": "Conceptual security domain, boundary and scope mapping",
+          "record_types": [
+            "domain"
+          ],
+          "applicability": "Distinct governing authority, protection or trust requirements call for domain separation.",
+          "prerequisites": [
+            "Business boundaries and asset groups",
+            "Trust requirements",
+            "Treatment objectives"
+          ],
+          "required_properties": {
+            "domain": "Purpose, scope, subjects and inclusion or exclusion rules",
+            "authority": "Governing authority and applicable objectives",
+            "boundary": "Boundary rationale, trust relationships and dependencies"
+          },
+          "conditional_properties": {},
+          "partial_required_properties": [
+            "domain"
+          ],
+          "partial_content": "Propose conceptual domains and qualify unresolved subject assignment.",
+          "validation": [
+            "Check consistency, authority, assessed subject coverage and identified trust requirements."
+          ]
+        }
+      ],
+      "relationships": {
+        "upstream": [
+          "L1.where",
+          "L2.why",
+          "L2.who"
+        ],
+        "downstream": [
+          "L3.where",
+          "L4.where"
+        ],
+        "purpose": "Domain scope and authority inform logical topology and boundary realization."
+      },
+      "management_activity": {
+        "category": "Domain governance",
+        "objective": "Maintain the fitness of conceptual domain membership and governing authority for the agreed architecture purpose.",
+        "managed_subject": "conceptual domain membership and governing authority",
+        "responsible_role": "Assigned architecture or service custodian",
+        "accountable_role": "Entitled owner of the managed subject",
+        "trigger": "Change in scope, trust, classification or delegated authority",
+        "timing": "At the stated trigger and any agreed review interval.",
+        "inputs": "Business scope, protection requirements and trust model",
+        "outputs": "Revised domain boundaries and assignment rules",
+        "controls": "Maintain traceable revisions, authorized change and independent review where required.",
+        "required_evidence": "Exact source and affected revision, change assessment, decision or execution evidence as appropriate.",
+        "review_escalation": "Escalate conflicting authority or material unassigned subjects."
+      },
+      "authoring_role": "conceptual-security-architect-sabsa-architect-s-view",
+      "reviewing_role": "Independent competent SABSA reviewer"
+    },
+    "L2.when": {
+      "title": "Conceptual — When",
+      "group": "conceptual.when",
+      "purpose": "Express conceptual protection duration and security lifecycle requirements.",
+      "abstraction": "Conceptual",
+      "artefacts": [
+        {
+          "id": "security-lifetimes",
+          "title": "Conceptual security lifecycle and temporal requirement model",
+          "record_types": [
+            "security-lifetime"
+          ],
+          "applicability": "Security properties, trust, assets or services change over time.",
+          "prerequisites": [
+            "Business temporal requirements",
+            "Protection duration",
+            "Continuity objectives"
+          ],
+          "required_properties": {
+            "lifecycle": "Lifecycle subjects, states, required protection duration and transitions",
+            "timing": "Renewal, expiry, review, response and resilience requirements",
+            "business_basis": "Dependent business events and tolerance rationale"
+          },
+          "conditional_properties": {},
+          "partial_required_properties": [
+            "lifecycle"
+          ],
+          "partial_content": "Propose defensible lifecycle expectations; qualify unresolved durations.",
+          "validation": [
+            "Check alignment with contextual timing and evidence for precise expiration or recovery values."
+          ]
+        }
+      ],
+      "relationships": {
+        "upstream": [
+          "L1.when",
+          "L2.what"
+        ],
+        "downstream": [
+          "L3.when",
+          "L4.when",
+          "L6.when"
+        ],
+        "purpose": "Business temporal needs constrain protection duration, renewal, review and response."
+      },
+      "management_activity": {
+        "category": "Lifecycle planning",
+        "objective": "Maintain the fitness of security subjects and lifecycle expectations for the agreed architecture purpose.",
+        "managed_subject": "security subjects and lifecycle expectations",
+        "responsible_role": "Assigned architecture or service custodian",
+        "accountable_role": "Entitled owner of the managed subject",
+        "trigger": "Business time or lifecycle requirement changes",
+        "timing": "At the stated trigger and any agreed review interval.",
+        "inputs": "Business timing, protection and continuity requirements",
+        "outputs": "Revised lifecycle and temporal objectives",
+        "controls": "Maintain traceable revisions, authorized change and independent review where required.",
+        "required_evidence": "Exact source and affected revision, change assessment, decision or execution evidence as appropriate.",
+        "review_escalation": "Escalate conflicting duration and resilience requirements."
+      },
+      "authoring_role": "conceptual-security-architect-sabsa-architect-s-view",
+      "reviewing_role": "Independent competent SABSA reviewer"
+    },
+    "L3.what": {
+      "title": "Logical — What",
+      "group": "logical.what",
+      "purpose": "Model information and its technology-independent handling requirements.",
+      "abstraction": "Logical",
+      "artefacts": [
+        {
+          "id": "logical-information",
+          "title": "Logical information, classification and handling model",
+          "record_types": [
+            "information-flow"
+          ],
+          "applicability": "Information objects or handling requirements are relevant to the agreed scope.",
+          "prerequisites": [
+            "Information asset descriptions",
+            "Classification and protection requirements",
+            "Business processes"
+          ],
+          "required_properties": {
+            "information": "Information objects, semantic relationships and purpose",
+            "classification": "Classification and accountable stewardship, including status",
+            "handling": "Protection, retention and disclosure requirements"
+          },
+          "conditional_properties": {},
+          "partial_required_properties": [
+            "information"
+          ],
+          "partial_content": "Describe recognizable information objects and proposed classifications; qualify missing handling requirements.",
+          "validation": [
+            "Assess classification, consistency and applicable constraints."
+          ]
+        },
+        {
+          "id": "logical-flows",
+          "title": "Logical information-flow model",
+          "record_types": [
+            "information-flow"
+          ],
+          "applicability": "Information moves between identifiable entities or domains.",
+          "prerequisites": [
+            "Information model",
+            "Business processing descriptions",
+            "Domain and entity model"
+          ],
+          "required_properties": {
+            "flow": "Information, source, destination and participating entities",
+            "processing": "Purpose and relevant processing or handling requirements",
+            "boundaries": "Domain crossings and required protection"
+          },
+          "conditional_properties": {},
+          "partial_required_properties": [
+            "flow"
+          ],
+          "partial_content": "Describe supported or proposed flows and identify uncertain destinations.",
+          "validation": [
+            "Check entity and flow references, classification and recognizable domain crossings."
+          ]
+        }
+      ],
+      "relationships": {
+        "upstream": [
+          "L1.what",
+          "L1.how",
+          "L2.where",
+          "L2.why"
+        ],
+        "downstream": [
+          "L3.where",
+          "L4.what"
+        ],
+        "purpose": "Information objects, classifications and flows justify protection and physical information realizations."
+      },
+      "management_activity": {
+        "category": "Information governance",
+        "objective": "Maintain the fitness of logical information objects and flows for the agreed architecture purpose.",
+        "managed_subject": "logical information objects and flows",
+        "responsible_role": "Assigned architecture or service custodian",
+        "accountable_role": "Entitled owner of the managed subject",
+        "trigger": "Information class, ownership, purpose, flow or handling rule changes",
+        "timing": "At the stated trigger and any agreed review interval.",
+        "inputs": "Information and process descriptions, classification and domain requirements",
+        "outputs": "Updated information model and handling requirements",
+        "controls": "Maintain traceable revisions, authorized change and independent review where required.",
+        "required_evidence": "Exact source and affected revision, change assessment, decision or execution evidence as appropriate.",
+        "review_escalation": "Escalate uncontrolled disclosure or unresolved material boundary crossings."
+      },
+      "authoring_role": "logical-security-designer-sabsa-designer-s-view",
+      "reviewing_role": "Independent competent SABSA reviewer"
+    },
+    "L3.why": {
+      "title": "Logical — Why",
+      "group": "logical.why",
+      "purpose": "Define logically enforceable policy and control requirements.",
+      "abstraction": "Logical",
+      "artefacts": [
+        {
+          "id": "logical-policies",
+          "title": "Logical security policy, control requirement and treatment mapping",
+          "record_types": [
+            "policy"
+          ],
+          "applicability": "An identified objective or obligation requires rules for behavior or control.",
+          "prerequisites": [
+            "Control objectives",
+            "Risk treatments and principles",
+            "Applicable obligations"
+          ],
+          "required_properties": {
+            "requirement": "Normative requirements, scope, permitted, prohibited and required behavior",
+            "enforcement": "Conditions, applicable exceptions and expected enforcement",
+            "accountability": "Policy owner, authority, review and approval status",
+            "verification": "Objective mapping and verification criteria"
+          },
+          "conditional_properties": {},
+          "partial_required_properties": [
+            "requirement"
+          ],
+          "partial_content": "Draft justified policies with unsettled scope, authority and enforcement clearly qualified.",
+          "validation": [
+            "Check objective coverage, conflict, testability and applicable exception constraints."
+          ]
+        }
+      ],
+      "relationships": {
+        "upstream": [
+          "L2.why",
+          "L2.what"
+        ],
+        "downstream": [
+          "L3.how",
+          "L3.who",
+          "L4.why",
+          "L5.why"
+        ],
+        "purpose": "Policies and logical controls realize conceptual objectives and govern service and mechanism behavior."
+      },
+      "management_activity": {
+        "category": "Policy management",
+        "objective": "Maintain the fitness of logical policies and controls for the agreed architecture purpose.",
+        "managed_subject": "logical policies and controls",
+        "responsible_role": "Assigned architecture or service custodian",
+        "accountable_role": "Entitled owner of the managed subject",
+        "trigger": "Treatment, obligation, attribute or policy changes",
+        "timing": "At the stated trigger and any agreed review interval.",
+        "inputs": "Control objectives, policy obligations and decision records",
+        "outputs": "Revised policy requirements and review decision",
+        "controls": "Maintain traceable revisions, authorized change and independent review where required.",
+        "required_evidence": "Exact source and affected revision, change assessment, decision or execution evidence as appropriate.",
+        "review_escalation": "Escalate inconsistent normative requirements, exceptions or unresolved authority."
+      },
+      "authoring_role": "logical-security-designer-sabsa-designer-s-view",
+      "reviewing_role": "Independent competent SABSA reviewer"
+    },
+    "L3.how": {
+      "title": "Logical — How",
+      "group": "logical.how",
+      "purpose": "Design service capabilities and interactions at a technology-independent level.",
+      "abstraction": "Logical",
+      "artefacts": [
+        {
+          "id": "logical-services",
+          "title": "Logical security service catalogue and interaction architecture",
+          "record_types": [
+            "service"
+          ],
+          "applicability": "One or more identified capabilities require a logical service or organized function.",
+          "prerequisites": [
+            "Security strategies",
+            "Control objectives",
+            "Logical policies and dependencies"
+          ],
+          "required_properties": {
+            "service": "Purpose, functional requirements, supported objectives and consumers",
+            "interaction": "Inputs, outputs, interfaces and dependencies",
+            "requirements": "Non-functional, policy, assurance and service level expectations",
+            "failure": "Failure and recovery behavior"
+          },
+          "conditional_properties": {},
+          "partial_required_properties": [
+            "service"
+          ],
+          "partial_content": "Propose services and supported interactions, qualifying unresolved interface or performance requirements.",
+          "validation": [
+            "Check objective realization, coherent service interactions and consistency with business attribute expectations."
+          ]
+        }
+      ],
+      "relationships": {
+        "upstream": [
+          "L2.how",
+          "L2.why",
+          "L3.why"
+        ],
+        "downstream": [
+          "L4.how",
+          "L4.when",
+          "L6.how"
+        ],
+        "purpose": "Logical services realize conceptual strategies and objective requirements; their interactions inform mechanisms."
+      },
+      "management_activity": {
+        "category": "Service design governance",
+        "objective": "Maintain the fitness of logical services, interfaces and dependencies for the agreed architecture purpose.",
+        "managed_subject": "logical services, interfaces and dependencies",
+        "responsible_role": "Assigned architecture or service custodian",
+        "accountable_role": "Entitled owner of the managed subject",
+        "trigger": "Service, consumer, policy, requirement or dependency changes",
+        "timing": "At the stated trigger and any agreed review interval.",
+        "inputs": "Strategies, logical policies and service requirements",
+        "outputs": "Revised service descriptions and interaction model",
+        "controls": "Maintain traceable revisions, authorized change and independent review where required.",
+        "required_evidence": "Exact source and affected revision, change assessment, decision or execution evidence as appropriate.",
+        "review_escalation": "Escalate unfulfilled objectives, inconsistent interfaces or unmet service levels."
+      },
+      "authoring_role": "logical-security-designer-sabsa-designer-s-view",
+      "reviewing_role": "Independent competent SABSA reviewer"
+    },
+    "L3.who": {
+      "title": "Logical — Who",
+      "group": "logical.who",
+      "purpose": "Define logical identity, access and accountability semantics.",
+      "abstraction": "Logical",
+      "artefacts": [
+        {
+          "id": "logical-identity-access",
+          "title": "Logical entity, role, entitlement and lifecycle model",
+          "record_types": [
+            "entity",
+            "privilege"
+          ],
+          "applicability": "Identity, roles, privilege or authorization are relevant to the architecture.",
+          "prerequisites": [
+            "Stakeholder roles",
+            "Security policies",
+            "Trust and domain requirements"
+          ],
+          "required_properties": {
+            "entity": "Human and non-human entity types, role semantics and identity authorities",
+            "access": "Privileges, access conditions, authentication and authorization requirements",
+            "lifecycle": "Provisioning, delegation, review and revocation",
+            "separation": "Separation requirements and privileged-access restrictions"
+          },
+          "conditional_properties": {},
+          "partial_required_properties": [
+            "entity"
+          ],
+          "partial_content": "Propose role templates, identity classes and requirements without claiming existing accounts.",
+          "validation": [
+            "Check access-policy alignment, separation-of-duties conflicts, lifecycle and identifiable authorities."
+          ]
+        }
+      ],
+      "relationships": {
+        "upstream": [
+          "L2.who",
+          "L2.where",
+          "L3.why"
+        ],
+        "downstream": [
+          "L4.who",
+          "L5.who"
+        ],
+        "purpose": "Entity, role and authorization semantics inform physical enforcement and component entitlements."
+      },
+      "management_activity": {
+        "category": "Access governance",
+        "objective": "Maintain the fitness of identity authorities, roles and entitlements for the agreed architecture purpose.",
+        "managed_subject": "identity authorities, roles and entitlements",
+        "responsible_role": "Assigned architecture or service custodian",
+        "accountable_role": "Entitled owner of the managed subject",
+        "trigger": "Identity authority, access policy, role or privilege changes",
+        "timing": "At the stated trigger and any agreed review interval.",
+        "inputs": "Actor model, policies, domain and trust relationships",
+        "outputs": "Updated identity and entitlement requirements",
+        "controls": "Maintain traceable revisions, authorized change and independent review where required.",
+        "required_evidence": "Exact source and affected revision, change assessment, decision or execution evidence as appropriate.",
+        "review_escalation": "Escalate separation-of-duties conflicts and unowned identity authority."
+      },
+      "authoring_role": "logical-security-designer-sabsa-designer-s-view",
+      "reviewing_role": "Independent competent SABSA reviewer"
+    },
+    "L3.where": {
+      "title": "Logical — Where",
+      "group": "logical.where",
+      "purpose": "Relate conceptual domains and specify logical boundary mediation.",
+      "abstraction": "Logical",
+      "artefacts": [
+        {
+          "id": "logical-topology",
+          "title": "Logical domain topology, inter-domain and placement model",
+          "record_types": [
+            "domain-association"
+          ],
+          "applicability": "Multiple domains or logical placement distinctions affect trust or service design.",
+          "prerequisites": [
+            "Conceptual domains",
+            "Trust relationships",
+            "Logical flows",
+            "Service requirements"
+          ],
+          "required_properties": {
+            "topology": "Domain hierarchy, relationships and boundary definitions",
+            "crossings": "Allowed flows, conditions and mediation requirements",
+            "placement": "Service placement and trust rationale"
+          },
+          "conditional_properties": {},
+          "partial_required_properties": [
+            "topology"
+          ],
+          "partial_content": "Propose boundary mediation for recognizable flows and identify uncertain connections.",
+          "validation": [
+            "Check domain and flow compatibility, known crossings and mediation requirements."
+          ]
+        }
+      ],
+      "relationships": {
+        "upstream": [
+          "L2.where",
+          "L2.who",
+          "L3.what",
+          "L3.how"
+        ],
+        "downstream": [
+          "L4.where",
+          "L4.who"
+        ],
+        "purpose": "Logical domain relationships and service placement constrain physical topology and interactions."
+      },
+      "management_activity": {
+        "category": "Domain relationship review",
+        "objective": "Maintain the fitness of logical topology and boundary crossings for the agreed architecture purpose.",
+        "managed_subject": "logical topology and boundary crossings",
+        "responsible_role": "Assigned architecture or service custodian",
+        "accountable_role": "Entitled owner of the managed subject",
+        "trigger": "Domain, flow, placement or trust requirement changes",
+        "timing": "At the stated trigger and any agreed review interval.",
+        "inputs": "Conceptual domains, trust and flow models",
+        "outputs": "Reviewed topology and permitted crossings",
+        "controls": "Maintain traceable revisions, authorized change and independent review where required.",
+        "required_evidence": "Exact source and affected revision, change assessment, decision or execution evidence as appropriate.",
+        "review_escalation": "Escalate unmediated recognizable crossings or conflicting domain scope."
+      },
+      "authoring_role": "logical-security-designer-sabsa-designer-s-view",
+      "reviewing_role": "Independent competent SABSA reviewer"
+    },
+    "L3.when": {
+      "title": "Logical — When",
+      "group": "logical.when",
+      "purpose": "Describe technology-independent events, sequencing and temporal control.",
+      "abstraction": "Logical",
+      "artefacts": [
+        {
+          "id": "logical-workflows",
+          "title": "Logical workflow, event and temporal control model",
+          "record_types": [
+            "processing-cycle"
+          ],
+          "applicability": "A service or security lifecycle requires coordinated events or temporal constraints.",
+          "prerequisites": [
+            "Logical services",
+            "Business events",
+            "Lifecycle requirements",
+            "Control triggers"
+          ],
+          "required_properties": {
+            "workflow": "Triggers, preconditions, states, sequence and participating services",
+            "timing": "Response, renewal and review timing requirements",
+            "failure": "Failure paths and required transitions"
+          },
+          "conditional_properties": {},
+          "partial_required_properties": [
+            "workflow"
+          ],
+          "partial_content": "Describe supported or proposed workflows and qualify unresolved timings or transitions.",
+          "validation": [
+            "Check known transitions, service dependencies, timing coherence and failure paths."
+          ]
+        }
+      ],
+      "relationships": {
+        "upstream": [
+          "L2.when",
+          "L3.how"
+        ],
+        "downstream": [
+          "L4.when",
+          "L6.when"
+        ],
+        "purpose": "Event and state models constrain execution ordering, timing and lifecycle control."
+      },
+      "management_activity": {
+        "category": "Workflow management",
+        "objective": "Maintain the fitness of logical event and state transition models for the agreed architecture purpose.",
+        "managed_subject": "logical event and state transition models",
+        "responsible_role": "Assigned architecture or service custodian",
+        "accountable_role": "Entitled owner of the managed subject",
+        "trigger": "Trigger, dependency, service behavior or time requirement changes",
+        "timing": "At the stated trigger and any agreed review interval.",
+        "inputs": "Lifecycle, service, workflow and temporal requirements",
+        "outputs": "Updated logical event and state specification",
+        "controls": "Maintain traceable revisions, authorized change and independent review where required.",
+        "required_evidence": "Exact source and affected revision, change assessment, decision or execution evidence as appropriate.",
+        "review_escalation": "Escalate conflicting sequence, response or failure requirements."
+      },
+      "authoring_role": "logical-security-designer-sabsa-designer-s-view",
+      "reviewing_role": "Independent competent SABSA reviewer"
+    },
+    "L4.what": {
+      "title": "Physical — What",
+      "group": "physical.what",
+      "purpose": "Realize logical information needs through concrete data arrangements.",
+      "abstraction": "Physical",
+      "artefacts": [
+        {
+          "id": "physical-data",
+          "title": "Physical storage, processing, data catalogue and realization model",
+          "record_types": [
+            "data-store"
+          ],
+          "applicability": "Data storage or processing arrangements require physical design or assessment.",
+          "prerequisites": [
+            "Logical information and flows",
+            "Classifications and handling requirements",
+            "Known infrastructure"
+          ],
+          "required_properties": {
+            "arrangement": "Storage and processing technology or implementation class, affected information and ownership",
+            "protection": "Location, protection, retention and deletion",
+            "mapping": "Logical-to-physical information mapping"
+          },
+          "conditional_properties": {
+            "continuity": {
+              "condition": "Data replication, backup or recovery is relevant",
+              "content": "Proposed or observed arrangements and supported tolerance"
+            }
+          },
+          "partial_required_properties": [
+            "arrangement"
+          ],
+          "partial_content": "Propose suitable implementation classes and qualify unknown locations, technologies and configurations.",
+          "validation": [
+            "Check logical information realization, classification, retention and applicable residency constraints."
+          ]
+        }
+      ],
+      "relationships": {
+        "upstream": [
+          "L3.what",
+          "L3.why",
+          "L3.where"
+        ],
+        "downstream": [
+          "L5.what",
+          "L6.what"
+        ],
+        "purpose": "Physical data arrangements implement information handling, location and protection requirements."
+      },
+      "management_activity": {
+        "category": "Data management",
+        "objective": "Maintain the fitness of physical storage, processing and retention arrangements for the agreed architecture purpose.",
+        "managed_subject": "physical storage, processing and retention arrangements",
+        "responsible_role": "Assigned architecture or service custodian",
+        "accountable_role": "Entitled owner of the managed subject",
+        "trigger": "Change to information classification, storage, location or handling rule",
+        "timing": "At the stated trigger and any agreed review interval.",
+        "inputs": "Logical information, selected technology and handling requirements",
+        "outputs": "Reviewed physical data design or inventory update",
+        "controls": "Maintain traceable revisions, authorized change and independent review where required.",
+        "required_evidence": "Exact source and affected revision, change assessment, decision or execution evidence as appropriate.",
+        "review_escalation": "Escalate violation of known handling or location requirements."
+      },
+      "authoring_role": "physical-security-solution-builder-sabsa-builder-s-view",
+      "reviewing_role": "Independent competent SABSA reviewer"
+    },
+    "L4.why": {
+      "title": "Physical — Why",
+      "group": "physical.why",
+      "purpose": "Design concrete rules and procedures implementing logical policy.",
+      "abstraction": "Physical",
+      "artefacts": [
+        {
+          "id": "physical-control-realization",
+          "title": "Physical control, security rules, procedures and policy mapping",
+          "record_types": [
+            "security-procedure"
+          ],
+          "applicability": "Identified logical control or policy requirements need a concrete implementation design.",
+          "prerequisites": [
+            "Logical policies and controls",
+            "Available design constraints and options"
+          ],
+          "required_properties": {
+            "control": "Realized policy or objective, control design and enforcement points",
+            "procedures": "Rules, triggers, scope and responsibilities",
+            "failure": "Exception and failure handling",
+            "verification": "Verification method and acceptance criteria"
+          },
+          "conditional_properties": {},
+          "partial_required_properties": [
+            "control"
+          ],
+          "partial_content": "Propose specific control arrangements or implementation procedures with status and limitations.",
+          "validation": [
+            "Check logical requirement realization, policy consistency, implementability and testability."
+          ]
+        }
+      ],
+      "relationships": {
+        "upstream": [
+          "L3.why",
+          "L3.how"
+        ],
+        "downstream": [
+          "L5.why",
+          "L6.why"
+        ],
+        "purpose": "Control realization links logical normative requirements to actual or proposed enforcement arrangements."
+      },
+      "management_activity": {
+        "category": "Control effectiveness review",
+        "objective": "Maintain the fitness of physical control rules, procedures and enforcement for the agreed architecture purpose.",
+        "managed_subject": "physical control rules, procedures and enforcement",
+        "responsible_role": "Assigned architecture or service custodian",
+        "accountable_role": "Entitled owner of the managed subject",
+        "trigger": "Logical policy, control design or known failure changes",
+        "timing": "At the stated trigger and any agreed review interval.",
+        "inputs": "Policy and physical context, controls and implementation evidence",
+        "outputs": "Updated physical control and verification plan",
+        "controls": "Maintain traceable revisions, authorized change and independent review where required.",
+        "required_evidence": "Exact source and affected revision, change assessment, decision or execution evidence as appropriate.",
+        "review_escalation": "Escalate missing implementation coverage or significant failure mode."
+      },
+      "authoring_role": "physical-security-solution-builder-sabsa-builder-s-view",
+      "reviewing_role": "Independent competent SABSA reviewer"
+    },
+    "L4.how": {
+      "title": "Physical — How",
+      "group": "physical.how",
+      "purpose": "Specify physical mechanisms and how they deliver logical services.",
+      "abstraction": "Physical",
+      "artefacts": [
+        {
+          "id": "physical-mechanisms",
+          "title": "Physical security mechanism and integration architecture",
+          "record_types": [
+            "mechanism"
+          ],
+          "applicability": "A logical service or organized control function requires physical realization.",
+          "prerequisites": [
+            "Logical services",
+            "Service levels and constraints",
+            "Integration information"
+          ],
+          "required_properties": {
+            "mechanism": "Purpose, operation and supported services",
+            "integration": "Interfaces and dependencies",
+            "requirements": "Capacity, performance, availability and configuration characteristics",
+            "failure": "Failure and recovery behavior, ownership"
+          },
+          "conditional_properties": {},
+          "partial_required_properties": [
+            "mechanism"
+          ],
+          "partial_content": "Propose mechanism types and interfaces, qualifying unresolved environment or capacity information.",
+          "validation": [
+            "Check service realization, compatibility and feasibility against agreed requirements; design specifications do not demonstrate achieved performance."
+          ]
+        }
+      ],
+      "relationships": {
+        "upstream": [
+          "L3.how",
+          "L3.why"
+        ],
+        "downstream": [
+          "L5.how",
+          "L5.where",
+          "L6.how"
+        ],
+        "purpose": "Mechanisms and integrations realize services and allow component allocation."
+      },
+      "management_activity": {
+        "category": "Integration management",
+        "objective": "Maintain the fitness of physical mechanisms and service integration for the agreed architecture purpose.",
+        "managed_subject": "physical mechanisms and service integration",
+        "responsible_role": "Assigned architecture or service custodian",
+        "accountable_role": "Entitled owner of the managed subject",
+        "trigger": "Mechanism, interface, capacity or dependency changes",
+        "timing": "At the stated trigger and any agreed review interval.",
+        "inputs": "Service architecture, environment constraints and mechanism design",
+        "outputs": "Updated mechanisms and interface realization",
+        "controls": "Maintain traceable revisions, authorized change and independent review where required.",
+        "required_evidence": "Exact source and affected revision, change assessment, decision or execution evidence as appropriate.",
+        "review_escalation": "Escalate incompatible dependencies and unmet service requirements."
+      },
+      "authoring_role": "physical-security-solution-builder-sabsa-builder-s-view",
+      "reviewing_role": "Independent competent SABSA reviewer"
+    },
+    "L4.who": {
+      "title": "Physical — Who",
+      "group": "physical.who",
+      "purpose": "Specify concrete interactions and access enforcement.",
+      "abstraction": "Physical",
+      "artefacts": [
+        {
+          "id": "physical-interactions",
+          "title": "Physical interaction, identity enforcement and administrative access model",
+          "record_types": [
+            "interaction-endpoint"
+          ],
+          "applicability": "Human or machine interactions require identity or authorization controls in physical design.",
+          "prerequisites": [
+            "Logical identity and entitlement model",
+            "Access policy",
+            "Relevant interfaces"
+          ],
+          "required_properties": {
+            "endpoint": "Human or machine interaction endpoints and identity or role relationships",
+            "enforcement": "Authentication, authorization, identity authorities and trust dependencies",
+            "administration": "Administrative paths, credential lifecycle and privileged-access restrictions"
+          },
+          "conditional_properties": {},
+          "partial_required_properties": [
+            "endpoint"
+          ],
+          "partial_content": "Propose interaction and enforcement design; identify uncertain interfaces and administrative access.",
+          "validation": [
+            "Check identity realization, access policy consistency and appropriate access path separation."
+          ]
+        }
+      ],
+      "relationships": {
+        "upstream": [
+          "L3.who",
+          "L3.why",
+          "L3.where"
+        ],
+        "downstream": [
+          "L5.who",
+          "L5.where"
+        ],
+        "purpose": "Physical interfaces and enforcement implement logical identity and entitlement requirements."
+      },
+      "management_activity": {
+        "category": "Access enforcement management",
+        "objective": "Maintain the fitness of interaction interfaces and access enforcement for the agreed architecture purpose.",
+        "managed_subject": "interaction interfaces and access enforcement",
+        "responsible_role": "Assigned architecture or service custodian",
+        "accountable_role": "Entitled owner of the managed subject",
+        "trigger": "Identity, interface, administrative path or policy change",
+        "timing": "At the stated trigger and any agreed review interval.",
+        "inputs": "Logical identities, rights, policy and physical interface requirements",
+        "outputs": "Updated enforcement and access path design",
+        "controls": "Maintain traceable revisions, authorized change and independent review where required.",
+        "required_evidence": "Exact source and affected revision, change assessment, decision or execution evidence as appropriate.",
+        "review_escalation": "Escalate recognizable uncontrolled access paths or conflicting privilege controls."
+      },
+      "authoring_role": "physical-security-solution-builder-sabsa-builder-s-view",
+      "reviewing_role": "Independent competent SABSA reviewer"
+    },
+    "L4.where": {
+      "title": "Physical — Where",
+      "group": "physical.where",
+      "purpose": "Locate physical realizations and enforce logical boundaries.",
+      "abstraction": "Physical",
+      "artefacts": [
+        {
+          "id": "physical-topology",
+          "title": "Physical platform, hosting, deployment and zone topology",
+          "record_types": [
+            "platform-zone"
+          ],
+          "applicability": "Physical or organizational environments and communication boundaries affect the selected design.",
+          "prerequisites": [
+            "Logical topology",
+            "Hosting and deployment constraints",
+            "Infrastructure inventories when available"
+          ],
+          "required_properties": {
+            "topology": "Platforms, environments, locations and mappings to logical domains",
+            "boundaries": "Relevant interconnections, zone or boundary enforcement and permitted interactions",
+            "accountability": "Hosting constraints and ownership"
+          },
+          "conditional_properties": {
+            "network": {
+              "condition": "Networked communication is in scope",
+              "content": "Network zone and communication controls"
+            },
+            "resilience": {
+              "condition": "Environment dependence creates resilience requirements",
+              "content": "Relevant alternative or failover arrangement"
+            }
+          },
+          "partial_required_properties": [
+            "topology"
+          ],
+          "partial_content": "Propose environment, hosting and zoning design without invented infrastructure inventory or network addresses.",
+          "validation": [
+            "Check logical boundary realization, hosting constraints and identifiable bypasses; apply network checks only to networked concerns."
+          ]
+        }
+      ],
+      "relationships": {
+        "upstream": [
+          "L3.where",
+          "L1.where",
+          "L4.how"
+        ],
+        "downstream": [
+          "L5.where",
+          "L6.where"
+        ],
+        "purpose": "Deployment, communication and hosting arrangements realize domain boundaries and location constraints."
+      },
+      "management_activity": {
+        "category": "Environment management",
+        "objective": "Maintain the fitness of physical platforms, zones and environments for the agreed architecture purpose.",
+        "managed_subject": "physical platforms, zones and environments",
+        "responsible_role": "Assigned architecture or service custodian",
+        "accountable_role": "Entitled owner of the managed subject",
+        "trigger": "Hosting, deployment, topology or boundary controls change",
+        "timing": "At the stated trigger and any agreed review interval.",
+        "inputs": "Logical topology, location constraints and infrastructure information",
+        "outputs": "Reviewed environment and boundary design",
+        "controls": "Maintain traceable revisions, authorized change and independent review where required.",
+        "required_evidence": "Exact source and affected revision, change assessment, decision or execution evidence as appropriate.",
+        "review_escalation": "Escalate recognizable boundary bypasses or hosting violations."
+      },
+      "authoring_role": "physical-security-solution-builder-sabsa-builder-s-view",
+      "reviewing_role": "Independent competent SABSA reviewer"
+    },
+    "L4.when": {
+      "title": "Physical — When",
+      "group": "physical.when",
+      "purpose": "Specify control execution sequencing, timing and physical recovery.",
+      "abstraction": "Physical",
+      "artefacts": [
+        {
+          "id": "physical-control-sequences",
+          "title": "Physical control execution, timing and failure-response design",
+          "record_types": [
+            "control-sequence"
+          ],
+          "applicability": "Control execution involves ordering, coordination or time constraints.",
+          "prerequisites": [
+            "Logical workflows",
+            "Physical mechanisms",
+            "Temporal requirements and performance characteristics"
+          ],
+          "required_properties": {
+            "sequence": "Triggers, dependency ordering, synchronization and execution sequence",
+            "timing": "Time budgets and timing constraints",
+            "failure": "Failure, recovery and degraded-mode behavior; verification points"
+          },
+          "conditional_properties": {},
+          "partial_required_properties": [
+            "sequence"
+          ],
+          "partial_content": "Describe proposed sequencing and qualify unresolved time budgets and performance limits.",
+          "validation": [
+            "Check logical timing realization, dependencies, failure handling and feasibility."
+          ]
+        }
+      ],
+      "relationships": {
+        "upstream": [
+          "L3.when",
+          "L4.how",
+          "L1.when"
+        ],
+        "downstream": [
+          "L5.when",
+          "L6.when"
+        ],
+        "purpose": "Physical execution refines logical timing, event and failure behavior."
+      },
+      "management_activity": {
+        "category": "Timing verification",
+        "objective": "Maintain the fitness of physical control timing and dependency ordering for the agreed architecture purpose.",
+        "managed_subject": "physical control timing and dependency ordering",
+        "responsible_role": "Assigned architecture or service custodian",
+        "accountable_role": "Entitled owner of the managed subject",
+        "trigger": "Mechanism, event sequence, time budget or dependency change",
+        "timing": "At the stated trigger and any agreed review interval.",
+        "inputs": "Logical workflows, temporal requirements and mechanism performance",
+        "outputs": "Revised timing design and verification specification",
+        "controls": "Maintain traceable revisions, authorized change and independent review where required.",
+        "required_evidence": "Exact source and affected revision, change assessment, decision or execution evidence as appropriate.",
+        "review_escalation": "Escalate conflicting ordering, timing and recovery requirements."
+      },
+      "authoring_role": "physical-security-solution-builder-sabsa-builder-s-view",
+      "reviewing_role": "Independent competent SABSA reviewer"
+    },
+    "L5.what": {
+      "title": "Component — What",
+      "group": "component.what",
+      "purpose": "Specify component-level information representation and constraints.",
+      "abstraction": "Component",
+      "artefacts": [
+        {
+          "id": "component-data-specifications",
+          "title": "Component data specification, schema, format and data-related inventory",
+          "record_types": [
+            "data-format"
+          ],
+          "applicability": "The selected implementation exchanges, stores or processes information with specified representations.",
+          "prerequisites": [
+            "Physical data design",
+            "Component and interface specifications",
+            "Handling requirements"
+          ],
+          "required_properties": {
+            "representation": "Schema, format, encoding, version and field semantics",
+            "behavior": "Constraints, transformation, validation and error handling",
+            "realization": "Storage or processing components, classification and retention requirements"
+          },
+          "conditional_properties": {},
+          "partial_required_properties": [
+            "representation"
+          ],
+          "partial_content": "Specify proposed schema or required properties; qualify unavailable actual component specifications.",
+          "validation": [
+            "Check format and schema compatibility and alignment with physical data requirements."
+          ]
+        }
+      ],
+      "relationships": {
+        "upstream": [
+          "L4.what",
+          "L4.how"
+        ],
+        "downstream": [
+          "L5.how",
+          "L6.what"
+        ],
+        "purpose": "Detailed schemas and formats realize physical information requirements."
+      },
+      "management_activity": {
+        "category": "Schema maintenance",
+        "objective": "Maintain the fitness of data formats, schemas and data-related components for the agreed architecture purpose.",
+        "managed_subject": "data formats, schemas and data-related components",
+        "responsible_role": "Assigned architecture or service custodian",
+        "accountable_role": "Entitled owner of the managed subject",
+        "trigger": "Schema, interface, classification or representation version changes",
+        "timing": "At the stated trigger and any agreed review interval.",
+        "inputs": "Physical data design and interface specifications",
+        "outputs": "Reviewed schema and compatibility or migration specification",
+        "controls": "Maintain traceable revisions, authorized change and independent review where required.",
+        "required_evidence": "Exact source and affected revision, change assessment, decision or execution evidence as appropriate.",
+        "review_escalation": "Escalate incompatible transformations or handling requirements."
+      },
+      "authoring_role": "security-component-specialist-sabsa-tradesman-s-view",
+      "reviewing_role": "Independent competent SABSA reviewer"
+    },
+    "L5.why": {
+      "title": "Component — Why",
+      "group": "component.why",
+      "purpose": "Specify detailed applicable standards, controls and verification.",
+      "abstraction": "Component",
+      "artefacts": [
+        {
+          "id": "component-requirements",
+          "title": "Applicable standards, detailed control specification and compliance mapping",
+          "record_types": [
+            "standard"
+          ],
+          "applicability": "Component implementation is constrained by a standard, control requirement or verification obligation.",
+          "prerequisites": [
+            "Authorized standard provisions",
+            "Physical control requirements",
+            "Verification requirements"
+          ],
+          "required_properties": {
+            "requirement": "Authoritative reference, standard and edition where applicable, scope and implementation requirement",
+            "realization": "Required configuration or control and mapping to higher-level requirements",
+            "verification": "Procedure and acceptance criteria"
+          },
+          "conditional_properties": {
+            "deviations": {
+              "condition": "Deviation from applicable requirement is identified",
+              "content": "Deviation, authorized disposition and expiry where relevant"
+            }
+          },
+          "partial_required_properties": [
+            "requirement"
+          ],
+          "partial_content": "Identify relevant requirements whose details can be supported, qualifying missing provisions and applicability.",
+          "validation": [
+            "Check authoritative version references, requirement realization and testability; citation alone does not establish compliance."
+          ]
+        }
+      ],
+      "relationships": {
+        "upstream": [
+          "L4.why",
+          "L3.why"
+        ],
+        "downstream": [
+          "L5.how",
+          "L6.why"
+        ],
+        "purpose": "Component requirements and tests realize policies and applicable authoritative provisions."
+      },
+      "management_activity": {
+        "category": "Standards compliance",
+        "objective": "Maintain the fitness of component standards and control requirements for the agreed architecture purpose.",
+        "managed_subject": "component standards and control requirements",
+        "responsible_role": "Assigned architecture or service custodian",
+        "accountable_role": "Entitled owner of the managed subject",
+        "trigger": "Standard edition, applicability, deviation or technical control change",
+        "timing": "At the stated trigger and any agreed review interval.",
+        "inputs": "Applicable standards and physical control requirements",
+        "outputs": "Updated requirement mapping and verification criteria",
+        "controls": "Maintain traceable revisions, authorized change and independent review where required.",
+        "required_evidence": "Exact source and affected revision, change assessment, decision or execution evidence as appropriate.",
+        "review_escalation": "Escalate unverified compliance claims and unauthorized deviations."
+      },
+      "authoring_role": "security-component-specialist-sabsa-tradesman-s-view",
+      "reviewing_role": "Independent competent SABSA reviewer"
+    },
+    "L5.how": {
+      "title": "Component — How",
+      "group": "component.how",
+      "purpose": "Specify selected or proposed components and verifiable implementation behavior.",
+      "abstraction": "Component",
+      "artefacts": [
+        {
+          "id": "implementation-components",
+          "title": "Component catalogue, implementation specification and configuration baseline",
+          "record_types": [
+            "component"
+          ],
+          "applicability": "A mechanism requires identifiable technical or organizational implementation components.",
+          "prerequisites": [
+            "Mechanism design",
+            "Technology constraints",
+            "Component specifications",
+            "Performance requirements"
+          ],
+          "required_properties": {
+            "component": "Identity, implementation class or product, mechanism and supported functions",
+            "configuration": "Required configuration, interfaces, version and compatibility constraints",
+            "integration": "Dependencies, ownership, failure and recovery behavior",
+            "verification": "Acceptance and test specification"
+          },
+          "conditional_properties": {
+            "bill_of_materials": {
+              "condition": "An actual or selected component inventory is needed",
+              "content": "Identities and supported versions of items within inventory scope"
+            }
+          },
+          "partial_required_properties": [
+            "component"
+          ],
+          "partial_content": "Propose component classes, candidate products or requirements; record unresolved selection and configuration.",
+          "validation": [
+            "Check mechanism realization, compatible interfaces, stage-appropriate precision and verification coverage."
+          ]
+        }
+      ],
+      "relationships": {
+        "upstream": [
+          "L4.how",
+          "L5.why",
+          "L5.what"
+        ],
+        "downstream": [
+          "L5.where",
+          "L5.when",
+          "L6.what",
+          "L6.how"
+        ],
+        "purpose": "Components implement mechanisms with traceable configurations, integration and test obligations."
+      },
+      "management_activity": {
+        "category": "Configuration management",
+        "objective": "Maintain the fitness of components, implementation specifications and configuration baselines for the agreed architecture purpose.",
+        "managed_subject": "components, implementation specifications and configuration baselines",
+        "responsible_role": "Assigned architecture or service custodian",
+        "accountable_role": "Entitled owner of the managed subject",
+        "trigger": "Component, version, configuration, integration or performance requirement changes",
+        "timing": "At the stated trigger and any agreed review interval.",
+        "inputs": "Physical mechanisms, component specs and technology constraints",
+        "outputs": "Updated configuration baseline and verification specification",
+        "controls": "Maintain traceable revisions, authorized change and independent review where required.",
+        "required_evidence": "Exact source and affected revision, change assessment, decision or execution evidence as appropriate.",
+        "review_escalation": "Escalate version incompatibility, insecure configuration or failed verification."
+      },
+      "authoring_role": "security-component-specialist-sabsa-tradesman-s-view",
+      "reviewing_role": "Independent competent SABSA reviewer"
+    },
+    "L5.who": {
+      "title": "Component — Who",
+      "group": "component.who",
+      "purpose": "Specify identities and entitlement configurations for components.",
+      "abstraction": "Component",
+      "artefacts": [
+        {
+          "id": "component-entitlements",
+          "title": "Component identity, access configuration and credential-management specification",
+          "record_types": [
+            "identity-entitlement"
+          ],
+          "applicability": "Implementation requires principal types, access entitlements or credential management.",
+          "prerequisites": [
+            "Logical roles",
+            "Physical access enforcement",
+            "Selected components",
+            "Access policies"
+          ],
+          "required_properties": {
+            "identity": "Principal or identity class, role and entitlement",
+            "enforcement": "Access conditions, scope and enforcing component",
+            "lifecycle": "Administrative restrictions, credential lifecycle, ownership and review requirements"
+          },
+          "conditional_properties": {},
+          "partial_required_properties": [
+            "identity"
+          ],
+          "partial_content": "Define expected role templates and provisioning requirements without fictitious accounts or existing permissions.",
+          "validation": [
+            "Check access policy alignment, least privilege and separation; store no usable credentials or keys."
+          ]
+        }
+      ],
+      "relationships": {
+        "upstream": [
+          "L3.who",
+          "L4.who",
+          "L5.how"
+        ],
+        "downstream": [
+          "L6.who",
+          "L6.why"
+        ],
+        "purpose": "Component entitlement specifications realize logical privilege and physical access enforcement."
+      },
+      "management_activity": {
+        "category": "Entitlement review",
+        "objective": "Maintain the fitness of component identities, entitlements and credential lifecycle for the agreed architecture purpose.",
+        "managed_subject": "component identities, entitlements and credential lifecycle",
+        "responsible_role": "Assigned architecture or service custodian",
+        "accountable_role": "Entitled owner of the managed subject",
+        "trigger": "Role, account, credential, privilege or enforcement change",
+        "timing": "At the stated trigger and any agreed review interval.",
+        "inputs": "Logical roles, physical identity design and selected components",
+        "outputs": "Updated entitlement specification or reviewed assignment",
+        "controls": "Maintain traceable revisions, authorized change and independent review where required.",
+        "required_evidence": "Exact source and affected revision, change assessment, decision or execution evidence as appropriate.",
+        "review_escalation": "Escalate inappropriate privileges, conflicting roles or unowned accounts."
+      },
+      "authoring_role": "security-component-specialist-sabsa-tradesman-s-view",
+      "reviewing_role": "Independent competent SABSA reviewer"
+    },
+    "L5.where": {
+      "title": "Component — Where",
+      "group": "component.where",
+      "purpose": "Specify component location and connectivity against physical topology.",
+      "abstraction": "Component",
+      "artefacts": [
+        {
+          "id": "component-deployment",
+          "title": "Component deployment, endpoint and communication specification",
+          "record_types": [
+            "endpoint-protocol"
+          ],
+          "applicability": "Component placement or communication constraints are relevant to the concrete realization.",
+          "prerequisites": [
+            "Physical topology",
+            "Component deployment and interface requirements",
+            "Communication policy"
+          ],
+          "required_properties": {
+            "placement": "Environment, zone, interfaces and endpoint responsibilities",
+            "interaction": "Authorized peer, direction and communication constraints",
+            "enforcement": "Authentication, channel protection, routing or separation controls"
+          },
+          "conditional_properties": {
+            "network": {
+              "condition": "Network communication is required",
+              "content": "Applicable addresses, ports and protocols at the requested design precision"
+            }
+          },
+          "partial_required_properties": [
+            "placement"
+          ],
+          "partial_content": "Specify required placement and connectivity, qualifying unknown environment identifiers.",
+          "validation": [
+            "Check topology, authorized communications and boundary enforcement; apply network fields only where relevant."
+          ]
+        }
+      ],
+      "relationships": {
+        "upstream": [
+          "L4.where",
+          "L4.who",
+          "L5.how"
+        ],
+        "downstream": [
+          "L6.where"
+        ],
+        "purpose": "Placement and endpoint requirements realize topology, authorized communication and trust boundaries."
+      },
+      "management_activity": {
+        "category": "Deployment management",
+        "objective": "Maintain the fitness of component placement, connectivity and enforcement configuration for the agreed architecture purpose.",
+        "managed_subject": "component placement, connectivity and enforcement configuration",
+        "responsible_role": "Assigned architecture or service custodian",
+        "accountable_role": "Entitled owner of the managed subject",
+        "trigger": "Deployment, interface, protocol or communication requirement changes",
+        "timing": "At the stated trigger and any agreed review interval.",
+        "inputs": "Physical topology, component deployment and interface requirements",
+        "outputs": "Updated deployment and communication specification",
+        "controls": "Maintain traceable revisions, authorized change and independent review where required.",
+        "required_evidence": "Exact source and affected revision, change assessment, decision or execution evidence as appropriate.",
+        "review_escalation": "Escalate unauthorized communication or mismatched boundary enforcement."
+      },
+      "authoring_role": "security-component-specialist-sabsa-tradesman-s-view",
+      "reviewing_role": "Independent competent SABSA reviewer"
+    },
+    "L5.when": {
+      "title": "Component — When",
+      "group": "component.when",
+      "purpose": "Specify component scheduling, timeouts and lifecycle parameters.",
+      "abstraction": "Component",
+      "artefacts": [
+        {
+          "id": "component-timing",
+          "title": "Component schedule, timeout, renewal and synchronization specification",
+          "record_types": [
+            "component-timing"
+          ],
+          "applicability": "Implementation requires scheduling, temporal limits or coordinated lifecycle events.",
+          "prerequisites": [
+            "Physical timing and dependency design",
+            "Component capabilities",
+            "Scheduling and lifecycle requirements"
+          ],
+          "required_properties": {
+            "schedule": "Execution schedule, triggers and dependency order",
+            "parameters": "Timeouts, retries, backoff, rotation, renewals, expiration and synchronization as applicable",
+            "verification": "Recovery constraints and verification methods"
+          },
+          "conditional_properties": {},
+          "partial_required_properties": [
+            "schedule"
+          ],
+          "partial_content": "Specify proposed timing requirements and ranges, identifying unsettled exact parameter values.",
+          "validation": [
+            "Check units, tolerances, ordering and enforceability against known timing requirements."
+          ]
+        }
+      ],
+      "relationships": {
+        "upstream": [
+          "L4.when",
+          "L5.how",
+          "L2.when"
+        ],
+        "downstream": [
+          "L6.when"
+        ],
+        "purpose": "Component timing refines physical execution design and agreed temporal requirements."
+      },
+      "management_activity": {
+        "category": "Scheduling maintenance",
+        "objective": "Maintain the fitness of component schedule and lifecycle parameters for the agreed architecture purpose.",
+        "managed_subject": "component schedule and lifecycle parameters",
+        "responsible_role": "Assigned architecture or service custodian",
+        "accountable_role": "Entitled owner of the managed subject",
+        "trigger": "Component timing, scheduling, retry or renewal requirement changes",
+        "timing": "At the stated trigger and any agreed review interval.",
+        "inputs": "Physical timing design, component capability and lifecycle requirements",
+        "outputs": "Updated scheduling and timing verification parameters",
+        "controls": "Maintain traceable revisions, authorized change and independent review where required.",
+        "required_evidence": "Exact source and affected revision, change assessment, decision or execution evidence as appropriate.",
+        "review_escalation": "Escalate incompatible intervals, dependency order or recovery budgets."
+      },
+      "authoring_role": "security-component-specialist-sabsa-tradesman-s-view",
+      "reviewing_role": "Independent competent SABSA reviewer"
+    },
+    "L6.what": {
+      "title": "Management — What",
+      "group": "management.what",
+      "purpose": "Describe managed architecture subjects and their assurance information.",
+      "abstraction": "Management",
+      "artefacts": [
+        {
+          "id": "managed-subjects",
+          "title": "Operational asset, service and configuration management model",
+          "record_types": [],
+          "applicability": "Managed architecture subjects need ongoing ownership, configuration or change management.",
+          "prerequisites": [
+            "Identified assets",
+            "Component and service catalogue",
+            "Configuration requirements"
+          ],
+          "required_properties": {
+            "inventory": "Managed subjects, assets, services and relevant configuration information",
+            "ownership": "Information and management ownership, authoritative sources",
+            "lifecycle": "Configuration change and upkeep requirements"
+          },
+          "conditional_properties": {},
+          "partial_required_properties": [
+            "inventory"
+          ],
+          "partial_content": "Define intended inventory and configuration management, recording missing actual inventory.",
+          "validation": [
+            "Check recognizable managed subject coverage and authoritative inventory scope."
+          ]
+        },
+        {
+          "id": "assurance-information",
+          "title": "Evidence management and assurance information plan",
+          "record_types": [
+            "evidence"
+          ],
+          "applicability": "Evidence collection or assurance information is necessary for the agreed delivery purpose.",
+          "prerequisites": [
+            "Evidence requirements",
+            "Measurement and verification specifications",
+            "Assurance obligations"
+          ],
+          "required_properties": {
+            "evidence": "Evidence required for assessed subjects, claims and measures",
+            "collection": "Source, collection responsibility, integrity and access",
+            "lifecycle": "Retention and evidence lifecycle requirements"
+          },
+          "conditional_properties": {
+            "actual_evidence": {
+              "condition": "An executed activity or realized outcome is claimed",
+              "content": "Exact observation and supporting evidence"
+            }
+          },
+          "partial_required_properties": [
+            "evidence"
+          ],
+          "partial_content": "Produce intended collection arrangements and explicitly qualify unavailable evidence.",
+          "validation": [
+            "Check evidence is proportionate to stage; a plan cannot prove completed execution."
+          ]
+        }
+      ],
+      "relationships": {
+        "upstream": [
+          "L4.what",
+          "L5.what",
+          "L5.how",
+          "L3.how"
+        ],
+        "downstream": [
+          "L6.how",
+          "L6.why"
+        ],
+        "purpose": "Managed asset, configuration and evidence arrangements sustain architecture throughout its lifecycle."
+      },
+      "management_activity": {
+        "category": "Managed subject stewardship",
+        "objective": "Maintain the fitness of managed assets, services, configurations and assurance information for the agreed architecture purpose.",
+        "managed_subject": "managed assets, services, configurations and assurance information",
+        "responsible_role": "Assigned architecture or service custodian",
+        "accountable_role": "Entitled owner of the managed subject",
+        "trigger": "Inventory, evidence source, configuration or collection requirement changes",
+        "timing": "At the stated trigger and any agreed review interval.",
+        "inputs": "Asset and service descriptions, components and assurance requirements",
+        "outputs": "Updated managed subject and evidence specification",
+        "controls": "Maintain traceable revisions, authorized change and independent review where required.",
+        "required_evidence": "Exact source and affected revision, change assessment, decision or execution evidence as appropriate.",
+        "review_escalation": "Escalate missing inventories and evidence for claimed execution."
+      },
+      "authoring_role": "security-service-manager-sabsa-service-management-view",
+      "reviewing_role": "Independent competent SABSA reviewer"
+    },
+    "L6.why": {
+      "title": "Management — Why",
+      "group": "management.why",
+      "purpose": "Define continuing risk, exception and compliance governance.",
+      "abstraction": "Management",
+      "artefacts": [
+        {
+          "id": "operational-risk",
+          "title": "Operational risk, compliance and remediation monitoring model",
+          "record_types": [
+            "exception"
+          ],
+          "applicability": "Risks, obligations or treatment actions require continuing oversight.",
+          "prerequisites": [
+            "Operational risks",
+            "Compliance obligations",
+            "Treatment and governance decisions"
+          ],
+          "required_properties": {
+            "oversight": "Risk or obligation ownership, monitoring criteria and escalation",
+            "remediation": "Treatment progress, residual exposure oversight and remediation criteria",
+            "reassessment": "Triggers, review and governance arrangements"
+          },
+          "conditional_properties": {},
+          "partial_required_properties": [
+            "oversight"
+          ],
+          "partial_content": "Propose monitoring and remediation processes; distinguish existing risk decisions from proposals.",
+          "validation": [
+            "Check material scenario oversight and defined authority."
+          ]
+        },
+        {
+          "id": "exception-management",
+          "title": "Exception and deviation management process",
+          "record_types": [
+            "exception"
+          ],
+          "applicability": "The architecture permits or has identified deviations requiring governed disposition.",
+          "prerequisites": [
+            "Control objectives",
+            "Governance constraints",
+            "Known deviations when available"
+          ],
+          "required_properties": {
+            "process": "Eligibility, scope, authority and escalation",
+            "conditions": "Residual risk, compensating controls, expiry and reassessment conditions"
+          },
+          "conditional_properties": {
+            "actual_exception": {
+              "condition": "An exception is asserted to be in force",
+              "content": "Authorized acceptance, applicable scope, exact expiry and compensating controls"
+            }
+          },
+          "partial_required_properties": [
+            "process"
+          ],
+          "partial_content": "Propose exception process and unresolved governance duties without creating fictitious exceptions.",
+          "validation": [
+            "Verify current appropriate authority and expiry for actual exceptions."
+          ]
+        }
+      ],
+      "relationships": {
+        "upstream": [
+          "L1.why",
+          "L2.why",
+          "L3.why",
+          "L5.why"
+        ],
+        "downstream": [
+          "L6.how",
+          "L6.when",
+          "L2.why"
+        ],
+        "purpose": "Operational oversight and remediation feed material risk, obligation and treatment changes back to architecture decisions."
+      },
+      "management_activity": {
+        "category": "Risk and exception oversight",
+        "objective": "Maintain the fitness of operational exposure, obligations and deviations for the agreed architecture purpose.",
+        "managed_subject": "operational exposure, obligations and deviations",
+        "responsible_role": "Assigned architecture or service custodian",
+        "accountable_role": "Entitled owner of the managed subject",
+        "trigger": "Risk, breach, exception or obligation changes",
+        "timing": "At the stated trigger and any agreed review interval.",
+        "inputs": "Risk and treatment register, applicable constraints and governance",
+        "outputs": "Updated monitoring, remediation or governed exception disposition",
+        "controls": "Maintain traceable revisions, authorized change and independent review where required.",
+        "required_evidence": "Exact source and affected revision, change assessment, decision or execution evidence as appropriate.",
+        "review_escalation": "Escalate unauthorized, expired or material exceptions."
+      },
+      "authoring_role": "security-service-manager-sabsa-service-management-view",
+      "reviewing_role": "Independent competent SABSA reviewer"
+    },
+    "L6.how": {
+      "title": "Management — How",
+      "group": "management.how",
+      "purpose": "Design ongoing service operation and reproducible business outcome measurement.",
+      "abstraction": "Management",
+      "artefacts": [
+        {
+          "id": "service-management",
+          "title": "Security service management, operational processes and performance requirements",
+          "record_types": [
+            "operation"
+          ],
+          "applicability": "Services or security functions require continuing operation, oversight or improvement.",
+          "prerequisites": [
+            "Service catalogue",
+            "Control objectives",
+            "Operational requirements"
+          ],
+          "required_properties": {
+            "process": "Purpose, inputs, outputs, triggers and responsibilities",
+            "targets": "Service level and performance targets, actions and escalation",
+            "evidence": "Required evidence and accountable ownership"
+          },
+          "conditional_properties": {},
+          "partial_required_properties": [
+            "process"
+          ],
+          "partial_content": "Propose operational processes and service levels; identify unavailable baseline or actual performance.",
+          "validation": [
+            "Check scope, service dependencies and meaningful corrective actions."
+          ]
+        },
+        {
+          "id": "assurance-measurements",
+          "title": "KPI, KRI, service level and assurance measurement catalogue",
+          "record_types": [
+            "measure"
+          ],
+          "applicability": "Assessed goals or operating requirements require measurable outcomes or assurance.",
+          "prerequisites": [
+            "Business attributes",
+            "Service targets",
+            "Control objectives",
+            "Measurement sources when available"
+          ],
+          "required_properties": {
+            "metric": "Measured subject and relationship to attribute, including direct or proxy status",
+            "method": "Calculation or objective assessment method, unit, source and population",
+            "evaluation": "Sampling, aggregation, evaluation period and missing-data handling",
+            "thresholds": "Targets, thresholds, corrective actions and escalation",
+            "ownership": "Measurement owner and evidence responsibility"
+          },
+          "conditional_properties": {
+            "actual_observation": {
+              "condition": "An actual observed result or effectiveness is asserted",
+              "content": "Observation period, result, measure and referenced collection evidence"
+            }
+          },
+          "partial_required_properties": [
+            "metric"
+          ],
+          "partial_content": "Propose meaningful measures and qualify unknown sources, targets, baseline or observations.",
+          "validation": [
+            "Check units, method reproducibility, threshold consistency, linkage to attributes and validity of claimed contribution."
+          ]
+        }
+      ],
+      "relationships": {
+        "upstream": [
+          "L2.what",
+          "L2.how",
+          "L3.how",
+          "L4.how",
+          "L6.what"
+        ],
+        "downstream": [
+          "L2.what",
+          "L2.why",
+          "L6.when"
+        ],
+        "purpose": "Operational process and measurement definitions support business attribute evaluation and feedback; observations remain actual records."
+      },
+      "management_activity": {
+        "category": "Service and assurance monitoring",
+        "objective": "Maintain the fitness of operational processes, service targets and measurements for the agreed architecture purpose.",
+        "managed_subject": "operational processes, service targets and measurements",
+        "responsible_role": "Assigned architecture or service custodian",
+        "accountable_role": "Entitled owner of the managed subject",
+        "trigger": "Service, target, metric, threshold or source changes",
+        "timing": "At the stated trigger and any agreed review interval.",
+        "inputs": "Attribute profile, controls, services and measurement sources",
+        "outputs": "Revised service and measurement plan, or evidenced observation",
+        "controls": "Maintain traceable revisions, authorized change and independent review where required.",
+        "required_evidence": "Exact source and affected revision, change assessment, decision or execution evidence as appropriate.",
+        "review_escalation": "Escalate breach, missing data or non-reproducible assessments."
+      },
+      "authoring_role": "security-service-manager-sabsa-service-management-view",
+      "reviewing_role": "Independent competent SABSA reviewer"
+    },
+    "L6.who": {
+      "title": "Management — Who",
+      "group": "management.who",
+      "purpose": "Define accountable operational responsibilities and support arrangements.",
+      "abstraction": "Management",
+      "artefacts": [
+        {
+          "id": "operational-organization",
+          "title": "Operational organization, support, responsibility and escalation model",
+          "record_types": [
+            "support-model"
+          ],
+          "applicability": "Ongoing support, operation or governance responsibilities are required.",
+          "prerequisites": [
+            "Service ownership",
+            "Operational organization",
+            "Supplier and support requirements"
+          ],
+          "required_properties": {
+            "roles": "Operational roles and ownership of services, processes, risks and metrics",
+            "support": "Support coverage, relevant suppliers and continuity responsibilities",
+            "authority": "Decision authority, escalation, handover and separation requirements"
+          },
+          "conditional_properties": {},
+          "partial_required_properties": [
+            "roles"
+          ],
+          "partial_content": "Propose support functions and responsibilities with uncertain assignments identified.",
+          "validation": [
+            "Check identifiable service and activity ownership, escalation consistency and support requirements."
+          ]
+        }
+      ],
+      "relationships": {
+        "upstream": [
+          "L1.who",
+          "L2.who",
+          "L3.how"
+        ],
+        "downstream": [
+          "L6.how",
+          "L6.when"
+        ],
+        "purpose": "Operational roles and escalation responsibilities sustain identified services, risks, evidence and measures."
+      },
+      "management_activity": {
+        "category": "Operational accountability",
+        "objective": "Maintain the fitness of support roles, ownership and escalation arrangements for the agreed architecture purpose.",
+        "managed_subject": "support roles, ownership and escalation arrangements",
+        "responsible_role": "Assigned architecture or service custodian",
+        "accountable_role": "Entitled owner of the managed subject",
+        "trigger": "Organization, supplier, service ownership or support change",
+        "timing": "At the stated trigger and any agreed review interval.",
+        "inputs": "Operating responsibilities, service ownership and supplier agreements",
+        "outputs": "Updated support structure and responsibility mapping",
+        "controls": "Maintain traceable revisions, authorized change and independent review where required.",
+        "required_evidence": "Exact source and affected revision, change assessment, decision or execution evidence as appropriate.",
+        "review_escalation": "Escalate unallocated operational ownership or inadequate support."
+      },
+      "authoring_role": "security-service-manager-sabsa-service-management-view",
+      "reviewing_role": "Independent competent SABSA reviewer"
+    },
+    "L6.where": {
+      "title": "Management — Where",
+      "group": "management.where",
+      "purpose": "Describe management and continuity of operating environments.",
+      "abstraction": "Management",
+      "artefacts": [
+        {
+          "id": "operational-environments",
+          "title": "Operational environment, location and continuity management model",
+          "record_types": [
+            "operational-location"
+          ],
+          "applicability": "Services operate or are intended to operate in locations or managed environments.",
+          "prerequisites": [
+            "Deployment and hosting",
+            "Service locations",
+            "Operational dependencies",
+            "Continuity requirements"
+          ],
+          "required_properties": {
+            "environment": "Managed environment, operating location and accountable responsibility",
+            "control": "Scope, access, maintenance and service or support arrangements",
+            "constraints": "Location constraints and external dependencies"
+          },
+          "conditional_properties": {
+            "continuity": {
+              "condition": "Continuity or alternative locations are relevant",
+              "content": "Recovery and continuity arrangements aligned with business objectives"
+            }
+          },
+          "partial_required_properties": [
+            "environment"
+          ],
+          "partial_content": "Propose environment management arrangements for known or intended deployment locations.",
+          "validation": [
+            "Check assessed environment coverage, domain and location alignment and continuity feasibility."
+          ]
+        }
+      ],
+      "relationships": {
+        "upstream": [
+          "L1.where",
+          "L2.where",
+          "L4.where",
+          "L5.where"
+        ],
+        "downstream": [
+          "L6.how",
+          "L6.when"
+        ],
+        "purpose": "Environment management implements deployment, location and business continuity requirements."
+      },
+      "management_activity": {
+        "category": "Operational environment management",
+        "objective": "Maintain the fitness of managed environments and continuity arrangements for the agreed architecture purpose.",
+        "managed_subject": "managed environments and continuity arrangements",
+        "responsible_role": "Assigned architecture or service custodian",
+        "accountable_role": "Entitled owner of the managed subject",
+        "trigger": "Hosting, location, boundary or environment responsibility change",
+        "timing": "At the stated trigger and any agreed review interval.",
+        "inputs": "Deployment topology, hosting, operational and continuity requirements",
+        "outputs": "Updated environment ownership and continuity plan",
+        "controls": "Maintain traceable revisions, authorized change and independent review where required.",
+        "required_evidence": "Exact source and affected revision, change assessment, decision or execution evidence as appropriate.",
+        "review_escalation": "Escalate unmanaged recognizable environments or location-specific risks."
+      },
+      "authoring_role": "security-service-manager-sabsa-service-management-view",
+      "reviewing_role": "Independent competent SABSA reviewer"
+    },
+    "L6.when": {
+      "title": "Management — When",
+      "group": "management.when",
+      "purpose": "Specify operational schedules and governed architecture transition over time.",
+      "abstraction": "Management",
+      "artefacts": [
+        {
+          "id": "operational-schedule",
+          "title": "Operational calendar, monitoring, maintenance and recovery exercise schedule",
+          "record_types": [
+            "roadmap"
+          ],
+          "applicability": "Maintained activities, service lifecycle or resilience requirements require timing and review.",
+          "prerequisites": [
+            "Lifecycle requirements",
+            "Service levels",
+            "Maintenance and assurance plans"
+          ],
+          "required_properties": {
+            "activities": "Activities, triggers, frequency, accountable roles and review windows",
+            "schedule": "Maintenance, renewal and monitoring arrangements",
+            "verification": "Evidence required for activity completion and review"
+          },
+          "conditional_properties": {
+            "exercise": {
+              "condition": "Continuity or recovery exercises are applicable",
+              "content": "Exercise objectives, schedule and acceptance or evaluation requirements"
+            }
+          },
+          "partial_required_properties": [
+            "activities"
+          ],
+          "partial_content": "Propose schedules with unsettled dates or owners identified.",
+          "validation": [
+            "Check business timing, renewal obligations, responsibility and verifiability."
+          ]
+        },
+        {
+          "id": "transition-roadmap",
+          "title": "Architecture transition and improvement roadmap",
+          "record_types": [
+            "roadmap"
+          ],
+          "applicability": "An intended architecture change requires sequencing, delivery planning or improvement.",
+          "prerequisites": [
+            "Transition objectives",
+            "Existing and target state information",
+            "Dependencies and business deadlines"
+          ],
+          "required_properties": {
+            "states": "Current and target states, with asserted status and limitations",
+            "milestones": "Activities, milestones, accountable roles and dependencies",
+            "acceptance": "Milestone verification criteria and required evidence"
+          },
+          "conditional_properties": {},
+          "partial_required_properties": [
+            "states"
+          ],
+          "partial_content": "Propose defensible work and dependencies, qualifying unresolved baseline states and dates.",
+          "validation": [
+            "Check dependency ordering, temporal feasibility and objective milestone acceptance criteria; planned work remains distinct from completed work."
+          ]
+        }
+      ],
+      "relationships": {
+        "upstream": [
+          "L1.when",
+          "L2.when",
+          "L3.when",
+          "L4.when",
+          "L5.when"
+        ],
+        "downstream": [
+          "L1.what",
+          "L2.what",
+          "L6.how"
+        ],
+        "purpose": "Management schedules and transition milestones implement lifecycle and review constraints and trigger feedback."
+      },
+      "management_activity": {
+        "category": "Lifecycle and improvement management",
+        "objective": "Maintain the fitness of operational schedules and transition milestones for the agreed architecture purpose.",
+        "managed_subject": "operational schedules and transition milestones",
+        "responsible_role": "Assigned architecture or service custodian",
+        "accountable_role": "Entitled owner of the managed subject",
+        "trigger": "Lifecycle, operational schedule, maintenance or change plan updates",
+        "timing": "At the stated trigger and any agreed review interval.",
+        "inputs": "Lifecycle and assurance plans, business deadlines and transition objectives",
+        "outputs": "Updated calendar, roadmap and verification milestones",
+        "controls": "Maintain traceable revisions, authorized change and independent review where required.",
+        "required_evidence": "Exact source and affected revision, change assessment, decision or execution evidence as appropriate.",
+        "review_escalation": "Escalate missed obligations, blocked dependencies and unsupported milestone completion."
+      },
+      "authoring_role": "security-service-manager-sabsa-service-management-view",
+      "reviewing_role": "Independent competent SABSA reviewer"
+    }
+  }
+}

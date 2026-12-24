@@ -200,6 +200,16 @@ def _selection_pages(files, index, command_map):
                 "choose a matching " + _link(path, "categories.md", "specialist category") + " or "
                 + _link(path, "workflows.md", "enterprise workflow") + ".\n"
             )
+        if row["id"] == "sabsa-library":
+            content += (
+                "\nUse the selected version of the [JAI SABSA Baseline Delivery Catalogue]"
+                "(https://leogalambos.github.io/JAI/reference/sabsa-baseline-delivery-catalogue/) "
+                "when that reference is available to the chat. Apply its scoped cell content, "
+                "applicability and partial-delivery principles as advisory guidance. "
+                "If unavailable, ask for the selected version and cell reference. "
+                "JAI Lite provides advisory review; governed validation, independent review, "
+                "cryptographic acceptance and release need the native runtime.\n"
+            )
         pages[path] = content
     for workflow in entries["workflow"].values():
         for step in workflow["steps"]:

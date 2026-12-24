@@ -69,6 +69,51 @@ def test_exact_canonical_cells_and_dependencies(plugin):
     assert len({cell['reference'] for cell in matrix['cells'].values()}) == 36
 
 
+def test_baseline_advisory_projection_and_source_binding(packages):
+    source = (ROOT / draft._BASELINE).read_bytes()
+    baseline = lifecycle.loads(source)
+    digest = ir._sha(lifecycle.canonical(baseline))
+    for package in packages.values():
+        members = _members(package)
+        path = next(name for name in members if name.endswith('/references/matrix.json'))
+        prefix = path.removesuffix('matrix.json')
+        matrix = json.loads(members[path])
+        assert matrix['baseline_profile'] == {
+            'id': baseline['profile_id'], 'version': baseline['profile_version'], 'digest': digest}
+        assert matrix['canonical_sources'][draft._BASELINE] == ir._sha(source)
+        manifest_files = {file['path']: file for file in json.loads(package.manifest)['files']}
+        standards = members[prefix + 'standards.md'].decode()
+        assert digest in standards and 'structure and dependency state only' in standards
+        assert 'verified independent review' in members[prefix.removesuffix('references/') + 'SKILL.md'].decode()
+        for coordinate, spec in baseline['cells'].items():
+            path = prefix + matrix['cells'][coordinate]['reference']
+            page = members[path].decode()
+            assert digest in page and spec['purpose'] in page
+            assert spec['management_activity']['category'] in page
+            assert 'Draft simulates advisory review only' in page
+            for artefact in spec['artefacts']:
+                assert artefact['id'] in page
+                assert artefact['partial_content'] in page
+                for content in artefact['required_properties'].values():
+                    assert content in page
+            assert manifest_files[path]['sources'][draft._BASELINE] == ir._sha(source)
+
+
+def test_baseline_change_retains_historical_checkpoint_interpretation():
+    version = (ROOT / 'VERSION').read_text().strip()
+    original, _ = draft._matrix(ROOT, version)
+    checkpoint = state.new_checkpoint(original, {'id': 'baseline-test', 'scope': 'Test scope', 'context': 'Test context'})
+    modified = lifecycle.loads((ROOT / draft._BASELINE).read_bytes())
+    modified['profile_version'] = 'future-version'
+    modified['cells']['L1.what']['purpose'] += ' New obligation.'
+    current, _ = draft._matrix(ROOT, version, baseline_raw=lifecycle.canonical(modified))
+    assert current['baseline_profile']['digest'] != original['baseline_profile']['digest']
+    assert current['canonical_sha256'] != original['canonical_sha256']
+    state.validate_checkpoint(checkpoint, original)
+    with pytest.raises(ValueError, match='Incompatible checkpoint version or canonical references'):
+        state.validate_checkpoint(checkpoint, current)
+
+
 def test_both_target_layouts_and_manifest_integrity(packages):
     schema = Draft202012Validator(json.loads((WEB / 'package.schema.json').read_bytes()))
     policy = json.loads((WEB / 'lite-modular-policy.json').read_bytes())

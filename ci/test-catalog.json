@@ -964,6 +964,19 @@
       "category": "integration",
       "rationale": "Real CLI and filesystem exercise scoped authoring contract lookup and package rejection."
     },
+    "tests/test_sabsa_baseline.py": {
+      "category": "contract",
+      "rationale": "Parameterized baseline records, scope, provenance, coverage and rejection checks for all 36 coordinates."
+    },
+    "tests/test_render_sabsa_baseline_reference.py": {
+      "category": "integration",
+      "rationale": "Canonical catalogue reference equality and generated documentation CLI checks."
+    },
+    "tests/test_governed_sabsa_baseline.py": {
+      "category": "contract",
+      "tags": ["security"],
+      "rationale": "Exact product admission, scoped acceptance and immutable baseline delivery state."
+    },
     "tests/test_sabsa_ea_profile.py": {
       "category": "integration",
       "rationale": "Check edition-bound SABSA projection through actual local files and CLI routes. Conservative integration classification: filesystem, process, runtime or repository resources may participate."
@@ -1053,6 +1066,8 @@
     "tests/test_test_selection.py::test_carrier_only_change_selects_exact_consumers_without_installer_helper_cascade": "The carrier source path is a selector input for this regression only."
   },
   "control": {
+    "tests/test_governed_sabsa_baseline.py::test_validate_answer_requires_exact_envelope_and_source_basis": "Baseline admission requires its exact envelope and entitled source basis, including rejection cases.",
+    "tests/test_governed_sabsa_entry.py::test_immutable_baseline_profile_rejects_replaced_scope_or_projection": "Immutable enrolled baseline rejects replaced scope or projection before governed delivery.",
     "tests/test_sabsa_draft_state.py::test_multi_cell_conflict_and_restart": "Draft dependency progression, explicit conflict decision and portable restart without governed authority.",
     "tests/test_governed_native_provider.py::test_assessment_schema_uses_only_assigned_criterion_ids": "Exact assigned criterion enum and compound-reference rejection.",
     "tests/test_governed_session.py::test_structured_native_repair_is_targeted_and_bounded_across_resume": "Exact repair, durable escalation, cold resume and bounded recovery under actual signed owner impact.",
@@ -1089,6 +1104,14 @@
     "tests/test_test_selection.py::test_native_pytest_marker_selection_and_explicit_decorator_override": "Real pytest marker filtering applies catalog control tags and explicit level overrides."
   },
   "node_tags": {
+    "tests/test_governed_sabsa_baseline.py::test_validate_answer_requires_exact_envelope_and_source_basis": {
+      "category": "contract",
+      "tags": ["control", "security"]
+    },
+    "tests/test_governed_sabsa_entry.py::test_immutable_baseline_profile_rejects_replaced_scope_or_projection": {
+      "category": "contract",
+      "tags": ["control", "security"]
+    },
     "tests/test_sabsa_draft_state.py::test_multi_cell_conflict_and_restart": {
       "category": "contract",
       "tags": [
@@ -1304,6 +1327,11 @@
       ],
       "rationale": "Complete six-layer SABSA engagement executes all questions, native handoffs and rendering of its exact current output. Tagged slow following observed maintained-suite execution."
     },
+    "tests/test_governed_sabsa_entry.py::test_baseline_six_layer_native_progression_and_signed_scoped_acceptance": {
+      "category": "e2e",
+      "tags": ["slow", "security"],
+      "rationale": "Complete new baseline enrollment and 36 cell admission through the native Store, independent review and signed L0 acceptance."
+    },
     "tests/test_content_eval.py::ContentEvalTests::test_every_registered_dimension_has_actual_three_way_evaluation": {
       "category": "integration",
       "tags": [
@@ -1363,6 +1391,21 @@
     }
   },
   "impact_rules": [
+    {
+      "paths": [
+        ".ai/runtime/sabsa/baseline-delivery-profile.json",
+        "scripts/render_sabsa_baseline_reference.py",
+        "docs/reference/sabsa-baseline-delivery-catalogue.md"
+      ],
+      "tests": [
+        "tests/test_sabsa_baseline.py",
+        "tests/test_render_sabsa_baseline_reference.py",
+        "tests/test_governed_sabsa_baseline.py",
+        "tests/test_governed_sabsa_entry.py",
+        "tests/test_sabsa_draft_package.py"
+      ],
+      "reason": "Canonical cell data is consumed by the deterministic envelope validator, enrollment, generated reference and advisory distribution."
+    },
     {
       "paths": [
         "read-only-chatgpt.sh",

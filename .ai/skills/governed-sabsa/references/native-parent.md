@@ -13,7 +13,7 @@ For the installed Codex entry, use `tools/governed_sabsa_entry.py --transport co
 python3 "$HOME/.ai/it-role-house/tools/governed_sabsa_entry.py" \
   --transport codex --codex "$CODEX" --json \
   start --home .fabric --engagement "$ENGAGEMENT_ID" --work-item "$WORK_ITEM_ID" \
-  --task "$TASK_FILE" --authoring-contract "$CONTRACT_FILE"
+  --task "$TASK_FILE"
 ```
 
 For continuation, use the same transport and carrier options with
@@ -96,7 +96,7 @@ For Claude Code native collaboration, start the foreground runtime with:
 ```sh
 python3 "$HOME/.ai/it-role-house/tools/governed_sabsa_entry.py" \
   --transport claude start --home .fabric --engagement "$ENGAGEMENT_ID" \
-  --task "$TASK_FILE" --work-item "$WORK_ITEM_ID" --authoring-contract "$CONTRACT_FILE"
+  --task "$TASK_FILE" --work-item "$WORK_ITEM_ID"
 ```
 
 Pass each relevant project file as a separate `--input FILE` at start.
@@ -113,12 +113,21 @@ The dedicated entry defaults to deterministic row ordering. Use
 requested supported overrides. Pass additional declared prerequisites as
 `--question-dependencies FILE`.
 
-Both transports require `--authoring-contract FILE` on start. Compile the
-operator's selected SABSA cell authoring standard with
+Both transports automatically enroll the JAI SABSA Baseline Delivery Profile on start.
+When the operator selects an additional SABSA cell authoring standard, compile it with
 `tools/sabsa.py compile-authoring-contract MANIFEST` and save its output to a
-private file. The contract binds all 36 coordinates, with each question's
+private file, then pass `--authoring-contract FILE`. The combined contract binds all 36 coordinates, with each question's
 mandate, inputs, deliverables and independent review guidance. Resume uses the
 captured policy and contract.
+When the agreed scope and required outputs are explicit, capture the operator's
+actual requirements in a private `jai.sabsa-engagement-scope/1` JSON file and
+pass `--delivery-scope FILE`. Use named coordinates such as `L2.what`, and
+include the scope, purpose, lifecycle stage, required types and known subject
+assignments. Optional minimum delivery and observed input declarations must
+reflect the actual agreement and evidence. See the operator guide at
+`docs/using/layered-engagement.md` for the maintained field contract. Without
+this optional structured input, the task remains the source of scope and
+contractual interpretation for professional review.
 
 For a reported `question_order_conflict`, retain the exact procedure reference.
 With the operator's instruction, use the common runtime's

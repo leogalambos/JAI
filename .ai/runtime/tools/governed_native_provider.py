@@ -179,7 +179,7 @@ def bootstrap(store, task_bytes, criteria_bytes, provider, work_item, limits,
               destinations=(), tools=(), packet_bytes=2097152, total_bytes=8388608, local_budget=None,
               project=None, execution_profile=None, execution_context_policy=None, sabsa_row_policy=None,
               workflow_policy=None, workflow_scopes=(), knowledge_scopes=(), project_inputs=None, authoring_contract=None,
-              entry_question=None, result_spec=None, sabsa=False):
+              entry_question=None, result_spec=None, sabsa=False, sabsa_scope=None):
     """Start a new-format engagement from the actual operator's explicit inputs.
 
     Args:
@@ -201,6 +201,8 @@ def bootstrap(store, task_bytes, criteria_bytes, provider, work_item, limits,
         entry_question: Optional exact L1 question for a bounded author and review.
         result_spec: Optional compiled registered content specification for the L6 artifact.
         sabsa: Pin the dedicated SABSA profile in the immutable routing snapshot.
+        sabsa_scope: Optional exact JSON scope, lifecycle stage and mandatory
+            identified subjects or artefacts supplied by the native parent.
         knowledge_scopes: Exact standalone question-scope input bytes supplied by the host.
         execution_context_policy: Explicit context from a current session selection;
             captured once at new-run entry, never applied on resume.
@@ -237,6 +239,16 @@ def bootstrap(store, task_bytes, criteria_bytes, provider, work_item, limits,
         raise ValueError('Native bootstrap requires an empty engagement')
     if entry_question is not None and entry_question not in QUESTIONS:
         raise ValueError('Native entry question must be one of the six registered questions')
+    if sabsa:
+        if entry_question is not None:
+            raise ValueError('SABSA requires assessment of the full matrix')
+        authoring_contract = routing.enroll_sabsa_contract(authoring_contract)
+        scoped_delivery = routing.delivery_scope(sabsa_scope, routing._parse_authoring_contract(authoring_contract))
+        if scoped_delivery is not None and not set(scoped_delivery.get('observed_inputs', [])) <= {
+                'project-input:' + name for name in (project_inputs or {})}:
+            raise ValueError('Explicit observed evidence must name actual supplied project inputs')
+    elif sabsa_scope is not None:
+        raise ValueError('Explicit SABSA scope requires dedicated SABSA enrollment')
     if result_spec is not None:
         import content_spec
         if (entry_question is not None or not isinstance(result_spec, dict)
@@ -263,10 +275,17 @@ def bootstrap(store, task_bytes, criteria_bytes, provider, work_item, limits,
         context_policy=execution_context_policy)
     models.pop('sabsa_row_policy', None)
     models.pop(routing.SABSA_PROFILE_KEY, None)
+    models.pop(routing.SABSA_BASELINE_KEY, None)
+    models.pop(routing.SABSA_PROJECTION_KEY, None)
+    models.pop(routing.SABSA_SCOPE_KEY, None)
     if sabsa_row_policy is not None:
         models['sabsa_row_policy'] = sabsa_row_policy
     if sabsa:
         models[routing.SABSA_PROFILE_KEY] = routing.SABSA_PROFILE
+        models[routing.SABSA_BASELINE_KEY] = routing.baseline_digest(authoring_contract)
+        models[routing.SABSA_PROJECTION_KEY] = hashlib.sha256(authoring_contract).hexdigest()
+        if scoped_delivery is not None:
+            models[routing.SABSA_SCOPE_KEY] = scoped_delivery
     selector, _ = model_router.resolve_snapshot(models, provider, 'light')
     catalogue = (ROOT / 'roles.json').read_bytes()
     rows = lc.loads(catalogue)['roles']
@@ -289,6 +308,9 @@ def bootstrap(store, task_bytes, criteria_bytes, provider, work_item, limits,
             authoring_contract=authoring_contract),
         'criteria': [], 'inherited': []}
     inputs = [('request', task), ('criteria', criteria), ('role-routing', policy)]
+    if sabsa_scope is not None:
+        inputs.append(('sabsa-delivery-scope', {'owner': human, 'source_role': 'input', 'origin': human,
+            'material': [store.put_blob(sabsa_scope)], 'criteria': [], 'inherited': [task_ref]}))
     if entry_question is not None:
         inputs.append(('native-entry-question', {'owner': human, 'source_role': 'input', 'origin': human,
             'material': [store.put_blob(entry_question.encode('utf-8'))], 'criteria': [], 'inherited': []}))
@@ -353,6 +375,8 @@ def bootstrap(store, task_bytes, criteria_bytes, provider, work_item, limits,
         inputs.append((identifier, record))
     request_ttl_ms = local_budget['iteration_ms']
     profile = _profile(controller, work_item, request_ttl_ms, limits, deadline_ms, local_budget)
+    if sabsa:
+        profile['profile_id'] = routing.baseline_profile_id(models)
     bootstrap_expiry = now + request_ttl_ms
     if deadline_ms is not None:
         bootstrap_expiry = min(bootstrap_expiry, deadline_ms)
@@ -1036,7 +1060,7 @@ def _delivery_resources(session, run, assignment, profile, response_contract, op
     store, packet = session.store, run.packet
     snapshot = run.execution['snapshot']
     owner = assignment['owner']
-    dedicated_sabsa = snapshot['models'].get(routing.SABSA_PROFILE_KEY) == routing.SABSA_PROFILE
+    dedicated_sabsa = snapshot['models'].get(routing.SABSA_PROFILE_KEY) in routing.SABSA_PROFILES
     authoring_contract = snapshot.get('authoring_contract')
     resources = {}
     def add(label, value, sources=(), procedure=False):
@@ -1440,6 +1464,30 @@ def _delivery_resources(session, run, assignment, profile, response_contract, op
                                'use it only to contextualize the assignment within the actual project evidence.')
         procedure_body['authoring_contract'] = add(
             'Scoped authoring contract: ' + coordinate, authoring_contract['cells'][coordinate], [policy])
+        if routing.SABSA_BASELINE_KEY in snapshot['models']:
+            current_state = store.read() if state is None else state
+            request_id = current_state.sources[('default', 'request')]['version_id']
+            scope_body = {'request_version_id': request_id,
+                          'explicit_scope': snapshot['models'].get(routing.SABSA_SCOPE_KEY)}
+            procedure_body['baseline_scope'] = add('Exact shared SABSA scope basis', scope_body, [policy])
+            authoring_rule += {
+                'setter': ' Apply the built-in baseline throughout the actual agreed scope. '
+                          'Identify explicit project requirements, the assessed subjects, stage and intended use. '
+                          'Preserve obligations and record uncertainty without making up facts.',
+                'author': ' Include one JSON material conforming to the baseline delivery envelope in the cell resource. '
+                          'Use exact delivered version or blob identities for sources. Assess every relevant artefact type, '
+                          'represent useful partial results and explicitly describe material gaps.',
+                'reviewer': ' Assess the exact structured baseline envelope and its supporting content independently. '
+                            'Challenge unsupported exclusions, implied completeness, omitted identifiable subjects, '
+                            'unjustified proposals, evidence and fitness for the requested stage.',
+            }[kind]
+            authoring_rule += (' Read baseline_scope in the procedure. Include request_version_id in scope_source_refs. '
+                               'When an explicit scope is enrolled, use its exact scope, purpose, stage, identified '
+                               'subjects, mandatory artefact types and exact contracted minimum_delivery for this coordinate. '
+                               'Without an explicitly enrolled partial minimum, mandatory delivery defaults to complete. Otherwise preserve the '
+                               'same agreed or provisional scope and intended use across cells and handoffs. '
+                               'Request clarification if an ambiguity is material. For observed claims use actual '
+                               'entitled observation products or explicitly enrolled external observation inputs.')
     row_policy = snapshot['models'].get('sabsa_row_policy')
     if kind == 'setter' and assignment['owner']['work_kind'] != 'question':
         row_mode = 'llm-assisted' if row_policy is None else lc._row_mode(row_policy, assignment['owner']['layer'])

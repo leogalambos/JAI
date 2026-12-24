@@ -1,7 +1,7 @@
 # Governed delivery protocol, version 1
 
 
-## SABSA content profile extension
+## SABSA delivery contracts
 
 The active source journal representation is format 9. The sole runtime writer records
 ordinary events without signatures or signing keys. Only explicit reserved L0
@@ -19,10 +19,22 @@ Recovery requires the journal and its referenced blob closure, not the journal
 alone. The storage representation retains semantic wire format
 `jai.semantic-return/1` and the same authority boundary.
 
+New dedicated native SABSA engagements use the versioned
+[JAI SABSA Baseline Delivery Profile](sabsa-baseline-delivery-catalogue.md).
+The existing routing policy captures the baseline version, canonical digest,
+exact compiled authoring projection and optional structured engagement scope.
+The dedicated workflow marker is `sabsa/2`. The Store validates the actual
+baseline answer envelope before admission. Final output assessment uses its
+admitted cell assessments and exact dependencies. Ordinary review, acceptance
+and release continue to use the existing lifecycle protocol and signed L0
+authority. The baseline binds a separate routing-policy contract; it does not
+require a historical `content_profile` selector.
+
+### Historical semantic content profile extension
+
 The profile's required `content_profile` field is `{logical_id, use_scope}`,
 identifying an existing authoritative source-selection slot, or is `null` for
-general processing without a SABSA-content
-claim. The slot explicitly selects an exact immutable policy VersionRef; issued
+processing without that historical content policy. The slot explicitly selects an exact immutable policy VersionRef; issued
 mandates capture that version as a dependency. It cannot silently relax an
 inherited SABSA requirement. The selected source contains canonical
 `jai-sabsa-content-profile/1` JSON: source editions and

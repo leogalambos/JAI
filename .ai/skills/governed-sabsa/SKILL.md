@@ -9,7 +9,8 @@ allowed-tools: Read, Grep, Glob, Bash, Task, Agent
 `tool-tier: orchestrate` (`Read, Grep, Glob, Bash, Task, Agent`)
 
 The SABSA command uses this internal contract for governed security architecture
-with a selected cell authoring standard. Its native parent uses the dedicated
+under the built-in versioned JAI SABSA Baseline Delivery Profile and any
+selected cell authoring standard extension. Its native parent uses the dedicated
 `governed_sabsa_entry.py` entry. The user supplies intent in ordinary language.
 
 Read [the native parent procedure](references/native-parent.md) before execution.
@@ -36,7 +37,7 @@ processing only under the actual operator instruction. An extension never
 revives an old grant or resolves an uncertain physical call. These search limits
 are not business requirements or proof that no solution exists.
 
-For a new engagement, the dedicated SABSA launcher records the selected cell contract and inputs,
+For a new engagement, the dedicated SABSA launcher records the baseline and any selected cell contract extension and inputs,
 creates the structural L1 gateway and emits its actual native invocation intent.
 It writes its machine-generated session/enrollment locators through the supported
 runtime. Reuse explicit existing destinations and measurement-tool enrollment

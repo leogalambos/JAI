@@ -2067,10 +2067,23 @@ def test_named_specialist_reference_is_deferred_and_scoped(tmp_path, monkeypatch
         assert not any(item['ref']['logical_id'].startswith('question-knowledge-scope:')
                        for item in member['packet']['manifest'])
         assert 'supported-fix-level' not in member['packet']['execution']['instructions'][0]['text']
-    assert member['packet']['execution']['deferred_references'] == {handle: lc.blob(captured)}
+    expected_references = {handle: lc.blob(captured)}
+    if legacy:
+        # A legacy, unclassified enrollment retains every optional reference
+        # declared for the selected role. The current QRadar role also inherits
+        # the Zero Trust method; those references must remain available.
+        expected_references = {
+            'role-reference:' + slug + ':' + section['projection_path'].split('/references/', 1)[1]:
+                lc.blob(compilation.files[section['projection_path']])
+            for module in manifest['roles'][slug]['modules'] for section in module['sections']
+            if section['delivery'] == 'optional'
+        }
+        assert handle in expected_references
+    assert member['packet']['execution']['deferred_references'] == expected_references
     view = lc.loads(store._blob(member['host_delivery']['prompt_blob_id']))
     workforce = lc.loads(store._blob(view['resources']['workforce']['handle'].removeprefix('resource:')))
-    assert workforce['deferred_references'] == [{'handle': handle, 'path': name}]
+    assert workforce['deferred_references'] == [
+        {'handle': key, 'path': key.split(':', 2)[2]} for key in sorted(expected_references)]
     assert captured not in lc.canonical(prepared)
     assert 'catalogue' not in view['resources']
     delivery = lc.loads(store._blob(member['host_delivery']['manifest_blob_id']))
@@ -2348,8 +2361,8 @@ def test_legacy_installed_zero_trust_guidance_is_prepared_and_replayed_offline(t
     monkeypatch.setattr(provider, 'ROOT', house)
     session, work, manifest, installed_bytes, installed_count = prepare(tmp_path / 'installed')
     resources = [session.store._blob(item['blob_id']) for item in manifest['resources']]
-    trigger = b'The assignment asks for Zero Trust resource access design'
-    guidance = b'Version the subject, workload and device identities'
+    trigger = b'The assignment asks for enterprise Zero Trust design, migration or independent assessment'
+    guidance = b'Version the baseline of actual assets, human and non-human identities'
     assert any(trigger in raw for raw in resources)
     assert all(guidance not in raw for raw in resources)
     assert installed_count == baseline_count

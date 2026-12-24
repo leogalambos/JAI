@@ -12,7 +12,7 @@ import sys
 
 import pytest
 
-from test_web_authority import authority_lab
+from test_web_authority import authority_lab, protected_tmp_path
 from test_web_authority_relay import _sign, relay_fixture
 from test_web_mcp_b0 import _args, _create, _service, inputs, local, routing_bundle
 from test_web_daemon import NOW
@@ -112,6 +112,12 @@ def _qualify(path, config, runtime, monkeypatch, capsys):
                                         "access_boundary_sha256", "service_uid")}
     return grant | {"schema_version": "jai-web-local-mcp-admission/1", "decision": "APPROVE",
                     "approved_from": NOW, "approved_until": config["listener_until"]}
+
+
+@pytest.fixture
+def tmp_path(protected_tmp_path):
+    """Keep synthetic administrator and native input paths under protected ancestry."""
+    return protected_tmp_path
 
 
 def _anchor(profile, tmp_path, monkeypatch):

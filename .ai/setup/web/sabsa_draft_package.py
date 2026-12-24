@@ -30,6 +30,7 @@ _SKILL = f"skills/{_NAME}"
 _MARK = "DRAFT / INCOMPLETE — NOT GOVERNED"
 _SELF = ".ai/setup/web/sabsa_draft_package.py"
 _CATALOGUE = ".ai/runtime/sabsa/governed-catalogue.json"
+_BASELINE = ".ai/runtime/sabsa/baseline-delivery-profile.json"
 _LIFECYCLE = ".ai/runtime/tools/lifecycle.py"
 _AUTHORING = ".ai/runtime/tools/sabsa_authoring.py"
 _STANDARD_GUIDANCE = ".ai/skills/sabsa-library/SKILL.md"
@@ -86,7 +87,7 @@ Security Architecture (SABSA). Use a separate engagement ID and scope.
    evidence, findings and decisions separately when files are available.
 3. Use the [matrix index](references/matrix.md) or optional local progress
    operation for eligible cells. Open
-   one selected cell contract, its immediate predecessor outputs, source
+   one selected cell contract (including its JAI baseline guidance), its immediate predecessor outputs, source
    evidence and standard sections. A group request is a succession of
    bounded cell steps. Do not load all 36 contracts into one model call.
 4. Open [standard selection](references/standards.md) for engagement setup
@@ -135,7 +136,9 @@ For one eligible cell perform these phases in separate, explicit steps:
 
 - **Setter (draft criteria):** select the exact cell and source versions;
   formulate its bounded question, required deliverables, measurable draft
-  criteria and evidence. Record applicability and gaps. Choose an
+  criteria and evidence. Assess the baseline artefact types relative to the
+  agreed scope and sources. Record applicability, information sufficiency,
+  delivery status and limitations separately. Choose an
   appropriate professional perspective based on the deliverable and record
   its role ID and reference version in the criteria.
 - **Author (candidate):** produce a candidate against those criteria;
@@ -145,7 +148,9 @@ For one eligible cell perform these phases in separate, explicit steps:
   from authoritative requirements. Where applicable, distinguish business
   requirements, measurable business attributes, architectural decisions,
   supporting evidence, assumptions, dependencies and unresolved questions
-  in the candidate. Never fake observations.
+  in the candidate. Develop useful partial results when possible, and
+  record a gap for missing content. Reuse an applicable existing result.
+  Never invent facts or observations to populate a cell.
 - **Reviewer (simulated/advisory):** inspect this exact candidate against
   its criteria, evidence, cross-cell trace, applicable standards, internal
   consistency, risks and missing evidence. Record findings with rationale,
@@ -189,7 +194,13 @@ _STANDARDS = """# Select methodology and standards
 
 **DRAFT / INCOMPLETE — NOT GOVERNED**
 
-Use the versioned project-owned JAI minimum matrix. Its method source
+Use the versioned project-owned JAI minimum matrix and JAI SABSA Baseline
+Delivery Profile. Each cell reference contains its scoped baseline guidance.
+The profile gives conditional potential artefacts and independent assessment
+guidance for the intended lifecycle stage. Treat the reviews here as simulated
+and advisory. The optional draft checkpoint checker verifies checkpoint
+structure and dependency state only. It grants no architecture-validation
+or acceptance authority. The baseline's method source
 references below identify adopted scope. Their external publications are
 not included. Ask the user whether another cell authoring standard is
 applicable. For each selected standard, record its exact title, edition
@@ -222,6 +233,14 @@ validation, and no structural check confers conformity or approval.
 ## Canonical method source references
 
 {methods}
+
+## Evidence-bounded baseline delivery
+
+Profile `{profile_id}`, version `{profile_version}`, semantic digest
+`{profile_digest}`. This is a digest of the maintained source, not a
+trusted signature or proof of host execution.
+
+{baseline_rules}
 """
 
 _ROLE_SELECTION = """# Select a professional perspective
@@ -431,8 +450,11 @@ def _read(root, path):
     return _read_resource(root, path)[0]
 
 
-def _matrix(root, version):
+def _matrix(root, version, *, baseline_raw=None):
     catalogue = ir._decode(_read(root, _CATALOGUE))
+    if baseline_raw is None:
+        baseline_raw = _read(root, _BASELINE)
+    baseline = lifecycle.loads(baseline_raw)
     policy = lifecycle._row_policy("deterministic", None)
     groups = {f"L{row['layer']}.{row['question']}": (name, row)
               for name, row in catalogue["groups"].items() if row["question"] in lifecycle.ROW_QUESTIONS}
@@ -447,17 +469,60 @@ def _matrix(root, version):
                                  "layer": layer, "question": question, "purpose": definition["purpose"],
                                  "dependencies": previous + local, "row_dependencies": local,
                                  "handoff_dependencies": previous, "reference": f"cells/{identifier}.md"}
-    if set(groups) != set(cells):
-        raise ValueError("canonical catalogue and dispatch policy must describe the same 36 cells")
+    if set(groups) != set(cells) or set(baseline["cells"]) != set(cells):
+        raise ValueError("canonical catalogues and dispatch policy must describe the same 36 cells")
     hashes = {path: ir._sha(_read(root, path)) for path in (_CATALOGUE, _LIFECYCLE, _AUTHORING, _STANDARD_GUIDANCE, _COMMAND)}
+    hashes[_BASELINE] = ir._sha(baseline_raw)
     matrix = {"schema": "jai-sabsa-draft-matrix/1", "jai_version": version,
               "canonical_sha256": ir._sha(ir.encode(hashes)), "catalogue_id": catalogue["catalogue_id"],
               "catalogue_version": catalogue["catalogue_version"], "method_sources": catalogue["method_sources"],
+              "baseline_profile": {"id": baseline["profile_id"], "version": baseline["profile_version"],
+                                   "digest": ir._sha(lifecycle.canonical(baseline))},
               "canonical_sources": hashes, "cells": cells}
     return matrix, catalogue
 
 
-def _cell_page(identifier, cell, catalogue):
+def _baseline_section(value):
+    if isinstance(value, dict):
+        return "\n".join(f"- **{key.replace('_', ' ').capitalize()}** — {item}" for key, item in value.items())
+    if isinstance(value, list):
+        return "\n".join(f"- {item}" for item in value)
+    return value
+
+
+def _baseline_cell(specification, profile):
+    lines = ["## JAI SABSA Baseline Delivery Profile", "",
+             f"Profile `{profile['id']}` version `{profile['version']}`.",
+             f"Canonical semantic digest `{profile['digest']}`.",
+             "Use the applicability, sufficiency and delivery rules in [standard selection](../standards.md).",
+             "", specification["purpose"], ""]
+    for artefact in specification["artefacts"]:
+        lines.extend([f"### {artefact['title']}", "", f"Contract identity `{artefact['id']}`.", "",
+                      artefact["applicability"], "", "Potential sources and prerequisites", "",
+                      _baseline_section(artefact["prerequisites"]), "", "Complete content", "",
+                      _baseline_section(artefact["required_properties"]), ""])
+        if artefact["conditional_properties"]:
+            lines.extend(["Conditional content", ""])
+            lines.extend(f"- **{key.replace('_', ' ').capitalize()}** — {item['content']} when {item['condition']}."
+                         for key, item in artefact["conditional_properties"].items())
+            lines.append("")
+        lines.extend(["Partial content", "", artefact["partial_content"], "",
+                      "Minimum partial properties — " + ", ".join(artefact["partial_required_properties"]), "",
+                      "Advisory validation considerations", "", _baseline_section(artefact["validation"]), "",
+                      "Possible existing record types — " + (", ".join(artefact["record_types"]) or "structured semantic content"),
+                      ""])
+    relationship = specification["relationships"]
+    lines.extend(["### Architectural relationships", "", relationship["purpose"], "",
+                  "Candidate upstream coordinates — " + (", ".join(relationship["upstream"]) or "engagement inputs"),
+                  "Candidate downstream coordinates — " + (", ".join(relationship["downstream"]) or "agreed delivery purpose"),
+                  "", "### Through-life management", "", _baseline_section(specification["management_activity"]),
+                  "", "### Responsibilities", "", "Authoring perspective — " + specification["authoring_role"],
+                  "Review expertise — " + specification["reviewing_role"],
+                  "", "Draft simulates advisory review only.", ""])
+    return lines
+
+
+def _cell_page(identifier, cell, catalogue, baseline, profile):
     definition = catalogue["groups"][cell["group"]]
     lines = [f"# {identifier} — {cell['group']}", "", f"**{_MARK}**", "",
              f"Standard coordinate: {cell['standard_cell_id']}", "", definition["purpose"], "",
@@ -471,7 +536,7 @@ def _cell_page(identifier, cell, catalogue):
              "Other canonical relationship types: " + ", ".join(catalogue["relations"]), "",
              "Use the applicable relationships with evidence, and mark unresolved applicability or missing evidence.",
              "A draft review inspects the exact candidate and criteria before handing off.", ""]
-    return "\n".join(lines).encode()
+    return "\n".join(lines + _baseline_cell(baseline["cells"][identifier], profile)).encode()
 
 
 def _matrix_page(matrix):
@@ -567,9 +632,11 @@ def _inputs(root):
     inventory_bytes = (raw, ir.encode({"schema_version": ir.MANIFEST_VERSION, "ir_sha256": digest,
                                        "source_sha256": snapshot["package"]["source_sha256"]}))
     version = snapshot["package"]["release"]
-    matrix, catalogue = _matrix(root, version)
+    baseline_raw = _read(root, _BASELINE)
+    baseline = lifecycle.loads(baseline_raw)
+    matrix, catalogue = _matrix(root, version, baseline_raw=baseline_raw)
     role_files, role_origins, role_digest = _role_projection(snapshot, digest)
-    generators = {_SELF, _NAMING, _CATALOGUE, _LIFECYCLE, _AUTHORING, _STANDARD_GUIDANCE, _COMMAND, _STATE, _SCHEMA, _BUDGET,
+    generators = {_SELF, _NAMING, _CATALOGUE, _BASELINE, _LIFECYCLE, _AUTHORING, _STANDARD_GUIDANCE, _COMMAND, _STATE, _SCHEMA, _BUDGET,
                   ".ai/setup/web/ir.py", ".ai/setup/web/routing/route.py", ".ai/runtime/tools/role_context_contract.py",
                   ".ai/setup/web/routing/compiler.py", ".ai/setup/web/packaging_archive.py",
                   ".ai/setup/web/package.schema.json", ".ai/setup/web/adapters/chatgpt.py",
@@ -590,20 +657,30 @@ def _inputs(root):
             actual_sources.add(reference)
         files.append(_logical(snapshot, inputs, f"{_SKILL}/{path}", content, reference, actual_sources, identifier))
 
-    add("SKILL.md", _ENTRY.encode(), sources=(_COMMAND, _STANDARD_GUIDANCE))
+    add("SKILL.md", _ENTRY.encode(), sources=(_COMMAND, _STANDARD_GUIDANCE, _BASELINE))
     add("references/matrix.json", ir.encode(matrix), _CATALOGUE, matrix["canonical_sources"])
     add("references/matrix.md", _matrix_page(matrix), _CATALOGUE, matrix["canonical_sources"])
     for identifier, cell in matrix["cells"].items():
-        add("references/" + cell["reference"], _cell_page(identifier, cell, catalogue), _CATALOGUE, (_LIFECYCLE,))
-    add("references/workflow.md", _WORKFLOW.encode(), _COMMAND, (_LIFECYCLE, _CATALOGUE, _STANDARD_GUIDANCE))
-    methods = "\n".join(f"- {key}: {value['title']} ({value['edition']}). {value['adopted_scope']}"
-                        for key, value in matrix["method_sources"].items())
+        add("references/" + cell["reference"],
+            _cell_page(identifier, cell, catalogue, baseline, matrix["baseline_profile"]),
+            _CATALOGUE, (_LIFECYCLE, _BASELINE))
+    add("references/workflow.md", _WORKFLOW.encode(), _COMMAND, (_LIFECYCLE, _CATALOGUE, _STANDARD_GUIDANCE, _BASELINE))
+    methods = "\n".join(f"- {key} — {value['title']} ({value['edition']}). {value['adopted_scope']} "
+                        f"{value['status']} [Publisher]({value['url']})."
+                        for key, value in baseline["method_sources"].items())
+    baseline_rules = "\n\n".join(f"### {key.replace('_', ' ').capitalize()}\n\n{_baseline_section(value)}"
+                                 for key, value in baseline["rules"].items())
     add("references/standards.md", _STANDARDS.format(sections=", ".join(sabsa_authoring.CELL_CONTRACT_SECTIONS),
-                                                    methods=methods).encode(), _STANDARD_GUIDANCE, (_AUTHORING, _CATALOGUE))
+                                                    methods=methods,
+                                                    profile_id=matrix["baseline_profile"]["id"],
+                                                    profile_version=matrix["baseline_profile"]["version"],
+                                                    profile_digest=matrix["baseline_profile"]["digest"],
+                                                    baseline_rules=baseline_rules).encode(), _STANDARD_GUIDANCE,
+        (_AUTHORING, _CATALOGUE, _BASELINE))
     template = sabsa_draft_state.new_checkpoint(matrix, {
         "id": "example-engagement", "scope": "Replace with confirmed scope", "context": "Replace with confirmed context"})
     checkpoint_text = _CHECKPOINT.encode() + b"\n## Initial JSON template\n\n```json\n" + ir.encode(template) + b"```\n"
-    add("references/checkpoint.md", checkpoint_text, _STATE, (_SCHEMA, _CATALOGUE, _LIFECYCLE))
+    add("references/checkpoint.md", checkpoint_text, _STATE, (_SCHEMA, _CATALOGUE, _LIFECYCLE, _BASELINE))
     add("references/sabsa-draft-checkpoint.schema.json", _read(root, _SCHEMA), _SCHEMA)
     for path, content in role_files.items():
         reference, sources, identifier = role_origins[path]

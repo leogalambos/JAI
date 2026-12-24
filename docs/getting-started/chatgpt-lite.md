@@ -69,6 +69,12 @@ New steps open their relevant contracts and evidence. A new selection,
 exported draft or handoff includes package provenance. The chat host controls
 actual reference access, context retention and model execution.
 
+Lite can use the [JAI SABSA Baseline Delivery Catalogue](../reference/sabsa-baseline-delivery-catalogue.md)
+as advisory guidance when you supply the applicable version and scoped
+cell reference. The structured 36-cell checkpoint workflow is a separate
+[SABSA Draft](jai-sabsa-draft.md) distribution. Governed validation,
+verified independent review and cryptographic acceptance require native JAI.
+
 ## Try the same download in Claude
 
 Use the verified JAI Lite ZIP on an eligible Claude surface that offers

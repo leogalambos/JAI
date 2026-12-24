@@ -152,7 +152,10 @@ Applied Business Security Architecture (SABSA), a method for designing
 security around business needs, adds recorded handoffs across all six
 design layers, independent review and formal human decisions. Use the
 native workflow and follow its setup and approval requirements. The Codex
-route has live validation. Claude Code has a maintained integration and
+carrier has live validation for its previously recorded qualification scope.
+The new source baseline has deterministic local regression and synthetic native
+progression evidence; a new live provider qualification has yet to be performed.
+Claude Code has a maintained integration and
 local contract checks, with live governed execution still to be verified
 for the release. [Governed security architecture workflow](../reference/sabsa-delivery-profile.md).
 

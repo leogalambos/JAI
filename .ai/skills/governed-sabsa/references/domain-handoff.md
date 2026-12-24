@@ -2,8 +2,8 @@
 
 Ordinary bounded analysis, criteria lookup, research, development, diagnosis,
 repository maintenance and domain calculations keep their existing workflows.
-Use this handoff for governed SABSA security architecture with a selected cell
-authoring standard. For other tasks, report any outstanding authority or
+Use this handoff for governed SABSA security architecture with the built-in
+baseline and any selected cell authoring standard extension. For other tasks, report any outstanding authority or
 governance requirement in the domain's own workflow.
 
 1. Preserve the actual request, intended output/use, scope and immutable input
@@ -11,7 +11,7 @@ governance requirement in the domain's own workflow.
    findings, assumptions and unresolved questions as applicable. Prior standalone
    work is attributable input, not retroactive Gen2 verification or acceptance.
 2. Invoke the dedicated SABSA entry through `/sabsa` in Claude or
-   `$workflow-sabsa` in Codex. The native parent compiles the chosen standard,
+   `$workflow-sabsa` in Codex. The native parent compiles any additional chosen standard,
    preserves exact inputs and applies the row controls in the
    [native parent procedure](native-parent.md).
 3. If this is continuation, name the existing engagement and its exact current

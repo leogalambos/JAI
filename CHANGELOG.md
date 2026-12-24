@@ -1,5 +1,34 @@
 # Changelog
 
+## 26.12.7
+
+### Evidence-bounded SABSA architecture delivery
+
+- New dedicated native SABSA engagements enroll the versioned JAI SABSA
+  Baseline Delivery Profile for all 36 matrix cells. Scoped applicability,
+  information sufficiency, complete and partial artefacts, source provenance,
+  typed traceability and through-life management activities govern delivery.
+  The Store validates structured answers and assesses output closure;
+  independent review and signed human acceptance retain their existing gates.
+  Historical engagements retain their enrolled contracts. Adopt the baseline
+  through explicit reassessment in a new engagement.
+  [Delivery catalogue](docs/reference/sabsa-baseline-delivery-catalogue.md).
+- SABSA Draft includes the baseline cell guidance and its canonical digest.
+  Lite offers the baseline as advisory guidance. Native reporting provides
+  scoped assessment and private result export. The new baseline's full
+  documentary view renderer and live provider qualification remain pending.
+  [Governed SABSA workflow](docs/using/layered-engagement.md).
+
+### Regression and verification efficiency
+
+- Routine known-impact development checks defer catalogued end-to-end
+  progressions where other affected tests cover each changed input. Explicit
+  categories, unknown impact, directly changed progression tests and inputs
+  requiring end-to-end coverage retain their checks. Full Python verification
+  checks the pinned MCP prerequisites before starting. GitHub validation
+  checks the canonical baseline catalogue against its generated reference.
+  [Test profiles](docs/operations/testing.md).
+
 ## 26.12.6
 
 ### Expanded ChatGPT, Claude and Copilot distributions

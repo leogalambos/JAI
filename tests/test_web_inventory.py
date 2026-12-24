@@ -186,6 +186,7 @@ def test_base_edit_updates_effective_reference_and_indexes(checkout):
 
 
 def test_additive_role_and_ancestry_update_after_regeneration(checkout):
+    original_roles = set(inventory.compile_inventory(checkout)['records']['role'])
     path = checkout / ".ai/role-library/roles/baseline-audit-specialist.yaml"
     fixture = ROOT / "tests/fixtures/web-inventory/specialist.yaml"
     shutil.copyfile(fixture, path)
@@ -196,7 +197,7 @@ def test_additive_role_and_ancestry_update_after_regeneration(checkout):
     first_role = ir.lookup(first, "role", path.stem)
     assert first_role["record"]["data"]["lineage"]["ancestry"] == ["chief-information-officer"]
     assert path.relative_to(checkout).as_posix() in first_role["record"]["source_paths"]
-    assert len(first["records"]["role"]) == 315
+    assert set(first['records']['role']) == original_roles | {path.stem}
     path.write_text(path.read_text().replace("Synthetic capacity", "Synthetic operational capacity"))
     _regenerate(checkout)
     second = inventory.compile_inventory(checkout)

@@ -15,8 +15,9 @@ inputs only on the operator's explicit instruction. Apply the recorded plan in
 prepare, create and update. Review actual omissions against the applicable schema
 and gates.
 
-For a new governed engagement, compile that selected standard privately and pass it to the
-dedicated SABSA start with `--authoring-contract` as described by the skill.
+For a new governed engagement, the dedicated SABSA start enrolls the built-in
+JAI SABSA Baseline Delivery Profile. Compile any additionally selected standard
+privately and pass it with `--authoring-contract` as described by the skill.
 
 For lifecycle, show or maintain current/transition/target and lifecycle state using the 3.2 lifecycle commands. For overlays, create/validate external framework mappings without reproducing licensed standards. For reuse, prefer namespaced references to approved shared SABSA libraries over copying architecture elements. For documents, list the specialist views and generate the requested one from the single source model.
 

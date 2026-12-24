@@ -690,6 +690,21 @@ class Workflow:
         """
         import governed_sabsa
         state = self.store.read()
+        if state._baseline_deliveries:
+            import governed_sabsa_baseline
+            report = governed_sabsa_baseline.assess_output(state, subject['ref'], subject['use_scope'])
+            if report is not None:
+                basis = state.evaluate(subject['ref'], subject['use_scope'])
+                if audience == 'private':
+                    return {**report, 'basis': basis}
+                if audience != 'public':
+                    raise ValueError('Unsupported report audience')
+                return {'audience': 'public', 'profile_digest': report['profile_digest'],
+                        'assessed_cells': len(report['assessed_cells']),
+                        'blocking_deficiencies': len(report['blocking']),
+                        'material_limitations': len(report['material_limitations']),
+                        'qualified': basis['qualified'], 'accepted': basis['accepted'],
+                        'release_eligible': basis['release_eligible']}
         if audience == 'private':
             return governed_sabsa.assess(state, subject['ref'], subject['use_scope'])
         return governed_sabsa.render(state, subject['ref'], subject['use_scope'], audience)['report']
@@ -732,6 +747,10 @@ class Workflow:
                 complete = False
             finally:
                 state.scope = prior
+        if state._baseline_deliveries:
+            import governed_sabsa_baseline
+            result['baseline_delivery'] = governed_sabsa_baseline.assess_output(
+                state, subject['ref'], subject['use_scope'])
         return {'subject': subject, 'complete_layer': complete, **result}
 
 

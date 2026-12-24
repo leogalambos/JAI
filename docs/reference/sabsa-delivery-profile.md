@@ -1,5 +1,10 @@
 # SABSA-related delivery profile
 
+New dedicated native engagements enroll the **JAI SABSA Baseline Delivery
+Profile** described in the [generated 36-cell reference](sabsa-baseline-delivery-catalogue.md).
+Its content and scope rules are specified separately from the historical
+governed content profile below. Existing engagements retain their originally
+enrolled contract; adoption requires explicit reassessment in a new engagement.
 
 **JAI governed architecture delivery, version 1** is a local delivery profile
 informed by the identified SABSA publications below. It is not an official SABSA
@@ -59,9 +64,73 @@ the requested scope requires an explicit entitled decision.
 
 The source register stores public bibliographic references where suitable; confidential sources and their identifying provenance remain in private records. Public documentation must not expose private input identifiers. The profile selects source requirements by stable reference without publishing licensed source content unnecessarily.
 
+### Evidence-bounded baseline and methodology findings
+
+The [JAI SABSA Baseline Delivery Profile catalogue](sabsa-baseline-delivery-catalogue.md)
+defines a separately versioned, JAI-owned contract for the existing 36
+coordinates. The original governed architecture delivery profile version 1
+described on this page retains its interpretation for historical engagements.
+An engagement's selected contract and version govern its obligations. The
+catalogue supplies candidate information products and the rules for establishing
+their applicability, supported content and limitations.
+
+The following publisher sources inform the baseline methodology:
+
+| Source | Finding | Verification boundary |
+| --- | --- | --- |
+| [SABSA Executive Summary](https://sabsa.org/sabsa-executive-summary/) | Enterprise and solution scope, business value, proportionate treatment of threats and opportunities, two-way traceability and through-life management are central to the method. | Public publisher text reviewed. |
+| W100 (2009) and R101 (2018), [publisher resource catalogue](https://sabsa.org/white-paper-requests/) | W100 explains the method; R101 updates both matrices. The existing source mappings above distinguish architecture products from management activities. | Publisher titles, dates and availability verified. The publisher requires a download request containing contact details for the full texts. The existing version-pinned citations retain their historical scope. |
+| W102 (2018), [publisher resource catalogue](https://sabsa.org/white-paper-requests/), and [Risk Managed](https://sabsa.org/the-attributers-blog-risk-managed/) | Assess uncertainty in business outcomes, including beneficial opportunities and harmful effects. Management concerns both exposures and business performance over time. | Publisher description and public founder guidance reviewed. The detailed risk-management papers and any later revisions were unavailable for full-text review. |
+| W105 (January 2026), [SABSA Enterprise Security Architecture Principles](https://sabsa.org/w105-sabsa-enterprise-security-architecture-principles/) | Principles should be justified by business drivers and connected to the expected advantages and demonstrable benefits for stakeholders. | Publisher description reviewed. The full paper requires a download request. |
+| [Traceable](https://sabsa.org/the-attributers-blog-traceable/) | A tailored attribute profile associates business requirements with meaningful measures and targets. Operational feedback helps assess retained risk against business-authorized expectations. | Public founder guidance reviewed. Current detailed authorized Business Attributes Profiling guidance and the taxonomy were unavailable for review. |
+
+No contact details were submitted to obtain publications. The public descriptions
+and existing source mappings establish a limited methodological basis. A claim
+of conformity to a specific detailed publication or edition requires access to
+its authoritative content and independent review for the selected scope.
+
+The baseline makes the following substantive adaptations:
+
+- **Management Architecture** is the L6 perspective, including security service
+  management. Management activities also relate directly to the contextual,
+  conceptual, logical, physical and component views. Activity specifications,
+  measured observations and evidence remain distinct information products.
+- Conceptual principles include business justification and intended stakeholder
+  advantages or benefits. Realized benefits require evidence appropriate to the
+  claim. This reflects the public description of W105.
+- The Business Attributes Profile covers attributes justified by identifiable
+  business needs. Proposed measurement methods and targets retain their proposed
+  status until appropriately approved. Objective methods may be quantitative or
+  qualitative. Actual results require observations.
+- Controls, processes and technologies follow the business requirements,
+  architectural stage and scope. A risk or opportunity need only be represented
+  when identifiable. Information about technologies or numerical exposure may
+  remain unknown. Unknown applicability requires investigation or a recorded
+  limitation.
+
+The overarching business orientation, two-way traceability, risk and opportunity
+focus, attributes profiling and through-life management have direct support in
+the public SABSA sources. The named catalogue products, detailed fields,
+structured partial records, deterministic rules, review records and governed
+acceptance are JAI operationalization. Explicit mandatory deliverables, business
+targets, risk acceptance limits and intended uses come from the engagement's
+authorized requirements. Standalone publications, detailed quantitative
+assessment and technology-specific designs are recommended where appropriate to
+the subject and scope. The JAI catalogue carries no claim of SABSA endorsement,
+accreditation or certification and does not reproduce the protected taxonomy or
+matrices.
+
 ## 2. Engagement profile
 
-Before substantive work, the entitled setter records a versioned engagement profile containing:
+For the new baseline, the native parent captures the actual engagement task,
+available inputs and selected baseline or extension before substantive work.
+The optional [structured scope](../using/layered-engagement.md#select-an-authoring-contract)
+binds the explicit purpose, stage, scope, known subjects and mandatory
+artefacts. Cell setters and independent reviewers assess the relevant concerns
+against that basis, including material uncertainty.
+
+For the historical semantic content policy, the selected versioned engagement
+profile specifies:
 
 - requested architecture scope, stakeholders, decision purpose, and lifecycle horizon;
 - selected external method sources and JAI profile versions;
@@ -109,7 +178,10 @@ journals may record model-proposed prerequisites under the earlier
 
 ## 3. Required information-unit baseline
 
-The following is the **JAI minimum** for this profile. It does not attribute this
+The following is the **JAI minimum** for the historical semantic content profile.
+The [new baseline catalogue](sabsa-baseline-delivery-catalogue.md) defines the
+scoped artefact assessment rules for newly enrolled dedicated engagements.
+JAI does not attribute this
 exact document list to SABSA. Source mapping and substantive sufficiency require
 independent subject review for the engagement's adopted scope.
 
@@ -130,7 +202,8 @@ Every selected realization must have an explicit justification path through the 
 
 Backward traceability answers why an element exists; forward traceability answers where an obligation is realized and measured. Required but unrealized obligations, unjustified controls, missing measures, contradictory assumptions, and changed dependencies appear in the completeness report. A dependency on an existing version is distinct from a proposed design relationship to a future element.
 
-The local catalogue `.ai/runtime/sabsa/schema/documents.json` groups its views
+For the strict file library and historical semantic content profile, the local
+catalogue `.ai/runtime/sabsa/schema/documents.json` groups its views
 into these families:
 
 | Family | Views and purpose |
@@ -148,7 +221,13 @@ or more views, with required audience and detail. Requested source-specific
 products absent from the catalogue require an additional governed view or an
 explicit entitled scope decision.
 
-The tailored Business Attributes Profile is a required conceptual information product under this JAI profile, whether rendered as its own view or as an explicitly identifiable part of another approved publication. Do not lose it merely because the current local catalogue lacks a standalone view name.
+The tailored Business Attributes Profile is a required conceptual information
+product under the historical semantic content policy, whether rendered as its
+own view or as an identifiable part of another publication. In the new baseline,
+its required extent follows the agreed scope and identifiable business needs,
+including explicit contractual requirements to deliver a full or partial BAP.
+The new baseline provides the structured report and exact private material export;
+its own complete deterministic documentary view renderer is not yet available.
 
 Management activities are accounted for across the contextual, conceptual, logical, physical, and component perspectives, not only production operation. Each required activity has an objective, responsible actor, inputs/outputs, applicable scope, trigger/timing, controls, and evidence obligation. Activity definitions and their execution observations are distinct records.
 
@@ -194,7 +273,17 @@ The practitioner site [ArchiMate SABSA](https://yasenstar.github.io/ArchiMate_SA
 
 Independent subject review assesses whether the chosen source obligations and information-unit catalogue are appropriate and sufficient for the requested scope. Record the reviewer's assigned competence and any limitations; a role label or schema pass does not establish expertise.
 
-For each delivered scope, the completeness report records:
+The native baseline assessment reports scoped cell assessments, artefacts,
+blocking deficiencies, material limitations and traceability. The existing
+lifecycle also reports current qualification, acceptance and release eligibility.
+The independent reviewer assesses source credibility, feasibility, measurement
+validity, relevant missing information and fitness for the requested purpose.
+Signed L0 acceptance requires explicit acknowledgement of material gap IDs and
+remains blocked by applicable mandatory deficiencies. See
+[governed SABSA content and views](../operations/sabsa-content.md).
+
+For each delivered scope under the historical semantic content profile, the
+completeness report records:
 
 1. Selected source/profile versions and the entitled scope decision.
 2. Required information units, relationships, and publication views, including their layer/question assignments.
@@ -203,8 +292,9 @@ For each delivered scope, the completeness report records:
 5. Explicit exclusions with authority, rationale, consequences, and expiry/review condition where applicable.
 6. Receiving-use acceptance, required human acceptance, and release permission as separate statuses.
 
-Withhold acceptance of the affected requested product when required source
-content, a unit, a relationship, review, evidence or a publication is missing.
+Under either contract, withhold acceptance of the affected requested product
+when a mandatory applicable obligation or required review is unsatisfied, or a
+blocking deficiency prevents fitness for the intended purpose.
 During ordinary SABSA draft work, the operator may record that a missing
 input will remain outstanding and continue with independent outputs. The
 requirement stays open for any approval or release that depends on it. A cell

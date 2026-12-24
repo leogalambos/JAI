@@ -1,7 +1,7 @@
 # Governed SABSA content and views
 
 
-## Select a bounded content profile
+## Select the delivery contract
 
 The [delivery profile](../reference/sabsa-delivery-profile.md) identifies the
 adopted public sources and their limitations. The
@@ -10,12 +10,31 @@ original minimum catalogue. It supports a bounded SABSA-related deliverable;
 neither a populated matrix nor a successful structural check establishes formal
 SABSA conformity or certification.
 
-An engagement selects an exact, immutable content-policy source through its
+New dedicated native SABSA engagements automatically enroll the versioned
+[JAI SABSA Baseline Delivery Profile](../reference/sabsa-baseline-delivery-catalogue.md).
+The immutable routing policy binds its canonical digest and exact compiled
+cell contract. An optional `--authoring-contract FILE` extends the baseline;
+`--delivery-scope FILE` captures explicit scope, lifecycle stage, subjects and
+mandatory artefact requirements. See the [operator workflow](../using/layered-engagement.md#select-an-authoring-contract)
+for the input format and partial-delivery rules.
+
+Each of the 36 cells requires a scoped assessment. Applicable artefacts with
+supporting information or a legitimate design basis can be produced or reused.
+Partial results, missing information and justified scope dispositions remain
+explicit. The Store validates the actual answer envelope and its entitled
+source references on admission. Independent review determines substantive
+adequacy for the purpose. Mandatory requirements and blocking deficiencies
+prevent incompatible acceptance. Material limitation identifiers require
+acknowledgement in the signed L0 acceptance reason.
+
+### Historical semantic content profile
+
+An engagement enrolled under the historical semantic content profile selects an
+exact, immutable content-policy source through its
 governing profile. That policy declares the intended claim, editions, scope,
 audiences, required information units, relationships and publication views.
-General processing without a content profile makes no SABSA-content claim. A
-request for SABSA deliverables cannot be satisfied by silently selecting that
-lighter mode.
+General processing without an enrolled SABSA delivery contract makes no
+SABSA-content claim. Historical engagements retain their original contract.
 
 Every included layer addresses What, Why, How, Who, Where and When at its own
 abstraction level. The conceptual scope includes a tailored Business Attributes
@@ -27,8 +46,9 @@ invent an appetite or assert that a proposed target has been achieved.
 
 Authors submit canonical structured content as immutable product material through
 the [normal layer-local workflow](normal-layered-workflow.md). A unit has a stable
-local key; its exact containing product identifies its version. References to
-other units name the exact product and local key. A filesystem location or a
+local key in the historical profile; baseline artefacts have an ID and revision.
+Their containing product identifies the exact version. Resolved references name
+the exact product and appropriate local identity. A filesystem location or a
 human-readable title cannot select a current version.
 
 The containing product supplies ownership, inputs, evidence and provenance.
@@ -81,27 +101,58 @@ python3 .ai/runtime/tools/governed_workflow.py \
   --store /operator/engagement.jsonl --engagement engagement-id \
   --config /operator/host-config.json \
   content-status /operator/output-use.json --audience private
+```
 
+For baseline engagements, `content-status` returns the assessment of the exact
+output's causal closure, including assessed cells, artefacts, limitations,
+blocking deficiencies, traceability and current qualification and permission
+facts. Its public audience returns a metadata-safe summary with counts and
+permission facts. Use the private native result export to obtain the exact
+product material and `result.json` with the `baseline_delivery` report:
+
+```sh
+python3 .ai/runtime/tools/governed_layered.py export-result \
+  --session /operator/engagement.session.json --work-item architecture \
+  --out /operator/architecture-result
+```
+
+Use the actual session, work item and an operator-controlled destination. The
+export is private; its manifest reports qualification, acceptance and release
+eligibility separately. The
+baseline has a separate structured report and result export. It does not yet
+have that historical profile's complete semantic view renderer.
+
+Connected and persistent integrations use the existing scoped native
+qualification, acceptance and release facts. Read-only MCP connections retain
+their read-only boundary, and receipt-enabled connections require the existing
+authority proof. Obtain detailed baseline reports through the native reporting
+and export commands above.
+
+For the historical semantic content profile, the following command renders its
+deterministic JSON/Markdown views:
+
+```sh
 python3 .ai/runtime/tools/governed_workflow.py \
   --store /operator/engagement.jsonl --engagement engagement-id \
   --config /operator/host-config.json \
   content-views /operator/output-use.json --audience private
 ```
 
-The first command reports current content status; the second returns the report
-and deterministic JSON/Markdown views selected by the content profile. Use
-`--audience public` for the constrained public projection. It does not switch
-off confidentiality or grant release. Keep private results in operator-controlled
-storage; they are not public build inputs.
+Use `--audience public` for the constrained public projection. Keep private
+results in operator-controlled storage.
 
 Assess a specific output version in its use scope. Completeness concerns that
 output's governing dependency closure, required content, business traces, current
 reviews and evidence. Unrelated obsolete history does not block it. A required
 missing, stale, conflicting or unreviewed item does block the relevant claim.
-Exclusions need an explicit entitled decision, scope, rationale, consequences and
-validity conditions; an empty cell is not an exclusion.
+For the baseline, apply the assessed applicability and delivery status, exact
+scope and enrolled contractual minima. Applicable mandatory artefacts cannot
+be silently removed by an author. Uncertainty remains a gap; a material
+limitation acknowledgement preserves that limitation.
 
-To exclude a requirement, first obtain an actual signed L0 `exclude_content`
+For an engagement using the historical semantic content policy, exclusions need
+an explicit entitled decision, scope, rationale, consequences and validity
+conditions. To exclude a requirement under that policy, first obtain an actual signed L0 `exclude_content`
 decision naming the current `content_policy` VersionRef and exact obligation
 keys. Then register a successor policy containing that decision reference and
 select it through the existing owner-led transition. This order avoids future

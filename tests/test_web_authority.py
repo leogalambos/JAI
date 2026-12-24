@@ -8,6 +8,7 @@ import json
 from pathlib import Path
 import sys
 import time
+from tempfile import TemporaryDirectory
 
 import pytest
 
@@ -17,6 +18,15 @@ import governed_layered as layered
 ROOT = Path(__file__).resolve().parents[1]
 FABRIC = ROOT / ".ai/runtime/fabric/fabric.py"
 _NATURAL_KEY_LOADER = op.trusted_keys
+
+
+@pytest.fixture
+def protected_tmp_path():
+    """Use private build paths for actual administrator ancestry checks."""
+    root = ROOT / 'build'
+    root.mkdir(exist_ok=True)
+    with TemporaryDirectory(dir=root, prefix='.authority-test-') as directory:
+        yield Path(directory)
 
 
 @pytest.fixture

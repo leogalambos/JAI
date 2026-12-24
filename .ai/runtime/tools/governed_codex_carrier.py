@@ -2220,8 +2220,9 @@ def main(argv=None, *, sabsa=False, executable=False, launcher=None):
     start.add_argument('--sabsa-row-mode', choices=routing.SABSA_ROW_MODES if sabsa else lc.ROW_MODES)
     start.add_argument('--sabsa-row-modes', type=Path)
     start.add_argument('--question-dependencies', type=Path)
-    start.add_argument('--authoring-contract', type=Path, required=sabsa,
-                       help='Explicit versioned cell authoring contract JSON file')
+    start.add_argument('--authoring-contract', type=Path,
+                       help='Optional engagement-specific versioned cell contract extension')
+    start.add_argument('--delivery-scope', type=Path, help='Optional explicit SABSA scope and required artefacts JSON')
     resume = actions.add_parser('resume')
     resume.add_argument('--session', required=True, type=Path)
     for command in (start, resume):
@@ -2269,6 +2270,7 @@ def main(argv=None, *, sabsa=False, executable=False, launcher=None):
             question_dependencies=lc.loads(operator.regular(args.question_dependencies)) if args.question_dependencies else None,
             project_inputs=layered.capture_project_inputs(args.input),
             authoring_contract=operator.regular(args.authoring_contract) if args.authoring_contract else None,
+            sabsa_scope=operator.regular(args.delivery_scope) if args.delivery_scope else None,
             entry_question=args.entry_question, local_budget={'iteration_ms': args.iteration_ms, 'max_reworks': 3},
             sabsa=sabsa)
     else:

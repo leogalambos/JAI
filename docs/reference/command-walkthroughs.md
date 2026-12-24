@@ -699,13 +699,17 @@ See the [ACME Managed Search demonstration](../demonstrations/managed-search/ind
 ### /sabsa
 
 This workflow supplies domain checks and architect/reviewer separation.
-For governed creation, follow the [SABSA operator workflow](../using/layered-engagement.md).
+For governed creation, describe your agreed scope, deliverables, lifecycle stage
+and available information using the [SABSA operator workflow](../using/layered-engagement.md).
+The dedicated native entry enrolls the [JAI SABSA Baseline Delivery Catalogue](sabsa-baseline-delivery-catalogue.md)
+and records structured cell assessments, independent review and signed L0 decisions.
+The standalone library commands below operate on the strict typed file library.
 
 Build a SABSA security architecture from client material, or update, review, improve or document one
 
 `/sabsa <prepare|input-gaps|create|update ID|review|suggest|questions|approve|approval|document|template> [library path]`
 
-**What it does.** Builds a SABSA security architecture
+**What the standalone library commands do.** Build a SABSA security architecture
 from material about a client or environment, and updates, reviews,
 improves and documents it. The architecture is a library of small files
 — elements and the 36 cells of the SABSA matrix — from which the

@@ -53,8 +53,9 @@ reserved human decision at the start.
 
 For governed security architecture, use `/sabsa` in Claude Code or
 `$workflow-sabsa` in Codex and ask for governed SABSA. Give the intended output,
-actual inputs, the selected cell authoring standard and its version, constraints,
-exclusions and decisions reserved to you.
+actual inputs, constraints, exclusions and decisions reserved to you. The
+native entry automatically enrolls the JAI SABSA Baseline Delivery Profile.
+Name an additional cell authoring standard and its version when required.
 
 The matrix covers contextual, conceptual, logical, physical, component and
 management perspectives. Each addresses What, Why, How, Who, Where and When.

@@ -67,6 +67,18 @@ selects changes relative to that revision. Inspect the reported reasons when
 selection expands: missing dependency knowledge requires broader verification.
 An invalid baseline is an error, not an empty passing selection.
 
+For an unfiltered known-impact Python development plan, the runner normally
+executes the impacted unit, integration and contract tests and defers the
+catalogued `e2e` progressions. It names the deferred selectors in the plan.
+Explicit category filters remain authoritative, including `e2e`, `slow` and
+`security`. Direct edits to an E2E-bearing test module, unknown impact, and
+any individual changed input with only E2E consumers retain the required E2E
+coverage across the plan. Ordinary
+`slow` tests in other categories remain eligible. The deferral uses pytest
+markers, preserving mixed-module contract cases and exit status 5 for an
+empty collected selection. Run the deferred coverage explicitly or in the full
+profile after a stable change. Native selection retains its existing rules.
+
 Filter a profile by category, or restrict its runtime:
 
 ```bash
@@ -87,7 +99,14 @@ python3 scripts/run_tests.py --profile full
 ```
 
 Run this after a broad change is stable or before release, rather than after
-each edit. Direct `python3 -m pytest tests` and the existing
+each edit. Before an unfiltered full Python run, the runner checks the installed
+MCP SDK and type distribution versions against the actual pins in
+`.ai/setup/web/requirements-read-only.txt`, and verifies that the SDK imports.
+A missing or incompatible SDK fails before starting the expensive suite, with
+instructions for preparing the test environment. The runner does not install
+packages. Listing, bounded controls, and explicitly category-filtered full
+Python runs do not invoke this complete-environment check.
+Direct `python3 -m pytest tests` and the existing
 `python3 scripts/prepublish.py --root .` retain their complete root Python
 regression semantics. Those older commands do not include all application
 Python and native suites; the full selector does. Existing `npm test` commands

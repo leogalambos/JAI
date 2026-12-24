@@ -7,7 +7,9 @@ For practical examples, read the [security assessment](../examples/how-to-use-JA
 Use `/sabsa` in Claude Code or `$workflow-sabsa` in Codex to prepare inputs,
 build or update a library, and independently review corrections. For a governed
 record of security architecture work, request governed SABSA with the task,
-selected contract and sources. The [governed operator guide](../using/layered-engagement.md)
+scope and sources. New dedicated engagements automatically enroll the JAI SABSA
+Baseline Delivery Profile. A selected additional standard can extend it.
+The [governed operator guide](../using/layered-engagement.md)
 explains the matrix responsibilities, evidence and escalation.
 
 The [partner payments demonstration](../demonstrations/partner-payments/index.md)
@@ -16,13 +18,17 @@ comparative token usage.
 
 ## SABSA support
 
-The SABSA capability treats the architecture as a structured, traceable library rather than one monolithic report.
+Direct SABSA builds a structured, traceable library. Governed SABSA records
+immutable scoped cell assessments and artefacts in the native engagement.
 
 <div class="ai-diagram ai-diagram-inline" role="img" aria-label="Architecture and delivery diagram">
 <img src="../../assets/diagrams/sabsa-chain.svg" alt="SABSA traceability chain from business drivers through attributes, risk, controls, services, mechanisms and operational measures">
 </div>
 
-The release supports all **36 SABSA matrix cells** as projection-capable architecture content and maintains structured semantic types for the runtime.
+The typed library supports all **36 SABSA matrix cells** as projection-capable
+content. The [native baseline catalogue](../reference/sabsa-baseline-delivery-catalogue.md)
+defines the potential artefacts and delivery rules for all 36 coordinates,
+including justified scope dispositions, partial results and explicit gaps.
 
 ## SABSA domain metadata and Gen2 perspectives
 
@@ -96,7 +102,9 @@ retains requirements for later approval.
 An optional selected authoring standard adds scoped guidance for preparing,
 authoring and independently reviewing a cell. It supplies expected artefacts
 and fields, review questions and typical sources to check against the project.
-The runtime can check an actual JSON envelope against its selected cell schema.
+The library tool can check an actual JSON envelope against its selected cell
+schema. Dedicated native engagements also validate the built-in baseline
+envelope on Store admission and assess the exact output closure.
 Professional review establishes traceability and evidence sufficiency.
 Library snapshot approval, governed acceptance and release each use the checks
 that apply to their own scope.

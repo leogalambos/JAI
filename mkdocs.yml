@@ -1033,6 +1033,7 @@ nav:
       - Protocols and formats:
           - Governed delivery protocol: reference/governed-delivery-protocol.md
           - SABSA delivery profile: reference/sabsa-delivery-profile.md
+          - SABSA baseline delivery catalogue: reference/sabsa-baseline-delivery-catalogue.md
           - Expert reference format: reference/expert-reference-format.md
           - Reference selection and context delivery: reference/reference-selection-context.md
       - Product, compatibility and releases:

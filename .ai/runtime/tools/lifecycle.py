@@ -708,6 +708,7 @@ class State:
         self.validation_replay_artifacts = None
         self._replay_review_conflicts = frozenset()
         self._routing_snapshots = {}
+        self._legacy_sabsa_enrollment = None
         self.escalation_members = {}
         self.counters = {}
         self.sources = {}
@@ -718,6 +719,7 @@ class State:
         self._decision_selections = {}
         self._use_changes = {}
         self._product_content = {}
+        self._baseline_deliveries = {}
         self._product_records = {}
         self._assignment_records = {}
         self._content_policies = {}
@@ -1628,11 +1630,40 @@ class State:
             raise ERROR('P_PARSE', 'Content policy admission requires canonical semantic JSON')
         return governed_sabsa.validate_profile(value)
 
+    def _historical_sabsa_enrolled(self):
+        """Resolve the original legacy marker once from exact bootstrap material."""
+        if self._legacy_sabsa_enrollment is None:
+            import governed_routing
+
+            message = self.transactions[0]['operations'][0]['data']['message']
+            original = message['payload']
+            selector = original['profile']['record']['content_profile']
+            candidates = [item['record'] for item in original['l0_inputs'] if item['record']['source_role'] == 'policy'
+                          and (selector is None or (message['scope'], item['logical_id']) !=
+                               (selector['use_scope'], selector['logical_id']))]
+            historical = False
+            if len(candidates) == 1:
+                record, = candidates
+                def read(identifier):
+                    if identifier in self.validation_assets:
+                        return self.validation_assets[identifier]
+                    return self._material_bytes(identifier, self.blob_reader)
+                try:
+                    descriptor = loads(read(record['material'][0]))
+                    if descriptor['models_blob_id'] in record['material']:
+                        models = loads(read(descriptor['models_blob_id']))
+                        historical = models.get(governed_routing.SABSA_PROFILE_KEY) == 'sabsa/1'
+                except (ValueError, KeyError, TypeError, AttributeError, IndexError, OSError):
+                    historical = False
+            self._legacy_sabsa_enrollment = historical
+        return self._legacy_sabsa_enrollment
+
     def _registration(self, message, origin, assignment, record_type, logical_id, record, live, procedure=None):
         value = record_manifest(message['engagement'], message['scope'], logical_id, record_type, record)
         identifier = version_id(value)
         owner = record['owner']
         content = None
+        baseline_delivery = None
         if identifier in self.versions:
             raise ERROR('P_CONFLICT', 'Record already exists; use its exact immutable reference')
         for reference in _references(record):
@@ -1667,6 +1698,21 @@ class State:
                     raise ERROR('P_SCOPE', 'Authority-owned input requires its genuine owner')
             elif not assignment or assignment['owner'] != owner or assignment['responsibility'] != 'setter':
                 raise ERROR('P_SCOPE', 'Source requires its exact semantic owner')
+            if record.get('source_role') == 'policy':
+                import governed_routing
+                profile = self._profile(message)
+                selector = profile['content_profile']
+                profile_id = profile['profile_id']
+                pinned = profile_id.startswith(governed_routing.SABSA_PROFILE_PREFIX)
+                if (pinned or live) and (selector is None or (message['scope'], logical_id) !=
+                                         (selector['use_scope'], selector['logical_id'])):
+                    reader = (lambda identifier: self._validation_bytes(identifier, live)) if pinned else (
+                        lambda identifier: self._material_bytes(identifier, self.blob_reader))
+                    try:
+                        governed_routing.validate_baseline_policy_source(record, reader, profile_id,
+                            legacy_origin=self._historical_sabsa_enrolled if live else None)
+                    except (ValueError, KeyError, TypeError, IndexError) as error:
+                        raise ERROR('P_PROOF', 'Replacement routing policy must preserve enrolled baseline') from error
         elif record_type == 'product':
             if not assignment or record['assignment'] != (procedure['assignment'] if procedure is not None else message['sender'].get('ref')) or assignment['owner'] != owner:
                 raise ERROR('P_SCOPE', 'Product owner and assigned producer must agree')
@@ -1680,6 +1726,10 @@ class State:
             if self.resolve(record['profile'], 'profile')['content_profile'] is not None:
                 import governed_sabsa
                 content = governed_sabsa.validate_product(self, record, message['scope'], live)
+            if record['product_kind'] == 'answer' and record['owner']['work_kind'] == 'question':
+                import governed_sabsa_baseline
+                baseline_delivery = governed_sabsa_baseline.validate_answer(
+                    self, record, assignment, message['scope'], live, message['context'])
             if record['product_kind'] == 'finding':
                 self._finding(record, assignment)
             if record['product_kind'] == 'bundle' and owner['layer'] == 6:
@@ -1747,6 +1797,8 @@ class State:
                     'origin': origin, 'context': message['context']}]
         if record_type == 'product':
             effects[0]['semantic_content'] = content
+            if baseline_delivery is not None:
+                effects[0]['baseline_delivery'] = baseline_delivery
         elif record_type == 'source':
             policy = self._content_policy_admission(logical_id, record, self._profile(message), live)
             if policy is not None:
@@ -1875,6 +1927,16 @@ class State:
         if kind == 'bootstrap':
             self._validate_profile(profile)
             _bootstrap_scopes(message)
+            import governed_routing
+            profile_id = profile['profile_id']
+            pinned = profile_id.startswith(governed_routing.SABSA_PROFILE_PREFIX)
+            selector = profile['content_profile']
+            routing_sources = {item['logical_id'] for item in payload['l0_inputs'] if item['record']['source_role'] == 'policy'
+                               and (selector is None or (message['scope'], item['logical_id']) !=
+                                    (selector['use_scope'], selector['logical_id']))}
+            input_sources = {item['logical_id'] for item in payload['l0_inputs'] if item['record']['source_role'] == 'input'}
+            if pinned and (len(routing_sources) != 1 or message['scope'] != 'default' or 'request' not in input_sources):
+                raise ERROR('P_PROOF', 'Baseline enrollment requires the attributable routing policy and default request')
             logicals = [payload['profile']['logical_id']] + [item['logical_id'] for item in payload['l0_inputs']]
             if len(logicals) != len(set(logicals)):
                 raise ERROR('P_CONFLICT', 'Bootstrap logical identities collide')
@@ -1883,6 +1945,14 @@ class State:
                 if item['record']['owner'].get('kind') != 'authority' or item['record']['origin'] != item['record']['owner']:
                     raise ERROR('P_SCOPE', 'Bootstrap must preserve attributable L0 input ownership')
                 self._material(item['record'], live)
+                if item['logical_id'] in routing_sources and (pinned or live):
+                    reader = (lambda identifier: self._validation_bytes(identifier, live)) if pinned else (
+                        lambda identifier: self._material_bytes(identifier, self.blob_reader))
+                    try:
+                        governed_routing.validate_baseline_policy_source(item['record'], reader, profile_id, new=live,
+                            observed_inputs=input_sources)
+                    except (ValueError, KeyError, TypeError, IndexError) as error:
+                        raise ERROR('P_PROOF', 'Initial routing policy cannot bypass SABSA enrollment: ' + str(error)) from error
                 values.append(record_manifest(message['engagement'], message['scope'], item['logical_id'], 'source', item['record']))
             profile_value = record_manifest(message['engagement'], message['scope'], payload['profile']['logical_id'], 'profile', profile)
             values.append(profile_value)
@@ -2597,11 +2667,19 @@ class State:
                 or source['origin'] != source['owner']):
             raise ERROR('P_SCOPE', 'Global capabilities require their current attributable L0 source')
         cache_key = (canonical(reference), tuple(source['material']))
+        profile = self.resolve(record['profile'], 'profile')
         if cache_key not in self._routing_snapshots:
             verified = {asset_id: self._validation_bytes(asset_id, live) for asset_id in source['material']}
-            self._routing_snapshots[cache_key] = _freeze(governed_routing.load_policy(source, verified.__getitem__))
+            snapshot = governed_routing.load_policy(source, verified.__getitem__)
+            try:
+                governed_routing.validate_baseline_binding(profile['profile_id'], snapshot['models'])
+            except ValueError as error:
+                raise ERROR('P_PROOF', str(error)) from error
+            self._routing_snapshots[cache_key] = _freeze(snapshot)
         snapshot = self._routing_snapshots[cache_key]
-        profile = self.resolve(record['profile'], 'profile')
+        if (live and snapshot['models'].get(governed_routing.SABSA_PROFILE_KEY) == 'sabsa/1'
+                and not self._historical_sabsa_enrolled()):
+            raise ERROR('P_PROOF', 'Historical SABSA marker must originate in the original enrollment')
         selected = governed_routing.validate_assignment(record, snapshot, profile['routing_policy_id'], editable=False)
         selected['policy_use'] = point
         selected['snapshot'] = snapshot
@@ -4907,6 +4985,10 @@ class State:
         if decision['action'] == 'release' and (not result['accepted']
                 or decision['acceptance'] not in result['acceptances']):
             raise ERROR('P_PROOF', 'Current exact human acceptance required before release permission')
+        import governed_sabsa_baseline
+        baseline_delivery = governed_sabsa_baseline.require_acceptance(self, subject, scope, decision, live)
+        if baseline_delivery is not None:
+            result['baseline_delivery'] = baseline_delivery
         return result
 
     @_within_assessment
@@ -5142,6 +5224,8 @@ class State:
                 if value['kind'] == 'delivery.product':
                     self._product_content[identifier] = _freeze(effect['semantic_content'])
                     self._product_records[_hash(value['content']['record'])] = identifier
+                    if 'baseline_delivery' in effect:
+                        self._baseline_deliveries[identifier] = _freeze(effect['baseline_delivery'])
                 self.provenance[identifier] = _freeze({**provenance, 'origin': effect['origin'], 'context': effect['context'], 'sequence': len(self.transactions) + 1})
                 key = effect.get('use_scope', message['scope']), identifier
                 for dependency in effect['dependencies']:

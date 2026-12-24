@@ -45,7 +45,10 @@ Record the selected version and resolve any change before applying the new
 standard. Select only affected coordinates. Follow the ordinary library
 procedure when no authoring standard was selected.
 
-For a new governed engagement, the parent runs
+New governed engagements automatically enroll the versioned JAI SABSA Baseline
+Delivery Profile. It assesses all 36 cells and supports applicable full and partial
+artefacts, justified exclusions and explicit gaps using exact source references.
+For an additional selected standard, the parent runs
 `sabsa compile-authoring-contract <manifest>` and captures the JSON to private
 scratch with the same confidentiality scope as the standard. Pass that file to
 dedicated SABSA start using `--authoring-contract`. Resume uses the already captured
@@ -60,10 +63,14 @@ dispositions, owned gaps and evidence. Identify the actual version of each
 relevant input. Treat candidate sources as discovery routes and schedule using
 confirmed prerequisites. Keep the existing typed library elements and links.
 
-Run `sabsa check-authoring-record <manifest> <cell-id> <record.json>` against
-each actual cell envelope after authoring and assess the same exact candidate
-during review. The check resolves the selected common schema locally and
-reports structural conformance. Have the independent reviewer inspect the
+For a selected standalone library authoring standard, run
+`sabsa check-authoring-record <manifest> <cell-id> <record.json>` against
+the actual standard-specific record. The check resolves the selected common
+schema locally and reports structural conformance. For the dedicated governed
+baseline, `sabsa_baseline.py check CELL RECORD` provides an isolated structural
+check; the native Store validates the actual baseline answer envelope and any
+selected extension against its enrolled contract. Assess the exact candidate
+during review. Have the independent reviewer inspect the
 actual baseline, cross-cell reference closure, provenance, gate coverage and
 the substance of applicability, evidence and verification claims. Include
 any structural or semantic findings in the existing review procedure.

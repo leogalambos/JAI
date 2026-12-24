@@ -93,7 +93,11 @@ explains how each algorithm evaluates dependencies.
 
 The same row policy is available through both clients. The orchestrating
 parent uses the start command for its transport and supplies the local task
-file, criteria, engagement identifiers and compiled SABSA authoring contract.
+file, criteria and engagement identifiers. The dedicated entry enrolls the
+built-in baseline automatically. Append `--authoring-contract FILE` only when
+an additional selected standard has been compiled, and `--delivery-scope FILE`
+when capturing the explicit agreed scope and mandatory artefacts. See the
+[authoring contract and scope procedure](../using/layered-engagement.md#select-an-authoring-contract).
 
 === "Claude Code"
 
@@ -101,7 +105,7 @@ file, criteria, engagement identifiers and compiled SABSA authoring contract.
     "$JAI_RUNTIME_PYTHON" "$HOME/.ai/it-role-house/tools/governed_sabsa_entry.py" \
       --transport claude start --home .fabric --engagement "$ENGAGEMENT_ID" \
       --work-item "$WORK_ITEM_ID" --task "$TASK_FILE" --criteria "$CRITERIA_FILE" \
-      --authoring-contract "$CONTRACT_FILE" --sabsa-row-mode deterministic
+      --sabsa-row-mode deterministic
     ```
 
     The Claude parent keeps the foreground runtime open and handles native
@@ -113,7 +117,7 @@ file, criteria, engagement identifiers and compiled SABSA authoring contract.
     "$JAI_RUNTIME_PYTHON" "$HOME/.ai/it-role-house/tools/governed_sabsa_entry.py" \
       --transport codex --codex "$CODEX_EXECUTABLE" start --home .fabric \
       --engagement "$ENGAGEMENT_ID" --work-item "$WORK_ITEM_ID" --task "$TASK_FILE" \
-      --criteria "$CRITERIA_FILE" --authoring-contract "$CONTRACT_FILE" \
+      --criteria "$CRITERIA_FILE" \
       --sabsa-row-mode deterministic
     ```
 

@@ -63,6 +63,9 @@ def test_canonical_lite_build(package, members):
         key for key in members if key.startswith(f"{SKILL}/")
     }
     assert f"{CATALOGUE}/workflows/production-change/index.md" in members
+    sabsa = members[f"{CATALOGUE}/skills/sabsa-library.md"].decode()
+    assert "https://leogalambos.github.io/JAI/reference/sabsa-baseline-delivery-catalogue/" in sabsa
+    assert "advisory review" in sabsa and "need the native runtime" in sabsa
     with ZipFile(BytesIO(package.archive)) as packed:
         assert packed.namelist() == sorted(members)
         assert all(stat.S_ISREG(info.external_attr >> 16) and info.date_time == (1980, 1, 1, 0, 0, 0)

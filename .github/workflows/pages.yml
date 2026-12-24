@@ -16,6 +16,8 @@ on:
       - '.ai/commands/**'
       - '.ai/runtime/tools/docs_contract.py'
       - '.ai/runtime/tools/generate_docs.py'
+      - '.ai/runtime/sabsa/baseline-delivery-profile.json'
+      - 'scripts/render_sabsa_baseline_reference.py'
       - '.ai/role-library/**'
       - 'tools/compose_role_library.py'
       - 'tools/generate_infrastructure_guidance.py'
@@ -64,6 +66,8 @@ on:
       - '.ai/commands/**'
       - '.ai/runtime/tools/docs_contract.py'
       - '.ai/runtime/tools/generate_docs.py'
+      - '.ai/runtime/sabsa/baseline-delivery-profile.json'
+      - 'scripts/render_sabsa_baseline_reference.py'
       - '.ai/role-library/**'
       - 'tools/compose_role_library.py'
       - 'tools/generate_infrastructure_guidance.py'
@@ -122,6 +126,7 @@ jobs:
           python scripts/versioning.py check --root .
           python .ai/runtime/tools/docs_contract.py --root .
           python .ai/runtime/tools/generate_docs.py --check --root .
+          python scripts/render_sabsa_baseline_reference.py --check
           python tools/generate_output_contract_docs.py --root . --check
           python tools/generate_role_output_guidance.py --root . --check
           python tools/generate_content_catalog.py --check

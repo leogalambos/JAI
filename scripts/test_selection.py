@@ -159,14 +159,20 @@ def _source_graph(root, isolated_nodes=()):
     return dependencies
 
 
-def select_impacted(root, catalog, changed):
+def select_impacted(root, catalog, changed, *, input_selectors=None):
     """Return (pytest selectors, reason) for changed root-relative inputs.
 
     Explicit resource rules and the transitive local Python import graph are
     additive. Any unknown input broadens to all maintained Python modules. Empty
     changes select no tests; invalid/outside-root paths raise ValueError.
+    When supplied, ``input_selectors`` is a mutable mapping populated with
+    each normalized input's own selected tests from the same dependency scan.
+    The mapping is empty for unknown impact because the complete fallback
+    then determines the selection.
     """
     root = Path(root).resolve()
+    if input_selectors is not None:
+        input_selectors.clear()
     all_tests = set(catalog['modules'])
     if not changed:
         return [], 'No changed inputs'
@@ -181,13 +187,14 @@ def select_impacted(root, catalog, changed):
     graph = _source_graph(root, catalog.get('isolated_dependency_nodes', {}))
     selected = set()
     for path in normalized:
+        affected = set()
         mapped = False
         if path in all_tests:
-            selected.add(path)
+            affected.add(path)
             mapped = True
         for rule in catalog.get('impact_rules', []):
             if any(fnmatch.fnmatchcase(path, pattern) for pattern in rule['paths']):
-                selected.update(rule['tests'])
+                affected.update(rule['tests'])
                 mapped = True
         closure = {path}
         while True:
@@ -197,10 +204,16 @@ def select_impacted(root, catalog, changed):
             closure = expanded
         consumers = {node for node in closure if node in all_tests or ('::' in node and node in graph)}
         if consumers:
-            selected.update(consumers)
+            affected.update(consumers)
             mapped = True
         if not mapped:
+            if input_selectors is not None:
+                input_selectors.clear()
             return sorted(all_tests), f'Unknown impact: {path}; complete Python coverage required'
+        selected.update(affected)
+        if input_selectors is not None:
+            input_selectors[path] = sorted(node for node in affected
+                if '::' not in node or node.split('::')[0] not in affected)
     # A full module already runs each of its isolated tests.
     selected = {node for node in selected if '::' not in node or node.split('::')[0] not in selected}
     return sorted(selected), 'Explicit resource rules plus transitive local Python consumers and isolated test bodies'

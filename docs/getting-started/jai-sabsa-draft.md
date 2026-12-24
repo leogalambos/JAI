@@ -104,6 +104,17 @@ supply additional authoritative standards and evidence. Ask the assistant
 which exact passages it requires. An interpretation by the AI is draft
 material, and a missing authoritative requirement should be recorded as a gap.
 
+The source build includes the separately versioned
+[JAI SABSA Baseline Delivery Catalogue](../reference/sabsa-baseline-delivery-catalogue.md)
+as scoped cell guidance. Assess the relevance of each potential artefact to
+the agreed purpose and available information, then produce or reuse the
+supported content. A partial artefact can be valuable during discovery and
+design. Record unavailable information, assumptions, proposed decisions and
+material gaps explicitly. A design proposal remains distinct from an
+observed implementation result. The standards reference identifies the
+profile version and digest, and the checkpoint matrix binds the exact
+source digest to its own versioned identity.
+
 Try this prompt:
 
 > Use JAI SABSA Draft. Start an engagement for a regional retailer moving its
@@ -144,6 +155,11 @@ The setter phase proposes draft criteria and the bounded cell assignment.
 The author phase develops a candidate from the relevant inputs. The reviewer
 phase checks the candidate against the draft criteria and identifies missing
 or conflicting evidence. Each phase is advisory work in your AI session.
+Use the selected cell's baseline full and partial content, validation
+considerations and through-life management activities as guidance. A local
+checkpoint check establishes its format and dependency-state integrity.
+Native governed artefact validation, independent semantic review, approved
+scope acceptance and release require the native governed runtime.
 The session should mark its outputs **DRAFT / INCOMPLETE — NOT GOVERNED**.
 After all six cells of a layer are reviewed, record their integrated advisory
 handoff before starting the adjacent layer. Revisions identify affected

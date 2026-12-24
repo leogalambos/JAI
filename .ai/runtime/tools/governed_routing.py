@@ -24,7 +24,12 @@ QUESTION_KNOWLEDGE_PREFIX = 'question-knowledge-scope:'
 PROCEDURE_SCOPE_PROTOCOL = 'jai.procedure-workflow-scope/1'
 AUTHORING_CONTRACT_PROTOCOL = 'jai.authoring-contract/1'
 SABSA_PROFILE_KEY = 'native_delivery_profile'
-SABSA_PROFILE = 'sabsa/1'
+SABSA_PROFILE = 'sabsa/2'
+SABSA_PROFILES = {'sabsa/1', SABSA_PROFILE}
+SABSA_BASELINE_KEY = 'sabsa_baseline_digest'
+SABSA_PROJECTION_KEY = 'sabsa_baseline_projection_digest'
+SABSA_SCOPE_KEY = 'sabsa_delivery_scope'
+SABSA_PROFILE_PREFIX = 'native-sabsa-baseline:'
 SABSA_ROW_MODES = ('deterministic', 'left-to-right')
 RETIRED_LAYERED = ('General Layered was retired in JAI 26.12.0. Use the dedicated SABSA launcher for new SABSA work. '
                    'Existing journals remain available for audit and export.')
@@ -98,6 +103,207 @@ def validate_sabsa_contract(raw):
                 raise ValueError(f'SABSA requires the compiled normative contract for {coordinate}')
 
 
+def enroll_sabsa_contract(raw=None):
+    """Capture the built-in baseline and optional local extension for a new run.
+
+    The installed baseline applies at enrollment. Resume and historical replay
+    use the captured bytes and never consult the current installed catalogue.
+
+    Args:
+        raw: Optional compiled engagement-specific contract bytes.
+    Returns:
+        Exact combined contract bytes for immutable enrollment.
+    Raises:
+        ValueError: The supplied extension or maintained baseline is invalid.
+    """
+    import sabsa_baseline
+
+    extension = None
+    if raw is not None:
+        validate_sabsa_contract(raw)
+        extension = _parse_authoring_contract(raw)
+    contract = (sabsa_baseline.compile_baseline() if extension is None
+                else sabsa_baseline.merge_baseline(extension))
+    result = json.dumps(contract, ensure_ascii=False, sort_keys=True,
+                        separators=(',', ':'), allow_nan=False).encode('utf-8')
+    validate_sabsa_contract(result)
+    baseline_digest(result)
+    return result
+
+
+def baseline_digest(raw):
+    """Return the common exact baseline identity of a captured 36-cell contract.
+
+    Args:
+        raw: Exact compiled authoring contract bytes.
+    Raises:
+        ValueError: Cells are missing a consistent baseline identity.
+    """
+    contract = _parse_authoring_contract(raw)
+    baselines = {coordinate: cell.get('baseline', {}) for coordinate, cell in contract['cells'].items()}
+    digests = {cell.get('profile_digest') for cell in baselines.values()}
+    if len(digests) != 1 or None in digests:
+        raise ValueError('Every new SABSA cell must bind the same baseline profile')
+    digest, = digests
+    if not isinstance(digest, str) or not re.fullmatch(r'[0-9a-f]{64}', digest):
+        raise ValueError('Invalid baseline profile digest')
+    header = next(iter(baselines.values())).get('profile_header')
+    if not isinstance(header, dict) or any(cell.get('profile_header') != header
+            or cell.get('coordinate') != coordinate or 'specification' not in cell
+            or cell.get('profile_version') != str(header.get('profile_version'))
+            for coordinate, cell in baselines.items()):
+        raise ValueError('Baseline projection has inconsistent canonical metadata')
+    profile = {**header, 'cells': {coordinate: cell['specification'] for coordinate, cell in baselines.items()}}
+    if hashlib.sha256(lc.canonical(profile)).hexdigest() != digest:
+        raise ValueError('Compiled baseline specifications differ from their canonical digest')
+    return digest
+
+
+def delivery_scope(raw, contract):
+    """Validate an optional explicit engagement scope against enrolled cells.
+
+    Args:
+        raw: Exact UTF-8 JSON bytes supplied by the native parent, or None.
+        contract: Parsed pinned authoring contract.
+    Returns:
+        The explicit scope interpretation, or None for a provisional scope.
+    Raises:
+        ValueError: The scope or mandatory cell obligation identifiers are invalid.
+    """
+    if raw is None:
+        return None
+    import sabsa_baseline
+
+    value = lc.loads(raw)
+    fields = {'format', 'scope', 'purpose', 'stage', 'required_types', 'subjects'}
+    if (not isinstance(value, dict) or not fields <= value.keys() or not value.keys() <= fields | {'observed_inputs', 'minimum_delivery'}
+            or value['format'] != 'jai.sabsa-engagement-scope/1'
+            or not _text(value['scope']) or not _text(value['purpose']) or value['stage'] not in sabsa_baseline.STAGES
+            or not isinstance(value['required_types'], dict) or not isinstance(value['subjects'], dict)
+            or not (value['required_types'].keys() | value['subjects'].keys()) <= contract['cells'].keys()):
+        raise ValueError('Invalid explicit SABSA engagement scope')
+    minimum_delivery = value.get('minimum_delivery', {})
+    if not isinstance(minimum_delivery, dict) or not minimum_delivery.keys() <= contract['cells'].keys():
+        raise ValueError('Invalid explicit SABSA contractual delivery minimum')
+    observed = value.get('observed_inputs', [])
+    if (not isinstance(observed, list) or not all(isinstance(item, str) and item.startswith('project-input:')
+            for item in observed) or len(observed) != len(set(observed))):
+        raise ValueError('Observed external sources must name distinct supplied project inputs')
+    for coordinate, cell in contract['cells'].items():
+        types = sabsa_baseline._artefact_types(cell['baseline']['specification'])
+        required = value['required_types'].get(coordinate, [])
+        subjects = value['subjects'].get(coordinate, {})
+        minimum = minimum_delivery.get(coordinate, {})
+        if (not isinstance(required, list) or not all(isinstance(item, str) and item in types for item in required)
+                or len(required) != len(set(required)) or not isinstance(minimum, dict)
+                or not minimum.keys() <= set(required)
+                or any(status not in ('partial', 'complete') for status in minimum.values())
+                or not isinstance(subjects, dict)
+                or any(not _text(identity) or not isinstance(concerns, list) or not concerns
+                       or not all(isinstance(item, str) and item in types for item in concerns)
+                       or len(concerns) != len(set(concerns)) for identity, concerns in subjects.items())):
+            raise ValueError(f'Invalid explicit SABSA obligations or known subjects in {coordinate}')
+    return value
+
+
+def baseline_profile_id(models):
+    """Derive the immutable engagement profile identity from enrolled semantics.
+
+    Args:
+        models: Captured routing model metadata, including exact contract and
+            projection digests and any explicit scope.
+    Returns:
+        Profile identity bound to the contract and scope.
+    Raises:
+        ValueError: Required baseline enrollment metadata is absent or invalid.
+    """
+    if models.get(SABSA_PROFILE_KEY) != SABSA_PROFILE:
+        raise ValueError('The current baseline enrollment marker is required')
+    for key in (SABSA_BASELINE_KEY, SABSA_PROJECTION_KEY):
+        if not isinstance(models.get(key), str) or not re.fullmatch(r'[0-9a-f]{64}', models[key]):
+            raise ValueError('Exact baseline and projection digests are required')
+    value = {key: models.get(key) for key in (SABSA_PROFILE_KEY, SABSA_BASELINE_KEY, SABSA_PROJECTION_KEY, SABSA_SCOPE_KEY)}
+    return SABSA_PROFILE_PREFIX + hashlib.sha256(lc.canonical(value)).hexdigest()
+
+
+def validate_baseline_binding(profile_id, models, *, new=False):
+    """Require every routing policy to preserve the immutable enrollment.
+
+    Args:
+        profile_id: Immutable governed delivery profile identity.
+        models: Captured current routing model metadata.
+        new: True only for new live bootstrap, where historical markers may
+            not create an engagement exempt from baseline requirements.
+    Raises:
+        ValueError: A new or revised policy would bypass the enrolled baseline.
+    """
+    marker = models.get(SABSA_PROFILE_KEY)
+    if new and marker == 'sabsa/1':
+        raise ValueError('Historical SABSA marker is limited to previously enrolled engagements')
+    if (profile_id.startswith(SABSA_PROFILE_PREFIX) or marker == SABSA_PROFILE
+            or any(key in models for key in (SABSA_BASELINE_KEY, SABSA_PROJECTION_KEY, SABSA_SCOPE_KEY))):
+        if profile_id != baseline_profile_id(models):
+            raise ValueError('Routing policy differs from the immutable SABSA baseline engagement profile')
+
+
+def validate_baseline_policy_source(record, read, profile_id, *, new=False, observed_inputs=None, legacy_origin=None):
+    """Validate the baseline binding before enrolling or replacing a routing source.
+
+    Args:
+        record: Actual attributable routing source with immutable materials.
+        read: Existing exact material reader for live or historical validation.
+        profile_id: Immutable delivery profile identity.
+        new: True for live new enrollment.
+        observed_inputs: Actual attributable input identities at new enrollment.
+        legacy_origin: Optional lazy check of original historical enrollment
+            when a newly proposed routing source advertises the old marker.
+    Raises:
+        ValueError: Invalid marker, missing contract, altered scope or projection.
+    """
+    pinned = profile_id.startswith(SABSA_PROFILE_PREFIX)
+    try:
+        descriptor = lc.loads(read(record['material'][0]))
+        if descriptor['models_blob_id'] not in record['material']:
+            raise ValueError('Routing model metadata must be declared source material')
+        models = lc.loads(read(descriptor['models_blob_id']))
+        if not isinstance(models, dict):
+            raise ValueError('Routing model metadata must be an object')
+    except (ValueError, KeyError, TypeError, IndexError):
+        if pinned:
+            raise
+        # Preserve generic policy admission and its existing first-use checks.
+        # A malformed generic source cannot advertise a usable SABSA marker.
+        return
+    validate_baseline_binding(profile_id, models, new=new)
+    if models.get(SABSA_PROFILE_KEY) == 'sabsa/1' and legacy_origin is not None and not legacy_origin():
+        raise ValueError('Historical SABSA marker must originate in the original enrollment')
+    if pinned:
+        identifier = descriptor.get('authoring_contract_blob_id')
+        if identifier not in record['material']:
+            raise ValueError('Enrolled baseline requires exact declared authoring contract material')
+        raw = read(identifier)
+        if (baseline_digest(raw) != models[SABSA_BASELINE_KEY]
+                or hashlib.sha256(raw).hexdigest() != models[SABSA_PROJECTION_KEY]):
+            raise ValueError('Routing source does not preserve the enrolled baseline contract')
+        if new:
+            # Compare a new enrollment with the installed normative profile.
+            # Historical replay and routing revisions use the immutable digest.
+            import sabsa_baseline
+
+            maintained = sabsa_baseline.compile_baseline()
+            selected = _parse_authoring_contract(raw)
+            validate_sabsa_contract(raw)
+            scope = delivery_scope(lc.canonical(models[SABSA_SCOPE_KEY]), selected) if SABSA_SCOPE_KEY in models else None
+            if scope is not None and not set(scope.get('observed_inputs', [])) <= set(observed_inputs or ()):
+                raise ValueError('Explicit observed evidence must name actual supplied project inputs')
+            for coordinate, cell in selected['cells'].items():
+                reference = maintained['cells'][coordinate]
+                specification = cell['baseline']
+                if ({key: value for key, value in specification.items() if key != 'envelope_schema'} != reference['baseline']
+                        or specification.get('envelope_schema', cell['common_schema']) != reference['common_schema']):
+                    raise ValueError('New enrollment must use the installed normative baseline projection')
+
+
 def require_sabsa_session(store, transport=None):
     """Accept only a journal with the SABSA profile pinned by new-run ingress.
 
@@ -111,13 +317,26 @@ def require_sabsa_session(store, transport=None):
         OSError: An immutable asset is unavailable.
     """
     state = store.read()
+    if not state.initialized:
+        raise ValueError(RETIRED_LAYERED)
+    original = state.transactions[0]['operations'][0]['data']['message']['payload']
+    profile_id = original['profile']['record']['profile_id']
     reference = state.sources.get(('default', 'role-routing'))
     if reference is not None:
         source = state.resolve(reference, 'source')
         descriptor = lc.loads(store._blob(source['material'][0]))
         if 'authoring_contract_blob_id' in descriptor:
             models = lc.loads(store._blob(descriptor['models_blob_id']))
-            if models.get(SABSA_PROFILE_KEY) == SABSA_PROFILE:
+            if models.get(SABSA_PROFILE_KEY) in SABSA_PROFILES:
+                validate_baseline_binding(profile_id, models)
+                if models[SABSA_PROFILE_KEY] == SABSA_PROFILE:
+                    raw = store._blob(descriptor['authoring_contract_blob_id'])
+                    if (models.get(SABSA_BASELINE_KEY) != baseline_digest(raw)
+                            or models.get(SABSA_PROJECTION_KEY) != hashlib.sha256(raw).hexdigest()):
+                        raise ValueError('New SABSA enrollment lacks its exact baseline projection')
+                else:
+                    if not state._historical_sabsa_enrolled():
+                        raise ValueError('Historical SABSA marker was absent from original enrollment')
                 if transport is not None and descriptor['bootstrap']['provider'] != transport:
                     raise ValueError('Resume SABSA with the provider captured at enrollment')
                 return
@@ -307,10 +526,18 @@ def load_policy(source, blob_reader, *, current_workflows=None, current_contract
             raise lc.ERROR('P_PROOF', 'Global resource bounds must be finite and unambiguous')
         units.add((limit['metric'], limit['unit']))
     snapshot = {'descriptor': descriptor, 'catalogue': catalogue, 'models': models, 'instructions': instructions}
+    if models.get(SABSA_PROFILE_KEY) == SABSA_PROFILE and (not authoring or SABSA_BASELINE_KEY not in models
+            or SABSA_PROJECTION_KEY not in models):
+        raise lc.ERROR('P_PROOF', 'New SABSA enrollment requires its exact baseline projection')
+    if SABSA_BASELINE_KEY in models and not authoring:
+        raise lc.ERROR('P_PROOF', 'Baseline enrollment requires its captured authoring contract')
     if authoring:
         raw = read(descriptor['authoring_contract_blob_id'])
         try:
             contract = _parse_authoring_contract(raw)
+            if SABSA_BASELINE_KEY in models and (baseline_digest(raw) != models[SABSA_BASELINE_KEY]
+                    or models.get(SABSA_PROJECTION_KEY) != hashlib.sha256(raw).hexdigest()):
+                raise ValueError('Captured baseline identity differs from enrollment')
             snapshot['authoring_contract'] = {
                 'version': contract['version'],
                 'summaries': {coordinate: cell['summary'] for coordinate, cell in contract['cells'].items()

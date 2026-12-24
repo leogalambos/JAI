@@ -135,6 +135,7 @@ jobs:
           python3 .ai/runtime/tools/offline_guard.py run --stream --root . -- python3 .ai/runtime/scripts/check_agent_policy.py --fast .
           python3 .ai/runtime/tools/offline_guard.py run --stream --root . -- python3 .ai/runtime/tools/generate_docs.py --check --root .
           python3 .ai/runtime/tools/offline_guard.py run --stream --root . -- python3 .ai/runtime/tools/docs_contract.py --root .
+          python3 scripts/render_sabsa_baseline_reference.py --check
           python3 .ai/runtime/tools/offline_guard.py run --stream --root . -- python3 .ai/runtime/tools/content_spec.py lint-registry --root .
           python3 .ai/runtime/tools/offline_guard.py run --stream --root . -- python3 tools/generate_content_workflows.py --check
           python3 tools/generate_output_contract_docs.py --root . --check

@@ -278,7 +278,7 @@ class LayeredSession(native.NativeSession):
                limit_ms=None, criteria=None, config=None, model_config=None, local_budget=None, execution_profile=None, execution_context_policy=None,
                *, single_member=False, sabsa_row_mode=None, question_dependencies=None, sabsa_row_modes=None,
                workflow_policy=None, workflow_scopes=(), knowledge_scopes=(), project_inputs=None, authoring_contract=None,
-               entry_question=None, result_spec=None, sabsa=False):
+               entry_question=None, result_spec=None, sabsa=False, sabsa_scope=None):
         """Capture an actual request and create the initial L1 structural gateway.
 
         Args:
@@ -304,6 +304,7 @@ class LayeredSession(native.NativeSession):
             sabsa_row_modes: Optional ordering mode overrides keyed by layer.
             workflow_policy: Exact reviewed workflow policy bytes for initial enrollment only.
             authoring_contract: Optional exact 36-cell authoring contract bytes for initial enrollment.
+            sabsa_scope: Optional exact explicit SABSA scope and obligation specification.
             workflow_scopes: Explicitly supplied exact workflow question-scope bytes for initial enrollment.
             knowledge_scopes: Explicitly supplied standalone question-scope bytes for initial enrollment.
             project_inputs: Optional explicit mapping from relative file names to source bytes.
@@ -321,7 +322,8 @@ class LayeredSession(native.NativeSession):
         if sabsa:
             if entry_question is not None:
                 raise ValueError('SABSA requires the full matrix')
-            routing.validate_sabsa_contract(authoring_contract)
+            if authoring_contract is not None:
+                routing.validate_sabsa_contract(authoring_contract)
             sabsa_row_mode = 'deterministic' if sabsa_row_mode is None else sabsa_row_mode
             if (sabsa_row_mode not in routing.SABSA_ROW_MODES or sabsa_row_modes is not None
                     and (not isinstance(sabsa_row_modes, dict)
@@ -354,7 +356,7 @@ class LayeredSession(native.NativeSession):
             workflow_policy=workflow_policy, workflow_scopes=workflow_scopes, knowledge_scopes=knowledge_scopes,
             project_inputs=project_inputs,
             authoring_contract=authoring_contract, entry_question=entry_question, result_spec=result_spec,
-            sabsa=sabsa)
+            sabsa=sabsa, sabsa_scope=sabsa_scope)
         session = cls(store, supplied, locator, single_member=single_member)
         entry = session.workflow.entry('default', work_item, limits, deadline_ms)
         return session, {'locator': str(locator), 'inputs': initialized['sources'],
@@ -854,6 +856,9 @@ class LayeredSession(native.NativeSession):
                     'release_eligible': basis['release_eligible'], 'qualification_reasons': basis['reasons'],
                     'material': material,
                     'limitations': record.get('limitations', [])}
+        if state._baseline_deliveries:
+            import governed_sabsa_baseline
+            manifest['baseline_delivery'] = governed_sabsa_baseline.assess_output(state, subject, scope)
         files['result.json'] = lc.canonical(manifest) + b'\n'
         destination = Path(destination)
         destination.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -1215,7 +1220,7 @@ def main(argv=None, *, sabsa=False, executable=False):
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(
         dest='command', required=True,
-        metavar=('{bind-human,export-result,budget-status,change-blocked-row-order,extend-budget,stop-budget}'
+        metavar=('{bind-human,export-result,baseline-adoption,budget-status,change-blocked-row-order,extend-budget,stop-budget}'
                  if executable else None))
     start = commands.add_parser('start')
     start.add_argument('--home', default='.fabric')
@@ -1244,7 +1249,8 @@ def main(argv=None, *, sabsa=False, executable=False):
     start.add_argument('--sabsa-row-mode', choices=routing.SABSA_ROW_MODES if sabsa else lc.ROW_MODES)
     start.add_argument('--sabsa-row-modes', help='JSON object of per-layer ordering modes')
     start.add_argument('--question-dependencies', help='JSON file with additional hard prerequisites by layer')
-    start.add_argument('--authoring-contract', required=sabsa, help='Explicit versioned cell authoring contract JSON file')
+    start.add_argument('--authoring-contract', help='Optional engagement-specific versioned cell contract extension')
+    start.add_argument('--delivery-scope', help='Optional explicit SABSA scope and required artefacts JSON')
     start.add_argument('--execution-context-policy', choices=sorted(provider.execution_profiles.CONTEXT_POLICIES))
     resume = commands.add_parser('resume')
     resume.add_argument('--session', required=True)
@@ -1265,6 +1271,10 @@ def main(argv=None, *, sabsa=False, executable=False):
     export.add_argument('--out', required=True, type=Path)
     export.add_argument('--scope', default='default')
     export.add_argument('--layer', type=int, choices=range(1, 7), default=6)
+    adoption = commands.add_parser('baseline-adoption', help='Read-only plan for adopting the baseline in a new engagement')
+    adoption.add_argument('--session', required=True)
+    adoption.add_argument('--subject', required=True, help='JSON file with the exact previous product reference')
+    adoption.add_argument('--scope', default='default')
     for name in ('budget-status', 'extend-budget', 'stop-budget'):
         operation = commands.add_parser(name)
         operation.add_argument('--session', required=True)
@@ -1283,6 +1293,12 @@ def main(argv=None, *, sabsa=False, executable=False):
     if args.command == 'export-result':
         session = LayeredSession.open(args.session)
         result = session.export_result(args.out, args.work_item, args.scope, layer=args.layer)
+        print(json.dumps(result, ensure_ascii=False))
+        return 0
+    if args.command == 'baseline-adoption':
+        import governed_sabsa_baseline
+        session = LayeredSession.open(args.session)
+        result = governed_sabsa_baseline.adoption_plan(session.store.read(), lc.loads(operator.regular(args.subject)), args.scope)
         print(json.dumps(result, ensure_ascii=False))
         return 0
     if args.command == 'change-blocked-row-order':
@@ -1327,6 +1343,7 @@ def main(argv=None, *, sabsa=False, executable=False):
             knowledge_scopes=tuple(operator.regular(path) for path in args.knowledge_scope),
             project_inputs=capture_project_inputs(args.input),
             authoring_contract=operator.regular(args.authoring_contract) if args.authoring_contract else None,
+            sabsa_scope=operator.regular(args.delivery_scope) if args.delivery_scope else None,
             single_member=args.provider in {'claude', 'openai-api', 'anthropic-api'}, sabsa=sabsa)
         result = {'created': created, 'next': session.next(), 'checkpoint': session.checkpoint()}
     else:

@@ -53,25 +53,131 @@ installation confirmation and provider tool permission are not signed authority.
 
 ## Select an authoring contract
 
-The selected SABSA authoring contract specifies the scope questions, expected artefacts,
-input discovery and review criteria for each of the 36 layer and question
-coordinates. At the start of an engagement, name the standard and its version
-in your request. Identify the SABSA standard and the architecture work it governs. JAI prepares the private contract for the native start
-and captures the exact version in the engagement. To continue, resume the
-existing session and use its captured contract.
+New native SABSA engagements use the versioned **JAI SABSA Baseline Delivery
+Profile** automatically. Describe the agreed boundary, intended use, lifecycle
+stage, explicit mandatory deliverables and available authoritative information.
+Every cell receives a scoped applicability assessment. Relevant artefacts are
+produced or reused when a legitimate design or evidence basis exists. The
+[complete catalogue](../reference/sabsa-baseline-delivery-catalogue.md) defines
+potential outputs, full and minimum useful partial content and management duties.
+
+If the engagement requires an additional cell authoring standard, name the
+standard and its version. The native parent compiles the selected extension and
+supplies it using `--authoring-contract FILE`. Enrollment captures the exact
+combined guidance, baseline version and digest. An extension cannot remove the
+baseline assessment. Resume uses the original captured contract.
+
+When the operator has explicitly identified the scope and mandatory
+deliverables, the native parent can capture their structured interpretation
+with `--delivery-scope FILE`. This optional JSON input uses
+`format: jai.sabsa-engagement-scope/1`, `scope`, `purpose`, `stage`,
+`required_types` (a mapping of named coordinates such as `L2.what` to mandatory
+catalogue type IDs), and `subjects` (coordinates mapped to identified subject
+IDs and lists of their relevant type IDs). Mandatory artefact types default to complete delivery. A contract
+explicitly permitting a useful partial result can include `minimum_delivery`,
+a mapping of coordinates to required type IDs and their minimum `partial` or
+`complete` delivery. The matching answer envelope records those exact minimum
+obligations. A partial minimum still requires substantive minimum content,
+explicit gaps, independent review and existing authorization. Unsupported or
+undetermined required artefacts remain blocking. The stage is one of `exploration`, `conceptual`, `detailed-design`,
+`implementation-readiness`, `implementation-verification`, or
+`operational-assurance`. The parent may include `observed_inputs` naming actual
+enrolled `project-input:` sources containing observed evidence. Such source
+attribution still requires independent credibility and interpretation review.
+The operator supplies the actual agreement in ordinary language and may inspect
+the captured interpretation. The runtime validates these explicit obligations
+alongside the exact current request binding. Without the structured scope file,
+the task's scope and contractual interpretation remain part of professional
+review; exact enrolled stage, mandatory type and subject enforcement relies on
+the captured structured input.
+
+For example, the following scope file captures an explicitly agreed partial
+Business Attributes Profile for a fictional payroll service. The other cells
+still receive their scoped assessments.
+
+```json
+{
+  "format": "jai.sabsa-engagement-scope/1",
+  "scope": "Payroll service",
+  "purpose": "Conceptual security design for employee records",
+  "stage": "conceptual",
+  "required_types": {"L2.what": ["business-attributes-profile"]},
+  "subjects": {"L2.what": {"payroll": ["business-attributes-profile"]}},
+  "minimum_delivery": {"L2.what": {"business-attributes-profile": "partial"}}
+}
+```
 
 The setter, author and independent reviewer each receive their question's
-matching cell. The assigned reviewer applies
-the contract to the exact candidate and evidence. The runtime uses the
-contract as scoped role guidance and records the resulting review.
-Individual JSON schema checks are available separately through the SABSA
-library tool.
+matching cell. An answer includes one structured delivery envelope alongside its
+supporting materials. The Store validates its shape, actual source references,
+subject assessments, content fields, dispositions and typed links before admission.
+Partial or absent artefacts have explicit gaps. Existing complete library record
+schemas retain their required properties. The assigned independent reviewer
+assesses the exact candidate and evidence for methodology, business relevance,
+accuracy, applicability and fitness for the requested purpose.
+
+The private output status reports the assessed cells, artefacts, limitations and
+relationship closure separately from qualified review, human acceptance and release.
+For acceptance, the existing signed L0 decision binds the reviewed exact output
+closure. Blocking gaps prevent acceptance. Include each reported material limitation
+identifier (`coordinate/gap-id`) as a standalone whitespace-separated token in
+the signed decision reason to acknowledge its
+consequences and any restrictions described in the gap. A material limitation
+remains part of the accepted scope and evidence record.
+
+For example, a conceptual design for a known service can propose a measurable
+business attribute target and identify its missing current baseline. A scoped
+organizational engagement can justify the exclusion of network endpoint
+specifications without creating dummy components. An operational assurance
+claim requires evidence of the actual observation.
 
 An ordinary SABSA input-gap review can supply context when you explicitly
 identify its current evidence and affected outputs in the engagement request.
 Governed obligations, review, acceptance and release continue to follow the
 rules of the current engagement.
 [SABSA input-gap review](../reference/command-walkthroughs.md#review-inputs-before-creating-artefacts)
+
+### Inspect or adopt the baseline
+
+The installed `tools/sabsa_baseline.py profile L2.1` command retrieves one
+cell's machine-readable authoring contract. Use `check L2.1 RECORD.json` for
+an isolated structural check. Source entitlement and observed evidence must be
+assessed in the actual native engagement; the isolated check reports those
+dimensions as unchecked.
+
+Historical engagements retain their originally enrolled authoring contract and
+approval evidence. For an explicit adoption, use the existing result export and
+`tools/governed_layered.py baseline-adoption --session FILE --subject REF.json`.
+The read-only adoption plan records the previous exact product, closure and
+permission history, and identifies the new profile's potential obligations for
+reassessment. Start a new governed engagement under a new ID with the previous
+result and adoption plan as explicit `--input` material. Previously accepted
+records retain their history and provenance. The new engagement evaluates its
+own scope, sources, changes and review requirements; new acceptance requires
+the usual independent review and signed L0 decision.
+
+### Example deliveries
+
+The following illustrative examples use fictional requirements and proposed
+values to show the delivery distinction.
+
+| Concern | Information-rich design engagement | Limited-input conceptual engagement |
+| --- | --- | --- |
+| Business context | A scoped service charter identifies payroll processing, the service owner, confidentiality requirements and a contractual recovery window. | A brief identifies payroll processing and a request to protect employee records. Ownership, current business tolerances and detailed dependencies remain unresolved. |
+| Business attributes | Confidentiality and recoverability attributes have objective assessment methods, scoped targets and source-backed acceptance criteria. | A partial attributes profile proposes access-review coverage and recoverability measurement. Target approval and current baseline are identified as missing information. |
+| Realization | Logical services, policies, physical controls and component specifications cite the relevant requirements and design decisions. | Proposed identity governance and recovery capabilities cite the brief. Network and product selection concerns receive applicability or scope dispositions. |
+| Management | Owners, scheduled review activities, evidence collection, thresholds and escalation methods are specified. | Proposed ownership and review activities identify the accountable roles still to be assigned and the source information needed. |
+| Verification | Tests are specified for the detailed design. Actual execution records are collected when implementation verification is in scope. | The scoped conceptual deliverable can undergo independent review with its remaining limitations. A later operational effectiveness claim requires actual observation. |
+
+An assessed cell records potential artefact applicability and information
+sufficiency. A produced artefact contains useful architecture content. Complete
+content satisfies the applicable full-content contract within its assessed
+subject scope. An independently reviewed artefact has a current assessment by
+the assigned reviewer. An accepted scoped deliverable has applicable independent
+review and the exact signed L0 acceptance decision. Verified implementation or
+operational effectiveness additionally requires appropriate actual evidence for
+the implemented subject, measurement or claim. The output report exposes these
+dimensions so that a reader can determine the approved intended use.
 
 ## Behind the scenes: local work and exact handoffs
 

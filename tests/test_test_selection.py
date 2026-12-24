@@ -330,3 +330,143 @@ def test_observed_expensive_cases_are_slow_and_controls_remain_bounded():
         assert 'e2e' in selection.tags_for_node(catalog, node), node
     for node in catalog['control']:
         assert not selection.tags_for_node(catalog, node) & {'slow', 'e2e'}, node
+
+
+def _selection_fixture(tmp_path):
+    (tmp_path / 'ci').mkdir()
+    (tmp_path / 'tests').mkdir()
+    mixed = 'tests/test_mixed.py'
+    progression = 'tests/test_progression.py'
+    direct = mixed + '::test_full_progression'
+    (tmp_path / mixed).write_text('def test_regression(): pass\ndef test_full_progression(): pass\n')
+    (tmp_path / progression).write_text('def test_progression(): pass\n')
+    catalogue = {'version': 1, 'modules': {mixed: {'category': 'contract'}, progression: {'category': 'e2e'}},
+                 'node_tags': {direct: {'category': 'e2e'}}, 'control': {},
+                 'impact_rules': [{'paths': ['schema/core.json'], 'tests': [mixed, progression]},
+                                  {'paths': ['schema/progression.json'], 'tests': [progression]}]}
+    (tmp_path / 'ci/test-catalog.json').write_text(json.dumps(catalogue))
+    return mixed, progression, direct
+
+
+@pytest.mark.unit
+def test_known_impact_development_defers_only_e2e_and_reports_it(tmp_path, capsys):
+    mixed, progression, direct = _selection_fixture(tmp_path)
+    common = ['--root', str(tmp_path), '--scope', 'python', '--profile', 'development', '--list']
+    assert runner.main(common + ['--changed', 'schema/core.json']) == 0
+    lines = capsys.readouterr().out.splitlines()
+    assert any('Deferred E2E' in line and progression in line and direct in line for line in lines)
+    command = json.loads(lines[-1])
+    assert command[command.index('-m', 4) + 1] == 'not e2e'
+    assert {mixed, progression} <= set(command)
+    assert runner.main(common + ['--changed', 'schema/core.json', '--category', 'contract']) == 0
+    command = json.loads(capsys.readouterr().out.splitlines()[-1])
+    assert command[command.index('-m', 4) + 1] == 'contract'
+
+
+@pytest.mark.unit
+def test_e2e_explicit_direct_unknown_and_only_consumer_paths_are_retained(tmp_path, capsys):
+    mixed, progression, _ = _selection_fixture(tmp_path)
+    common = ['--root', str(tmp_path), '--scope', 'python', '--profile', 'development', '--list']
+    for options in (['--changed', mixed], ['--changed', progression], ['--changed', 'unknown.json'],
+                    ['--changed', 'schema/progression.json']):
+        assert runner.main(common + options) == 0
+        lines = capsys.readouterr().out.splitlines()
+        assert not any('Deferred E2E' in line for line in lines)
+        command = json.loads(lines[-1])
+        assert '-m' not in command[4:]
+    for category in ('e2e', 'slow', 'security'):
+        assert runner.main(common + ['--changed', 'schema/core.json', '--category', category]) == 0
+        lines = capsys.readouterr().out.splitlines()
+        assert not any('Deferred E2E' in line for line in lines)
+        command = json.loads(lines[-1])
+        assert command[command.index('-m', 4) + 1] == category
+    assert runner.main(['--root', str(tmp_path), '--scope', 'python', '--profile', 'full', '--list']) == 0
+    command = json.loads(capsys.readouterr().out.splitlines()[-1])
+    assert '-m' not in command[4:] and {mixed, progression} <= set(command)
+
+
+@pytest.mark.unit
+def test_full_python_preflight_checks_pinned_mcp_before_subprocess_and_skips_plan(tmp_path, monkeypatch, capsys):
+    _selection_fixture(tmp_path)
+    requirements = tmp_path / '.ai/setup/web/requirements-read-only.txt'
+    requirements.parent.mkdir(parents=True)
+    requirements.write_text('mcp==2.3.0\nmcp-types==2.3.0\n')
+    common = ['--root', str(tmp_path), '--scope', 'python']
+    calls = []
+
+    def version(name):
+        calls.append(name)
+        if name == 'mcp':
+            raise runner.metadata.PackageNotFoundError(name)
+        return '1.0.0'
+
+    monkeypatch.setattr(runner.metadata, 'version', version)
+    monkeypatch.setattr(runner.subprocess, 'run', lambda *args, **kwargs: pytest.fail('Preflight must precede subprocess'))
+    assert runner.main(common + ['--profile', 'full']) == 2
+    error = capsys.readouterr().err
+    assert 'mcp==2.3.0 required (installed: missing)' in error
+    assert 'mcp-types==2.3.0 required (installed: 1.0.0)' in error
+    assert 'requirements-read-only.txt' in error
+    assert calls == ['mcp', 'mcp-types']
+    calls.clear()
+    assert runner.main(common + ['--profile', 'full', '--list']) == 0
+    assert not calls
+    assert runner.main(common + ['--profile', 'control']) == 0
+    assert not calls
+
+
+@pytest.mark.unit
+def test_full_python_preflight_checks_actual_sdk_import_and_preserves_execution(tmp_path, monkeypatch, capsys):
+    _selection_fixture(tmp_path)
+    requirements = tmp_path / '.ai/setup/web/requirements-read-only.txt'
+    requirements.parent.mkdir(parents=True)
+    requirements.write_text('mcp==2.3.0\nmcp-types==2.3.0\n')
+    monkeypatch.setattr(runner.metadata, 'version', lambda name: '2.3.0')
+    imported = []
+    commands = []
+
+    def import_sdk(name):
+        imported.append(name)
+        if name == 'mcp.types':
+            raise ImportError('incompatible transport')
+
+    monkeypatch.setattr(runner, 'import_module', import_sdk)
+    monkeypatch.setattr(runner.subprocess, 'run', lambda command, **kwargs: commands.append(command) or
+                        subprocess.CompletedProcess(command, 0))
+    common = ['--root', str(tmp_path), '--scope', 'python', '--profile', 'full']
+    assert runner.main(common) == 2
+    assert 'MCP SDK import failed' in capsys.readouterr().err
+    assert imported == ['mcp', 'mcp.types'] and commands == []
+    monkeypatch.setattr(runner, 'import_module', lambda name: None)
+    assert runner.main(common) == 0
+    assert len(commands) == 1 and '-m' not in commands[0][4:]
+
+
+@pytest.mark.unit
+def test_multi_input_impact_preserves_e2e_only_consumer_without_rescanning_graph(tmp_path, capsys, monkeypatch):
+    mixed, progression, _ = _selection_fixture(tmp_path)
+    common = ['--root', str(tmp_path), '--scope', 'python', '--profile', 'development', '--list']
+    original = runner.test_selection._source_graph
+    calls = []
+
+    def graph(*args, **kwargs):
+        calls.append(True)
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(runner.test_selection, '_source_graph', graph)
+    for changed in (['schema/progression.json', 'schema/core.json'], ['schema/core.json', 'schema/progression.json']):
+        options = [item for path in changed for item in ('--changed', path)]
+        assert runner.main(common + options) == 0
+        lines = capsys.readouterr().out.splitlines()
+        assert not any('Deferred E2E' in line for line in lines)
+        command = json.loads(lines[-1])
+        assert '-m' not in command[4:] and {mixed, progression} <= set(command)
+    assert len(calls) == 2  # One graph construction per complete selection.
+    catalog = runner.test_selection.load_catalog(tmp_path)
+    details = {}
+    selectors, reason = runner.test_selection.select_impacted(tmp_path, catalog,
+        ['schema/core.json', 'schema/progression.json'], input_selectors=details)
+    assert set(selectors) == {mixed, progression} and 'Unknown impact' not in reason
+    assert details == {'schema/core.json': [mixed, progression], 'schema/progression.json': [progression]}
+    runner.test_selection.select_impacted(tmp_path, catalog, ['schema/core.json', 'unknown.json'], input_selectors=details)
+    assert details == {}

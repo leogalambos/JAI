@@ -11,7 +11,7 @@ import pytest
 
 from governed_fixtures import GovernedHarness, lc, op
 import governed_layered
-from test_web_authority import _host_sign, authority_lab
+from test_web_authority import _host_sign, authority_lab, protected_tmp_path
 from test_web_authentication import _HEADER, certificate, idp
 from test_web_mcp_b0 import _args, _listed, _service, inputs, local, routing_bundle
 from test_web_mcp_http import _listener, _request, _result, _rpc, inspector, settings
@@ -21,6 +21,12 @@ from daemon.native import NativeBinding, NativeBridge
 
 TOOL = "jai_submit_receipt"
 ENGAGEMENT = "a" * 32
+
+
+@pytest.fixture
+def tmp_path(protected_tmp_path):
+    """Exercise the native receipt boundary with protected synthetic paths."""
+    return protected_tmp_path
 
 
 @pytest.fixture

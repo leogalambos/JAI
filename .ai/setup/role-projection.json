@@ -2,7 +2,7 @@
   "schema_version": 1,
   "runtime": {
     "roles.json": {
-      "version": "26.12.6",
+      "version": "26.12.7",
       "count": 320,
       "layout": "provider-neutral",
       "roles": [
@@ -30307,7 +30307,7 @@
     },
     "role-composition.json": {
       "schema_version": 1,
-      "legacy_catalogue_sha256": "9d18aa0dc96c41c8ba8c01b877a2b44c6f033572084f7e6a641226a01792171d",
+      "legacy_catalogue_sha256": "af43a303c17bd314c7b147252c7229b3c270ef3ab866adfe69aad5bcc39f6571",
       "digest_domains": {
         "legacy_row_sha256": "canonical JSON bytes",
         "section_sha256": "canonical JSON section metadata",
