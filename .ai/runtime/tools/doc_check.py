@@ -370,7 +370,9 @@ def check_cfamily(path, src, lang, decls=None):
             if m and depth == 0:
                 kind, name = m.group(5), m.group(6)
                 if decls is not None:
-                    decls.append(("function" if kind.startswith("function") or "=>" in signature(code, idx) else kind,
+                    # Type aliases and interfaces can describe callbacks without supplying runtime code.
+                    callable_value = kind in ("const", "let", "var") and "=>" in signature(code, idx)
+                    decls.append(("function" if kind.startswith("function") or callable_value else kind,
                                   name, idx, False))
                 doc = doc_before(code, docs, idx, lang)
                 key = f"{kind} {name}"

@@ -146,21 +146,37 @@ def select_sections(model, profile):
         profile: Registered publication profile mapping.
     Returns:
         Publication-model and legacy manifest pair.
+    Raises:
+        ValueError: A mandatory section or field is repeated, or its source is ambiguous.
     """
-    by={s.get('heading','').strip().lower():s for s in model.get('sections',[])}
+    required = [name.strip().lower() for name in profile['mandatory_sections']]
+    required_names = set(required)
+    if len(required_names) != len(required):
+        raise ValueError('duplicate mandatory section')
+    fields = profile.get('mandatory_semantic_fields', [])
+    if len(set(fields)) != len(fields):
+        raise ValueError('duplicate mandatory field')
+    by = {}
+    for section in model.get('sections', []):
+        key = section.get('heading', '').strip().lower()
+        if key in required_names and key in by:
+            raise ValueError('duplicate source section')
+        by[key] = section
     selected=[]; mappings=[]; omitted=[]; just={}
     for req in profile['mandatory_sections']:
         k=req.strip().lower()
         if k in by and section_has_content(by[k]):
             selected.append(by[k]); mappings.append({'source':f'sections:{by[k]["heading"]}','destination':f'sections:{req}'})
         else: omitted.append(f'section:{req}')
-    mandatory=set(profile.get('mandatory_semantic_fields',[]))
+    mandatory=set(fields)
     for f in mandatory:
         if field_present(model,f): mappings.append({'source':f,'destination':f})
         else: omitted.append(f'field:{f}')
     allowed=model.get('publication_omissions',{})
     for item in list(omitted):
-        if item in allowed and str(allowed[item]).strip(): just[item]=str(allowed[item]).strip()
+        reason = allowed.get(item)
+        if isinstance(reason, str) and reason.strip():
+            just[item] = reason.strip()
     include=[m['source'] for m in mappings]
     total=len(profile['mandatory_sections'])+len(mandatory)
     satisfied=total-len([x for x in omitted if x not in just])

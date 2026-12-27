@@ -3,12 +3,14 @@
 """Read-only SABSA pair diagnostics and immutable professional review prerequisites."""
 import copy
 import json
+from pathlib import Path
 import subprocess
 import sys
 
 import pytest
 
-from governed_fixtures import ROOT
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / '.ai/runtime/tools'))
 import lifecycle as lc
 import model_router
 import professional_review as review
@@ -144,15 +146,22 @@ def _state_and_review(sabsa=True, same_model=False):
 
 
 def test_enforce_uses_immutable_author_context_and_caches_valid_pair_not_acceptance():
+    """Recheck the captured pair without accepting an unrelated subject or leaking cache mutations."""
     state, assignment, snapshot, choice = _state_and_review()
     state.execution_plans = {'not-the-author-context': 'mutable-irrelevant-plan'}
     report = review.enforce(state, assignment, snapshot, choice)
     assert report['status'] == 'passed'
     assert report['author']['model_selector'] == 'author-model'
     assert report['reviewer']['model_selector'] == 'reviewer-model'
+    with pytest.raises(lc.ERROR) as mismatch:
+        review.enforce(state, assignment, snapshot, choice, subject={'version_id': 'unrelated'})
+    assert mismatch.value.code == 'P_PROOF'
     # Changing mutable model maps cannot affect an already checked immutable
     # candidate/selection/policy identity in this owned collaborator.
     snapshot['models']['providers']['codex']['classes'].clear()
+    cached = review.enforce(state, assignment, snapshot, choice)
+    assert cached == report
+    cached['author']['model_selector'] = 'edited-diagnostic'
     assert review.enforce(state, assignment, snapshot, choice) == report
     assert len(state._professional_review_checks) == 1
 

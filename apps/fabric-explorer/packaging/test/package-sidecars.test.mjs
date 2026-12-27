@@ -11,9 +11,23 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { generateDevelopmentSidecars } from '../bootstrap-sidecars.mjs';
 import { encodeManifest, sha256 } from '../manifest.ts';
 const cli=resolve('apps/fabric-explorer/packaging/bootstrap-sidecars.mjs');
-async function fixture(run) {const root=await mkdtemp(join(tmpdir(),'jai-sidecars-'));try {await run(root);}finally {await rm(root,{recursive:true,force:true});}}
+async function fixture(run) {
+  const root = await mkdtemp(join(tmpdir(), 'jai-sidecars-'));
+  try { await run(root); } finally { await rm(root, { recursive: true, force: true }); }
+}
 function metadata(target='linux-x64') {return {format:'jai.fabric-explorer.asset/1',status:'development',product:'jai-fabric-explorer',productVersion:'1',target,sourceRevision:{commit:'a'.repeat(40),dirty:true,closureSha256:'b'.repeat(64)},signatureKeyId:null,runtime:{name:'electron',version:'45.2.3',archiveSha256:'c'.repeat(64)},asset:{fileName:target==='win32-x64'?'viewer.zip':'viewer.tar.gz',byteLength:1,sha256:'d'.repeat(64)},inventory:{fileName:'inventory.json',byteLength:1,sha256:'e'.repeat(64)},sbom:{fileName:'notices/sbom.json',sha256:'f'.repeat(64)},notices:{fileName:'notices/third-party.txt',sha256:'0'.repeat(64)}};}
 async function manifest(root,value) {const bytes=encodeManifest(value);await writeFile(join(root,value.asset.fileName+'.manifest.json'),bytes);return bytes;}
+test('a detached manifest with the wrong asset name cannot create an installer', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'jai-sidecar-identity-'));
+  try {
+    await writeFile(join(root, 'other.manifest.json'), encodeManifest(metadata()));
+    await assert.rejects(generateDevelopmentSidecars(root), /filename mismatch/);
+    await assert.rejects(lstat(join(root, 'viewer.tar.gz.install.sh')), { code: 'ENOENT' });
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
 test('sidecar CLI binds exact existing manifest bytes, preserves input bytes and is idempotent',async()=>fixture(async root=>{
  const bytes=await manifest(root,metadata());const before=sha256(bytes);
  execFileSync(process.execPath,[cli,root,'--allow-development']);const path=join(root,'viewer.tar.gz.install.sh');

@@ -18,9 +18,9 @@ def _coordinate(owner):
     return f"L{owner['layer']}.{owner['question']}"
 
 
-def _source_identities(state, context_ref, scope, live, observed_inputs):
+def _source_identities(state, context_ref, scope, live, observed_inputs, *, framework=False):
     context = state.resolve(context_ref, 'context')
-    identities, observed, equivalents = set(), set(), {}
+    identities, observed, equivalents, records = set(), set(), {}, {}
     for effect in context['effects']:
         if effect['operation'] != 'read':
             continue
@@ -31,6 +31,10 @@ def _source_identities(state, context_ref, scope, live, observed_inputs):
             record = state.resolve(reference)
             if record.get('source_role') == 'policy':
                 continue
+            if framework:
+                if not state._governing_input(state._point(reference, scope), live):
+                    continue
+                records[version] = record
             available = {version, *record.get('material', [])}
             identities.update(available)
             if (record.get('product_kind') == 'observation'
@@ -41,12 +45,25 @@ def _source_identities(state, context_ref, scope, live, observed_inputs):
             prior = state._baseline_deliveries.get(version)
             if prior is not None and state._governing_input(state._point(reference, scope), live):
                 equivalents[version] = prior
-    return identities, observed, equivalents
+    return identities, observed, equivalents, records
 
 
 def _target(report, relation):
     return (report['coordinate'] == relation['target_cell']
             and any(item['id'] == relation['target_artefact'] for item in report['artefacts']))
+
+
+def _upstream_risks(state, context_ref, scope, live):
+    """Project only the current contextual risk register inherited by this exact assignment."""
+    context = state.resolve(context_ref, 'context')
+    earlier = {}
+    for point in state._closure(context['assignment'], scope):
+        version = point['ref']['version_id']
+        prior = state._baseline_deliveries.get(version)
+        if (prior is not None and prior['coordinate'] == 'L1.why' and point['use_scope'] == scope
+                and state._governing_input(point, live)):
+            earlier[version] = prior
+    return earlier
 
 
 def validate_answer(state, record, assignment, scope, live, context_ref):
@@ -71,8 +88,10 @@ def validate_answer(state, record, assignment, scope, live, context_ref):
     coordinate = _coordinate(record['owner'])
     cell = json.loads(snapshot['authoring_contract']['cells'][coordinate])['cell']
     explicit_scope = snapshot['models'].get(routing.SABSA_SCOPE_KEY)
-    allowed, observed, equivalents = _source_identities(state, context_ref, scope, live,
-        set() if explicit_scope is None else set(explicit_scope.get('observed_inputs', [])))
+    methodology = snapshot['authoring_contract'].get('methodology')
+    allowed, observed, equivalents, records = _source_identities(state, context_ref, scope, live,
+        set() if explicit_scope is None else set(explicit_scope.get('observed_inputs', [])),
+        framework=methodology is not None)
     request = state.sources[('default', 'request')]['version_id']
     # The current request is the shared scope identity. A worker may cite that
     # inherited mandate even when the scope arrived through an exact handoff.
@@ -128,6 +147,16 @@ def validate_answer(state, record, assignment, scope, live, context_ref):
         target = state._baseline_deliveries.get(identifier)
         if target is None or not _target(target, relation):
             raise lc.ERROR('P_PROOF', 'Baseline relationship target must name an exact supplied artefact')
+    if methodology is not None:
+        import governed_framework
+        upstream = (_upstream_risks(state, context_ref, scope, live)
+                    if cell['framework'].get('upstream_targets') else {})
+        try:
+            result['framework'] = governed_framework.validate_answer(
+                methodology, cell, result, materials, allowed, observed, records, upstream=upstream)
+        except ValueError as error:
+            raise lc.ERROR('P_PROOF', str(error)) from error
+        result['blocking'].extend(result['framework']['blocking'])
     return result
 
 
@@ -183,6 +212,16 @@ def assess_output(state, subject, scope, live=True):
     else:
         required = set()
     blockers.extend(f'{coordinate}: missing current delivery assessment' for coordinate in sorted(required - cells.keys()))
+    methodology = snapshot['authoring_contract'].get('methodology')
+    framework_blockers = []
+    if methodology is not None:
+        import governed_framework
+        framework_blockers = governed_framework.reconcile(cells, methodology['lock']['digest'])
+        if record['owner']['layer'] == 6 and record['product_kind'] in {'bundle', 'final_result'}:
+            result = cells.get('L6.why', {}).get('assessment', {}).get('framework', {})
+            if result.get('assessment', {}).get('status') != 'complete':
+                framework_blockers.append('Final integration requires a current complete risk reassessment')
+        blockers.extend(framework_blockers)
 
     unresolved = []
     trace = {}
@@ -269,11 +308,34 @@ def assess_output(state, subject, scope, live=True):
             if stage in stages and not any(item['claim'] == claim and item['observed_source_refs'] for _, item in artefacts):
                 blockers.append(f'{stage} requires actual observed evidence for the claimed purpose')
     return {'profile_digest': snapshot['models'][routing.SABSA_BASELINE_KEY],
+            **({'framework_blockers': framework_blockers} if methodology is not None else {}),
             'assessed_cells': cells, 'required_cells': sorted(required),
             'structural_validity': 'valid' if required <= cells.keys() else 'incomplete',
             'unresolved_relationships': unresolved, 'blocking': blockers,
             'forward_traceability_gaps': forward_gaps, 'backward_traceability_gaps': backward_gaps,
             'material_limitations': limitations, 'fitness_for_purpose': 'requires-independent-review'}
+
+
+def require_framework_integration(state, subject, scope, live):
+    """Verify final methodology closure at the independent integration review.
+
+    Args:
+        state: Existing replayable governed state.
+        subject: Exact final-layer bundle being assessed.
+        scope: Governed use scope for the assessment.
+        live: Check current selections for live admission.
+    Returns:
+        None on consistent framework traces or historical baseline-only work.
+    Raises:
+        ProtocolError: A mandatory risk reassessment or trace is unresolved.
+    """
+    record = state.resolve(subject, 'product')
+    assignment = state.resolve(record['assignment'], 'assignment')
+    if 'methodology' not in _snapshot(state, assignment, live).get('authoring_contract', {}):
+        return
+    report = assess_output(state, subject, scope, live)
+    if report['framework_blockers']:
+        raise lc.ERROR('P_PROOF', 'Framework integration: ' + '; '.join(report['framework_blockers']))
 
 
 def require_acceptance(state, subject, scope, decision, live):

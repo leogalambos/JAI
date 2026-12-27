@@ -206,6 +206,25 @@ def test_source_replacement_rejected_and_missing_material_explicit(environment, 
     with pytest.raises(SemanticReadError): semantic.begin(group, sources, LIMITS)
 
 
+def test_foreign_release_cannot_revoke_an_active_semantic_lease(environment):
+    """Keep the original capture readable when an unrelated group attempts release."""
+    data, _, reader, semantic = environment
+    path = data / 'findings.jsonl'; path.write_bytes((ROOT / 'apps/fabric-explorer/test/fixtures/findings-review.jsonl').read_bytes())
+    group, sources = admitted(reader, path, 'findings'); result = semantic.begin(group, sources, LIMITS)
+    lease = result['leaseId']
+    capture = result['sources'][0]['captureToken']
+    first = SemanticReader.chunk(semantic, group, lease, None)
+    assert first['sequence'] == '0' and first['facts']
+    page = SemanticReader.page(semantic, group, lease, capture, '0', 1)
+    assert page == (path.read_bytes()[:1], False)
+    with pytest.raises(SemanticReadError):
+        SemanticReader.release(semantic, 'foreign', lease)
+    assert lease in semantic.leases
+    assert SemanticReader.page(semantic, group, lease, capture, '0', 1) == page
+    SemanticReader.release(semantic, group, lease)
+    assert lease not in semantic.leases
+
+
 def test_bounded_chunks_cursors_release_and_limits(environment):
     data, _, reader, semantic = environment
     path = data / 'findings.jsonl'; path.write_bytes((ROOT / 'apps/fabric-explorer/test/fixtures/findings-review.jsonl').read_bytes())

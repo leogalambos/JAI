@@ -3,9 +3,13 @@
 """Pure structural contracts; these examples are not reviewed engagement results."""
 import copy
 import json
+import sys
 from pathlib import Path
 
 import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / '.ai/runtime/tools'))
 
 from governed_fixtures import delivery
 import lifecycle as lc

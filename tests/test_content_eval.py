@@ -17,7 +17,13 @@ from content_spec import ContentSpec
 class ContentEvalTests(unittest.TestCase):
     def test_existing_host_probe_api_rejects_self_review_and_detects_a_broken_detector(self):
         reference = json.loads((ROOT / '.ai/runtime/evals/content_quality/adr-simple.json').read_text())
-        model, spec = prepare_case(reference, ContentSpec(ROOT))
+        prepared = prepare_case(reference, ContentSpec(ROOT))
+        model, spec = prepared
+        assert prepared[0]["compiled_spec_hash"] == prepared[1]["compiled_spec_hash"]
+        self.assertEqual(model['compiled_spec_hash'], spec['compiled_spec_hash'])
+        self.assertEqual(spec['artifact_id'], reference['contract_id'])
+        self.assertNotIn('variants', model)
+        self.assertIn('variants', reference)
         result = evaluate_sod_probes(model, spec)
         self.assertTrue(result['pass'])
         self.assertEqual(0, result['sod_escapes'])

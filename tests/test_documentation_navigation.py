@@ -4,7 +4,6 @@
 """Regression tests for one canonical navigation tree and homepage rendering."""
 from __future__ import annotations
 
-import importlib.util
 import json
 import re
 import tempfile
@@ -16,9 +15,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
-SPEC = importlib.util.spec_from_file_location('navigation_hook', ROOT / 'hooks/jai_repository_links.py')
-links = importlib.util.module_from_spec(SPEC)
-SPEC.loader.exec_module(links)
+import hooks.jai_repository_links as links
 
 
 class DocumentationVersionChromeTests(unittest.TestCase):
@@ -493,6 +490,7 @@ def test_specialization_index_uses_composed_parent_roles(tmp_path):
     assert '`android-test-automation-specialist`' in result
     assert '`sap-abap-cloud-extension-specialist`' in result
     profiles = links.render_specialization_profiles(ROOT)
+    assert '{ #qradar-siem-specialist }' in profiles
     _, composition = links._role_inventory(ROOT)
     for slug, entry in composition.items():
         if entry.get('professional_parent'):

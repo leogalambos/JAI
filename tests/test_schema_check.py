@@ -72,7 +72,9 @@ def test_registered_schema_fault_is_reported_without_migration_fallback(tmp_path
         schema.write_text(json.dumps({'type': 'not-a-json-schema-type'}))
     registry['schemas'].append({'name': 'FaultProbe', 'path': str(schema)})
     monkeypatch.setattr(schema_check, 'load', lambda path: registry if Path(path) == registry_path else load(path))
-    problems, actual_runtime, _ = schema_check.check(ROOT)
+    result = schema_check.check(ROOT)
+    assert result[2] == registry
+    problems, actual_runtime, _ = result
     assert actual_runtime == runtime
     expected = 'schema path missing' if missing else 'invalid schema'
     assert any(problem.startswith('FaultProbe: ' + expected) for problem in problems), problems

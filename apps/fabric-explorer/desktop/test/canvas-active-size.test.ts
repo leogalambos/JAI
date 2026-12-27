@@ -10,7 +10,7 @@ import { resolveSettings } from 'sigma/settings';
 import { getMatrixImpact, matrixFromCamera, multiplyVec2 } from 'sigma/utils';
 import { canvasOptions } from '../src/renderer/canvas/sdk.js';
 import { canvasReducers } from '../src/renderer/canvas/styles.js';
-import { edgeLabelAnchor, activeNodeSize } from '../src/renderer/canvas/display.js';
+import { edgeLabelAnchor, activeNodeSize, loopDisplayAnchor } from '../src/renderer/canvas/display.js';
 import type { CanvasNode, CanvasEdge } from '../src/renderer/canvas/model.js';
 it('anchors a hovered loop to the active selected source size rather than its unchanged compact base size', () => {
   const graph = new MultiDirectedGraph(); const source: CanvasNode = { id: 'source', label: 'Source', x: 0.25, y: 0.5, size: 7, color: '#235d91', shape: 'circle', kind: 'version' }; graph.addNode(source.id, { ...source });
@@ -38,14 +38,49 @@ it('anchors a hovered loop to the active selected source size rather than its un
   }
 });
 
+function unmeasuredFacade() {
+  return {
+    normalize: (point: { x: number; y: number }) => point,
+    project: (point: { x: number; y: number }) => point,
+    scaleSize: (size: number) => size,
+    edgeData: () => ({ loopRadius: 4 }),
+    nodeData: () => undefined,
+  };
+}
+
+it('uses the active directed curve and withholds an anchor when the edge disappears', () => {
+  const source: CanvasNode = { id: 'a', x: 0, y: 0, label: 'A', kind: 'version', color: '#235d91', size: 7, shape: 'circle' };
+  const target: CanvasNode = { ...source, id: 'b', x: 16 };
+  const edge: CanvasEdge = { id: 'relation', from: 'a', to: 'b', label: 'Relation', color: '#65768a', size: 1.5 };
+  const edgeData = vi.fn().mockReturnValue({ curvature: 0.5 });
+  const facade = { ...unmeasuredFacade(), edgeData };
+  expect(edgeLabelAnchor(facade, edge, source, target)).toEqual({ x: 8, y: 4 });
+  edgeData.mockReturnValue({});
+  expect(edgeLabelAnchor(facade, edge, source, target)).toEqual({ x: 8, y: 0 });
+  edgeData.mockReturnValue(undefined);
+  expect(edgeLabelAnchor(facade, edge, source, target)).toBeNull();
+  expect(edgeData).toHaveBeenLastCalledWith('relation');
+});
+
 it('defers labels when the active SDK display has not been created rather than guessing source size', () => {
   const source = { id: 'source', x: 0, y: 0, size: 7 } as CanvasNode; const edge = { id: 'loop', from: 'source', to: 'source' } as CanvasEdge;
-  const facade = { normalize: (point: { x: number; y: number }) => point, project: (point: { x: number; y: number }) => point, scaleSize: (size: number) => size, edgeData: () => ({ loopRadius: 4 }), nodeData: () => undefined };
+  const facade = unmeasuredFacade();
+  expect(loopDisplayAnchor(facade, source, 7, 4)).toEqual({ x: 0, y: -14 });
+  expect(loopDisplayAnchor(facade, source, 0.0001, 4)).toEqual({ x: 0, y: -0.001 });
   expect(edgeLabelAnchor(facade, edge, source, source)).toBeNull();
 });
 
 it('reads finite positive active size and defers missing, zero or invalid SDK display values', () => {
-  expect(activeNodeSize({ nodeData: () => ({ size: 9, color: '#123a63' }) }, 'source')).toBe(9);
-  expect(activeNodeSize({ nodeData: () => undefined }, 'source')).toBeNull();
-  for (const size of [0, -1, Infinity, NaN]) expect(activeNodeSize({ nodeData: () => ({ size, color: '#123a63' }) }, 'source')).toBeNull();
+  expect(activeNodeSize({ nodeData: vi.fn().mockReturnValue({ size: 9, color: '#123a63' }) }, 'source')).toBe(9);
+  expect(activeNodeSize(unmeasuredFacade(), 'source')).toBeNull();
+  const display = vi.fn();
+  const facade = { nodeData: display };
+  display.mockReturnValue({ size: 0, color: '#123a63' });
+  expect(activeNodeSize(facade, 'source')).toBeNull();
+  display.mockReturnValue({ size: -1, color: '#123a63' });
+  expect(activeNodeSize(facade, 'source')).toBeNull();
+  display.mockReturnValue({ size: Infinity, color: '#123a63' });
+  expect(activeNodeSize(facade, 'source')).toBeNull();
+  display.mockReturnValue({ size: NaN, color: '#123a63' });
+  expect(activeNodeSize(facade, 'source')).toBeNull();
 });

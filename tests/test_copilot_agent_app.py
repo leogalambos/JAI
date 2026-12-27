@@ -17,9 +17,10 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 WEB = ROOT / '.ai/setup/web'
 SCHEMAS = ROOT / 'tests/fixtures/copilot-agent'
-sys.path[:0] = [str(WEB), str(ROOT / '.ai/runtime/tools')]
+sys.path.insert(0, str(ROOT / '.ai/runtime/tools'))
+sys.path.insert(0, str(WEB))
 
-from adapters import copilot_agent
+import adapters.copilot_agent as copilot_agent
 import lite_copilot_config as config
 import lite_modular
 import ir
@@ -94,6 +95,7 @@ def test_selected_agent_identity_and_metadata_are_deterministic(exported):
     catalogue, files = exported
     selected = catalogue | {'complete_family': False, 'modules': [catalogue['modules'][0]]}
     rows, output = copilot_agent.build_agents(ROOT, selected, files, 'selected')
+    assert len(rows) == 1 and rows[0]['archive'] in output
     individual, = rows
     assert individual['id'] == catalogue['modules'][0]['id']
     assert json.loads(_members(output[individual['archive']])['declarativeAgent.json'])['name'] == config.agent_configurations(selected, 'selected')[0].name

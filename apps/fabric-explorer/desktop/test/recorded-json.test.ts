@@ -16,6 +16,18 @@ describe('recorded JSON direct parser', () => {
 
 import { recordedEntries } from '../src/import/recorded-json.js';
 
+it('returns detached entry pairs for ordinary application records without inherited fields', () => {
+  const record = Object.create({ inherited: 'not recorded' });
+  record.z = 2n;
+  record.a = false;
+  Object.defineProperty(record, 'hidden', { value: 'not enumerable' });
+  const entries = recordedEntries(record);
+  expect(entries).toEqual([['z', 2n], ['a', false]]);
+  entries[0]![1] = 9n;
+  expect(recordedEntries(record)).toEqual([['z', 2n], ['a', false]]);
+  expect(recordedEntries({})).toEqual([]);
+});
+
 it('keeps negative float zero, huge integer precision and all float extension bits', () => {
   const value = parseRecordedJSON('[-0,-0.0,1,1.0,1e0,900719925474099312345678901234567890,NaN,Infinity,-Infinity,1e400]', 'findings') as unknown[];
   expect(value.slice(0, 6)).toEqual([0n, -0, 1n, 1, 1, 900719925474099312345678901234567890n]);
@@ -31,6 +43,7 @@ it('distinguishes marker-looking original raw and escaped strings from extension
 
 it('retains source object member order even for integer keys and nested reordered objects', () => {
   const value = parseRecordedJSON('{"2":{"z":1,"a":2},"1":{"x":3,"y":4},"__proto__":5}', 'fabric') as Record<string, unknown>;
+  expect(recordedEntries(value)).toEqual([['2', value['2']], ['1', value['1']], ['__proto__', 5n]]);
   expect(recordedEntries(value).map(([key]) => key)).toEqual(['2', '1', '__proto__']);
   expect(recordedEntries(value['2'] as object).map(([key]) => key)).toEqual(['z', 'a']);
   expect(recordedEntries(value['1'] as object).map(([key]) => key)).toEqual(['x', 'y']);

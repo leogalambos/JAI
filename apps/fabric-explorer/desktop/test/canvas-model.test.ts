@@ -12,14 +12,28 @@ function fixture() {
   const layout: LayoutResult = { binding: { sessionId: projection.snapshot.sessionId, capability: 'capability', generation: projection.snapshot.generation, requestId: 'layout', projectionId: 'projection' }, algorithm: 'layered', positions: handles.map((handle, i) => ({ handle, x: i * 48, y: i % 3 * 80 })), groups: [], work: 1, iterations: 1, complete: true };
   return { projection, handles, layout };
 }
+function duplicateHandle() { return 1; }
+function invalidPosition(position: LayoutResult['positions'][number]) { return { ...position, x: NaN }; }
+
+function endpoints(edge: { from: string; to: string }) {
+  return [edge.from, edge.to];
+}
+
+function expectCompactNodes(view: ReturnType<typeof canvasProjection>) {
+  expect(view.nodes.every(node => !('attributes' in node) && !('source' in node))).toBe(true);
+  expect(view.nodes.find(node => node.kind === 'finding')?.shape).toBe('diamond');
+  expect(view.nodes.find(node => node.kind === 'unresolved')?.shape).toBe('triangle');
+}
+
 describe('compact canvas projection', () => {
   it('maps numeric handles exactly and retains independent parallel keys without source attributes', () => {
     const f = fixture(); const original = JSON.stringify(f.projection); const view = canvasProjection(f.projection, { ...f.layout, positions: [...f.layout.positions].reverse() }, f.handles);
+    expect(view).toHaveProperty('nodes');
+    expectCompactNodes(view);
     expect(view.nodes[0]?.label).toBe(view.nodes[1]?.label); expect(view.nodes[0]?.id).not.toBe(view.nodes[1]?.id);
-    expect(view.nodes[1]).toMatchObject({ x: 48, y: 80 }); expect(view.nodes.every(node => !('attributes' in node) && !('source' in node))).toBe(true);
-    expect(view.edges.slice(0, 2).map(edge => [edge.from, edge.to])).toEqual(f.projection.edges.slice(0, 2).map(edge => [edge.from, edge.to]));
+    expect(view.nodes[1]).toMatchObject({ x: 48, y: 80 });
+    expect(view.edges.slice(0, 2).map(endpoints)).toEqual(f.projection.edges.slice(0, 2).map(endpoints));
     expect(view.edges[0]?.id).not.toBe(view.edges[1]?.id); expect(JSON.stringify(f.projection)).toBe(original);
-    expect(view.nodes.find(node => node.kind === 'finding')?.shape).toBe('diamond'); expect(view.nodes.find(node => node.kind === 'unresolved')?.shape).toBe('triangle');
   });
   it('accepts empty and exact visible ceilings, rejecting excess before graph mutation', () => {
     const f = fixture(); const empty = { ...f.projection, vertices: [], edges: [] }; expect(canvasProjection(empty, { ...f.layout, positions: [] }, [])).toEqual({ nodes: [], edges: [] });
@@ -32,9 +46,9 @@ describe('compact canvas projection', () => {
   it('rejects stale layout, duplicates, missing positions and dangling endpoints', () => {
     const f = fixture();
     expect(() => canvasProjection(f.projection, { ...f.layout, binding: { ...f.layout.binding, generation: '2' } }, f.handles)).toThrow();
-    expect(() => canvasProjection(f.projection, f.layout, f.handles.map(() => 1))).toThrow();
+    expect(() => canvasProjection(f.projection, f.layout, f.handles.map(duplicateHandle))).toThrow();
     expect(() => canvasProjection(f.projection, { ...f.layout, positions: f.layout.positions.slice(1) }, f.handles)).toThrow();
-    expect(() => canvasProjection(f.projection, { ...f.layout, positions: f.layout.positions.map(position => ({ ...position, x: NaN })) }, f.handles)).toThrow();
+    expect(() => canvasProjection(f.projection, { ...f.layout, positions: f.layout.positions.map(invalidPosition) }, f.handles)).toThrow();
     expect(() => canvasProjection({ ...f.projection, edges: [{ ...f.projection.edges[0]!, from: 'missing' }] }, f.layout, f.handles)).toThrow();
     expect(() => canvasProjection({ ...f.projection, edges: [f.projection.edges[0]!, f.projection.edges[0]!] }, f.layout, f.handles)).toThrow();
   });

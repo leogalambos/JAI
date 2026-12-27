@@ -2,6 +2,7 @@
 # Copyright (c) 2026 Leo Galambos and the Egothor team
 """Exercise all explicit workflow handoffs and the existing host identity boundary."""
 import copy
+from functools import lru_cache
 import json
 from pathlib import Path, PurePosixPath, PureWindowsPath
 import re
@@ -135,9 +136,15 @@ def test_vulnerability_remediation_reference_registry_and_public_table_agree():
     assert public_rows == source_rows
 
 
+@lru_cache(maxsize=1)
+def _fixture_registry():
+    """Load the fixed test corpus once per pytest process, before any scenario mutations."""
+    return ContentSpec(ROOT)
+
+
 def case():
     fixture=json.loads((ROOT/'.ai/runtime/evals/content_quality/decision-paper-simple.json').read_text())
-    return prepare_case(fixture,ContentSpec(ROOT))
+    return prepare_case(fixture,copy.deepcopy(_fixture_registry()))
 
 
 def test_all_canonical_handoffs_have_explicit_sources_receivers_and_contracts():
@@ -472,10 +479,16 @@ def _selected_handoff_fixture(row, model):
     return row['variant_bindings'][payload['selected_path']]
 
 
+@lru_cache(maxsize=1)
+def _fixture_catalogue():
+    """Retain the validated, unmodified repository catalogue for synthetic test construction."""
+    return load_bindings(ROOT)
+
+
 def _variant_case(handoff_id, path_id, contract_id=None):
-    engine = ContentSpec(ROOT)
-    catalog = load_bindings(ROOT)
-    row = next(row for row in catalog['bindings'] if row['handoff_id'] == handoff_id)
+    engine = copy.deepcopy(_fixture_registry())
+    catalog = _fixture_catalogue()
+    row = copy.deepcopy(next(row for row in catalog['bindings'] if row['handoff_id'] == handoff_id))
     cid = contract_id or row['variant_bindings'][path_id]['contract_ids'][0]
     manifest = json.loads((ROOT/'.ai/runtime/evals/content_quality/manifest.json').read_text())
     reference = next(reference for path in [*manifest['cases'], *manifest['enterprise_cases']]
@@ -483,12 +496,12 @@ def _variant_case(handoff_id, path_id, contract_id=None):
                      and not reference.get('evaluation_selection', {}).get('overlays'))
     model, spec = prepare_case(reference, engine)
     model = _current_workflow_fixture(model, spec)
-    model = _handoff_content_fixture(row, model, path_id)
+    model = _handoff_content_fixture(row, model, path_id, catalogue=catalog)
     return row, model, spec, engine
 
 
 def _reviewed_variant_result(row, model, spec, engine, authority_factory=None, *,
-                             producer_proof=None, receiver_selection=None, receiver_role=None, self_review=False):
+                             producer_proof=None, receiver_selection=None, receiver_role=None, self_review=False, catalogue=None):
     model, review, dispatcher, registry = _host_reviewed_workflow(model, spec)
     if producer_proof is not None:
         registry['producer-token']['workflow_producer'] = producer_proof
@@ -496,7 +509,7 @@ def _reviewed_variant_result(row, model, spec, engine, authority_factory=None, *
     selected = _selected_handoff_fixture(row, model)
     payload = next(item['payload'] for item in model['evidence'] if item['id'] == 'SYN-CONTEXT')
     bound = {'handoff_id': row['handoff_id'], 'semantic_hash': canonical_hash(model),
-        'report_hash': report['report_hash'], 'catalog_hash': load_bindings(ROOT)['catalog_hash'],
+        'report_hash': report['report_hash'], 'catalog_hash': (catalogue if catalogue is not None else _fixture_catalogue())['catalog_hash'],
         'criterion': selected['acceptance_criterion'], 'receiving_role': selected['receiving_role'],
         'path_id': payload['selected_path'], 'handoff_content_hash': canonical_hash(selected['handoff_content_contract'])}
     if receiver_selection is not None:
@@ -533,7 +546,7 @@ def _reviewed_variant_result(row, model, spec, engine, authority_factory=None, *
     ('java', 'matching', None),
     ('java', 'receiver-role', 'WORKFLOW_RECEIVER_SELECTION_MISMATCH'),
 ])
-def test_compatible_handoff_requires_exact_producer_choice_and_receiver_subject(case, change, expected, monkeypatch):
+def test_compatible_handoff_requires_exact_producer_choice_and_receiver_subject(case, change, expected):
     if case == 'java':
         handoff, path = 'vulnerability-to-remediation:6', 'planned/application-dependency'
         slug = 'java-software-engineering-specialist'
@@ -551,7 +564,6 @@ def test_compatible_handoff_requires_exact_producer_choice_and_receiver_subject(
     }
     catalog['catalog_hash'] = canonical_hash({key: value for key, value in catalog.items() if key != 'catalog_hash'})
     engine._workflow_catalog = catalog
-    monkeypatch.setattr(sys.modules[__name__], 'load_bindings', lambda root: catalog)
     mapping = canonical_hash({'fixture': 'reviewed-product-mapping'})
     producer = {
         'slug': slug, 'selection_ref': {'fixture': 'exact-choice'}, 'scope_ref': {'fixture': 'product-scope'},
@@ -574,7 +586,7 @@ def test_compatible_handoff_requires_exact_producer_choice_and_receiver_subject(
         producer['binding']['contract']['version'] = '2.0.0'
     elif change == 'receiver':
         receiver['selection_ref'] = {'fixture': 'previous-choice'}
-    result, _ = _reviewed_variant_result(staged_row, model, spec, engine,
+    result, _ = _reviewed_variant_result(staged_row, model, spec, engine, catalogue=catalog,
                                          producer_proof=producer, receiver_selection=receiver,
                                          receiver_role='different-reviewer' if change == 'receiver-role' else None)
     if expected is None:
@@ -675,7 +687,7 @@ def test_regulatory_excluded_scope_cannot_continue_to_control_implementation():
     assert result['next_step'] is None
 
 
-def _handoff_content_fixture(row, model, path_id=None):
+def _handoff_content_fixture(row, model, path_id=None, *, catalogue=None):
     facts = {
         'individual_access_decision': {
             'subject': 'Fictional analyst identity SYN-ANALYST-1',
@@ -696,7 +708,7 @@ def _handoff_content_fixture(row, model, path_id=None):
             'format_profile': 'Explicit synthetic interchange fixture profile',
             'loss_disposition': 'No tool compatibility claim; synthetic comparison only'},
     }
-    profile = load_bindings(ROOT)['profiles'][row['workflow_id']]
+    profile = (catalogue if catalogue is not None else load_bindings(ROOT))['profiles'][row['workflow_id']]
     candidates = [path for path in profile['paths'] if row['step'] in path['steps']]
     if path_id is not None:
         path = next(path for path in candidates if path['id'] == path_id)
@@ -748,7 +760,7 @@ def test_every_handoff_executes_positive_and_missing_receiver_or_authority_check
         contract=row['contract_ids'][0] if row['contract_ids'] else fallback
         model,spec=prepare_case(references[contract],engine)
         model = _current_workflow_fixture(model, spec)
-        model = _handoff_content_fixture(row, model)
+        model = _handoff_content_fixture(row, model, catalogue=catalog)
         model,review,dispatcher,registry=_host_reviewed_workflow(model,spec)
         report=evaluate(model,spec,reviewer=review,trusted_executions=dispatcher)
         assert report['gate_verdict']=='CONTENT_PASS',row['handoff_id']
@@ -1051,6 +1063,18 @@ def test_staged_siem_terminal_keeps_recorded_role_and_signed_authority(
     assert result['status'] == 'ACCEPTANCE_PENDING'
     assert 'EXISTING_SIGNED_L0_ACCEPTANCE_REQUIRED' in result['findings']
     assert ('WORKFLOW_TERMINAL_PRODUCER_ROLE_MISMATCH' in result['findings']) == (specialty == 'software-engineer')
+
+
+def test_infrastructure_evidence_requires_the_exact_selected_handoff():
+    """A missing or malformed baseline must fail only on its registered route."""
+    from infrastructure_workflow_evidence import artifact_findings
+
+    workflow = 'design-to-operational-readiness'
+    path = {'id': 'zero-trust-migration'}
+    assert artifact_findings(workflow, path, 1, {}) == ['INFRASTRUCTURE_EVIDENCE_MISSING']
+    model = {'semantic_units': {'handoff_network_baseline': {}}}
+    assert artifact_findings(workflow, path, 1, model) == ['INFRASTRUCTURE_SUBJECT_INVALID']
+    assert artifact_findings(workflow, {'id': 'unregistered'}, 1, model) == []
 
 
 def test_zero_trust_rehearsal_rejects_failed_readiness_dependency_and_reversal():
@@ -1410,6 +1434,29 @@ def test_packet_projects_staged_siem_registration_without_flattening_role_requir
     assert packet["stages"][0]["binding"]["workflow_role_requirement"]["mode"] == "compatible-specialization"
     assert packet["stages"][1]["binding"]["receiving_role"] == "engagement:named-acceptance-authority"
 
+
+
+def test_packet_binds_exact_inputs_to_a_single_registered_path():
+    """Keep the original handoff route and detect changed input bytes before stage selection."""
+    catalogue = load_bindings(ROOT)
+    workflow = 'design-to-operational-readiness'
+    path = 'zero-trust-migration'
+    inputs = {'source:scope': 'a' * 64}
+    packet = prepare_packet(catalogue, workflow, path, inputs)
+    assert packet['catalogue_hash'] == catalogue['catalog_hash']
+    assert packet['inputs'] == inputs
+    assert packet['route']['id'] == path
+    assert [stage['step'] for stage in packet['stages']] == list(range(1, 8))
+    body = {key: value for key, value in packet.items() if key != 'packet_sha256'}
+    assert packet['packet_sha256'] == canonical_hash(body)
+    assert packet_stage(packet, 1)['inputs'] == inputs
+    changed = dict(packet, inputs={'source:scope': 'b' * 64})
+    with pytest.raises(ValueError, match='WORKFLOW_PACKET_INTEGRITY'):
+        packet_stage(changed, 1)
+    with pytest.raises(ValueError, match='WORKFLOW_PACKET_PATH'):
+        prepare_packet(catalogue, workflow, 'unregistered', inputs)
+    with pytest.raises(ValueError, match='WORKFLOW_PACKET_WORKFLOW'):
+        prepare_packet(catalogue, 'unregistered', path, inputs)
 
 
 def test_packet_projects_every_registered_mechanism_in_its_declared_order():

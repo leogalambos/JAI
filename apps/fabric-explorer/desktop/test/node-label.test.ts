@@ -12,11 +12,12 @@ it('uses a recorded material association and field pointer while preserving the 
   const projection = { ...source, vertices: [owner, blob], edges: [{ ...source.edges[0]!, from: owner.id, to: blob.id, relation: 'material-attachment' as const, label: '/materials/0', identity: { ...source.edges[0]!.identity, kind: 'occurrence' as const, pointer: '/materials/0', occurrence: 0 } }] };
   const before = JSON.stringify(projection); const layout = { binding: { sessionId: source.snapshot.sessionId, capability: 'c', generation: source.snapshot.generation, requestId: 'q', projectionId: 'p' }, algorithm: 'layered' as const, positions: [{ handle: 1, x: 0, y: 0 }, { handle: 2, x: 48, y: 0 }], groups: [], work: 0, iterations: 1, complete: true as const };
   const displayed = canvasProjection(projection, layout, [1, 2]);
+  expect(projectionLabelMap(projection).get(blob.id)).toContain('Role routing');
   expect(displayed.nodes[1]!.label).toContain('Role routing'); expect(displayed.nodes[1]!.label).toContain('/materials/0'); expect(displayed.nodes[1]!.label).not.toBe(digest);
   expect(displayed.nodes[1]!.id).toBe('material'); expect(JSON.stringify(projection)).toBe(before);
 });
 
-import { compactNodeLabel, displayNodeLabel, projectionLabelMap } from '../src/renderer/node-label.js';
+import { compactNodeLabel, displayNodeLabel, projectionLabelMap, nodePresentation, hasRecordedLabel } from '../src/renderer/node-label.js';
 it('prefers actual authored shallow names, bounds Unicode labels and never guesses a paged title', () => {
   const source = structuredClone(golden) as GraphProjection; const vertex = source.vertices[0]!;
   const named: Vertex = { ...vertex, label: 'b'.repeat(64), attributes: { kind: 'inline', value: { type: 'object', entries: [{ key: 'title', value: { type: 'string', value: 'Résumé review' } }] } } };
@@ -36,7 +37,7 @@ it('resolves material associations deterministically, distinguishes short-digest
   expect(() => projectionLabelMap({ ...projection, vertices: Array.from({ length: 5001 }, () => raw) })).toThrow('limit');
 });
 
-it('keeps the canonical text in details while compacting only the canvas label', () => {
+function recordedVertex() {
   const original = (golden as GraphProjection).vertices.find(vertex => vertex.kind === 'version')!;
   if (original.kind !== 'version') throw new Error('Version fixture required.');
   const label = 'L1 WHAT · ' + '🛠'.repeat(99);
@@ -44,6 +45,16 @@ it('keeps the canonical text in details while compacting only the canvas label',
     attributes: { kind: 'inline', value: encodeSemantic({ title: 'Legacy alias' }) },
     extensions: { 'jai.recorded-label': encodeSemantic({ text: label,
       source: { kind: 'record-field', versionId: original.identity.ref.version_id, pointer: '/content/record/display_summary' } }) } };
+  return { vertex, label };
+}
+
+it('keeps the canonical text in details while compacting only the canvas label', () => {
+  const { vertex, label } = recordedVertex();
+  expect(nodePresentation(vertex)).toMatchObject({ text: label, source: { pointer: '/content/record/display_summary' } });
+  expect(hasRecordedLabel(vertex)).toBe(true);
+  const stale = { ...vertex, label: 'Different label' };
+  expect(nodePresentation(stale)).toBeNull();
+  expect(hasRecordedLabel(stale)).toBe(false);
   const aliases = new Map([[vertex.id, 'Projection alias']]);
   expect(displayNodeLabel(vertex, aliases)).toBe(label);
   expect(compactNodeLabel(vertex, aliases)).toBe(Array.from(label).slice(0, 95).join('') + '…');

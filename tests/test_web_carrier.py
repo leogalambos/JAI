@@ -4,6 +4,7 @@
 
 from copy import deepcopy
 from hashlib import sha256
+from inspect import signature
 import json
 from pathlib import Path
 import subprocess
@@ -17,7 +18,7 @@ sys.path.insert(0, str(ROOT / ".ai/runtime/tools"))
 
 from assurance.profiles import PROFILE_REQUIREMENTS
 from carrier.budget import BudgetPolicy, LedgerError, Pricing
-from carrier.contracts import CarrierError, authorize, document_digest, job_handle, native_model_snapshot, protocol_pins, validate
+from carrier.contracts import Carrier, CarrierError, authorize, document_digest, job_handle, native_model_snapshot, protocol_pins, validate
 from carrier.ledger import Ledger
 from carrier.service import IssuedLaunch, LocalCarrierService
 from carrier.synthetic import SyntheticCarrier
@@ -281,25 +282,60 @@ def test_disabled_and_exhausted_budget_are_safe_before_adapter(fixture):
     assert fixture.carrier.launch_count == 0
 
 
+def test_synthetic_effect_replay_and_detached_observations(fixture):
+    """Replaying the same launch cannot duplicate work or mutate its stored observation."""
+    carrier = fixture.carrier
+    handle = job_handle(fixture.job)
+    permit = fixture.job["deadline"]
+    assert SyntheticCarrier.launch_count.fget(carrier) == 0
+    assert signature(Carrier.capabilities) == signature(SyntheticCarrier.capabilities)
+    assert carrier.capabilities() == fixture.capabilities
+    assert signature(Carrier.status) == signature(SyntheticCarrier.status)
+    assert signature(Carrier.capture) == signature(SyntheticCarrier.capture)
+    assert signature(Carrier.cancel) == signature(SyntheticCarrier.cancel)
+    assert signature(Carrier.reconcile) == signature(SyntheticCarrier.reconcile)
+    assert signature(Carrier.launch) == signature(SyntheticCarrier.launch)
+    with pytest.raises(TypeError):
+        signature(Carrier.launch).bind(carrier, handle, fixture.job, _WORKER, permit)
+    assert carrier.reconcile(handle) is None
+    assert SyntheticCarrier.status(carrier, handle) is None
+    assert SyntheticCarrier.capture(carrier, handle) is None
+    first = SyntheticCarrier.launch(carrier, handle, fixture.job, _WORKER, permit_until=permit)
+    assert first["outcome"] == "running" and first["sequence"] == 1
+    first["outcome"] = "completed"
+    replay = SyntheticCarrier.launch(carrier, handle, fixture.job, _WORKER, permit_until=permit)
+    assert replay["outcome"] == "running"
+    assert carrier.launch_count == 1
+    partial = SyntheticCarrier.advance(carrier, handle, "running", usage=_ACTUAL)
+    assert partial["sequence"] == 2
+    stopped = SyntheticCarrier.cancel(carrier, handle)
+    assert stopped["outcome"] == "cancelled" and stopped["sequence"] == 3
+    assert stopped["usage"] == _ACTUAL and not stopped["usage_final"]
+    assert SyntheticCarrier.reconcile(carrier, handle) == stopped
+    assert SyntheticCarrier.cancel(carrier, handle) == stopped
+    assert SyntheticCarrier.capture(carrier, handle) is None
+    assert carrier.launch_count == 1
+
+
 def test_positive_synthetic_round_trip_and_redacted_capture(fixture, capsys):
     service = fixture.service()
-    launch = service.launch(fixture.request(), fixture.job, isolated_context=_WORKER)
+    launch = LocalCarrierService.launch(service, fixture.request(), fixture.job, isolated_context=_WORKER)
     handle = launch["handle"]
     assert handle == job_handle(fixture.job)
-    assert service.capabilities() == fixture.capabilities and fixture.carrier.launch_count == 1
+    assert LocalCarrierService.capabilities(service) == fixture.capabilities and fixture.carrier.launch_count == 1
     assert launch["ledger"]["reserved_micros"] == sum(_LIMITS.values())
     get_status = fixture.request("jai_job_status")
-    assert service.status(get_status, fixture.job)["observation"]["outcome"] == "running"
-    assert service.capture(get_status, fixture.job) is None
+    assert LocalCarrierService.status(service, get_status, fixture.job)["observation"]["outcome"] == "running"
+    assert LocalCarrierService.capture(service, get_status, fixture.job) is None
     fixture.carrier.advance(handle, "running", usage=dict(_ACTUAL, output_tokens=1))
     first = service.reconcile(get_status, fixture.job)
     assert first["ledger"]["state"] == "pending" and first["ledger"]["usage"]["output_tokens"] == 1
     fixture.carrier.advance(handle, "completed", usage=_ACTUAL, usage_final=True)
-    view = service.reconcile(get_status, fixture.job)
+    view = LocalCarrierService.reconcile(service, get_status, fixture.job)
     assert view["ledger"]["state"] == "settled" and view["ledger"]["estimated_micros"] == sum(_ACTUAL.values())
     assert view["ledger"]["billed_micros"] is None
     assert service.reconcile(get_status, fixture.job)["ledger"]["usage"] == _ACTUAL
-    capture = service.capture(get_status, fixture.job)
+    capture = LocalCarrierService.capture(service, get_status, fixture.job)
     assert capture["provenance"] == "synthetic" and capture["launch_sha256"] == document_digest("launch", fixture.job)
     with pytest.raises(ValueError):
         validate_assurance_evidence(capture)
@@ -321,7 +357,7 @@ def test_cancel_after_partial_usage_keeps_hold_until_final_usage(fixture):
     handle = launch["handle"]
     partial = dict(_ACTUAL, output_tokens=2)
     fixture.carrier.advance(handle, "running", usage=partial)
-    cancel = service.cancel(fixture.request("jai_cancel_job"), fixture.job)
+    cancel = LocalCarrierService.cancel(service, fixture.request("jai_cancel_job"), fixture.job)
     assert cancel["observation"]["outcome"] == "cancelled"
     assert cancel["ledger"]["condition"] == "cancel-pending" and cancel["ledger"]["usage"] == partial
     assert cancel["ledger"]["charged_for_admission_micros"] == sum(_LIMITS.values())

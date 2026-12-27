@@ -3,9 +3,11 @@
 """Check offline archive format, provenance and publication boundaries."""
 
 from copy import copy
+from collections.abc import Mapping
+from typing import get_args, get_origin
 from dataclasses import replace
 from hashlib import sha256
-from inspect import getsource
+from inspect import getsource, signature
 from io import BytesIO
 import json
 from pathlib import Path
@@ -25,9 +27,10 @@ WEB = ROOT / ".ai/setup/web"
 sys.path.insert(0, str(WEB))
 
 import packaging_archive as archive
+from packaging_archive import Adapter
 import ir
 import preview_package
-from adapters.chatgpt import ChatGPTAdapter
+from adapters.chatgpt import ChatGPTAdapter, ChatGPTMCPAdapter
 from assurance.profiles import CEILINGS
 
 
@@ -96,6 +99,53 @@ def plan():
 def preview(plan):
     """Build the real adapter's preview through the common API."""
     return archive.build(plan, _adapter(), **TARGET)
+
+
+def test_chatgpt_skill_manifest_and_path_reject_dangling_references(preview):
+    """Bind the Work archive to the exact skill identity and its local reference."""
+    adapter = ChatGPTAdapter("jai-preview", "0.1.0", "Synthetic JAI preview.")
+    assert signature(Adapter.map_path) == signature(ChatGPTAdapter.map_path, eval_str=True)
+    declared = signature(Adapter.manifest)
+    concrete = signature(ChatGPTAdapter.manifest, eval_str=True)
+    assert signature(Adapter.manifest).parameters == concrete.parameters
+    assert declared.return_annotation == bytes | None and concrete.return_annotation == bytes
+    declared = signature(Adapter.validate)
+    concrete = signature(ChatGPTAdapter.validate, eval_str=True)
+    assert signature(Adapter.validate).parameters.keys() == concrete.parameters.keys()
+    assert tuple(declared.parameters) == ("self", "members")
+    for method in (declared, concrete):
+        annotation = method.parameters["members"].annotation
+        assert get_origin(annotation) is Mapping and get_args(annotation) == (str, bytes)
+        assert method.return_annotation is None
+    manifest = adapter.manifest()
+    assert json.loads(manifest) == {"$schema": PLUGIN_SCHEMA, "name": "jai-preview", "version": "0.1.0",
+                                    "description": "Synthetic JAI preview."}
+    assert adapter.map_path(REFERENCE) == REFERENCE
+    members = _members(preview.archive)
+    assert members["plugin.json"] == manifest
+    adapter.validate(members)
+    del members[REFERENCE]
+    del members[REFERENCE_INDEX]
+    with pytest.raises(ValueError) as rejected:
+        adapter.validate(members)
+    assert "example.md" in str(rejected.value)
+
+
+def test_chatgpt_read_adapter_rejects_changed_capability_reference():
+    """A read-only package cannot silently substitute a different capability document."""
+    capabilities = b'{"operations":{"jai_get_status":{}}}'
+    adapter = ChatGPTMCPAdapter("jai-b-read", "0.1.0", "Read-only fixture.", capabilities=capabilities)
+    manifest = adapter.manifest()
+    assert json.loads(manifest)["extensions"]["com.openai"]["interface"] == {
+        "displayName": "JAI with read-only access", "capabilities": ["Read"]}
+    members = {"plugin.json": manifest, "LICENSE": (ROOT / "LICENSE").read_bytes(),
+               "skills/jai-b-read/SKILL.md": b"---\nname: jai-b-read\ndescription: Read-only fixture.\n---\nRead status.\n",
+               "skills/jai-b-read/references/capabilities.json": capabilities}
+    adapter.validate(members)
+    members[adapter.capability_path] = b'{"operations":{}}'
+    with pytest.raises(ValueError) as rejected:
+        adapter.validate(members)
+    assert str(rejected.value) == "invalid B-read capability reference"
 
 
 def _members(raw):

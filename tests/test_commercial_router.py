@@ -5,15 +5,15 @@ import copy
 import hashlib
 import importlib.util
 import json
+import sys
 import tempfile
 import unittest
 from datetime import datetime, timezone
 from pathlib import Path
 
 PATH = Path(__file__).resolve().parents[1] / '.ai/runtime/tools/commercial_router.py'
-spec = importlib.util.spec_from_file_location('commercial_router', PATH)
-r = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(r)
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / '.ai/runtime/tools'))
+import commercial_router as r
 
 
 class CommercialRouterTests(unittest.TestCase):
@@ -62,6 +62,7 @@ class CommercialRouterTests(unittest.TestCase):
                 r.Catalog(path).shard(row['domain_id'])
 
     def test_both_providers_not_run_are_blocked_and_documentation_is_not_test(self):
+        assert r.provider_readiness('codex', {})['status'] == 'blocked'
         for provider in ('codex', 'claude'):
             self.assertEqual(r.provider_readiness(provider, {})['status'], 'blocked')
             config = dict(provider_version='1', adapter_version='1', configuration_digest='hash',

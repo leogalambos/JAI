@@ -12,6 +12,52 @@ sys.path.insert(0, str(ROOT / '.ai/runtime/tools'))
 import projection
 
 
+def test_legacy_projection_orders_content_and_counts_only_justified_omissions():
+    """Keep the original headings, omit empty sections and preserve exact source identity."""
+    model = {'artifact_id': 'RECOVERY-1', 'title': 'Café',
+             'sections': [{'heading': 'Notes', 'body': 'Unselected'},
+                          {'heading': ' Evidence ', 'body': 'Observed outcome'},
+                          {'heading': 'Context', 'body': 'Service scope'},
+                          {'heading': 'Risks', 'body': '  '}],
+             'publication_omissions': {'section:Risks': ' Pending assessment ', 'field:approvals': ' '}}
+    profile = {'id': 'decision', 'audience': ['reviewer'],
+               'mandatory_sections': ['Context', 'evidence', 'Risks'],
+               'mandatory_semantic_fields': ['approvals']}
+    published, manifest = projection.select_sections(model, profile)
+    assert published['sections'] == [model['sections'][2], model['sections'][1]]
+    assert manifest['omitted_fields'] == ['field:approvals', 'section:Risks']
+    assert manifest['omission_justifications'] == {'section:Risks': 'Pending assessment'}
+    assert manifest['mandatory_coverage'] == 75.0
+    assert manifest['source_semantic_hash'] == projection.sha(model)
+    assert manifest['projection_hash'] == projection.sha(published)
+    assert manifest['render']['render_hash'] is None
+    assert projection.canonical({'z': 'Café', 'a': True}) == '{"a":true,"z":"Café"}'.encode('utf-8')
+
+
+def test_legacy_projection_rejects_ambiguous_mandatory_sections():
+    """A repeated heading cannot replace source content or count twice toward coverage."""
+    model = {'sections': [{'heading': 'Context', 'body': 'First'}]}
+    profile = {'id': 'decision', 'audience': ['reviewer'], 'mandatory_sections': ['Context']}
+    duplicate = {'sections': model['sections'] + [{'heading': ' context ', 'body': 'Second'}]}
+    with pytest.raises(ValueError, match='duplicate source section'):
+        projection.select_sections(duplicate, profile)
+    with pytest.raises(ValueError, match='duplicate mandatory section'):
+        projection.select_sections(model, dict(profile, mandatory_sections=['Context', ' CONTEXT ']))
+    with pytest.raises(ValueError, match='duplicate mandatory field'):
+        projection.select_sections(model, dict(profile, mandatory_semantic_fields=['claims', 'claims']))
+
+
+def test_legacy_projection_does_not_count_non_text_omission_reasons():
+    """Only substantive written reasons may justify a missing mandatory section."""
+    profile = {'id': 'decision', 'audience': ['reviewer'], 'mandatory_sections': ['Context']}
+    for reason in (None, False, 42, [], {}, '   '):
+        source = {'sections': [], 'publication_omissions': {'section:Context': reason}}
+        _, manifest = projection.select_sections(source, profile)
+        assert manifest['mandatory_coverage'] == 0
+        assert manifest['omission_justifications'] == {}
+        assert projection.validate_manifest(manifest)
+
+
 def test_load_preserves_utf8_and_null_and_reports_unreadable_or_malformed_json(tmp_path):
     source = tmp_path / 'source.json'
     value = {'title': 'Café recovery plan', 'items': [None, True, 0.25]}

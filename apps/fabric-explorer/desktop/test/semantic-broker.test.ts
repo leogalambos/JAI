@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Leo Galambos and the Egothor team
 // https://www.egothor.org
 /** Real native source streams and private immutable archive integration; no runtime helper. */
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createHash } from 'node:crypto';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
@@ -42,6 +42,40 @@ async function imported(opened: Awaited<ReturnType<ReadBroker['open']>>) {
   } catch (error) { await stage.dispose(); throw error; } finally { await capture.dispose(); }
 }
 describe('direct recorded import and disk archive', () => {
+  it('binds the draft revision to the captured file and replaces only unobserved evidence on import', async () => {
+    const { opened, path } = await findings();
+    const capture = await raw.captureDirect('owner', opened.capability, [opened.sources[0]!.sourceId]);
+    try {
+      const file = capture.files[0]!;
+      const revision = draftDirectRevision(file);
+      expect(revision).toMatchObject({
+        sourceId: file.admitted.sourceId, revisionId: file.revisionId, byteLength: file.stamp.size,
+        digest: '0'.repeat(64), head: null, sequence: null,
+        verification: { authorityGranted: false, freshAssessment: false, material: 'not-observed' },
+      });
+      const stage = await new CaptureArchiveStore(join(app, 'captures')).stageDirect(capture.files);
+      try {
+        const input = {
+          binding: { sessionId: 'owner', capability: opened.capability, generation: null },
+          generation: '1', limits: importLimits(),
+          files: [{ revision, stamp: file.stamp, sourceHandle: file.handle, archiveHandle: stage.outputs.get(revision.sourceId)! }],
+        };
+        const result = await buildDirectModel(input, { cancelled: vi.fn().mockReturnValue(false), materialAvailable: capture.materialAvailable });
+        const digest = createHash('sha256').update(await readFile(path)).digest('hex');
+        expect(result).toMatchObject({ ready: { descriptor: {
+          sources: [{ sourceId: revision.sourceId, revisionId: revision.revisionId, digest }],
+          counts: { findings: '6' }, authorityGranted: false, freshAssessment: false,
+        } } });
+        expect(revision.digest).toBe('0'.repeat(64));
+        await capture.validate();
+      } finally {
+        await stage.dispose();
+      }
+    } finally {
+      await capture.dispose();
+    }
+  });
+
   it('retains exact old source bytes after source capability closure and failed live import', async () => {
     const { opened, path } = await findings(); const before = await readFile(path); const result = await imported(opened);
     expect(result.ready.report.supportedVersions[0]).toMatchObject({ family: 'findings', declaredFormat: null, supported: true }); expect(result.ready.descriptor.counts.findings).toBe('6');

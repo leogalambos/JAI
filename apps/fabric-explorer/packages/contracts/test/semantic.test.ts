@@ -11,6 +11,7 @@ describe('lossless semantic transport', () => {
     const value = encodeSemantic(input);
     assertSemantic(value);
     const decoded = decodeSemantic(value) as Record<string, unknown>;
+    expect(decoded).toEqual(input);
     expect(decoded.integer).toBe(input.integer);
     expect(decoded.tag).toEqual({ type: 'integer', value: '7' });
     expect(Object.getPrototypeOf(decoded)).toBe(null);

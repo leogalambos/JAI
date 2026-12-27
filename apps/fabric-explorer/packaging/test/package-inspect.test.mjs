@@ -25,6 +25,30 @@ async function payload(root) {
   return { target: 'linux-x64', version: '0.1.0-test', runtimeEntries, noticePaths: ['notices/sbom.json', 'notices/third-party.txt'] };
 }
 
+test('missing input cannot supply a digest and a regular file cannot supply a tree', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'jai-inspect-input-'));
+  try {
+    const path = join(root, 'input');
+    await assert.rejects(hashFile(path), { code: 'ENOENT' });
+    await writeFile(path, 'not a directory');
+    await assert.rejects(collectEntries(path), /real directory/);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test('a notice outside the legal output tree cannot expand the package allowlist', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'jai-inspect-notice-'));
+  try {
+    const options = await payload(root);
+    await file(root, 'extra.txt');
+    await assert.rejects(inspectPackage(root, { ...options, noticePaths: ['extra.txt'] }),
+      /Notice outside legal output tree/);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
 test('hashFile records exact bytes including the empty boundary and rejects absent input', async () => fixture(async root => {
   await file(root, 'empty', '');
   assert.equal(await hashFile(join(root, 'empty')), 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855');

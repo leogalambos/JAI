@@ -30,12 +30,54 @@ async function inputs(root) {
   return { target: 'linux-x64', version: '0.1.0-test', cacheRoot: join(root, 'cache'), appRoot, installerFile, development: true, preparedRuntime: { root: runtimeRoot, entries: await collectEntries(runtimeRoot), pin: runtimePin('linux-x64') }, sourceRevision: { commit: 'a'.repeat(40), dirty: true, closureSha256: 'b'.repeat(64) } };
 }
 
+test('the pinned Linux archive must match the requested architecture', () => {
+  assert.equal(runtimePin('linux-arm64').fileName, 'electron-v45.2.3-linux-arm64.zip');
+  assert.throws(() => runtimePin('__proto__'), /Unsupported or unpinned/);
+});
+
+test('an offline cache miss identifies the exact absent target and leaves no cache entry', async () => {
+  const cacheRoot = await mkdtemp(join(tmpdir(), 'jai-empty-cache-'));
+  try {
+    await assert.rejects(prepareRuntime({ target: 'linux-arm64', cacheRoot, offline: true }),
+      /Pinned runtime cache missing for linux-arm64/);
+    await assert.rejects(lstat(join(cacheRoot, 'electron-45.2.3-linux-arm64')), { code: 'ENOENT' });
+  } finally {
+    await rm(cacheRoot, { recursive: true, force: true });
+  }
+});
+
+test('release labeling is refused before runtime preparation or staging', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'jai-package-refusal-'));
+  try {
+    const outputRoot = join(root, 'out');
+    await assert.rejects(packageTarget({
+      target: 'linux-x64', version: '1.0.0', development: false, outputRoot, cacheRoot: root, offline: true,
+    }), /development-only/);
+    await assert.rejects(lstat(outputRoot), { code: 'ENOENT' });
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test('public source identity records the exact current revision', () => {
+  const head = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
+  assert.equal(publicSourceRevision().commit, head);
+});
+
 test('runtimePin selects each exact target and rejects latest/prototype targets', () => {
   for (const target of ['linux-x64', 'linux-arm64', 'win32-x64', 'darwin-x64', 'darwin-arm64']) {
     const pin = runtimePin(target); assert.match(pin.sha256, /^[a-f0-9]{64}$/); assert.equal(pin.url, `https://github.com/electron/electron/releases/download/v45.2.3/electron-v45.2.3-${target}.zip`);
   }
   for (const target of ['', 'latest', '__proto__', 'linux-ia32']) assert.throws(() => runtimePin(target));
 });
+test('inspectZip rejects a contradictory directory count before reading entries', () => {
+  const empty = Buffer.alloc(22);
+  empty.writeUInt32LE(0x06054b50);
+  assert.deepEqual(inspectZip(empty), []);
+  empty.writeUInt16LE(1, 10);
+  assert.throws(() => inspectZip(empty), /Unsupported ZIP64 or directory extent/);
+});
+
 test('inspectZip accepts an empty boundary and real file archive; rejects unsafe member names', async () => fixture(async root => {
   const empty = Buffer.alloc(22); empty.writeUInt32LE(0x06054b50); assert.deepEqual(inspectZip(empty), []);
   const data = join(root, 'data'); await file(data, 'good.txt');

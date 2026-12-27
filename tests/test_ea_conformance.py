@@ -2,7 +2,7 @@
 # Copyright (c) 2026 Leo Galambos and the Egothor team
 """Exercise loss reporting at the actual exchange-file boundary."""
 import copy
-import importlib.util
+import sys
 import json
 from pathlib import Path
 from types import SimpleNamespace
@@ -12,9 +12,8 @@ from lxml import etree
 
 ROOT = Path(__file__).resolve().parents[1]
 TOOLS = ROOT / '.ai/runtime/tools'
-spec = importlib.util.spec_from_file_location('ea_quality_conformance', TOOLS / 'ea_conformance.py')
-ea = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(ea)
+sys.path.insert(0, str(TOOLS))
+import ea_conformance as ea
 repo = ea.repo_tool
 FIXTURE = ROOT / '.ai/runtime/ea/fixtures/conformance/reference-portable.xml'
 
@@ -28,6 +27,7 @@ def _changed_fixture(tmp_path, change):
 
 
 def test_portable_fixture_has_bounded_quality_claims_and_no_losses():
+    assert etree.parse(str(FIXTURE)).getroot().tag == ea.q('model')
     result = ea.conform(FIXTURE)
     assert result['valid'], result
     assert result['l1']['scope'] == 'open-group-authored-exchange-3.1-xsd'

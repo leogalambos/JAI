@@ -20,7 +20,15 @@ it('detaches emitted observations from reused local counter objects without per-
 });
 it('rejects false totals, unexpected fields and invalid phases at the private boundary', () => {
   expect(importProgress(value)).toEqual(value); expect(importProgress({ ...value, bytesRead: 100 })).toMatchObject({ bytesRead: 100 });
-  for (const bad of [{ ...value, bytesRead: 101 }, { ...value, records: -1 }, { ...value, phase: 'complete' }, { ...value, totalSources: 129 }, { ...value, sourcePath: '/private' }]) expect(() => importProgress(bad)).toThrow();
+  expect(() => importProgress({ ...value, bytesRead: 101 })).toThrow();
+  expect(() => importProgress({ ...value, records: -1 })).toThrow();
+  expect(() => importProgress({ ...value, phase: 'complete' })).toThrow();
+  expect(() => importProgress({ ...value, totalSources: 129 })).toThrow();
+  expect(() => importProgress({ ...value, sourcePath: '/private' })).toThrow();
+  const current = { ...value, bytesRead: 50 };
+  const detached = importProgress(current);
+  current.bytesRead = 80;
+  expect(detached).toEqual({ ...value, bytesRead: 50 });
 });
 it('formats real counts and names indexing without guessing row or fact denominators', () => {
   expect(importProgressText({ ...value, records: 1234 })).toBe('Loading sources: 0 / 100 bytes; 1,234 records read; 0 facts projected; 0 / 1 sources processed.');

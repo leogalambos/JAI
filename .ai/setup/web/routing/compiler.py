@@ -172,7 +172,8 @@ def _roles(snapshot, files, guards, role_rows):
             links += ["", "Use a section only when every listed scope dimension matches the assignment.",
                       "Read required matches in order. Open optional matches only when needed."]
         for part in row["knowledge"]:
-            scope = "; ".join(f"{key} = {' or '.join(value)}" for key, value in part["scope"].items())
+            # Canonical IR serialization sorts keys. Preserve that order for in-memory inputs too.
+            scope = "; ".join(f"{key} = {' or '.join(value)}" for key, value in sorted(part["scope"].items()))
             links.append(f'- {_markdown_link(nav, part["files"][0], part["id"])} ({part["delivery"]}; {scope})')
         _put(files, nav, "\n".join(links) + "\n")
         result[identifier] = row

@@ -7,6 +7,14 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, it, vi } from 'vitest';
 import { CommandIcon, IconButton } from '../src/renderer/commands.js';
 import type { IconButtonProps } from '../src/renderer/commands.js';
+
+it('exposes an active toggle with its accessible command name', () => {
+  const props: IconButtonProps = { icon: 'fit', label: 'Fit graph', pressed: true, onClick: vi.fn() };
+  const html = renderToStaticMarkup(createElement(IconButton, props));
+  expect(html).toContain('aria-label="Fit graph"');
+  expect(html).toContain('aria-pressed="true"');
+  expect(html).not.toContain('disabled');
+});
 it('renders fixed decorative icons with complete native command names and disabled explanations', () => {
   const action = vi.fn(); let tree!: ReactElement<Record<string, unknown>>;
   const props: IconButtonProps = { id: 'command', icon: 'open', label: 'Open sources…', shortcut: 'Ctrl/Cmd+O', disabled: true, reason: 'Close the current sources first.', onClick: action };
@@ -15,7 +23,14 @@ it('renders fixed decorative icons with complete native command names and disabl
   expect(html).toContain('aria-label="Open sources…"'); expect(html).toContain('role="tooltip"'); expect(html).toContain('Close the current sources first.'); expect(html).toContain('aria-hidden="true"');
   const button = (tree.props.children as ReactElement<Record<string, unknown>>[])[0]!;
   (button.props.onClick as () => void)(); expect(action).not.toHaveBeenCalled();
-  expect(renderToStaticMarkup(CommandIcon({ name: 'relations' }))).not.toContain('onclick');
+
+});
+it('keeps relation artwork decorative and independent of command handlers', () => {
+  const icon = CommandIcon({ name: 'relations' });
+  expect(icon).toMatchObject({ type: 'svg', props: { 'aria-hidden': 'true', focusable: 'false' } });
+  const html = renderToStaticMarkup(icon);
+  expect(html).toContain('stroke="currentColor"');
+  expect(html).not.toContain('onclick');
 });
 it('forwards one enabled native command action without interpreting icon data as code', () => {
   const action = vi.fn(); let tree!: ReactElement<Record<string, unknown>>;

@@ -128,3 +128,47 @@ class SabsaExchangeTest(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+def test_library_admission_preserves_local_identity_and_reports_overlay_damage(tmp_path):
+    """Check initialization, duplicate rejection and diagnosed overlays on local files."""
+    import json
+    import pytest
+
+    library = tmp_path / 'service'
+    args = Namespace(lib=str(library), name='Service', organisation='Example',
+                     scope='Fictional service', owner='Service owner')
+    sabsa.cmd_init(args)
+    metadata = library / 'library.md'
+    original = metadata.read_bytes()
+    assert sabsa.parse(metadata)['status'] == 'draft'
+    assert len(list((library / 'matrix').glob('*.md'))) == 36
+    with pytest.raises(sabsa.SabsaError, match='already holds a SABSA library'):
+        sabsa.cmd_init(args)
+    assert metadata.read_bytes() == original
+    assert sabsa.load(library) == ({}, [])
+    assert sabsa.load_overlays(library) == ([], [])
+
+    sabsa.cmd_new(Namespace(lib=str(library), type='driver', title='Access',
+                            set=['statement=Provide access', 'owner=Service lead', 'basis=assumed']))
+    records, errors = sabsa.load(library)
+    assert not errors and records['BD-001']['statement'] == 'Provide access'
+    driver = library / records['BD-001']['_path']
+    duplicate = driver.with_name('duplicate.md')
+    duplicate.write_bytes(driver.read_bytes())
+    overlays = library / 'overlays'
+    (overlays / 'invalid.json').write_text('{')
+    (overlays / 'array.json').write_text('[]')
+    (overlays / '_ignored.json').write_text('invalid')
+    (overlays / 'sample.json').write_text(json.dumps({'framework': {'id': 'sample'}}))
+    loaded, problems = sabsa.load_overlays(library)
+    assert loaded == [{'framework': {'id': 'sample'}, '_path': 'overlays/sample.json'}]
+    assert len(problems) == 2
+    assert any('invalid.json: cannot parse' in problem for problem in problems)
+    assert any('array.json: overlay must be a JSON object' in problem for problem in problems)
+    checked, errors, _ = sabsa.check(library)
+    assert checked['BD-001']['_path'] == records['BD-001']['_path']
+    assert any('duplicate id BD-001' in error for error in errors)
+    assert all(problem in errors for problem in problems)
+    assert metadata.read_bytes() == original
+    assert driver.read_bytes() == duplicate.read_bytes()

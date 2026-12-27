@@ -11,6 +11,23 @@ import { spawnSync } from 'node:child_process';
 import { currentTarget, sourceOptions, sourcePlan, installFromSource, npmCli } from '../install-from-source.mjs';
 const root = resolve(import.meta.dirname, '../../../..');
 const ports = overrides => ({ root, node: '/host path/node', npm: '/host path/npm/bin/npm-cli.js', nodeVersion: '24.22.2', npmVersion: '11.21.2', output: join(tmpdir(), `source-viewer-unwritten-${process.pid}`), log() {}, ...overrides });
+test('a Windows source plan selects one exact archive and preserves consent and paths', () => {
+  const target = currentTarget('win32', 'x64');
+  assert.equal(target, 'win32-x64');
+  assert.deepEqual(sourceOptions(['--build', '--allow-development', '--dry-run']), { dryRun: true });
+  assert.throws(() => sourceOptions(['--build']), /explicit --build --allow-development/);
+  const host = ports({ target, output: join(tmpdir(), 'viewer output') });
+  const plan = sourcePlan(host);
+  assert.deepEqual(plan[7], {
+    program: host.node,
+    args: [join(root, 'apps/fabric-explorer/packaging/package.mjs'), target, host.output],
+    cwd: root,
+  });
+  assert.equal(plan.at(-1).program, 'powershell.exe');
+  assert.match(plan.at(-1).args[2], /win32-x64\.zip\.install\.ps1$/);
+  assert.equal(plan.at(-1).args[3], '-AllowDevelopment');
+});
+
 test('all five exact targets retain arguments with spaces and only package the current combination', () => {
   for (const [platform, architecture] of [['linux','x64'],['linux','arm64'],['darwin','x64'],['darwin','arm64'],['win32','x64']]) {
     const target = currentTarget(platform, architecture); const plan = sourcePlan(ports({ target }));

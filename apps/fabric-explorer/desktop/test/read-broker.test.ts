@@ -180,7 +180,8 @@ describe('fixed retained-root read broker', () => {
 
 it('keeps native bigint stamps exact and detects content and identity changes', () => {
  const stamp = nativeFileStamp({ dev: 1n, ino: 9007199254740993n, size: 0n, mtimeNs: 0n, ctimeNs: 0n } as import('node:fs').BigIntStats);
- expect(stamp.inode).toBe('9007199254740993'); expect(sameFileStamp(stamp, { ...stamp })).toBe(true);
+ expect(stamp).toEqual({ device: '1', inode: '9007199254740993', size: '0', modified: '0', changed: '0' });
+ expect(sameFileStamp(stamp, { ...stamp })).toBe(true);
  expect(sameFileStamp(stamp, { ...stamp, inode: '9007199254740992' })).toBe(false);
  expect(sameFileStamp(stamp, { ...stamp, size: '1' })).toBe(false);
 });

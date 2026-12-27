@@ -26,10 +26,28 @@ it('keeps actual SDK glyphs bounded while camera magnification separates a maxim
 });
 
 import { CAMERA_LIMITS, cameraRatio, localFocusRatio } from '../src/renderer/canvas/camera.js';
+it('uses the nearest distinct neighbour and the smaller available viewport dimension', () => {
+  const center = { x: 0, y: 0 };
+  const points = [center, { x: 0, y: 1 }, { x: 0.125, y: 0 }];
+  const narrow = { width: 160, height: 900 };
+  expect(localFocusRatio(center, points, narrow)).toBe(0.125);
+  expect(localFocusRatio(center, points, { width: 900, height: 160 })).toBe(0.125);
+  expect(localFocusRatio(center, points, { width: 96, height: 96 })).toBe(0.125 / 64);
+  expect(localFocusRatio(center, [], narrow)).toBe(0.4);
+  expect(cameraRatio(0.125)).toBe(0.125);
+});
+
 it('shares SDK camera bounds and focuses using local normalized spacing instead of an overview ratio', () => {
   const settings = resolveSettings(canvasOptions().settings ?? {}); expect(settings.minCameraRatio).toBe(CAMERA_LIMITS.minimum); expect(settings.maxCameraRatio).toBe(CAMERA_LIMITS.maximum);
   expect(settings.itemSizesReference).toBe('screen');
-  expect(localFocusRatio({ x: 0.5, y: 0.5 }, [{ x: 0.5, y: 0.5 }, { x: 0.5001, y: 0.5 }], { width: 400, height: 300 })).toBeLessThan(0.001);
+  const center = { x: 0.5, y: 0.5 };
+  const viewport = { width: 400, height: 300 };
+  expect(localFocusRatio(center, [center, { x: 0.5001, y: 0.5 }], viewport)).toBeLessThan(0.001);
+  expect(localFocusRatio(center, [center], viewport)).toBe(0.4);
+  expect(localFocusRatio(center, [center, { x: 0.5625, y: 0.5 }], viewport)).toBe(0.19921875);
   expect(cameraRatio(1e-12)).toBe(CAMERA_LIMITS.minimum); expect(cameraRatio(100)).toBe(CAMERA_LIMITS.maximum);
-  for (const value of [0, -1, NaN, Infinity]) expect(() => cameraRatio(value)).toThrow();
+  expect(() => cameraRatio(0)).toThrow();
+  expect(() => cameraRatio(-1)).toThrow();
+  expect(() => cameraRatio(NaN)).toThrow();
+  expect(() => cameraRatio(Infinity)).toThrow();
 });

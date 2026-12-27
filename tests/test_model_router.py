@@ -3,10 +3,13 @@
 """Explicit captured model resolution remains separate from ambient preparation."""
 import copy
 import json
+from pathlib import Path
+import sys
 
 import pytest
 
-from governed_fixtures import ROOT
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / ".ai/runtime/tools"))
 import model_router
 
 
@@ -21,6 +24,18 @@ def test_explicit_snapshot_does_not_follow_later_ambient_override(tmp_path, monk
     assert selected_path == path
     assert effective == model_router.merge(original, override)
     assert model_router.validate_registry(effective) == []
+    ambient = tmp_path / 'ambient.json'
+    ambient.write_text(json.dumps({'providers': {'codex': {'classes': {
+        'standard': {'model_selector': 'ambient-model'}}}}}))
+    monkeypatch.setenv('AI_HOUSE_MODEL_CONFIG', str(ambient))
+    selector, mapping = model_router.resolve('codex', 'standard', path)
+    assert selector == 'explicit-local-override' and mapping['model_selector'] == selector
+    assert model_router.resolve('codex', 'standard')[0] == 'ambient-model'
+    monkeypatch.setenv('AI_HOUSE_MODEL_CONFIG', str(path))
+    payload = model_router.effective_payload(path)
+    assert payload['override'] == str(path)
+    assert payload['providers'] == effective['providers']
+    assert payload['release'] == (ROOT / 'VERSION').read_text().strip()
     assert model_router.candidates('codex', 'standard')[0]['model_selector'] == 'explicit-local-override'
     selector, mapping = model_router.resolve_snapshot(original, 'codex', 'standard')
     assert selector == original['providers']['codex']['classes']['standard']['model_selector']
@@ -32,6 +47,16 @@ def test_explicit_snapshot_does_not_follow_later_ambient_override(tmp_path, monk
     invalid['workload_classes'] = {}
     with pytest.raises(ValueError):
         model_router.resolve_snapshot(invalid, 'codex', 'standard')
+
+
+def test_agent_classes_reject_legacy_selector_and_missing_workload(tmp_path, monkeypatch):
+    """Report each invalid agent while retaining the declared workload mapping."""
+    monkeypatch.setattr(model_router, "agent_root", lambda: tmp_path)
+    (tmp_path / "legacy.md").write_text("model: pinned\nmodel_class: standard\n", encoding="utf-8")
+    (tmp_path / "missing.md").write_text("description: Missing workload\n", encoding="utf-8")
+    agents, problems = model_router.agent_classes()
+    assert agents == {"legacy": "standard"}
+    assert problems == ["legacy.md: hard-coded model selector pinned", "missing.md: model_class missing"]
 
 
 def test_canonical_agent_metadata_and_existing_public_self_test_remain_consistent(tmp_path, monkeypatch, capsys):

@@ -9,7 +9,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from hooks import lite_modular_catalogue as hook
+import hooks.lite_modular_catalogue as hook
 from scripts.render_lite_modular_catalogue import render_catalogue
 from test_render_lite_modular_catalogue import catalogue_pair, catalogue_platforms, catalogue_with_agents
 
@@ -52,7 +52,7 @@ def test_on_page_markdown_renders_exact_release_platforms(catalogue_with_agents,
 
     monkeypatch.setitem(sys.modules, "lite_modular", SimpleNamespace(build_export=build_export))
     before = sys.path[:]
-    rendered = _render()
+    rendered = hook.on_page_markdown(hook._MARKER, page=_PAGE, config=None, files=None)
     expected = render_catalogue(work, standalone, copilot).rstrip()
     if prebuilt:
         assert rendered == expected
@@ -65,7 +65,7 @@ def test_on_page_markdown_renders_exact_release_platforms(catalogue_with_agents,
 
 def test_on_page_markdown_leaves_other_pages_alone():
     other_page = SimpleNamespace(file=SimpleNamespace(src_uri="index.md"))
-    assert _render(other_page, "# Example") == "# Example"
+    assert hook.on_page_markdown("# Example", page=other_page, config=None, files=None) == "# Example"
 
 
 def test_on_page_markdown_rejects_marker_drift():

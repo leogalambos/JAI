@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: BSD-4-Clause
 // Copyright (c) 2026 Leo Galambos and the Egothor team
 /** Resolved shipped theme contrast and controlled matchMedia ownership tests, not rendered visual qualification. */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { DARK_THEME, LIGHT_THEME, observeTheme, resolveTheme } from '../src/renderer/theme.js';
 import type { ResolvedTheme, ThemeMedia, ThemePreference } from '../src/renderer/theme.js';
@@ -32,10 +32,22 @@ describe('shared resolved CSS and canvas themes', () => {
     expect(() => resolveTheme('other' as ThemePreference, false)).toThrow(RangeError); expect(Object.isFrozen(DARK_THEME.canvas)).toBe(true);
   });
   it('tracks live system changes, releases the exact listener and ignores late queued observations', () => {
-    let listener: ((event: { matches: boolean }) => void) | null = null; let removed: unknown = null;
-    const media: ThemeMedia = { matches: false, addEventListener(_type, next) { listener = next; }, removeEventListener(_type, prior) { removed = prior; } };
-    const themes: ResolvedTheme[] = []; const stop = observeTheme('system', media, theme => themes.push(theme)); const saved = listener!;
-    saved({ matches: true }); expect(themes).toEqual([LIGHT_THEME, DARK_THEME]); stop(); stop(); expect(removed).toBe(saved); saved({ matches: false }); expect(themes).toHaveLength(2);
+    const media = { matches: false, addEventListener: vi.fn<ThemeMedia['addEventListener']>(), removeEventListener: vi.fn<ThemeMedia['removeEventListener']>() };
+    const publish = vi.fn();
+    const stop = observeTheme('system', media, publish);
+    expect(media.addEventListener).toHaveBeenCalledOnce();
+    const [event, saved] = media.addEventListener.mock.calls[0]!;
+    expect(event).toBe('change');
+    saved({ matches: true });
+    expect(publish.mock.calls).toEqual([[LIGHT_THEME], [DARK_THEME]]);
+    stop();
+    stop();
+    expect(media.removeEventListener.mock.calls).toEqual([['change', saved]]);
+    saved({ matches: false });
+    expect(publish).toHaveBeenCalledTimes(2);
+    expect(() => observeTheme('other' as ThemePreference, media, publish)).toThrow(RangeError);
+    expect(media.addEventListener).toHaveBeenCalledOnce();
+    expect(publish).toHaveBeenCalledTimes(2);
   });
   it('does not subscribe fixed preferences or mutate a system choice during publication', () => {
     const subscriptions: unknown[] = []; const media: ThemeMedia = { matches: true, addEventListener(_type, listener) { subscriptions.push(listener); }, removeEventListener() {} };

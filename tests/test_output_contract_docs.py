@@ -2,7 +2,7 @@
 # Copyright (c) 2026 Leo Galambos and the Egothor team
 # https://www.egothor.org
 """Exercise generated public contracts, ownership boundaries and explicit bindings."""
-import importlib.util
+import sys
 import json
 from pathlib import Path
 import re
@@ -11,9 +11,8 @@ from unittest.mock import patch
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-SPEC = importlib.util.spec_from_file_location('output_docs', ROOT / 'tools/generate_output_contract_docs.py')
-docs = importlib.util.module_from_spec(SPEC)
-SPEC.loader.exec_module(docs)
+sys.path.insert(0, str(ROOT / 'tools'))
+import generate_output_contract_docs as docs
 
 
 def test_block_replacement_preserves_manual_prose_and_rejects_ambiguous_ownership():
@@ -57,7 +56,8 @@ def projection():
 
 
 def test_all_role_outputs_and_workflow_handoffs_resolve_to_public_contracts(projection):
-    pages = projection.render()
+    """Cross-check the public index against each exact output and receiving gate."""
+    pages = docs.Projection.render(projection)
     role_catalogue = pages['docs/reference/roles.md']
     workflow_catalogue = pages['docs/reference/workflows.md']
     assert 'individual_access_decision' in pages[
@@ -86,7 +86,12 @@ def test_all_role_outputs_and_workflow_handoffs_resolve_to_public_contracts(proj
 
 
 def test_conditions_prohibitions_sources_and_approval_limits_remain_explicit(projection):
-    rendered = projection.spec_body('type/risk-assessment')
+    """Keep conditions unresolved and the review scope visible in both reader views."""
+    assert docs.Projection.anchor('software-engineer:1') == 'output-software-engineer-1'
+    rendered = docs.Projection.spec_body(projection, 'type/risk-assessment')
+    summary = docs.Projection.reader_summary(projection, 'type/risk-assessment')
+    assert 'Unknown applicability remains unresolved' in summary
+    assert 'acceptance and release remain separate' in summary
     specification = projection.catalogue.specs['type/risk-assessment']
     for group in docs.GROUPS:
         for unit in specification.get(group, []):
@@ -103,7 +108,7 @@ def test_conditions_prohibitions_sources_and_approval_limits_remain_explicit(pro
         assert source['basis'] in rendered
         assert source['scope'] in rendered
         assert source['limits'] in rendered
-    assert projection.compiled_for('type/risk-assessment') is projection.compiled_for('type/risk-assessment')
+    assert docs.Projection.compiled_for(projection, 'type/risk-assessment') is projection.compiled_for('type/risk-assessment')
     with pytest.raises(ValueError, match='UNREGISTERED_REFERENCE'):
         projection.compiled_for('missing/specification')
 
@@ -135,19 +140,52 @@ def test_obsolete_symlink_is_rejected_without_changing_its_target(tmp_path):
         assert stale.is_symlink()
 
 
-def test_source_owned_handoffs_have_real_content_contracts(projection):
-    pages = projection.render()
-    source_owned = [row for row in projection.handoffs.values() if not row['contract_ids']]
-    assert {row['handoff_id'] for row in source_owned} == {
-        'ai-system-approval:6',
-        *(f'dast-control-assurance:{n}' for n in (5, 7, 9, 19)),
-        *(f'technical-security-evidence-assessment:{n}' for n in range(1, 5)),
-        *(f'network-security-segmentation-assessment:{n}' for n in range(1, 9)),
-        *(f'fraud-monitoring-platform-security-assessment:{n}' for n in range(1, 9)),
-        *(f'semantic-to-enterprise-publication:{n}' for n in range(1,6)),
+@pytest.fixture(scope='module')
+def source_bindings():
+    """Derive source-owned bindings from editorial selections and canonical workflow steps."""
+    import generate_content_workflows as workflows
+
+    selected = {
+        f'{key}:{step}'
+        for key, choices in workflows.SELECTIONS.items()
+        for step, choice in enumerate(choices, start=1)
+        if choice == 'source'
     }
+    assert selected == set(workflows.SOURCE_HANDOFF_CONTENT)
+    rows = workflows.build(ROOT)['bindings']
+    return {row['handoff_id']: row for row in rows if row['handoff_id'] in selected}
+
+
+def _assert_source_bindings(rows, expected):
+    """Reject missing, unexpected or duplicate handoffs and altered receiver bindings."""
+    actual = {row['handoff_id']: row for row in rows}
+    assert len(actual) == len(rows)
+    assert actual.keys() == expected.keys(), 'source-owned handoff set differs'
+    for key, row in actual.items():
+        assert row == expected[key], key
+
+
+@pytest.mark.parametrize('defect', ['missing', 'unknown'])
+def test_source_owned_handoffs_reject_set_drift(source_bindings, defect):
+    """A missing or unrecognised stage must fail even with otherwise valid content."""
+    rows = list(source_bindings.values())
+    if defect == 'missing':
+        rows.pop()
+    else:
+        rows.append({**rows[0], 'handoff_id': 'unknown-workflow:1'})
+    with pytest.raises(AssertionError, match='source-owned handoff set differs'):
+        _assert_source_bindings(rows, source_bindings)
+
+
+def test_source_owned_handoffs_have_real_content_contracts(projection, source_bindings):
+    """Require exact workflow bindings and publish each source obligation and gate."""
+    pages = projection.render()
+    source_owned = [row for row in projection.handoffs.values()
+                    if not row['contract_ids'] or 'source_content_contract' in row]
+    _assert_source_bindings(source_owned, source_bindings)
     for handoff in source_owned:
         source = handoff['source_content_contract']
+        assert source['required'] and source['basis'] and handoff['acceptance_criterion']
         page = pages[f'{docs.DIRECTORY}/workflow-{handoff["workflow_id"]}.md']
         assert f'id="{docs.Projection.anchor(source["id"])}"' in page
         assert source['basis'] in page

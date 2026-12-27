@@ -26,7 +26,9 @@ def test_repository_identity_hash_and_file_boundary(tmp_path):
     assert repository.now_utc().endswith('Z')
     assert 'updated_at' not in repository.repository_payload(model)['repository']
     before = repository.repository_hash(model)
+    model['repository']['revision_hash'] = '0' * 64
     repository.touch(model)
+    assert model['repository']['revision_hash'] == before
     assert repository.repository_hash(model) == before
     path = repository.save_repo(tmp_path / 'model', model)
     assert repository.resolve_repo(tmp_path / 'model') == path
@@ -34,6 +36,7 @@ def test_repository_identity_hash_and_file_boundary(tmp_path):
     assert repository.load_json(path) == model
     target = tmp_path / 'unicode.json'
     repository.write_json(target, {'title': 'Café'})
+    assert target.read_text(encoding='utf-8') == '{\n  "title": "Café"\n}\n'
     assert repository.load_json(target) == {'title': 'Café'}
     assert repository.canonical({'b': 2, 'a': 1}) == repository.canonical({'a': 1, 'b': 2})
     with pytest.raises(SystemExit, match='repository not found'):
@@ -47,6 +50,8 @@ def test_index_replacement_and_empty_selection_helpers():
     values = []
     repository.upsert(values, {'id': 'x', 'name': 'Initial'})
     repository.upsert(values, {'id': 'x', 'name': 'Updated'})
+    repository.upsert(values, {'id': 'x', 'name': None})
+    assert values == [{'id': 'x', 'name': 'Updated'}]
     assert repository.index_by(values) == {'x': {'id': 'x', 'name': 'Updated'}}
     assert repository.index_by([]) == {}
     assert repository.split_csv(None) == []
@@ -58,7 +63,8 @@ def test_index_replacement_and_empty_selection_helpers():
 
 def test_xml_property_roundtrip_preserves_source_and_false():
     parent = ET.Element(repository.q('element'))
-    repository.add_text(parent, 'name', 'Café', 'en')
+    name = repository.add_text(parent, 'name', 'Café', 'en')
+    assert name.text == 'Café' and name.get(repository.xml_lang()) == 'en'
     assert repository.child_text(parent, 'name') == 'Café'
     assert repository.child_text(parent, 'missing', 'fallback') == 'fallback'
     assert repository.first_child(parent, 'name').get(repository.xml_lang()) == 'en'
@@ -66,6 +72,9 @@ def test_xml_property_roundtrip_preserves_source_and_false():
     assert repository.first_child(parent, 'missing') is None
     assert repository.xsi_type().endswith('}type')
     repository.add_properties(parent, {'custom': ['a'], 'AIITHouse.IncludeRetired': False}, {'custom': 'p1', 'AIITHouse.IncludeRetired': 'p2'}, 'en')
+    properties = parent.find(repository.q('properties'))
+    assert [(item.get('propertyDefinitionRef'), item[0].text) for item in properties] == [
+        ('p2', 'False'), ('p1', '["a"]')]
     props = repository.prop_map_from_xml(parent, {'p1': 'custom', 'p2': 'AIITHouse.IncludeRetired'})
     assert repository.pop_ai_properties(props) == {'AIITHouse.IncludeRetired': False}
     assert repository.non_ai_properties(props) == {'custom': ['a']}
@@ -83,19 +92,23 @@ def test_real_import_export_graph_and_lifecycle_boundaries(tmp_path):
         repository.import_open_exchange(FIXTURE, model)
     output = tmp_path / 'export.xml'
     repository.export_open_exchange(model, output)
+    assert ET.parse(output).getroot().tag == repository.q('model')
     imported = repository.empty_repository('roundtrip', 'Round trip')
     repository.import_open_exchange(output, imported)
     assert imported['views'][0]['include_retired'] is False
     views = repository.generate_views(model, tmp_path / 'views', None, 'all')
     assert views and (tmp_path / 'views/view-set.json').is_file()
     assert repository.generated_view(model, 'business')['element_refs']
-    repository.render_view_svg(model, views[0], tmp_path / 'graph.svg')
-    assert 'Repository graph' in (tmp_path / 'graph.svg').read_text()
+    graph = tmp_path / 'graph.svg'
+    repository.render_view_svg(model, views[0], graph)
+    assert 'Repository graph' in graph.read_text()
     assert repository.impact(model, 'e-a')['outbound'][0]['id'] == 'r-1'
     data = repository.portfolio_data(model)
     assert data['projects']
     assert 'Example' in repository.portfolio_markdown(data)
     repository.set_lifecycle(model, 'e-p', 'retiring', 'Owner', '2026-11-08')
+    assert model['elements'][1]['lifecycle_owner'] == 'Owner'
+    assert model['elements'][1]['lifecycle_changed_at'] == '2026-11-08'
     with pytest.raises(ValueError, match='active dependencies'):
         repository.decommission(model, 'e-p', 'Owner', '2026-11-08')
     assert model['elements'][1]['lifecycle_state'] == 'retiring'

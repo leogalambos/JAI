@@ -25,6 +25,10 @@ class AgentRuntimeTests(unittest.TestCase):
             with self.assertRaises(OSError):
                 runtime.load(Path(directory) / 'missing')
             runtime.generate(directory)
+            assert (Path(directory) / 'codex').is_dir()
+            for identity, contract in runtime.contracts().items():
+                emitted = Path(directory) / 'codex' / (identity + '.json')
+                self.assertEqual(json.loads(emitted.read_text()), runtime.provider_config(contract, 'codex'))
             expected_names = {identity + '.json' for identity in runtime.contracts()}
             for provider in ('codex', 'claude'):
                 self.assertEqual({path.name for path in (Path(directory) / provider).glob('*.json')},

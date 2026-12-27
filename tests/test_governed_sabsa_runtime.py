@@ -3,8 +3,13 @@
 """Signed L1 semantic qualification, exact reviews, and audience projections."""
 import copy
 import json
+import sys
+from pathlib import Path
 
 import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / '.ai/runtime/tools'))
 
 from governed_fixtures import GovernedHarness, HUMAN, delivery
 from test_governed_sabsa_content import _example
@@ -239,4 +244,37 @@ def test_typed_l0_exclusion_survives_policy_revision_but_not_reused_key_meaning(
     with pytest.raises(AssertionError) as incomplete:
         host.accept(current)
     assert incomplete.value.args[0]['error']['code'] == 'P_PROOF'
+    assert host.path.read_bytes() == before
+
+
+def test_unreviewed_content_retains_scope_and_cannot_be_published(tmp_path, monkeypatch):
+    """Check actual stored material and its views before independent review or authority."""
+    host = ContentHarness(tmp_path, monkeypatch, engagement='unreviewed-content-scope')
+    host.bootstrap()
+    _, subject = host.deliver_content('unreviewed', private=True)
+    state = host.store.read()
+    record = state.resolve(subject, 'product')
+    before = host.path.read_bytes()
+    payload = content.validate_product(state, record, host.scope)
+    assert payload == host.semantic(private=True)
+    payload['units'].clear()
+    assert content.validate_product(state, record, host.scope) == host.semantic(private=True)
+    with pytest.raises(lc.ERROR) as missing:
+        content.validate_product(state, dict(record, material=[]), host.scope)
+    assert missing.value.code == 'P_PROOF'
+    report = content.assess(state, subject, host.scope)
+    assert report['structural_complete'] and not report['substantive_complete']
+    assert report['status'] == 'incomplete'
+    assert any(item['status'] == 'unreviewed' for item in report['obligations'])
+    private = content.render(state, subject, host.scope)
+    assert CANARY in json.dumps(private['views'])
+    assert not private['publication']['eligible']
+    public = content.render(state, subject, host.scope, audience='public')
+    assert public['report']['status'] == 'incomplete'
+    assert not public['publication']['authority_created']
+    assert CANARY not in json.dumps(public)
+    assert subject['version_id'] not in json.dumps(public)
+    with pytest.raises(lc.ERROR) as denied:
+        content.render(state, subject, host.scope, audience='unknown')
+    assert denied.value.code == 'P_SCOPE'
     assert host.path.read_bytes() == before

@@ -3,18 +3,107 @@
 # https://www.egothor.org
 """Synthetic subprocess regressions for signing-directory recognition; no keys are accessed."""
 
-import importlib.util
+import contextlib
+import hashlib
 import json
 from pathlib import Path
 import subprocess
 import sys
 import unittest
+import pytest
 
 
-HOOK = Path(__file__).resolve().parents[1] / ".ai/runtime/hooks/guard_authority.py"
-SPEC = importlib.util.spec_from_file_location("guard_authority", HOOK)
-GUARD = importlib.util.module_from_spec(SPEC)
-SPEC.loader.exec_module(GUARD)
+ROOT = Path(__file__).resolve().parents[1]
+HOOK = ROOT / ".ai/runtime/hooks/guard_authority.py"
+sys.path.insert(0, str(ROOT / ".ai/runtime/hooks"))
+import guard_authority as GUARD
+
+
+@pytest.fixture
+def isolated_import(monkeypatch):
+    """Provide temporary streams and arguments only while importing the boundary module."""
+    from io import StringIO
+
+
+    @contextlib.contextmanager
+    def streams():
+        with monkeypatch.context() as isolated:
+            isolated.setattr(sys, "argv", ["fixture"])
+            for name in ("stdin", "stdout", "stderr"):
+                isolated.setattr(sys, name, StringIO())
+            yield
+
+    return streams
+
+
+def test_staged_tree_fingerprint_tracks_ordered_paths_and_bytes(tmp_path, isolated_import, monkeypatch):
+    """Exercise missing, empty, nested, renamed and edited inputs without staging a change."""
+    monkeypatch.syspath_prepend(str(ROOT / ".ai/runtime/scripts"))
+    with isolated_import():
+        import approve_change as library_boundary
+    root = tmp_path / "tree"
+    assert library_boundary.tree_hash(root) is None
+    root.mkdir()
+    assert library_boundary.tree_hash(root) == hashlib.sha256(b"").hexdigest()[:16]
+    for name in ("z", "a"):
+        (root / name).mkdir()
+    (root / "z" / "last").write_bytes(b"\xff")
+    (root / "a" / "first").write_bytes(b"first")
+    (root / "b").write_bytes(b"second")
+    (root / "a-file").write_bytes(b"\x00")
+    payload = b"a-file\x00bsecond" + str(Path("a/first")).encode() + b"first"
+    payload += str(Path("z/last")).encode() + b"\xff"
+    expected = hashlib.sha256(payload).hexdigest()[:16]
+    assert library_boundary.tree_hash(root) == expected
+    (root / "b").write_bytes(b"changed")
+    assert library_boundary.tree_hash(root) != expected
+    (root / "b").write_bytes(b"second")
+    (root / "b").rename(root / "c")
+    assert library_boundary.tree_hash(root) != expected
+
+
+@pytest.mark.parametrize("incoming,outgoing", [(False, False), (False, True), (True, False), (True, True)])
+def test_person_boundary_requires_both_terminal_streams_or_configured_hook(
+        tmp_path, isolated_import, monkeypatch, incoming, outgoing):
+    """Check only the channel decision against disposable terminal and settings fixtures."""
+    from types import SimpleNamespace
+
+    monkeypatch.syspath_prepend(str(ROOT / ".ai/runtime/scripts"))
+    with isolated_import():
+        import approve_change as library_boundary
+    monkeypatch.setattr(library_boundary, "LIB", str(tmp_path / "library"))
+    streams = SimpleNamespace(stdin=SimpleNamespace(isatty=lambda: incoming),
+                              stdout=SimpleNamespace(isatty=lambda: outgoing), exit=sys.exit)
+    monkeypatch.setattr(library_boundary, "sys", streams)
+    settings = tmp_path / "settings.json"
+    if incoming and outgoing:
+        assert library_boundary.require_person() == "terminal"
+        return
+    with pytest.raises(SystemExit, match="no approval gate is active"):
+        library_boundary.require_person()
+    settings.write_text("{}", encoding="utf-8")
+    with pytest.raises(SystemExit, match="no approval gate is active"):
+        library_boundary.require_person()
+    settings.write_text(json.dumps({"hook": "guard_authority.py"}), encoding="utf-8")
+    assert library_boundary.require_person() == "claude-code-approval-prompt"
+    assert list(tmp_path.iterdir()) == [settings]
+
+
+@pytest.mark.parametrize("provider,request_kind,expected", [
+    ("claude", "ask", "ask"), ("codex", "ask", "deny"),
+    ("claude", "deny", "deny"), ("codex", "deny", "deny"),
+])
+def test_decision_is_provider_specific_and_codex_fails_closed(
+        provider, request_kind, expected, monkeypatch, capsys):
+    """Only Claude can request interactive authority, and denial survives both providers."""
+    monkeypatch.setattr(sys, "argv", ["hook", "--provider", provider])
+    assert GUARD.decide(request_kind, "Synthetic review required.") == 0
+    event = json.loads(capsys.readouterr().out)["hookSpecificOutput"]
+    assert event["hookEventName"] == "PreToolUse"
+    assert event["permissionDecision"] == expected
+    assert "Synthetic review required." in event["permissionDecisionReason"]
+    if provider == "codex" and request_kind == "ask":
+        assert "manually" in event["permissionDecisionReason"]
 
 
 class GuardAuthorityTests(unittest.TestCase):

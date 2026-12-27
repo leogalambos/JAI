@@ -9,9 +9,12 @@ function input(vertices: number[], endpoints: readonly (readonly [number, number
 const immediate = { yieldControl: async () => undefined };
 describe('visible layouts', () => {
   it('handles empty/singleton/self-loop and preserves exact binding and immutable input', async () => {
-    const empty = await layoutProjection(input([])); expect(empty.positions).toEqual([]); expect(empty.groups).toEqual([]); expect(empty.iterations).toBe(0);
+    const empty = await layoutProjection(input([]));
+    expect(empty).toMatchObject({ complete: true, algorithm: 'layered', positions: [], groups: [], iterations: 0 });
     const source = input([7], [[7, 7], [7, 7]]); const before = structuredClone(source); const result = await layoutProjection(source);
-    expect(source).toEqual(before); expect(result.binding).toEqual(source.binding); expect(result.groups).toEqual([{ id: 0, members: [7], cyclic: true, internalEdges: 2, incomingEdges: 0, outgoingEdges: 0, derived: true }]); expect(result.positions).toEqual([{ handle: 7, x: 0, y: 0 }]);
+    expect(source).toEqual(before);
+    expect(result).toMatchObject({ binding: source.binding, complete: true, iterations: 4 });
+    expect(result.binding).toEqual(source.binding); expect(result.groups).toEqual([{ id: 0, members: [7], cyclic: true, internalEdges: 2, incomingEdges: 0, outgoingEdges: 0, derived: true }]); expect(result.positions).toEqual([{ handle: 7, x: 0, y: 0 }]);
     expect(DEFAULT_LAYOUT_OPTIONS.algorithm).toBe('layered'); expect(new LayoutError('cancelled', 'Cancelled.').code).toBe('cancelled');
   });
   it('condenses cycles before ranking, keeps parallel directed edge counts and places dependencies before consumers', async () => {

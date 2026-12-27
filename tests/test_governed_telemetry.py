@@ -4,10 +4,13 @@
 import copy
 from itertools import count
 import json
+from pathlib import Path
+import sys
 
 import pytest
 
 from governed_fixtures import lc
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / '.ai/runtime/tools'))
 import governed_telemetry as telemetry
 from test_governed_native_batches import _layer_session, _role_result
 
@@ -17,6 +20,7 @@ def _rows(path):
 
 
 def test_controlled_clock_only_admits_metadata(tmp_path):
+    """Release every member of one completed invocation while retaining the other."""
     path = tmp_path / 'timeline.jsonl'
     clock = count(100, 10)
     sink = telemetry.Telemetry(path, monotonic_ns=lambda: next(clock), wall_ns=lambda: 123)
@@ -35,8 +39,11 @@ def test_controlled_clock_only_admits_metadata(tmp_path):
     assert not sink.repeated_read('i', 'a', 'opaque')
     assert sink.repeated_read('i', 'a', 'opaque')
     assert not sink.repeated_read('i', 'b', 'opaque')
-    sink.finish_reads('i')
-    assert not sink.repeated_read('i', 'a', 'opaque')
+    assert not sink.repeated_read('other', 'a', 'opaque')
+    telemetry.Telemetry.finish_reads(sink, 'i')
+    assert sink.repeated_read('i', 'a', 'opaque') is False
+    assert sink.repeated_read('i', 'b', 'opaque') is False
+    assert sink.repeated_read('other', 'a', 'opaque')
     events = _rows(path)
     assert [row['event'] for row in events] == [
         'broker', 'work_ready', 'work_ready', 'wait_observation', 'wait_observation']

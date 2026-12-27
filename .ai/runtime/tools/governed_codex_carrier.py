@@ -2223,6 +2223,9 @@ def main(argv=None, *, sabsa=False, executable=False, launcher=None):
     start.add_argument('--authoring-contract', type=Path,
                        help='Optional engagement-specific versioned cell contract extension')
     start.add_argument('--delivery-scope', type=Path, help='Optional explicit SABSA scope and required artefacts JSON')
+    if sabsa:
+        start.add_argument('--framework-selection', type=Path,
+                           help='Explicit methodology selection JSON for new SABSA enrollment')
     resume = actions.add_parser('resume')
     resume.add_argument('--session', required=True, type=Path)
     for command in (start, resume):
@@ -2271,6 +2274,7 @@ def main(argv=None, *, sabsa=False, executable=False, launcher=None):
             project_inputs=layered.capture_project_inputs(args.input),
             authoring_contract=operator.regular(args.authoring_contract) if args.authoring_contract else None,
             sabsa_scope=operator.regular(args.delivery_scope) if args.delivery_scope else None,
+            framework_selection=operator.regular(args.framework_selection) if sabsa and args.framework_selection else None,
             entry_question=args.entry_question, local_budget={'iteration_ms': args.iteration_ms, 'max_reworks': 3},
             sabsa=sabsa)
     else:

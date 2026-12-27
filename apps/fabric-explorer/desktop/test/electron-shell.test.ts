@@ -20,6 +20,12 @@ const fixedTemporaryBase = tmpdir();
 const dirs: string[] = [];
 afterEach(() => { for (const [key, value] of Object.entries(originalTemporaryEnvironment)) { if (value === undefined) delete process.env[key]; else process.env[key] = value; } for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true }); fake.calls = []; fake.handlers.clear(); fake.appEvents.clear(); fake.windowEvents.clear(); fake.quitCalls = 0; fake.onQuit = null; fake.fail = false; fake.sender = null; fake.dialog.mockReset(); vi.restoreAllMocks(); });
 function dependencies() { fake.base = mkdtempSync(join(fixedTemporaryBase, 'jai-electron-test-')); dirs.push(fake.base); return { createBroker: () => ({ open: vi.fn(), close: vi.fn(), disposeSession: vi.fn() }), picker: { project: async () => null, files: async () => null } }; }
+function expectForeignSendersRejected() {
+  for (const name of ['jai:state', 'jai:query-start', 'jai:search-findings', 'jai:filter-projection', 'jai:query-next', 'jai:query-drop', 'jai:layout', 'jai:groups']) {
+    expect(() => fake.handlers.get(name)!({ sender: {}, senderFrame: {} })).toThrow();
+  }
+}
+
 describe('Electron wrapper', () => {
   it('uses canonical project ledgers through the production picker without extra native dialogs', async () => {
     const ports = dependencies(); const project = mkdtempSync(join(fixedTemporaryBase, 'jai-native-project-')); dirs.push(project);
@@ -51,10 +57,11 @@ describe('Electron wrapper', () => {
   });
 
   it('fixes all write locations before readiness/session/window and applies hardened window options', async () => {
-    await startDesktop(dependencies(), '/fixed/dist');
+    const started = await startDesktop(dependencies(), '/fixed/dist');
+    expect(started).toBe(undefined);
     expect(fake.calls).toEqual(['userData', 'sessionData', 'crashDumps', 'temp', 'logs', 'cache', 'ready', 'session', 'spellcheck-languages:[]', 'spellcheck:false', 'window', 'remove-menu', 'load', 'show']);
     expect(fake.options?.webPreferences).toMatchObject({ sandbox: true, contextIsolation: true, nodeIntegration: false, webSecurity: true, devTools: false, spellcheck: false });
-    for (const name of ['jai:state', 'jai:query-start', 'jai:search-findings', 'jai:filter-projection', 'jai:query-next', 'jai:query-drop', 'jai:layout', 'jai:groups']) expect(() => fake.handlers.get(name)!({ sender: {}, senderFrame: {} })).toThrow();
+    expectForeignSendersRejected();
   });
   it('does not create a browser session or window when native readiness fails', async () => {
     const ports = dependencies(); fake.fail = true; await expect(startDesktop(ports, '/fixed/dist')).rejects.toThrow('Native initialization'); expect(fake.calls).not.toContain('session'); expect(fake.calls).not.toContain('window');

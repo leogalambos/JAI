@@ -25,13 +25,13 @@ def module(rel: str, name: str):
     return mod
 
 
-versioning = module('scripts/versioning.py', 'jai_versioning')
+from scripts import versioning
 
 
 class VersionDecoupling(unittest.TestCase):
     def test_generated_help_and_compatibility_have_one_canonical_source(self):
         import shutil
-        g = module('.ai/runtime/tools/generate_docs.py', 'closure_generate_docs')
+        import generate_docs as g
         self.assertEqual(g.inventory(ROOT)['release_scope'], g.load(ROOT/'RELEASE-SCOPE.json'))
         self.assertEqual(g.root_from(ROOT)[0], ROOT)
         inv = g.inventory(ROOT)
@@ -74,7 +74,7 @@ class VersionDecoupling(unittest.TestCase):
                 self.assertEqual(result.exception.code, 0)
 
     def test_current_inventory_counts_effective_roles_and_unique_source_definitions(self):
-        g = module('.ai/runtime/tools/generate_docs.py', 'catalogue_statistics_test_generator')
+        import generate_docs as g
         from tools.compose_role_library import compose
         composition = compose(ROOT)
         roles = composition.registry['roles']
@@ -97,7 +97,7 @@ class VersionDecoupling(unittest.TestCase):
 
     def test_installed_inventory_retains_canonical_counts_and_provenance(self):
         import shutil
-        g = module('.ai/runtime/tools/generate_docs.py', 'installed_catalogue_statistics_generator')
+        import generate_docs as g
         from tools.compose_role_library import compose
         composition = compose(ROOT)
         source = ROOT / '.ai/runtime'
@@ -122,7 +122,7 @@ class VersionDecoupling(unittest.TestCase):
             self.assertEqual(g.run(runtime, check=True), 0)
 
     def test_catalogue_counts_follow_new_identities_and_reject_duplicates(self):
-        g = module('.ai/runtime/tools/generate_docs.py', 'catalogue_statistics_fixture_generator')
+        import generate_docs as g
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             runtime = root / '.ai/runtime'

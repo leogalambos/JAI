@@ -28006,5 +28006,179 @@
       "spec_ref": "kind/role/supplier-commercial-deal-manager:3",
       "contract_id": "supplier-commercial-deal-manager:3"
     }
-  ]
+  ],
+  "framework_overlays": {
+    "jai.customer": {
+      "version": "1.0.0",
+      "digest": "529727c46a64841dc2b30e7d9ad32e6524bfaca694754109dfc8aab97e7b8f81",
+      "status": "proposed",
+      "source_ref": "frameworks/modules.json",
+      "bindings": [
+        {
+          "capability": "assessment",
+          "artifact": "risk-assessment",
+          "unit": "type/risk-assessment.evaluated_scenarios",
+          "concept": "customer.assessment"
+        },
+        {
+          "capability": "evaluation",
+          "artifact": "risk-assessment",
+          "unit": "risk-assessment.scoring_method",
+          "concept": "customer.criteria"
+        },
+        {
+          "capability": "evaluation",
+          "artifact": "risk-assessment",
+          "unit": "risk-assessment.risk_evaluation",
+          "concept": "customer.evaluation"
+        }
+      ]
+    },
+    "jai.iso27005": {
+      "version": "1.0.0",
+      "digest": "7ac23925d6d21db1cccad82cf512df953b29ee55d1c5740c5fc76441e12d45cd",
+      "status": "proposed",
+      "source_ref": "frameworks/modules.json",
+      "bindings": [
+        {
+          "capability": "security-context",
+          "artifact": "risk-assessment",
+          "unit": "type/risk-assessment.evaluated_scenarios",
+          "concept": "iso27005.information"
+        },
+        {
+          "capability": "security-context",
+          "artifact": "risk-assessment",
+          "unit": "type/risk-assessment.treatment_accountability",
+          "concept": "iso27005.residual"
+        }
+      ]
+    },
+    "jai.iso31000": {
+      "version": "1.0.0",
+      "digest": "3d3bce66f0e122a88e187786640d112c872697155ce7426b2b77346b7af90609",
+      "status": "proposed",
+      "source_ref": "frameworks/modules.json",
+      "bindings": [
+        {
+          "capability": "lifecycle",
+          "artifact": "risk-assessment",
+          "unit": "type/risk-assessment.risk_method",
+          "concept": "iso31000.context"
+        },
+        {
+          "capability": "treatment",
+          "artifact": "risk-assessment",
+          "unit": "type/risk-assessment.treatment_accountability",
+          "concept": "iso31000.treatment"
+        },
+        {
+          "capability": "monitoring",
+          "artifact": "risk-assessment",
+          "unit": "type/risk-assessment.treatment_accountability",
+          "concept": "iso31000.review"
+        }
+      ]
+    },
+    "jai.nist80030": {
+      "version": "1.0.0",
+      "digest": "87a78a1138d4c799abaeb2bd1289dd4ae82f99ad8a5b3d1c99870d33b3a8059e",
+      "status": "proposed",
+      "source_ref": "frameworks/modules.json",
+      "bindings": [
+        {
+          "capability": "assessment",
+          "artifact": "risk-assessment",
+          "unit": "type/risk-assessment.evaluated_scenarios",
+          "concept": "nist80030.scenario"
+        },
+        {
+          "capability": "assessment",
+          "artifact": "risk-assessment",
+          "unit": "type/risk-assessment.risk_method",
+          "concept": "nist80030.maintenance"
+        }
+      ]
+    },
+    "jai.sabsa": {
+      "version": "1.1.0",
+      "digest": "a30bb5dc605f92e033d5eb49a7c54be951d4b2e232db55ca47d5b8ef31cc81c5",
+      "status": "proposed",
+      "source_ref": "frameworks/modules.json",
+      "bindings": [
+        {
+          "capability": "architecture",
+          "artifact": "risk-treatment-plan",
+          "unit": "sabsa/risk-treatment-plan.business_traceability",
+          "concept": "sabsa.outcome"
+        },
+        {
+          "capability": "lifecycle",
+          "artifact": "risk-assessment",
+          "unit": "type/risk-assessment.evaluated_scenarios",
+          "concept": "sabsa.scenario"
+        },
+        {
+          "capability": "architecture",
+          "artifact": "risk-treatment-plan",
+          "unit": "sabsa/risk-treatment-plan.business_traceability",
+          "concept": "sabsa.attribute"
+        },
+        {
+          "capability": "treatment",
+          "artifact": "risk-treatment-plan",
+          "unit": "sabsa/risk-treatment-plan.sabsa_risk_treatments",
+          "concept": "sabsa.objective"
+        },
+        {
+          "capability": "architecture",
+          "artifact": "risk-treatment-plan",
+          "unit": "sabsa/risk-treatment-plan.sabsa_risk_treatments",
+          "concept": "sabsa.policy"
+        },
+        {
+          "capability": "architecture",
+          "artifact": "risk-treatment-plan",
+          "unit": "sabsa/risk-treatment-plan.sabsa_risk_treatments",
+          "concept": "sabsa.service"
+        },
+        {
+          "capability": "architecture",
+          "artifact": "risk-treatment-plan",
+          "unit": "sabsa/risk-treatment-plan.sabsa_risk_treatments",
+          "concept": "sabsa.mechanism"
+        },
+        {
+          "capability": "architecture",
+          "artifact": "risk-treatment-plan",
+          "unit": "sabsa/risk-treatment-plan.sabsa_risk_treatments",
+          "concept": "sabsa.component"
+        },
+        {
+          "capability": "architecture",
+          "artifact": "risk-treatment-plan",
+          "unit": "sabsa/risk-treatment-plan.business_traceability",
+          "concept": "sabsa.evidence"
+        },
+        {
+          "capability": "monitoring",
+          "artifact": "risk-treatment-plan",
+          "unit": "sabsa/risk-treatment-plan.sabsa_residual_acceptance",
+          "concept": "sabsa.residual"
+        },
+        {
+          "capability": "architecture",
+          "artifact": "risk-treatment-plan",
+          "unit": "sabsa/risk-treatment-plan.business_traceability",
+          "concept": "sabsa.measure"
+        },
+        {
+          "capability": "architecture",
+          "artifact": "risk-treatment-plan",
+          "unit": "sabsa/risk-treatment-plan.sabsa_risk_treatments",
+          "concept": "sabsa.roadmap"
+        }
+      ]
+    }
+  }
 }

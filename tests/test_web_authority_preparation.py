@@ -10,7 +10,7 @@ import pytest
 
 from governed_fixtures import GovernedHarness, delivery, lc, op
 import governed_layered as layered
-from test_web_authority import _host_sign, _submit_fixture, authority_lab
+from test_web_authority import _host_sign, _submit_fixture, authority_lab, protected_tmp_path
 
 
 def test_native_output_packages_sign_bind_and_commit(tmp_path, monkeypatch, capsys, authority_lab):

@@ -2,11 +2,17 @@
 # Copyright (c) 2026 Leo Galambos and the Egothor team
 """Local operational windows preserve accepted work and exact operator decisions."""
 import copy
+from pathlib import Path
+import sys
 import time
 
 import pytest
 
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / '.ai/runtime/tools'))
+
 from governed_fixtures import GovernedHarness, delivery
+from governed_dispatch import DispatchError
 import governed_local_budget
 import governed_routing
 import governed_workflow
@@ -395,3 +401,59 @@ def test_batch_bound_uses_local_windows_optional_global_cap_and_once_physical_us
         item['deadline_ms'] for item in before_local]
     replayed = lc.Store(session.store.path, session.store.engagement).read()
     assert replayed.usage == state.usage
+
+
+def test_budget_expiry_and_stop_preserve_exact_revision_and_do_not_launch_work(tmp_path, monkeypatch):
+    """Use the issued lease's clock to distinguish pending work, pause, extension and stop."""
+    clock = [int(time.time() * 1000)]
+    monkeypatch.setattr(lc.time, 'time', lambda: clock[0] / 1000)
+    host = _UncappedHarness(tmp_path, monkeypatch, engagement='local-stop-boundary')
+    host.bootstrap()
+    assignment, _ = host.assignment('bounded-local', 'setter')
+    store = lc.Store(host.path, host.engagement)
+    workflow = governed_workflow.Workflow(store, _workflow(host).dispatcher.config)
+    before = host.path.read_bytes()
+    with pytest.raises(lc.ERROR) as invalid:
+        workflow.run(assignment, 'work')
+    assert invalid.value.code == 'P_SCHEMA'
+    assert host.path.read_bytes() == before
+
+    issued = workflow.issue(assignment, 'selection')
+    context = store.read().resolve(issued['context'], 'context')
+    workflow.dispatcher._control(issued['context'], 'run_started')
+    active = store.read().local_budget_status(assignment)
+    assert active['deadline_ms'] == clock[0] + 1000
+    clock[0] = active['deadline_ms'] - 1
+    assert workflow.pause_due(host.scope) == {'paused': [], 'notices': []}
+    clock[0] += 1
+    paused, = workflow.pause_due(host.scope)['paused']
+    assert paused['state'] == 'paused' and paused['remaining_ms'] == 0
+    assert workflow.pause_due(host.scope)['paused'] == []
+    instruction = store.put_blob(b'Controlled extension of the elapsed fixture unit.')
+    extended = workflow.extend_local_budget(paused['unit_id'], paused['revision'], 250, instruction)
+    assert extended['status'] == 'committed'
+    extended_bytes = host.path.read_bytes()
+    assert workflow.extend_local_budget(paused['unit_id'], paused['revision'], 250, instruction)['receipt'] == extended['receipt']
+    assert host.path.read_bytes() == extended_bytes
+    pending = store.read().local_budget_status(assignment)
+    assert pending['state'] == 'ready' and pending['remaining_ms'] == 250
+    assert pending['revision'] == paused['revision'] + 1
+    reason = 'Do not issue further work for this local unit.'
+    with pytest.raises(DispatchError) as stale:
+        workflow.stop_local_budget(paused['unit_id'], paused['revision'], 'unit', reason, instruction)
+    assert stale.value.code == 'P_CONFLICT'
+    assert host.path.read_bytes() == extended_bytes
+    stop = store.put_blob(reason.encode())
+    result = workflow.stop_local_budget(pending['unit_id'], pending['revision'], 'unit', reason, stop)
+    assert result['status'] == 'committed'
+    pinned = host.path.read_bytes()
+    final = lc.Store(host.path, host.engagement).read()
+    assert final.local_budget_status(assignment)['state'] == 'terminated'
+    assert final.run_states[context['run_id']] == 'running'
+    with pytest.raises(lc.ERROR) as denied:
+        final.execution_eligible(issued['context'], at_ms=clock[0])
+    assert denied.value.code == 'P_STATE'
+    with pytest.raises(DispatchError) as stopped:
+        workflow.issue(assignment, 'selection')
+    assert stopped.value.code == 'P_STATE'
+    assert host.path.read_bytes() == pinned

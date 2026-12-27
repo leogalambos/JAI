@@ -392,8 +392,15 @@ def test_changed_evidence_revision_explicitly_invalidates_dependencies(checkpoin
     state = draft.update_inputs(state, matrix, standards=state['standards'], evidence=evidence)
     assert state['cells']['L1.why']['status'] == 'stale'
     assert state['cells']['L1.how']['status'] == 'stale'
+    transfer = draft.native_evidence(state, matrix)
+    assert transfer['candidates'] == {}
+    assert transfer['evidence'] == evidence
+    assert transfer['standards'] == checkpoint['standards']
     assert draft.progress_index(state, matrix)['cells']['L1.how']['next'] is None
     state = process(state, matrix, 'L1.why', standard_ids=['std'])
+    transfer = draft.native_evidence(state, matrix)
+    assert transfer['candidates']['L1.why']['standard_ids'] == ['std']
+    assert transfer['trust'] == 'untrusted-input-reissue-assignments'
     assert draft.progress_index(state, matrix)['cells']['L1.how']['next'] == 'setter'
 
 

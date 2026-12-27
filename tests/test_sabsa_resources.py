@@ -8,6 +8,7 @@ import tempfile
 import unittest
 
 
+
 _PROBE = '''
 import gc
 import importlib
@@ -71,6 +72,16 @@ resource_warnings = [str(item.message) for item in observed
                      if issubclass(item.category, ResourceWarning)]
 assert not resource_warnings, "Unclosed owned files: " + repr(resource_warnings)
 '''
+
+
+def test_sabsa_selftest_has_no_failed_checks(tmp_path, monkeypatch, capsys):
+    """Exercise the real CLI self-test with all generated work confined to an owned directory."""
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / '.ai/runtime/tools'))
+    import sabsa
+
+    monkeypatch.setattr(tempfile, 'tempdir', str(tmp_path))
+    assert sabsa.cmd_selftest(None) == 0
+    assert 'FAIL' not in capsys.readouterr().out
 
 
 class SabsaResourcesTest(unittest.TestCase):

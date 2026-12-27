@@ -46,7 +46,7 @@ def _put(root, raw, name='simple.md'):
 
 def test_supplied_collection_has_189_unique_verified_slots(library):
     """All 63 family IDs retain three unique checksum-verified example slots."""
-    result = library.validate_all()
+    result = ExpertReferences.validate_all(library)
     assert result['status'] == 'PASS'
     assert result['reference_count'] == 189
     assert len({(entry['document_kind'], entry['complexity']) for entry in result['results']}) == 189
@@ -58,7 +58,7 @@ def test_supplied_collection_has_189_unique_verified_slots(library):
 def test_headings_are_flexible(library, original, tmp_path):
     """Anchor identity, rather than a fixed heading string, governs coverage."""
     path = _put(tmp_path, original.replace(b'## Context, concern, constraints and status', b'## A freely edited title'))
-    assert library.validate(path)['structural_coverage'] == 'PASS'
+    assert ExpertReferences.validate(library, path)['structural_coverage'] == 'PASS'
 
 
 @pytest.mark.parametrize('before,after,code', [
@@ -182,14 +182,14 @@ def test_install_backup_reset_and_immutable_bundle(library, original, tmp_path):
     """Overrides install atomically, retain backups, and never edit shipped data."""
     source = _put(tmp_path / 'source', original)
     root = tmp_path / 'user'
-    result = library.install(source, 'adr', 'simple', root)
+    result = ExpertReferences.install(library, source, 'adr', 'simple', root)
     assert not result['backup_created']
     assert (root / 'adr/simple.md').read_bytes() == original
     changed = original.replace(b'## Options and selection criteria', b'## Alternatives')
     source.write_bytes(changed)
     assert library.install(source, 'adr', 'simple', root)['backup_created']
     assert any(path.read_bytes() == original for path in (root / 'adr').glob('*.backup-*'))
-    assert library.reset('adr', 'simple', root) == {'removed': True}
+    assert ExpertReferences.reset(library, 'adr', 'simple', root) == {'removed': True}
     assert not (root / 'adr/simple.md').exists()
     assert not library.reset('adr', 'simple', root)['removed']
     assert library.resolve('adr', 'simple', user_root=root)[1]['scope'] == 'bundled'
@@ -338,7 +338,8 @@ def test_outline_covers_registered_families_and_unknown_selection_is_explicit(li
 @pytest.mark.parametrize('alias,family', [('strategy','it-digital-strategy'), ('implementation-specification','implementation-specification-lld'), ('test-strategy','test-strategy-plan'), ('service-design','service-design-sla'), ('benefits-review','benefits-realisation-review'), ('roadmap','transformation-roadmap')])
 def test_registered_kind_alias_resolves_original_reference_family(library, tmp_path, alias, family):
     """Canonical DCS aliases select original bytes and stable reference identity."""
-    path, report = library.resolve(alias, 'simple', user_root=tmp_path)
+    assert ExpertReferences.canonical_family(library, alias) == family
+    path, report = ExpertReferences.resolve(library, alias, 'simple', user_root=tmp_path)
     assert path == library.base / family / 'simple.md'
     assert report['reference_family'] == family
     assert report['canonical_document_kind'] == alias

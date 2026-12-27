@@ -17,14 +17,39 @@ def test_capture_pages_eof_and_full_snapshot_are_exact(tmp_path):
     with ro.ReadOnlyRoot(tmp_path) as root:
         with root.capture('journal.jsonl', maximum=10) as captured:
             identity = captured.info.identity
-            assert captured.read_page(2, 4) == b'2345'
-            assert captured.read_page(10, 4) == b''
-            assert captured.read_all() == source.read_bytes()
+            assert ro.CapturedFile.read_page(captured, 2, 4) == b'2345'
+            assert ro.CapturedFile.read_page(captured, 10, 4) == b''
+            assert ro.CapturedFile.read_page(captured, 8, 4) == b'89'
+            assert ro.CapturedFile.read_all(captured) == source.read_bytes()
             assert captured.read_all() == source.read_bytes()
         with root.capture('journal.jsonl', expected_identity=identity) as captured:
             assert captured.info.size == 10
-        assert root.identity in root.observe_ancestry()
+        assert root.identity in ro.ReadOnlyRoot.observe_ancestry(root)
+    assert ro.read_snapshot(source, maximum=10) == b'0123456789'
+    with pytest.raises(ValueError):
+        ro.read_snapshot(source, maximum=9)
     assert source.read_bytes() == b'0123456789'
+
+
+def test_closed_capture_and_root_refuse_further_reads(tmp_path):
+    """A closed file loses its own access while a retained root may still recapture it."""
+    source = tmp_path / 'record'
+    source.write_bytes(b'unchanged')
+    with ro.ReadOnlyRoot(tmp_path) as root:
+        with root.capture(source.name) as captured:
+            ro.CapturedFile.close(captured)
+            assert captured._closed and not root._closed
+            with pytest.raises(ValueError, match='closed'):
+                captured.read_all()
+        with root.capture(source.name) as fresh:
+            assert fresh.read_all() == b'unchanged'
+            ro.ReadOnlyRoot.close(root)
+            assert root._closed
+            with pytest.raises(ValueError, match='closed'):
+                fresh.read_page(0, 1)
+        with pytest.raises(ValueError, match='retained root is closed'):
+            root.capture(source.name)
+    assert source.read_bytes() == b'unchanged'
 
 
 def test_append_between_captures_preserves_leaf_identity(tmp_path):
@@ -131,12 +156,18 @@ def test_invalid_bounds_fail_before_file_capture(tmp_path, maximum):
 def test_closed_handles_reject_reuse_and_close_is_idempotent(tmp_path):
     source = tmp_path / 'journal'; source.write_bytes(b'bytes')
     root = ro.ReadOnlyRoot(tmp_path); captured = root.capture(source.name)
-    captured.close(); captured.close()
-    with pytest.raises(ValueError):
+    ro.CapturedFile.close(captured)
+    captured.close()
+    with pytest.raises(ValueError, match='closed'):
         captured.read_all()
-    root.close(); root.close()
+    assert root.identity in root.observe_ancestry()
+    ro.ReadOnlyRoot.close(root)
+    root.close()
+    with pytest.raises(ValueError, match='closed'):
+        root.observe_ancestry()
     with pytest.raises(ValueError):
         root.capture(source.name)
+    assert source.read_bytes() == b'bytes'
 
 
 @pytest.mark.skipif(os.name == 'nt', reason='POSIX descriptor race; native Windows sharing tested separately')

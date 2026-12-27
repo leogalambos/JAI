@@ -3,16 +3,20 @@
 /** Unified screen-space label priority and retained selected-relation collision regression. */
 import { expect, it } from 'vitest';
 import { placeLabels } from '../src/renderer/canvas/labels.js';
-import type { LabelCandidate } from '../src/renderer/canvas/labels.js';
+import type { LabelBox, LabelCandidate } from '../src/renderer/canvas/labels.js';
 import { curveAnchor, loopAnchor } from '../src/renderer/canvas/geometry.js';
 const measure = (text: string) => Array.from(text).length * 7;
 const overlap = (a: { x: number; y: number; width: number; height: number }, b: { x: number; y: number; width: number; height: number }) => a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
+function expectClearLabels(labels: ReturnType<typeof placeLabels>, obstacles: readonly LabelBox[]) {
+  expect(labels.every(label => obstacles.every(body => !overlap(label, body)))).toBe(true);
+  expect(labels.every((label, index) => labels.slice(index + 1).every(other => !overlap(label, other)))).toBe(true);
+}
+
 it('places selected edge before endpoint labels and avoids all occupied node/label rectangles', () => {
   const candidates: LabelCandidate[] = [{ id: 'v0', text: 'Vertex label', x: 80, y: 80, radius: 8, kind: 'node', priority: 2 }, { id: 'e1', text: 'Selected relation', x: 120, y: 80, radius: 0, kind: 'edge', priority: 0 }, { id: 'v1', text: 'Other vertex', x: 240, y: 80, radius: 8, kind: 'node', priority: 2 }];
   const obstacles = [{ x: 70, y: 70, width: 20, height: 20 }, { x: 230, y: 70, width: 20, height: 20 }];
   const labels = placeLabels(candidates, obstacles, { width: 500, height: 240 }, measure, 0.3); expect(labels[0]?.id).toBe('e1');
-  expect(labels.every(label => obstacles.every(body => !overlap(label, body)))).toBe(true);
-  expect(labels.every((label, index) => labels.slice(index + 1).every(other => !overlap(label, other)))).toBe(true);
+  expectClearLabels(labels, obstacles);
   expect(placeLabels([...candidates].reverse(), obstacles, { width: 500, height: 240 }, measure, 0.3)).toEqual(labels);
 });
 it('applies semantic zoom budgets and finite long Unicode label truncation without mutating source text', () => {

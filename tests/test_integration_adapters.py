@@ -12,6 +12,23 @@ import integration_adapters as adapters
 
 
 class IntegrationAdapterBoundaryTests(unittest.TestCase):
+    def test_registry_and_host_refusals_preserve_the_draft(self):
+        """Prove that a forged local token cannot enable either mutation."""
+        recorded = adapters.load(adapters.REGISTRY)
+        self.assertRegex(recorded.pop('release'), r'^\d{2}\.\d{2}\.\d+$')
+        self.assertEqual(adapters.build_registry(), recorded)
+        adapter = adapters.ReferenceAdapter('itsm-cmdb')
+        draft = adapter.create_draft({'scope': 'service:example', 'payload': 'dry-run'})
+        forged = {'approver': 'human', 'digest': draft['digest'], 'scope': 'service:example'}
+        with self.assertRaises(PermissionError):
+            adapter.execute_approved_change(draft['digest'], forged)
+        self.assertEqual(adapter.audit[-1]['operation'], 'execute-approved-change')
+        with self.assertRaises(PermissionError):
+            adapter.rollback(draft['digest'], forged)
+        self.assertEqual(adapter.audit[-1]['operation'], 'rollback')
+        self.assertEqual([row['decision'] for row in adapter.audit], ['DENY', 'DENY'])
+        self.assertEqual(adapter.read(draft['digest'])['status'], 'draft')
+
     def test_reference_read_draft_query_validate_propose_workflows(self):
         self.assertTrue(adapters.load(adapters.REGISTRY)['adapters'])
         self.assertFalse(adapters.validate_contracts())

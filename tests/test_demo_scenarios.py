@@ -32,11 +32,16 @@ def catalog(tmp_path, **changes):
     return path
 
 
-def test_creates_inputs_and_paired_unexecuted_guidance_without_overwrite(tmp_path):
-    mod = engine()
+def test_creates_inputs_and_paired_unexecuted_guidance_without_overwrite(tmp_path, monkeypatch):
+    """A validated exercise must copy its exact request and preserve existing work."""
+    monkeypatch.syspath_prepend(str(ROOT / '.ai/runtime/demo'))
+    import scenario_demo as mod
+
     entries = mod.load_catalog(catalog(tmp_path))
+    assert entries[0]['inputs'] == [{'path': 'inputs/request.md', 'content': 'Fictional ACME request'}]
     dst = tmp_path / 'exercise'
-    mod.create_scenario(entries, 'proposal', dst)
+    created = mod.create_scenario(entries, 'proposal', dst)
+    assert (created / 'inputs/request.md').read_text() == 'Fictional ACME request'
     assert (dst / 'inputs/request.md').read_text() == 'Fictional ACME request'
     start = (dst / 'START.md').read_text()
     assert '/analyse .' in start and '$workflow-analyse .' in start
@@ -52,14 +57,18 @@ def test_invalid_catalog_paths_fail_before_creation(tmp_path, bad):
         engine().load_catalog(catalog(tmp_path, inputs=[dict(path=bad, content='bad')]))
 
 
-def test_reset_preserves_all_prior_work_and_rejects_wrong_marker(tmp_path):
-    mod = engine()
+def test_reset_preserves_all_prior_work_and_rejects_wrong_marker(tmp_path, monkeypatch):
+    """Archive unknown files and restore the original inputs only for an owned exercise."""
+    monkeypatch.syspath_prepend(str(ROOT / '.ai/runtime/demo'))
+    import scenario_demo as mod
+
     entries = mod.load_catalog(catalog(tmp_path))
     dst = tmp_path / 'exercise'
     mod.create_scenario(entries, 'proposal', dst)
     (dst / 'my-work.md').write_text('Keep my work')
     backup = mod.reset_scenario(entries, 'proposal', dst)
     assert (backup / 'my-work.md').read_text() == 'Keep my work'
+    assert (dst / 'inputs/request.md').read_text() == 'Fictional ACME request'
     assert not (dst / 'my-work.md').exists()
     (dst / '.jai-scenario.json').write_text('{}')
     with pytest.raises(ValueError, match='marker'):
@@ -80,14 +89,18 @@ def test_symlink_destination_or_ancestor_is_rejected(tmp_path):
     assert not (real / 'exercise').exists()
 
 
-def test_unknown_id_and_step_fail_read_only(tmp_path):
-    mod = engine()
+def test_unknown_id_and_step_fail_read_only(tmp_path, monkeypatch):
+    """Choose one exact step without creating any exercise files."""
+    monkeypatch.syspath_prepend(str(ROOT / '.ai/runtime/demo'))
+    import scenario_demo as mod
+
     entries = mod.load_catalog(catalog(tmp_path))
     with pytest.raises(ValueError, match='Unknown'):
         mod.describe_scenario(entries, 'unknown')
     with pytest.raises(ValueError, match='step'):
         mod.describe_scenario(entries, 'proposal', 2)
     assert 'Understand' in mod.describe_scenario(entries, 'proposal', 1)
+    assert sorted(path.name for path in tmp_path.iterdir()) == ['catalog.json']
 
 
 def test_bundled_scenarios_use_maintained_commands_in_both_providers():
@@ -299,3 +312,132 @@ def test_project_catalog_materializes_all_fixed_inputs(tmp_path):
         observed_grants = set(tenant.execute('SELECT subject_id, entitlement FROM grants'))
         assert observed_grants == expected_grants
         assert tenant.execute('SELECT count(*) FROM audit_events').fetchone() == (0,)
+
+
+def test_demo_check_reports_failed_payment_reproduction_and_cleans_up(tmp_path, monkeypatch, capsys):
+    """Run the real local checks with no Git and deterministic child diagnostic results."""
+    monkeypatch.syspath_prepend(str(ROOT / '.ai/runtime/demo'))
+    import demo
+
+    monkeypatch.setattr(demo.shutil, 'which', lambda tool: None)
+    monkeypatch.setattr(demo.tempfile, 'tempdir', str(tmp_path))
+    actual = demo.run_tool
+
+    def controlled(*args, **kwargs):
+        if args[1] == 'repeat':
+            return subprocess.CompletedProcess(args, 0, 'All 20 outcomes were identical', '')
+        if args[1] == 'selftest':
+            return subprocess.CompletedProcess(args, 0, 'Isolated diagnostic result', '')
+        return actual(*args, **kwargs)
+
+    monkeypatch.setattr(demo, 'run_tool', controlled)
+    assert demo.cmd_check(None) == 1
+    output = capsys.readouterr().out
+    assert 'FAIL  invoice-service: the payment defect is intermittent' in output
+    assert 'pass  acme-pay: the architecture document renders' in output
+    assert 'pass  policy-docs: the survey finds the broken link' in output
+    assert not list(tmp_path.iterdir())
+
+
+def test_demo_git_read_and_missing_tool_history(tmp_path, monkeypatch, capsys):
+    """Read the repository without committing and exercise the missing-Git history branch."""
+    monkeypatch.syspath_prepend(str(ROOT / '.ai/runtime/demo'))
+    import demo
+
+    result = demo.git(str(ROOT), 'rev-parse', '--show-toplevel')
+    assert result.returncode == 0 and Path(result.stdout.strip()) == ROOT
+    monkeypatch.setattr(demo.shutil, 'which', lambda tool: None)
+    demo.history(str(tmp_path))
+    assert 'invoice-service has no history' in capsys.readouterr().out
+    assert not list(tmp_path.iterdir())
+
+
+def test_offline_demo_setup_and_reset_exclude_history(tmp_path, monkeypatch, capsys):
+    """Use a single disposable project to test restoration, selection and subprocess reporting."""
+    from argparse import Namespace
+    monkeypatch.syspath_prepend(str(ROOT / '.ai/runtime/demo'))
+    import demo
+
+    projects = tmp_path / 'sources'
+    source = projects / 'policy-docs'
+    source.mkdir(parents=True)
+    (source / 'START.md').write_text('Read the local policy.')
+    monkeypatch.setattr(demo, 'PROJECTS', str(projects))
+    target = tmp_path / 'workspace'
+    args = Namespace(to=str(target), force=False)
+    assert demo.project_names() == ['policy-docs']
+    demo.cmd_list(args)
+    assert 'policy-docs' in capsys.readouterr().out
+    selected = tmp_path / 'selected'
+    demo.cmd_project(Namespace(name='policy-docs', to=str(selected)))
+    assert 'NOT_EXECUTED' in capsys.readouterr().out
+    assert (selected / 'START.md').read_bytes() == (source / 'START.md').read_bytes()
+    demo.cmd_setup(args)
+    dest = target / 'policy-docs'
+    assert (dest / 'START.md').read_bytes() == (source / 'START.md').read_bytes()
+    (dest / 'notes.txt').write_text('New work')
+    with pytest.raises(SystemExit, match='already exist'):
+        demo.cmd_setup(args)
+    assert (dest / 'notes.txt').read_text() == 'New work'
+    demo.cmd_reset(Namespace(name='policy-docs', to=str(target)))
+    assert f'restored {dest} to its starting state' in capsys.readouterr().out
+    assert not (dest / 'notes.txt').exists()
+    assert Path(demo.copy_project('policy-docs', str(target))) == dest
+    assert demo.run_tool('-c', 'print("offline")').stdout.strip() == 'offline'
+    assert demo.run_tool('-c', 'raise SystemExit(4)').returncode == 4
+
+
+def test_project_cli_materializes_only_selected_inputs_without_history(tmp_path):
+    """Match the fictional client material by relative identity and retain unrelated work."""
+    script = ROOT / '.ai/runtime/demo/demo.py'
+    name = 'acme-pay'
+    source = MODULE.parent / 'projects' / name
+    target = tmp_path / 'selected client'
+    outside = tmp_path / 'existing.txt'
+    outside.write_bytes(b'preserve this work')
+    command = [sys.executable, '-B', str(script), 'project', name, '--to', str(target)]
+    result = subprocess.run(command, capture_output=True, text=True, timeout=15)
+    assert result.returncode == 0, result.stderr
+    assert 'NOT_EXECUTED' in result.stdout
+    expected = {p.relative_to(source): p.read_bytes() for p in source.rglob('*') if p.is_file()}
+    actual = {p.relative_to(target): p.read_bytes() for p in target.rglob('*') if p.is_file()}
+    assert actual == expected
+    assert Path('START.md') in actual
+    assert not (target / '.git').exists()
+    assert outside.read_bytes() == b'preserve this work'
+
+    (target / 'START.md').write_bytes(b'operator annotations')
+    rejected = subprocess.run(command, capture_output=True, text=True, timeout=15)
+    assert rejected.returncode != 0 and 'already exists' in rejected.stderr
+    assert (target / 'START.md').read_bytes() == b'operator annotations'
+
+
+@pytest.mark.parametrize('name', ['missing-project', '../acme-pay', 'acme-pay/START.md'])
+def test_project_cli_rejects_non_catalogue_selection_before_copy(tmp_path, name):
+    """The CLI must require a complete catalogue identifier before writing a destination."""
+    target = tmp_path / 'unused'
+    result = subprocess.run(
+        [sys.executable, '-B', str(MODULE.parent / 'demo.py'), 'project', name, '--to', str(target)],
+        capture_output=True, text=True, timeout=15)
+    assert result.returncode != 0
+    assert 'no demo project' in result.stderr
+    assert not target.exists()
+
+
+def test_project_cli_lists_only_selectable_projects_in_order(tmp_path, monkeypatch, capsys):
+    """List complete directories in order, ignoring missing entry points and directory aliases."""
+    monkeypatch.syspath_prepend(str(ROOT / '.ai/runtime/demo'))
+    import demo
+
+    monkeypatch.setattr(demo, 'PROJECTS', str(tmp_path))
+    for name in ('policy-docs', 'acme-pay', 'incomplete'):
+        (tmp_path / name).mkdir()
+    for name in ('policy-docs', 'acme-pay'):
+        (tmp_path / name / 'START.md').write_text('Fictional practice brief.')
+    (tmp_path / 'alias').symlink_to(tmp_path / 'acme-pay', target_is_directory=True)
+    monkeypatch.setattr(sys, 'argv', ['demo.py', 'list'])
+    assert demo.main() == 0
+    lines = capsys.readouterr().out.splitlines()
+    assert [line.split()[0] for line in lines] == ['acme-pay', 'policy-docs']
+    assert '/sabsa' in lines[0] and '/review' in lines[1]
+    assert not (tmp_path / 'acme-pay/.git').exists()

@@ -20,7 +20,89 @@ def generated_catalog():
     return catalog.build()
 
 
+def test_generated_catalogue_preserves_registered_framework_obligations(generated_catalog):
+    """Bind the generated registry to its checked-in framework overlay identities."""
+    registry = generated_catalog[catalog.CONTENT / 'registry.json']
+    assert registry['framework_overlays'] == json.loads((catalog.CONTENT / 'registry.json').read_text())['framework_overlays']
+    assert registry['framework_overlays']
+
+
+def test_catalogue_generation_preserves_source_obligations_and_authority():
+    """Keep exact input positions, source gates and proposed decision ownership."""
+    contract = {'id': 'fixture:1', 'jai': {
+        'intent': {'purpose': 'Recovery', 'owner_role': 'author', 'audience': ['reviewer'],
+                   'decision_supported': 'Review evidence'},
+        'semantics': {'artifact_type': 'register', 'required_inputs': ['Scope', 'Evidence'],
+                      'required_relations': ['Control to observation']}}}
+    source = {'role': {'path': 'roles/fixture.md'}, 'gates': [{'id': 'G1', 'criterion': 'Check scope'}],
+              'deliverable': {'name': 'Recovery record', 'format': 'Register', 'acceptance_criterion': 'Trace scope'}}
+    rows = catalog.contract_units(contract, 'fixture', source)
+    units = {row['id']: row for row in rows}
+    assert units['fixture.contract_input_2']['source_input'] == {
+        'contract_id': 'fixture:1', 'json_pointer': '/jai/semantics/required_inputs/1', 'value': 'Evidence'}
+    assert units['fixture.role_gate_observations']['source_role_gate_refs'] == ['roles/fixture.md#G1']
+    decision = catalog.decision_mapping(contract, source)
+    assert decision['accountable_owner'] == 'author' and decision['receiving_roles'] == ['reviewer']
+    assert decision['professional_acceptance'] == 'pending-independent-review' and decision['human_approval'] is False
+    assert catalog.modality('register') == 'rows'
+    assert catalog.modality('configuration-baseline') == 'typed'
+    assert catalog.modality('presentation') == 'slides'
+    assert catalog.modality('diagram') == 'elements'
+    assert catalog.canonical({'z': 'Café', 'a': True}) == '{"a":true,"z":"Café"}'.encode()
+    trigger = {'field': 'privacy', 'op': 'eq', 'value': True}
+    unit = catalog.unit('fixture', 'scope', 'object', 'Identify scope', 'CONDITIONAL', trigger)
+    assert unit['when'] == trigger and unit['semantic_fields'] == ['scope']
+    policy = {'lifecycle': {'change_history': []}}
+    catalog.complete_policy(policy, 'fixture')
+    assert policy['forbidden_information'][0]['obligation'] == 'MUST NOT'
+    assert policy['conditional_information'][0]['when']['field'] == 'processes_personal_data'
+
+
+def test_corpus_preserves_authored_facts_and_detects_missing_units():
+    """Populate only applicable gaps and report the exact seeded omission."""
+    scenario = corpus.SCENARIOS['simple']
+    units = corpus.populated_units('business-case', 'simple', scenario)
+    assert units['financial_model']['net_benefit'] == 8000
+    reference = {'document_kind': 'business-case', 'semantic_units': units,
+                 'context': {'processes_personal_data': False}}
+    observation = corpus.observe_variant(reference, {'operation': 'remove', 'field': 'financial_model'})
+    assert observation['rule_ids'] == ['business-case.financial_model']
+    assert observation['semantic_review_required'] is True
+    assert 'financial_model' in reference['semantic_units']
+    resolver = corpus.ContentSpec(ROOT)
+    context = {'processes_personal_data': False, 'regulatory_requirement': False}
+    compiled = corpus.compiled_case(resolver, 'enterprise-architect:1', context)
+    assert compiled['artifact_id'] == 'enterprise-architect:1'
+    document = {'scenario': scenario, 'semantic_units': {'framework_applicability': ['authored']}}
+    corpus.enrich_case(document, compiled)
+    assert document['semantic_units']['framework_applicability'] == ['authored']
+    assert 'privacy_analysis' not in document['semantic_units']
+    assert all(field in document['semantic_units'] for row in compiled['blueprint']['semantic_units']
+               if row['category'] == 'required_information' and row['applicability'] is not False
+               for field in row['semantic_fields'])
+
+
+def test_generated_corpus_indexes_all_synthetic_enterprise_cases():
+    """Check the generated index against its exact selected cases and review limits."""
+    generated = corpus.build()
+    runtime = ROOT / '.ai/runtime'
+    manifest = generated[runtime / 'evals/content_quality/manifest.json']
+    assert manifest['human_gold'] is False and manifest['professional_approval_ref'] is None
+    cases = {str(path.relative_to(runtime)): value for path, value in generated.items()
+             if path.parent.name == 'enterprise'}
+    enterprise = corpus.enterprise_cases(corpus.ContentSpec(ROOT))
+    assert {str(path.relative_to(runtime)): value for path, value in enterprise.items()} == cases
+    assert set(manifest['enterprise_cases']) == set(cases)
+    assert manifest['enterprise_reference_count'] == len(cases) > 0
+    assert all(case['reference_expectation']['production_pass_claim'] is False for case in cases.values())
+    assert manifest['total_mutation_count'] == 270 + sum(len(case['variants']) for case in cases.values())
+
+
 def test_global_framework_obligation_requires_method_and_evidence_not_a_bibliography(generated_catalog):
+    """The public generator must reproduce the registered global obligations."""
+    generated = catalog.build()
+    assert generated[catalog.CONTENT / 'rules/global-invariants.yaml'] == generated_catalog[
+        catalog.CONTENT / 'rules/global-invariants.yaml']
     policy = generated_catalog[catalog.CONTENT / 'rules/global-invariants.yaml']
     units = {item['id']: item for item in policy['required_information']}
     unit = units['global.framework_applicability']

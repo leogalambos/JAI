@@ -7,6 +7,16 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, it, vi } from 'vitest';
 import { PaneSplitter, splitterStep, workspaceGeometry } from '../src/renderer/workspace-layout.js';
 import type { PaneSplitterProps } from '../src/renderer/workspace-layout.js';
+
+it('announces the navigation pane width and its bounds to assistive technology', () => {
+  const props: PaneSplitterProps = { side: 'navigation', width: 276, maximum: 450, onChange: vi.fn() };
+  const html = renderToStaticMarkup(createElement(PaneSplitter, props));
+  expect(html).toContain('role="separator"');
+  expect(html).toContain('aria-controls="navigation-content"');
+  expect(html).toContain('aria-valuemin="240"');
+  expect(html).toContain('aria-valuenow="276"');
+  expect(html).toContain('aria-valuemax="450"');
+});
 it('reserves graph space and clamps both side minima at the exact drawer boundary', () => {
   expect(workspaceGeometry(1240, true, true)).toMatchObject({ drawer: false, navigation: 276, inspector: 340 });
   expect(workspaceGeometry(904, true, true, 900, 900)).toMatchObject({ drawer: false, navigation: 240, inspector: 280 });
@@ -16,6 +26,10 @@ it('reserves graph space and clamps both side minima at the exact drawer boundar
 });
 it('retains only requested visible pane geometry and does not mutate session inputs', () => {
   expect(workspaceGeometry(1240, false, true).navigation).toBe(0); expect(workspaceGeometry(1240, true, false).inspector).toBe(0);
+  expect(workspaceGeometry(1240, false, false)).toMatchObject({ navigation: 0, inspector: 0 });
+  expect(workspaceGeometry(904, true, true, 10000, 10000)).toEqual({
+    drawer: false, navigation: 240, inspector: 280, navigationMax: 240, inspectorMax: 280,
+  });
   const widths = { left: 300, right: 360 }; workspaceGeometry(904, true, true, widths.left, widths.right); expect(widths).toEqual({ left: 300, right: 360 });
 });
 it('matches physical boundary direction, exact keyboard steps, reset and min/max', () => {

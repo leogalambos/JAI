@@ -18,6 +18,7 @@ from authentication.secrets import InjectedSecrets, Purpose, Secret
 from carrier.contracts import CarrierError, document_digest, job_handle
 from carrier.api_accounting import ApiAccounting
 from carrier import api_runtime
+from carrier.api_runtime import ApiCarrierBase, ApiContext, ApiPeer
 from carrier.budget import BudgetPolicy, Pricing
 from carrier.ledger import Attempt, Ledger
 from carrier.native_execution import NativeExecution
@@ -411,7 +412,11 @@ def test_openai_cache_write_observations_preserve_disjoint_counts(api):
 
 def test_immutable_capabilities_reuse_returns_independent_snapshot(api, monkeypatch):
     _, carrier = api.controller._carrier(api.jobs.get(api.binding))
-    expected = carrier.capabilities()
+    expected = ApiCarrierBase.capabilities(carrier)
+    assert expected["kind"] == "api"
+    assert expected["carrier"] == carrier.carrier_id
+    assert {model["provider"] for model in expected["models"]} == {"openai-api"}
+    assert {model["model"] for model in expected["models"]} == {_MODEL}
 
     def forbidden(*args, **kwargs):
         pytest.fail("The enrolled registry must not be resolved again")
@@ -419,7 +424,7 @@ def test_immutable_capabilities_reuse_returns_independent_snapshot(api, monkeypa
     monkeypatch.setattr(api_runtime, "resolve_snapshot", forbidden)
     snapshot = carrier.capabilities()
     snapshot["models"][0]["model"] = "foreign"
-    assert carrier.capabilities() == expected
+    assert ApiCarrierBase.capabilities(carrier) == expected
 
 
 @pytest.mark.parametrize("headers, expected_retry, expected_delay", [
@@ -438,7 +443,7 @@ def test_rate_limit_honors_provider_backoff(api, headers, expected_retry, expect
 def test_configuration_and_secret_rejection(tmp_path):
     absent = InjectedSecrets(lambda _: None)
     context = OpenAILaunchContext(tmp_path, "proj_fixture", None, _MODEL, absent)
-    assert context.model_for("light") == _MODEL
+    assert ApiContext.model_for(context, "light") == _MODEL
     with pytest.raises(CarrierError, match="OPENAI_CREDENTIAL_UNAVAILABLE"):
         context.secret(1)
     with pytest.raises(CarrierError, match="INVALID_OPENAI_LIMITS"):
@@ -447,9 +452,9 @@ def test_configuration_and_secret_rejection(tmp_path):
         replace(context, project_id="https://untrusted")
     valid = replace(context, secret_store=InjectedSecrets(lambda purpose: Secret(_KEY, 5)))
     assert _KEY not in repr(valid)
-    assert valid.secret(4).value == _KEY
+    assert ApiContext.secret(valid, 4).value == _KEY
     with pytest.raises(CarrierError, match="OPENAI_CREDENTIAL_UNAVAILABLE"):
-        valid.secret(5)
+        ApiContext.secret(valid, 5)
     assert _usage({"usage": {"input_tokens": 1, "output_tokens": 2, "total_tokens": 3}})["total_tokens"] == 3
     assert _usage({"usage": {"input_tokens": 1, "output_tokens": 2, "total_tokens": 4}}) is None
 
@@ -484,6 +489,25 @@ def test_known_response_recovery_never_creates_again(api, cancel_allowed):
     assert recovered.settlement["capture"] is None
     assert api.requests[-1][0] == ("cancel" if cancel_allowed else "retrieve")
     assert api.requests[-1][2] == known_id
+
+
+def test_native_accounting_replays_only_the_exact_metered_observation(api):
+    """Replaying the bound result preserves actual usage and never dispatches again."""
+    api.metered()
+    job = api.dispatch()
+    _, carrier = api.controller._carrier(job)
+    key = api.account_key(job.launch)
+    pin = document_digest("launch", job.launch)
+    before = api.ledger.status(key, input_sha256=pin)
+    assert before["state"] == "settled"
+    requests = list(api.requests)
+    observation = job.settlement["observation"]
+    NativeCarrierBase.record_accounting(carrier, job.launch, observation)
+    assert api.ledger.status(key, input_sha256=pin) == before
+    with pytest.raises(CarrierError, match="API_ACCOUNTING_OBSERVATION_MISMATCH"):
+        NativeCarrierBase.record_accounting(carrier, job.launch, {**observation, "launch_sha256": "f" * 64})
+    assert api.ledger.status(key, input_sha256=pin) == before
+    assert api.requests == requests
 
 
 @pytest.mark.parametrize("mode,expected", [("success", "settled"), ("ambiguous", "pending")])
@@ -528,13 +552,16 @@ def test_https_transport_uses_explicit_project_and_redacts_provider_errors(tmp_p
     monkeypatch.setattr(httpx2, "AsyncClient", client)
     context = OpenAILaunchContext(tmp_path, "proj_fixture", "org_fixture", _MODEL,
                                   InjectedSecrets(lambda *_: Secret(_KEY, 100)))
-    peer = _ResponsesPeer(context, lambda: 10)
+    peer = OpenAILaunchContext.peer(context, lambda: 10)
+    assert isinstance(peer, _ResponsesPeer) and peer.context is context
 
     def count():
         return peer.request("count", body={"model": _MODEL, "input": "fixture"}, response_id=None,
                             correlation="fixture-correlation", deadline=time.monotonic() + 5)
 
-    raw, request_id = count()
+    raw, request_id = ApiPeer.request(
+        peer, "count", body={"model": _MODEL, "input": "fixture"}, response_id=None,
+        correlation="fixture-correlation", deadline=time.monotonic() + 5)
     assert json.loads(raw)["input_tokens"] == 1 and request_id == "req_fixture"
     with pytest.raises(_ProviderFailure, match="authentication") as rejected:
         count()

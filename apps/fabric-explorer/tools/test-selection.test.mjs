@@ -57,6 +57,16 @@ test('compiled worker consumers are additive to static source dependencies', () 
   }
 });
 
+test('preparation separates desktop assets from installer builds and preserves performance precedence', () => {
+  const mixed = [{ assets: ['installer-cli'] }, { assets: ['performance-native'] }];
+  assert.deepEqual(preparationCommands('packaging', mixed), [[process.execPath, 'build-installer.mjs']]);
+  assert.deepEqual(preparationCommands('packaging', [{ assets: ['performance-native'] }]), []);
+  assert.deepEqual(preparationCommands('desktop', mixed), [
+    ['npm', 'run', 'build:contracts'],
+    [process.execPath, 'tools/build.mjs', '--test-performance-assets'],
+  ]);
+});
+
 test('compiled consumers rebuild current contracts and exact bundles without cleaning other assets', () => {
   const rows = inventory(); const worker = rows.filter(row => row.path.endsWith('explore-integration.test.ts'));
   assert.deepEqual(preparationCommands('desktop', worker), [['npm', 'run', 'build:contracts'], [process.execPath, 'tools/build.mjs', '--test-assets']]);

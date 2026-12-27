@@ -4,9 +4,8 @@
 """Small, offline regressions for homepage source URLs and release tag rules."""
 from __future__ import annotations
 
-import importlib.util
+import hashlib
 import os
-import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -15,17 +14,27 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def load(path: str, name: str):
-    spec = importlib.util.spec_from_file_location(name, ROOT / path)
-    module = importlib.util.module_from_spec(spec)
-    assert spec.loader
-    sys.modules[name] = module
-    spec.loader.exec_module(module)
-    return module
+import hooks.jai_repository_links as links
+import scripts.validate_release_tag as tags
 
 
-links = load('hooks/jai_repository_links.py', 'jai_repository_links')
-tags = load('scripts/validate_release_tag.py', 'jai_validate_release_tag')
+def test_reviewed_source_digest_binds_public_bytes_and_mode(tmp_path, monkeypatch):
+    """Keep the review record outside its own digest and detect changes to public sources."""
+    import scripts.prepare_release as release
+
+    source = tmp_path / 'example.py'
+    source.write_bytes(b'original')
+    source.chmod(0o600)
+    listing = ('example.py\0' + release.QUALIFICATION + '\0example.py\0').encode()
+    monkeypatch.setattr(release.subprocess, 'check_output', lambda *args, **kwargs: listing)
+    digest = release.reviewed_source_digest(tmp_path)
+    expected = {'example.py': {'sha256': hashlib.sha256(b'original').hexdigest(), 'executable': False}}
+    assert digest == hashlib.sha256(release._json_bytes(expected)).hexdigest()
+    source.chmod(0o700)
+    assert release.reviewed_source_digest(tmp_path) != digest
+    source.chmod(0o600)
+    source.write_bytes(b'changed')
+    assert release.reviewed_source_digest(tmp_path) != digest
 
 
 class SourceHomeCtaTests(unittest.TestCase):

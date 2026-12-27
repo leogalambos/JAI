@@ -10,9 +10,9 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / ".ai/setup/web"))
 
-from carrier.contracts import CarrierError
+from carrier.contracts import CarrierError, document_digest, job_handle
 from carrier.native_execution import NativeExecution
-from carrier.native_jobs import NativeJobBinding, NativeJobs
+from carrier.native_jobs import NativeJob, NativeJobBinding, NativeJobs
 from daemon.jobs import JobError
 from daemon.store import LocalState
 from test_web_codex_carrier import bound, inventory, native
@@ -69,15 +69,15 @@ def test_native_execution_projects_exact_result_and_reopens_without_redispatch(b
     binding, reopen = _fixture(bound, tmp_path, admit=admit)
     _, execution = reopen()
     deadline = bound.launch["deadline"]
-    complete = execution.dispatch(binding, deadline=deadline)
+    complete = NativeExecution.dispatch(execution, binding, deadline=deadline)
     assert complete.settlement["observation"]["outcome"] == "completed"
     assert complete.settlement["capture"]["result_sha256"]
     bound.session = type(bound.session).open(bound.session.locator)
     _, cold = reopen()
-    assert cold.status(binding) == complete
-    assert cold.reconcile(binding) == complete
+    assert NativeExecution.status(cold, binding) == complete
+    assert NativeExecution.reconcile(cold, binding) == complete
     assert cold.dispatch(binding, deadline=deadline) == complete
-    assert cold.cancel(binding) == complete
+    assert NativeExecution.cancel(cold, binding) == complete
     assert bound.peer.methods.count("turn/start") == 1
     assert operations == [(op, binding) for op in (
         "jai_dispatch", "jai_job_status", "jai_job_status", "jai_dispatch", "jai_cancel_job",
@@ -89,7 +89,7 @@ def test_host_enrolls_exact_native_invocation_with_stable_opaque_job(bound, tmp_
     jobs, execution = reopen()
     options = dict(tenant=binding.tenant, caller=binding.caller, engagement="a" * 32,
                    project=binding.project, deadline=bound.launch["deadline"])
-    job = execution.enroll(bound.session, bound.invocation, **options)
+    job = NativeExecution.enroll(execution, bound.session, bound.invocation, **options)
     assert len(job.binding.job) == 32 and job.binding.revision == job.binding.invocation_sha256
     assert job.binding.object == bound.launch["assignment"]["version_id"]
     assert jobs.get(job.binding) == job
@@ -311,6 +311,51 @@ def test_native_execution_cancels_active_unbound_only_on_verified_stop(bound, tm
     assert bound.peer.methods == []
 
 
+def test_native_job_hold_preserves_scoped_lease_and_active_reservation(bound, tmp_path):
+    """A detached lease cannot mutate the reserved job or prematurely release capacity."""
+    binding, reopen = _fixture(bound, tmp_path, admit=lambda *_: True)
+    jobs, execution = reopen()
+    deadline = bound.launch["deadline"]
+    job = jobs.reserve(binding, expires_at=deadline)
+    with NativeJobs.hold(jobs, binding) as held:
+        assert held == job
+        lease = NativeJob.carrier_lease(held)
+        assert (lease.tenant, lease.caller, lease.project) == (binding.tenant, binding.caller, binding.project)
+        assert (lease.engagement, lease.job, lease.revision) == (binding.engagement, binding.job, binding.revision)
+        assert lease.state == job.envelope
+        lease.state.clear()
+        assert held.envelope == job.envelope
+    _, carrier = execution._carrier(job)
+    assert NativeJobs.settle_unbound(jobs, binding, carrier, expired_only=True) == job
+    assert jobs.get(binding) == job
+    assert bound.session.status(binding.invocation)["state"] == "prepared"
+    assert bound.peer.methods == []
+
+
+def test_native_job_abandon_settles_pinned_work_without_provider_intent(bound, tmp_path):
+    """Only verified non-dispatch permits a pinned reservation to release its slot."""
+    binding, reopen = _fixture(bound, tmp_path, admit=lambda *_: True)
+    jobs, execution = reopen()
+    deadline = bound.launch["deadline"]
+    job = jobs.reserve(binding, expires_at=deadline)
+    _, carrier = execution._carrier(job)
+    launch, _ = carrier.prepare_launch(object_id=binding.object, deadline=deadline)
+    jobs.bind_launch(binding, launch)
+    stopped = NativeJobs.abandon(jobs, binding, carrier)
+    assert stopped.envelope["state"] == "CANCELLED"
+    proof = stopped.settlement["no_dispatch"]
+    assert proof["handle"] == job_handle(launch)
+    assert proof["launch_sha256"] == document_digest("launch", launch)
+    assert proof["reason"] == "permission-ended"
+    assert launch["invocation_sha256"] == binding.invocation_sha256
+    assert stopped.settlement["capture"] is None
+    assert jobs.get(binding) == stopped
+    assert bound.session.status(binding.invocation)["state"] == "cancelled"
+    next_binding = replace(binding, job="next", invocation_sha256="f" * 64)
+    assert jobs.reserve(next_binding, expires_at=deadline).settlement is None
+    assert bound.peer.methods == []
+
+
 def test_enrolled_job_boundary_binds_owner_revision_and_durable_reservation(bound, tmp_path):
     from dataclasses import replace
     from daemon.service import Principal
@@ -326,7 +371,8 @@ def test_enrolled_job_boundary_binds_owner_revision_and_durable_reservation(boun
     assert bound.peer.methods == []
 
     jobs.reserve(binding, expires_at=bound.launch["deadline"])
-    assert jobs.enrolled(operator.tenant, operator.subject, binding.engagement, binding.job).binding == binding
+    enrolled = NativeJobs.enrolled(jobs, operator.tenant, operator.subject, binding.engagement, binding.job)
+    assert enrolled.binding == binding
     for other in (replace(operator, subject="other"), replace(operator, tenant="other")):
         with pytest.raises(JobError, match="NOT_FOUND"):
             execution.invoke_enrolled(other, "jai_dispatch", binding.engagement, payload)
@@ -339,7 +385,7 @@ def test_enrolled_job_boundary_binds_owner_revision_and_durable_reservation(boun
                                   "jai_cancel_job", binding.engagement, payload)
     assert bound.peer.methods == []
 
-    first = execution.invoke_enrolled(operator, "jai_dispatch", binding.engagement, payload)
+    first = NativeExecution.invoke_enrolled(execution, operator, "jai_dispatch", binding.engagement, payload)
     assert first["state"] == "RESULT_VALIDATED" and first["capture_sha256"]
     assert execution.invoke_enrolled(operator, "jai_job_status", binding.engagement, payload) == first
     assert execution.invoke_enrolled(operator, "jai_cancel_job", binding.engagement, payload) == first

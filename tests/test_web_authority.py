@@ -30,7 +30,9 @@ def protected_tmp_path():
 
 
 @pytest.fixture
-def authority_lab(tmp_path, monkeypatch):
+def authority_lab(protected_tmp_path, monkeypatch):
+    """Keep disposable trust material under the same ancestry required by the relay."""
+    tmp_path = protected_tmp_path
     now = [1_800_000_000.0]
     monkeypatch.setattr(time, "time", lambda: now[0])
     trust = tmp_path / "synthetic-trust"

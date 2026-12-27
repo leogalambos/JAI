@@ -25,7 +25,13 @@ def analyze(*calls):
 
 
 def test_clean_empty_product_and_no_false_empty_trace_pass():
-    assert analyze()['clean']
+    lines = [
+        '10 1000.000000 execve("/trusted/main", ["main"], 0x0) = 0\n',
+        '10 1000.001000 +++ exited with 0 +++\n',
+    ]
+    clean = trace.analyze_trace(lines, MANIFEST)
+    assert clean['clean'] and clean['coverage']['complete']
+    assert clean['summary']['untrustedExecAttempts'] == 0
     empty = trace.analyze_trace([], MANIFEST)
     assert not empty['clean'] and not empty['coverage']['complete']
 

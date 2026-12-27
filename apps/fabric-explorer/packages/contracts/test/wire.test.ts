@@ -16,7 +16,11 @@ describe('wire JSON boundary', () => {
   it('round-trips plain data, aliases and exact distinct Unicode keys', () => {
     const shared = { value: 'café ∑' };
     const value = { first: shared, second: shared, 'é': 1, 'e\u0301': 2 };
-    expect(parseWire(encodeWire(value))).toEqual(value);
+    expect(() => assertWireValue(value)).not.toThrow();
+    expect(() => assertWireValue({ first: shared, second: undefined })).toThrow(ContractError);
+    const frame = encodeWire(value);
+    expect(frame).toBe(JSON.stringify(value));
+    expect(parseWire(frame)).toEqual(value);
     expect(parseWire(' {"nested":[null,true,false,-7,"\\ud83d\\ude00"]} ')).toEqual({ nested: [null, true, false, -7, '😀'] });
   });
 

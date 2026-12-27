@@ -52,6 +52,20 @@ class ApiAccounting:
                 "pricing_sha256": price.sha256,
                 "limits": {unit: ceilings[unit] for unit in price.document()["rates_micros_per_million"]}}
 
+    def _check_budget(self, launch, context):
+        """Bind the metered quote and every limit to the trusted execution context.
+
+        The carrier independently verifies its optional local allowance pin.
+        """
+        validate("launch", launch)
+        supplied = launch["budget"]
+        try:
+            expected = self.launch_budget(launch["model"], context)
+        except AttributeError:
+            raise CarrierError("API_BUDGET_MISMATCH") from None
+        if {key: value for key, value in supplied.items() if key != "allowance_sha256"} != expected:
+            raise CarrierError("API_BUDGET_MISMATCH")
+
     def _key(self, launch, context):
         # Each Fabric physical invocation has its own durable job even on rework.
         # The Fabric attempt ordinal is checked separately against the policy.
@@ -64,6 +78,7 @@ class ApiAccounting:
         Prospective facts are used solely before the actual ledger reservation.
         The committed reservation and lease are mandatory at the effect boundary.
         """
+        self._check_budget(launch, context)
         pin = document_digest("launch", launch)
         key = self._key(launch, context)
         price = self._price(launch["model"])
@@ -81,6 +96,7 @@ class ApiAccounting:
 
     def reserve(self, launch: dict, context, authorize):
         """Reserve exact API bounds under fresh host authorization, or fail closed."""
+        self._check_budget(launch, context)
         route = launch["model"]
         price = self._price(route)
         if launch["attempt"] > self._policy.document()["max_attempts"]:

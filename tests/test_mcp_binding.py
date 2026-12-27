@@ -3,11 +3,15 @@
 """Verify private fixture registration, integrity and fail-closed attachment."""
 
 from io import BytesIO
+from pathlib import Path
+import sys
 from zipfile import ZipFile
 
 import pytest
 
 from test_mcp_package import ROOT, package, plan, ir, workflow_package
+WEB = Path(__file__).resolve().parents[1] / ".ai/setup/web"
+sys.path.insert(0, str(WEB))
 import mcp_binding
 
 
@@ -64,6 +68,8 @@ def test_private_mapping_matches_observation_without_changing_original(package, 
 
     dest = tmp_path / "private"
     mcp_binding.write_private(dest, expected)
+    assert (dest / "binding.json").read_bytes() == expected["binding.json"]
+    assert (dest / "plugin/.app.json").stat().st_mode & 0o777 == 0o600
     mcp_binding.verify_private(dest, expected)
     with pytest.raises(FileExistsError):
         mcp_binding.write_private(dest, expected)
@@ -178,10 +184,12 @@ def test_workflow_binding_keeps_observed_connection_private_and_never_grants_adm
     raw, registered, capability = mcp_binding.read_workflow_binding(dest / "binding.json", mcp_binding._private_bytes)
     assert raw == files["binding.json"] and registered == observed and capability["connection"] == "unbound"
     (dest / "plugin/.app.json").write_bytes(b"{}")
-    with pytest.raises(ValueError, match="current verified registration"):
+    with pytest.raises(ValueError) as changed:
         mcp_binding.verify_private(dest, files)
-    with pytest.raises(ValueError, match="differs from the reviewed binding"):
+    assert str(changed.value) == "private binding differs from the current verified registration"
+    with pytest.raises(ValueError) as rejected:
         mcp_binding.read_workflow_binding(dest / "binding.json", mcp_binding._private_bytes)
+    assert str(rejected.value) == "bound plugin member differs from the reviewed binding"
     record["bound_plugin_files"]["plugin/.app.json"] = ir._sha(b"{}")
     _write(dest / "binding.json", record)
     with pytest.raises(ValueError, match="different connection"):

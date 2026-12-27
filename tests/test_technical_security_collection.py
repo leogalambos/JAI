@@ -236,6 +236,16 @@ def test_build_operator_package_runs_with_one_file_on_host(tmp_path):
         build_operator_package(MANIFEST.read_bytes(), ASSET, package)
 
 
+def test_operator_package_rejects_source_override_before_opening_any_input(tmp_path, monkeypatch):
+    """The CLI must reject replacement input before reading the executable archive on every host."""
+    from technical_security_collection import run_operator_package
+
+    monkeypatch.setattr(sys, 'argv', [str(tmp_path / 'absent.pyz'), str(tmp_path / 'other.xml')])
+    with pytest.raises(SystemExit, match='without arguments') as rejected:
+        run_operator_package()
+    assert 'approved POSIX host' in str(rejected.value)
+
+
 @pytest.mark.skipif(os.name != "posix", reason="The standalone collector targets a POSIX host")
 def test_run_operator_package_rejects_override_and_missing_local_input(tmp_path, monkeypatch, capsys):
     from technical_security_collection import build_operator_package, run_operator_package

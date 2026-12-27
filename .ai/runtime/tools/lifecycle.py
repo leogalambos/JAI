@@ -1710,9 +1710,13 @@ class State:
                         lambda identifier: self._material_bytes(identifier, self.blob_reader))
                     try:
                         governed_routing.validate_baseline_policy_source(record, reader, profile_id,
-                            legacy_origin=self._historical_sabsa_enrolled if live else None)
+                            legacy_origin=self._historical_sabsa_enrolled if live else None,
+                            state=self, live=live)
+                        if pinned and 'methodology_revision' in loads(reader(record['material'][0])):
+                            if logical_id != 'role-routing' or message['scope'] != 'default':
+                                raise ValueError('Revision must target the enrolled routing source')
                     except (ValueError, KeyError, TypeError, IndexError) as error:
-                        raise ERROR('P_PROOF', 'Replacement routing policy must preserve enrolled baseline') from error
+                        raise ERROR('P_PROOF', 'Replacement routing policy must preserve enrolled baseline: ' + str(error)) from error
         elif record_type == 'product':
             if not assignment or record['assignment'] != (procedure['assignment'] if procedure is not None else message['sender'].get('ref')) or assignment['owner'] != owner:
                 raise ERROR('P_SCOPE', 'Product owner and assigned producer must agree')
@@ -1867,6 +1871,16 @@ class State:
                                             live=live, subject=record['subject'])
         if record['criteria'] != assignment['criteria'] or record['profile'] != assignment['profile']:
             raise ERROR('P_PROOF', 'Review criteria or profile changed')
+        delivery = self._baseline_deliveries.get(record['subject']['version_id'])
+        if (delivery is not None and delivery.get('framework', {}).get('blocking')
+                and record['verdict'] in {'supported', 'supported_with_conditions', 'accepted'}):
+            raise ERROR('P_PROOF', 'An unresolved mandatory framework obligation prevents positive review')
+        if (record['assessment_kind'] == 'integration' and subject['owner']['layer'] == 6
+                and record['verdict'] in {'supported', 'supported_with_conditions'}
+                and self.resolve(record['profile'], 'profile')['profile_id'].startswith('native-sabsa-baseline:')):
+            import governed_sabsa_baseline
+            governed_sabsa_baseline.require_framework_integration(
+                self, record['subject'], subject_use['use_scope'], live)
         closure = self.assessment_closure(record['subject'], record['assignment'])
         if record['assessed_closure'] != closure or record['assessed_hash'] != _hash(closure):
             raise ERROR('P_PROOF', 'Assessment does not bind the exact current prerequisite closure')
@@ -2677,6 +2691,8 @@ class State:
                 raise ERROR('P_PROOF', str(error)) from error
             self._routing_snapshots[cache_key] = _freeze(snapshot)
         snapshot = self._routing_snapshots[cache_key]
+        if live and 'methodology_revision' in snapshot['descriptor']:
+            self._require_revision_authority(reference)
         if (live and snapshot['models'].get(governed_routing.SABSA_PROFILE_KEY) == 'sabsa/1'
                 and not self._historical_sabsa_enrolled()):
             raise ERROR('P_PROOF', 'Historical SABSA marker must originate in the original enrollment')
@@ -4587,6 +4603,41 @@ class State:
         if questions != {'what', 'why', 'how', 'who', 'where', 'when'}:
             raise ERROR('P_PROOF', 'All six exact question answers are required for integration')
 
+    def _require_revision_authority(self, reference):
+        """Check the current source selection grant before new work or replacement."""
+        event = self._selection_for('source', 'default', {'logical_id': 'role-routing'}, reference)
+        if event is None or not event['grants']:
+            raise ERROR('P_PROOF', 'An active methodology requires its exact owner selection')
+        self._governing_grants(event, True)
+
+    def _check_policy_change(self, pair, payload, affected, live):
+        """Keep methodology activation within the signed source continuation."""
+        old, new = pair['previous'], pair['replacement']
+        if old['logical_id'] != 'role-routing':
+            return
+        previous = self.resolve(old, 'source')
+        proposed = self.resolve(new, 'source')
+        parent = loads(self.validation_assets[previous['material'][0]])
+        descriptor = loads(self.validation_assets[proposed['material'][0]])
+        revision = descriptor.get('methodology_revision')
+        if live and 'methodology_revision' in parent:
+            self._require_revision_authority(old)
+        if revision is None:
+            if 'methodology_revision' in parent:
+                raise ERROR('P_CONFLICT', 'A revised methodology cannot revert to initial enrollment')
+            return
+        if not self._governing_input(self._point(old, 'default'), live):
+            raise ERROR('P_PROOF', 'Revision must replace an applicable policy')
+        if (revision['previous'] != old or self.provenance[new['version_id']]['sequence'] != len(self.transactions)
+                or revision['affected'] != affected or payload['replacements'] != [pair]
+                or payload['verification_path'] != new or payload['reason'] != revision['reason']):
+            raise ERROR('P_CONFLICT', 'Methodology activation requires its exact latest proposal and impact')
+        if any(call['state'] in {'issued', 'prepared', 'running', 'uncertain'}
+               for call in self.invocations.values()):
+            raise ERROR('P_STATE', 'Reconcile outstanding native work before revising methodology')
+        for ref in revision['evidence']:
+            self._material(self.resolve(ref, 'source'), live)
+
     def _decision(self, message, origin, assignment, authority, live):
         payload, scope = message['payload'], message['scope']
         action = payload['action']
@@ -4651,6 +4702,14 @@ class State:
                 raise ERROR('P_SCOPE', 'Procedure requires actual locally authored criteria and its exact owner kind')
             if live:
                 self._check_criteria_requirements(assignment, criteria)
+            if expected_kind == 'question':
+                snapshot = self._assignment_routing(assignment, live)['snapshot']
+                captured = snapshot.get('authoring_contract', {})
+                if 'methodology' in captured:
+                    import governed_framework
+                    coordinate = f"L{assignment['owner']['layer']}.{assignment['owner']['question']}"
+                    cell = json.loads(captured['cells'][coordinate])['cell']
+                    governed_framework.require_criterion(cell, criteria['criteria'])
             if not wire.validator('decision.schema.json', expected_kind + '_procedure').is_valid(payload['specification']):
                 raise ERROR('P_SCHEMA', 'Procedure specification must match its exact owner kind')
             if expected_kind == 'layer':
@@ -4685,6 +4744,11 @@ class State:
                     raise ERROR('P_SCOPE', 'Replacement cannot transfer semantic ownership')
                 if action == 'continue' and any(self.versions[ref['version_id']]['kind'] != 'delivery.source' for ref in pair.values()):
                     raise ERROR('P_SCOPE', 'Continuation cannot manufacture derived answers or reviews')
+                if action == 'continue' and self._profile(message)['profile_id'].startswith('native-sabsa-baseline:'):
+                    if (old['source_role'] == 'policy' or new['source_role'] == 'policy') and (
+                            old['source_role'] != new['source_role']
+                            or pair['previous']['logical_id'] != pair['replacement']['logical_id']):
+                        raise ERROR('P_SCOPE', 'Baseline policy replacement must preserve its source and role')
                 if action == 'continue' and pair['previous'] not in [reference for (selected_scope, _), reference in self.sources.items() if selected_scope == scope]:
                     raise ERROR('P_CONFLICT', 'Continuation must replace the exact currently governing source')
                 if action == 'continue' and self._status(pair['replacement'])['validity'] in {'invalid', 'revoked'}:
@@ -4720,6 +4784,8 @@ class State:
                 affected = self._affected([pair['previous']])
                 effects.append({'op': 'cancel', 'subjects': affected, 'decision': message_id(message)})
                 if action == 'continue':
+                    if old['source_role'] == 'policy' and self._profile(message)['profile_id'].startswith('native-sabsa-baseline:'):
+                        self._check_policy_change(pair, payload, affected, live)
                     self._material(new, live)
                     effects.append({'op': 'qualify', 'subject': pair['replacement']['version_id']})
                     effects.append({'op': 'source-select', 'previous': pair['previous'], 'replacement': pair['replacement']})

@@ -3,6 +3,8 @@
 """Retained professional review prerequisites bind exact executed producer pairs."""
 import copy
 import json
+from pathlib import Path
+import sys
 
 import pytest
 
@@ -11,6 +13,8 @@ from test_governed_dispatch import _ElapsedHarness, _worker_config
 from test_governed_native_session import _issue, _request, _body
 import governed_native as native
 import lifecycle as lc
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / '.ai/runtime/tools'))
+import professional_review as review
 
 SABSA = 'business-security-architect-sabsa-contextual-layer'
 
@@ -70,6 +74,25 @@ def _pair(tmp_path, monkeypatch, *, specialty=SABSA, configure_models=None):
             {'slot_id': 'assessed-subject', 'refs': [subject]}],
         creator={'kind': 'assignment', 'ref': setter}, creator_context=setter_context)
     return host, session, actor, subject, review, review_record
+
+
+def test_review_diagnostic_distinguishes_requested_models_and_deduplicates_alternatives():
+    """Changing effort alone cannot satisfy the different-model prerequisite."""
+    author = {'provider': 'codex', 'model_selector': 'model-a', 'reasoning_effort': 'medium'}
+    reviewer = author | {'reasoning_effort': 'high'}
+    alternative = reviewer | {'model_selector': 'model-b'}
+    blocked = review.check_pair(author, reviewer, [author, alternative, alternative])
+    assert blocked['status'] == 'blocked'
+    assert [item['model_selector'] for item in blocked['alternatives']] == ['model-b']
+    assert blocked['served_model'] is None
+    assert review.check_pair(author, alternative, [])['status'] == 'passed'
+    assert review.check_pair({}, alternative, [alternative])['alternatives'] == []
+    rule = {'id': 'review', 'kind': 'different-model', 'author_categories': ['security'],
+            'author_operators': [], 'source_contract': 'agent:security-architect'}
+    assert review.constraints_problems([rule]) == []
+    assert review.constraints_problems([rule, rule]) == ['professional_review_constraints[1]: duplicate id']
+    assert review.constraints_problems([rule | {'waive': True}]) == [
+        'professional_review_constraints[0]: closed constraint fields required']
 
 
 def test_same_model_sabsa_review_is_blocked_before_work_even_when_effort_differs(tmp_path, monkeypatch):

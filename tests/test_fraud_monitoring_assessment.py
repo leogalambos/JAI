@@ -280,7 +280,9 @@ def test_projection_omits_raw_local_references_and_keeps_stable_pseudonyms(intak
     report = _assess(intake)
     selected = [_result(report, 'service-identity-authentication')['finding_id']]
     permissions = _projection_permissions(report, selected)
-    first = _project(report, selected, permissions)
+    first = project_findings(report, selected, permissions, manifest_path=MANIFEST, recipient='approved-reviewer',
+                             now=datetime(2026, 12, 18, 12, tzinfo=timezone.utc), key=b'a' * 32)
+    assert len(first['results']) == 1
     assert first == _project(report, selected, permissions)
     assert first != _project(report, selected, permissions, key=b'b' * 32)
     encoded = json.dumps(first)

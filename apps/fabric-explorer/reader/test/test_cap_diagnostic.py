@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: BSD-4-Clause
 # Copyright (c) 2026 Leo Galambos and the Egothor team
 """Actual isolated helper checks for the development-only cap observer."""
-import importlib.util
 import json
 from pathlib import Path
 import subprocess
@@ -12,8 +11,8 @@ import pytest
 ROOT = Path(__file__).resolve().parents[4]
 WRAPPER = ROOT / 'apps/fabric-explorer/reader/dev/cap_diagnostic.py'
 CORE = ROOT / '.ai/runtime/tools'
-spec = importlib.util.spec_from_file_location('cap_diagnostic', WRAPPER)
-diag = importlib.util.module_from_spec(spec); spec.loader.exec_module(diag)
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'dev'))
+import cap_diagnostic as diag
 
 
 def run_helper(tmp_path, script, budget):
@@ -66,7 +65,8 @@ def test_observer_preserves_exception_when_record_already_exists(tmp_path, monke
     failure = module.SemanticReadError('resource-limit')
     def fail(self, *args, **kwargs): raise failure
     monkeypatch.setattr(module.SemanticReader, 'begin', fail)
-    diag.install(module)
+    original = diag.install(module)
+    assert original is fail
     with pytest.raises(module.SemanticReadError) as caught:
         module.SemanticReader.begin(object())
     assert caught.value is failure

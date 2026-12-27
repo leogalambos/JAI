@@ -223,6 +223,21 @@ def colname(n):
     while n: n,r=divmod(n-1,26); s=chr(65+r)+s
     return s
 
+def _sheet_name(heading, used):
+    """Allocate a valid, case-insensitively unique sheet name in workbook order."""
+    base = re.sub(r"[\x00-\x1f:\\/?*\[\]]", "_", heading).strip(" '") or "Section"
+    suffix = ""
+    number = 1
+    while True:
+        stem = base[:31 - len(suffix)].rstrip(" '")
+        name = stem + suffix
+        if name.casefold() not in used:
+            used.add(name.casefold())
+            return name
+        number += 1
+        suffix = f" ({number})"
+
+
 def render_xlsx(m,out,theme):
     """Write a draft workbook retaining prose sections as content worksheets.
 
@@ -247,7 +262,8 @@ def render_xlsx(m,out,theme):
     for i in range(1,len(sheets)+1): types.append(f'<Override PartName="/xl/worksheets/sheet{i}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>')
     types.append('</Types>')
     rootrels='''<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'''
-    sh=''.join(f'<sheet name="{esc(name)}" sheetId="{i}" r:id="rId{i}"/>' for i,(name,_) in enumerate(sheets,1))
+    used = {"history"}
+    sh=''.join(f'<sheet name="{esc(_sheet_name(name, used))}" sheetId="{i}" r:id="rId{i}"/>' for i,(name,_) in enumerate(sheets,1))
     wb=f'''<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><bookViews><workbookView/></bookViews><sheets>{sh}</sheets></workbook>'''
     wrels='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+''.join(f'<Relationship Id="rId{i}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet{i}.xml"/>' for i in range(1,len(sheets)+1))+'</Relationships>'
     with zipfile.ZipFile(out,'w',zipfile.ZIP_DEFLATED) as z:
@@ -263,7 +279,8 @@ def render_xlsx(m,out,theme):
             sx='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><cols>'+cols+'</cols><sheetData>'+''.join(rs)+'</sheetData><pageMargins left="0.3" right="0.3" top="0.4" bottom="0.4" header="0.2" footer="0.2"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/></worksheet>'
             z.writestr(f'xl/worksheets/sheet{si}.xml',sx)
 
-def render_svg_diagram(d,out,theme):
+def _diagram_svg(d,theme):
+    """Validate a single diagram and return its complete standalone SVG markup."""
     probs=validate_diagram(d)
     if probs: raise ValueError('; '.join(probs))
     nodes=d.get('nodes',[]); edges=d.get('edges',[]); W=theme['diagram']['node_width']; H=theme['diagram']['node_height']; hg=max(theme['diagram']['h_gap'],120); vg=theme['diagram']['v_gap']; cols=max(1,math.ceil(math.sqrt(len(nodes))))
@@ -283,7 +300,13 @@ def render_svg_diagram(d,out,theme):
     for n in nodes:
         x,y=pos[n['id']]; parts.append(f'<rect class="node" x="{x}" y="{y}" width="{W}" height="{H}" rx="8"/><text x="{x+12}" y="{y+28}" font-size="14" font-weight="bold">{esc(n["label"])}</text>')
         if n.get('description'): parts.append(f'<text x="{x+12}" y="{y+49}" font-size="11">{esc(n["description"][:45])}</text>')
-    parts.append('</svg>'); Path(out).write_text(''.join(parts),encoding='utf-8')
+    parts.append('</svg>')
+    return ''.join(parts)
+
+
+def render_svg_diagram(d,out,theme):
+    """Write one validated diagram using the supplied theme to the output path."""
+    Path(out).write_text(_diagram_svg(d, theme), encoding='utf-8')
 
 def render_svg(m,out,theme):
     """Write a diagram SVG with complete semantic-unit description metadata.
@@ -298,10 +321,23 @@ def render_svg(m,out,theme):
     ds=[s.get('diagram') for s in m['sections'] if s.get('diagram')]
     if not ds:
         ds=[{'title':m['title'],'kind':'relationship','nodes':[{'id':'source','label':'Semantic source'},{'id':'publication','label':'Enterprise publication'}],'edges':[{'from':'source','to':'publication','label':'render'}]}]
-    render_svg_diagram(ds[0],out,theme)
+    panels = [_diagram_svg(diagram, theme) for diagram in ds]
+    text = panels[0]
+    if len(panels) > 1:
+        width = height = 0
+        stacked = []
+        for index, panel in enumerate(panels):
+            dimensions = re.match(r'<svg [^>]+ width="(\d+)" height="(\d+)"', panel)
+            width = max(width, int(dimensions.group(1)))
+            marker = f'arrow-{index}'
+            panel = panel.replace('id="arrow"', f'id="{marker}"').replace(';marker-end:url(#arrow)', '')
+            panel = panel.replace('<line class="edge" ', f'<line class="edge" marker-end="url(#{marker})" ')
+            stacked.append(panel.replace('<svg ', f'<svg y="{height}" ', 1))
+            height += int(dimensions.group(2))
+        text = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" '
+                f'viewBox="0 0 {width} {height}">' + ''.join(stacked) + '</svg>')
     # Mandatory prose is visibly rendered rather than hidden in SVG metadata.
     if m.get('semantic_units'):
-        text=Path(out).read_text(encoding='utf-8')
         original_height=int(re.search(r'height="(\d+)"',text).group(1))
         lines=[line for paragraph in markdown_text(m).splitlines()
                for line in (textwrap.wrap(paragraph,width=100,replace_whitespace=False,drop_whitespace=False) or [''])]
@@ -310,7 +346,8 @@ def render_svg(m,out,theme):
         text=re.sub(r'viewBox="0 0 (\d+) \d+"',lambda match:f'viewBox="0 0 {match.group(1)} {height}"',text,count=1)
         panel=f'<rect x="0" y="{original_height}" width="100%" height="{height-original_height}" fill="white"/>'
         panel+=''.join(f'<text x="30" y="{original_height+35+22*i}" font-size="14">{esc(line)}</text>' for i,line in enumerate(lines))
-        Path(out).write_text(text.replace('</svg>',panel+'</svg>'),encoding='utf-8')
+        text = text.removesuffix('</svg>') + panel + '</svg>'
+    Path(out).write_text(text, encoding='utf-8')
 
 
 def render_pdf(m,out,theme):

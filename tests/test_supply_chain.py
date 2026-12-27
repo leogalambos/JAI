@@ -85,7 +85,12 @@ class SupplyChainTests(unittest.TestCase):
         prov = self.root / 'PROVENANCE.json'
         document = supply_chain.sbom(self.root, sbom)
         self.assertFalse(any('INBOX' in row['fileName'] for row in document['files']))
-        supply_chain.provenance(self.root, sbom, qualification, prov)
+        provenance = supply_chain.provenance(self.root, sbom, qualification, prov)
+        self.assertEqual(provenance, json.loads(prov.read_text()))
+        self.assertEqual(provenance['test_results'], json.loads(qualification.read_text()))
+        self.assertEqual(provenance['sbom_digest'], hashlib.sha256(sbom.read_bytes()).hexdigest())
+        self.assertEqual(provenance['artifact_digest'], supply_chain.tree_digest(self.root))
+        self.assertFalse(provenance['publication_signing']['local_build_attested'])
         archive = Path(self.temp.name) / 'dist/release.zip'
         archive.parent.mkdir()
         release_bundle.build_zip(self.root, archive, 'package')
@@ -106,6 +111,33 @@ class SupplyChainTests(unittest.TestCase):
         (package / 'public.md').write_text('Tampered')
         with self.assertRaisesRegex(ValueError, 'digest mismatch'):
             supply_chain.verify(package, sbom, prov)
+
+    def test_compatibility_binds_only_declared_components_and_validated_scope(self):
+        """Reject a missing release manifest and a malformed capability declaration."""
+        runtime = self.root / '.ai/runtime'
+        schema = runtime / 'schema/release-scope.schema.json'
+        schema.parent.mkdir(parents=True)
+        schema.write_bytes((TOOLS.parent / 'schema/release-scope.schema.json').read_bytes())
+        scope = self.root / 'RELEASE-SCOPE.json'
+        scope.write_bytes((TOOLS.parents[2] / 'RELEASE-SCOPE.json').read_bytes())
+        output = self.root / 'COMPATIBILITY.json'
+        with self.assertRaises(FileNotFoundError):
+            supply_chain.compatibility(self.root, output)
+        self.assertFalse(output.exists())
+        manifest = runtime / '_meta/release-manifest.json'
+        manifest.parent.mkdir()
+        components = [{'name': 'synthetic', 'runtime': 'local'}]
+        manifest.write_text(json.dumps({'compatibility': components}))
+        result = supply_chain.compatibility(self.root, output)
+        self.assertEqual(result, json.loads(output.read_text()))
+        self.assertEqual(result['components'], components)
+        self.assertEqual(result['release'], '26.10.5')
+        self.assertEqual(result['supported_capabilities'], json.loads(scope.read_text()))
+        before = output.read_bytes()
+        scope.write_text('{}')
+        with self.assertRaises(ValueError):
+            supply_chain.compatibility(self.root, output)
+        self.assertEqual(output.read_bytes(), before)
 
     def test_symlinks_and_circular_evidence_are_excluded(self):
         (self.root / 'alias.md').symlink_to(self.root / 'public.md')

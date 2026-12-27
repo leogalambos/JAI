@@ -11,7 +11,8 @@ import sys
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[:0] = [str(ROOT / ".ai/setup/web"), str(ROOT / ".ai/runtime/tools")]
+sys.path.insert(0, str(ROOT / ".ai/runtime/tools"))
+sys.path.insert(0, str(ROOT / ".ai/setup/web"))
 
 import lite_copilot_config as config
 

@@ -14,10 +14,8 @@ ROOT = Path(__file__).resolve().parents[1]
 SPEC = importlib.util.spec_from_file_location('tested_test_selection', ROOT / 'scripts/test_selection.py')
 selection = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(selection)
-RUNNER_SPEC = importlib.util.spec_from_file_location('tested_run_tests', ROOT / 'scripts/run_tests.py')
-runner = importlib.util.module_from_spec(RUNNER_SPEC)
 sys.path.insert(0, str(ROOT / 'scripts'))
-RUNNER_SPEC.loader.exec_module(runner)
+import run_tests as runner
 
 
 @pytest.mark.unit
@@ -39,6 +37,7 @@ def test_catalog_covers_maintained_modules_and_retains_single_full_transport_his
     assert 'slow' in catalog['modules'][transport]['tags']
     assert not any(node.startswith(transport) for node in catalog['control'])
     selectors, _ = runner.python_selection(ROOT, catalog, 'full', [])
+    assert selectors == sorted(catalog['modules'])
     assert selectors.count(transport) == 1
     assert any(path.startswith('apps/') for path in selectors)
     assert any('expired_new_request' in node for node in catalog['control'])
@@ -177,9 +176,7 @@ def test_catalog_rejects_unmapped_impact_consumers(tmp_path):
 
 @pytest.mark.unit
 def test_pytest_collection_modifyitems_preserves_override_and_rejects_conflicting_categories():
-    spec = importlib.util.spec_from_file_location('tested_pytest_hook', ROOT / 'conftest.py')
-    plugin = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(plugin)
+    import conftest as plugin
     class Item:
         path = ROOT / 'tests/test_runtime_dependencies.py'
         nodeid = 'tests/test_runtime_dependencies.py::test_case'
@@ -195,6 +192,7 @@ def test_pytest_collection_modifyitems_preserves_override_and_rejects_conflictin
     assert not ({mark.name for mark in overridden.added} & selection.CATEGORIES)
     plain = Item([])
     plugin.pytest_collection_modifyitems(None, [plain])
+    assert {mark.name for mark in plain.added} == selection.tags_for_node(selection.load_catalog(ROOT), plain.nodeid)
     assert 'unit' in {mark.name for mark in plain.added}
     plugin.pytest_collection_modifyitems(None, [])
     conflicting = Item([pytest.mark.contract.mark, pytest.mark.unit.mark])
@@ -239,6 +237,7 @@ def test_carrier_only_change_selects_exact_consumers_without_installer_helper_ca
         'tests/test_content_adjudication.py',
         'tests/test_deployment_rehearsal.py',
         'tests/test_execution_profile_runtime.py',
+        'tests/test_framework_native.py',
         'tests/test_gen2_command_integrations.py',
         'tests/test_governed_claude_transport.py',
         'tests/test_governed_codex_carrier.py',
@@ -276,6 +275,13 @@ def test_carrier_only_change_selects_exact_consumers_without_installer_helper_ca
         'tests/test_workflow_listener.py',
         'tests/test_local_mcp.py',
         'tests/test_native_execution.py',
+        # The local and listener tests import governed fixtures. Qualification
+        # also validates the full module set, including listener dependencies.
+        'tests/test_read_only_operator_offline.py',
+        'tests/test_listener_storage.py',
+        'tests/test_native_boundaries.py',
+        'tests/test_qualification.py',
+        'tests/test_native_observations.py',
         'tests/test_mcp_package.py',
         'tests/test_mcp_binding.py',
         'tests/test_web_native_jobs.py',

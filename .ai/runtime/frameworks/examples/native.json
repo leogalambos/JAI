@@ -1,0 +1,159 @@
+{
+  "schema": "jai.selection/1",
+  "profile": "JAI native risk exercise",
+  "scope": "Synthetic book delivery service",
+  "jurisdiction": "Synthetic jurisdiction",
+  "bindings": [
+    {
+      "capability": "lifecycle",
+      "id": "jai.sabsa",
+      "version": "1.1.0",
+      "edition": "1",
+      "digest": "a30bb5dc605f92e033d5eb49a7c54be951d4b2e232db55ca47d5b8ef31cc81c5",
+      "applicability": "applicable",
+      "rationale": "Synthetic service exercise for lifecycle",
+      "authority": "Synthetic policy exercise only",
+      "config": {}
+    },
+    {
+      "capability": "architecture",
+      "id": "jai.sabsa",
+      "version": "1.1.0",
+      "edition": "1",
+      "digest": "a30bb5dc605f92e033d5eb49a7c54be951d4b2e232db55ca47d5b8ef31cc81c5",
+      "applicability": "applicable",
+      "rationale": "Synthetic service exercise for architecture",
+      "authority": "Synthetic policy exercise only",
+      "config": {}
+    },
+    {
+      "capability": "treatment",
+      "id": "jai.sabsa",
+      "version": "1.1.0",
+      "edition": "1",
+      "digest": "a30bb5dc605f92e033d5eb49a7c54be951d4b2e232db55ca47d5b8ef31cc81c5",
+      "applicability": "applicable",
+      "rationale": "Synthetic service exercise for treatment",
+      "authority": "Synthetic policy exercise only",
+      "config": {}
+    },
+    {
+      "capability": "monitoring",
+      "id": "jai.sabsa",
+      "version": "1.1.0",
+      "edition": "1",
+      "digest": "a30bb5dc605f92e033d5eb49a7c54be951d4b2e232db55ca47d5b8ef31cc81c5",
+      "applicability": "applicable",
+      "rationale": "Synthetic service exercise for monitoring",
+      "authority": "Synthetic policy exercise only",
+      "config": {}
+    },
+    {
+      "capability": "assessment",
+      "id": "jai.customer",
+      "version": "1.0.0",
+      "edition": "1",
+      "digest": "529727c46a64841dc2b30e7d9ad32e6524bfaca694754109dfc8aab97e7b8f81",
+      "applicability": "applicable",
+      "rationale": "Synthetic service exercise for assessment",
+      "authority": "Synthetic policy exercise only",
+      "config": {}
+    },
+    {
+      "capability": "evaluation",
+      "id": "jai.customer",
+      "version": "1.0.0",
+      "edition": "1",
+      "digest": "529727c46a64841dc2b30e7d9ad32e6524bfaca694754109dfc8aab97e7b8f81",
+      "applicability": "applicable",
+      "rationale": "Synthetic service exercise for evaluation",
+      "authority": "Synthetic policy exercise only",
+      "config": {
+        "schema": "jai.criteria/1",
+        "id": "library.qualitative",
+        "version": "1.0.0",
+        "horizon_days": 90,
+        "policy": {
+          "source": "library.policy",
+          "version": "1.0.0",
+          "owner": "Service owner",
+          "terminology": "Exposure is a qualitative assessment of service disruption or benefit.",
+          "reporting": "Report each out-of-tolerance outcome to the service owner.",
+          "authority": "Service owner under the synthetic delegation schedule"
+        },
+        "likelihood": [
+          {
+            "id": "rare",
+            "meaning": "Requires concurrent failures in otherwise independent routes."
+          },
+          {
+            "id": "likely",
+            "meaning": "Expected in the current quarter under observed conditions."
+          }
+        ],
+        "impact": [
+          {
+            "id": "limited",
+            "meaning": "A single delivery window is affected."
+          },
+          {
+            "id": "major",
+            "meaning": "Several branches lose or gain an entire day of service."
+          }
+        ],
+        "bands": [
+          {
+            "id": "low",
+            "meaning": "An isolated and recoverable exposure."
+          },
+          {
+            "id": "medium",
+            "meaning": "Requires monitoring by the service owner."
+          },
+          {
+            "id": "high",
+            "meaning": "Requires escalation to the service owner."
+          }
+        ],
+        "rules": [
+          {
+            "likelihood": "rare",
+            "impact": "limited",
+            "band": "low"
+          },
+          {
+            "likelihood": "rare",
+            "impact": "major",
+            "band": "medium"
+          },
+          {
+            "likelihood": "likely",
+            "impact": "limited",
+            "band": "medium"
+          },
+          {
+            "likelihood": "likely",
+            "impact": "major",
+            "band": "high"
+          }
+        ],
+        "tolerance": {
+          "threat_max": "medium",
+          "opportunity_min": "medium"
+        },
+        "evidence_required": [
+          "source"
+        ],
+        "thresholds": [
+          {
+            "id": "late-deliveries",
+            "unit": "count",
+            "limit": 5,
+            "op": "maximum"
+          }
+        ],
+        "rationale": "Prioritise disruption affecting several branches. A late-delivery limit applies independently."
+      }
+    }
+  ]
+}

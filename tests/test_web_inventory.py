@@ -16,7 +16,8 @@ from jsonschema import Draft202012Validator
 
 ROOT = Path(__file__).resolve().parents[1]
 WEB = ROOT / ".ai/setup/web"
-sys.path[:0] = [str(WEB), str(ROOT / "tools")]
+sys.path.insert(0, str(ROOT / "tools"))
+sys.path.insert(0, str(WEB))
 
 import inventory
 import ir
@@ -63,6 +64,29 @@ def _regenerate(root):
                    cwd=root, check=True, capture_output=True)
 
 
+def test_framework_reference_is_scoped_and_pinned(compiled):
+    from framework_registry import digest
+
+    raw = (ROOT / inventory.FRAMEWORK_SOURCE).read_bytes()
+    modules = json.loads(raw)
+    assert compiled["sources"][inventory.FRAMEWORK_SOURCE]["sha256"] == ir._sha(raw)
+    draft = inventory.framework_reference(compiled).decode()
+    risk = inventory.framework_reference(compiled, "it-risk-manager").decode()
+    assert "## Advisory framework selection" in risk
+    for module in modules:
+        assert digest(module) in draft
+        assert module["source"]["edition"] in draft
+        for mapping in module["mappings"]:
+            assert mapping["guidance"] in draft
+            if "it-risk-manager" in mapping["roles"]:
+                assert mapping["guidance"] in risk
+    assert inventory.framework_reference(compiled, "chief-information-officer") == b""
+    assert inventory.framework_reference(compiled, "unknown") == b""
+    bad = {"resources": {inventory.FRAMEWORK_SOURCE: {"content": '[{"id":"invalid"}]'}}}
+    with pytest.raises(ValueError):
+        inventory.framework_reference(bad)
+
+
 def test_native_projection_and_typed_id_parity(compiled, tmp_path, monkeypatch):
     monkeypatch.syspath_prepend(str(ROOT / ".ai/setup"))
     from installer import desired_outputs
@@ -79,6 +103,11 @@ def test_native_projection_and_typed_id_parity(compiled, tmp_path, monkeypatch):
     homes = [tmp_path / group for group in ("common", "claude", "codex")]
     models = json.loads((ROOT / ".ai/runtime/models/model-registry.json").read_bytes())
     outputs, _ = desired_outputs(ROOT, {"claude", "codex"}, *homes, models)
+    for path in (inventory.FRAMEWORK_SOURCE, ".ai/runtime/frameworks/registry.schema.json",
+                 ".ai/runtime/frameworks/risk.schema.json", ".ai/runtime/frameworks/criteria.schema.json",
+                 ".ai/runtime/tools/framework_registry.py", ".ai/runtime/tools/framework_risk.py",
+                 ".ai/runtime/tools/governed_framework.py"):
+        assert outputs[str(homes[0] / path.removeprefix(".ai/runtime/"))] == (ROOT / path).read_bytes()
     for role, record in compiled["records"]["role"].items():
         selected = ir.lookup(compiled, "role", role)
         raw = selected["resource"]["content"].encode()
@@ -290,6 +319,21 @@ def test_semantic_validator_rejects_resealed_invalid_data(compiled, change):
     data["package"]["source_sha256"] = hashlib.sha256(ir.encode(data["sources"])).hexdigest()
     with pytest.raises(ValueError):
         ir.load(*_bundle(data))
+
+
+def test_validated_lookup_preserves_exact_record_and_resource_identity(compiled):
+    """Bind the selected record to its resource and reject a changed source manifest."""
+    validated = ir.validate(compiled)
+    assert validated is compiled
+    identifier = next(iter(compiled["records"]["role"]))
+    result = ir.lookup(validated, "role", identifier)
+    record = compiled["records"]["role"][identifier]
+    assert result["record"] is record
+    assert result["resource"] is compiled["resources"][record["reference"]]
+    changed = compiled | {"package": compiled["package"] | {"source_sha256": "0" * 64}}
+    with pytest.raises(ValueError) as rejected:
+        ir.validate(changed)
+    assert str(rejected.value) == "source manifest digest mismatch"
 
 
 def test_reader_rejects_stale_envelope_and_unknown_typed_id(compiled):

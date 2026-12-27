@@ -44,6 +44,15 @@ def make(**kw):
     r['record_hash']=digest_record(r); validate(r); return r
 
 def append(log:Path,record:dict):
+    """Validate the submitted record before linking it to the current log tail.
+
+    Args:
+        log: Existing or new local JSON-lines execution log.
+        record: Independently valid record whose predecessor may need linking.
+    Returns:
+        Digest of the persisted record. The submitted dictionary is unchanged.
+    """
+    validate(record)
     if log.exists() and log.is_dir(): raise ValueError('log path is directory')
     previous=None
     if log.exists() and log.stat().st_size:

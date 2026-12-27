@@ -8,7 +8,7 @@ import { elementKey } from '@jai/fabric-explorer-contracts';
 import type { Vertex } from '@jai/fabric-explorer-contracts';
 import { describe, expect, it, vi } from 'vitest';
 import { ElementTable, ElementTableView } from '../src/renderer/element-table.js';
-import type { ElementTableProps, ElementTableViewProps } from '../src/renderer/element-table.js';
+import type { ElementTableViewProps } from '../src/renderer/element-table.js';
 import { elementTableWindow } from '../src/renderer/element-table-model.js';
 import { tableProjection } from './element-table-fixtures.js';
 
@@ -18,6 +18,7 @@ function elements(input: unknown, type: string): ReactElement<Record<string, unk
   const element = input as ReactElement<Record<string, unknown>>;
   return [...(element.type === type ? [element] : []), ...elements(element.props.children, type)];
 }
+function columnHeader(header: ReactElement<Record<string, unknown>>) { return header.props.scope === 'col'; }
 function view(overrides: Partial<ElementTableViewProps> = {}) {
   const props: ElementTableViewProps = { window: elementTableWindow(tableProjection(26), 'vertices', 0), selectedId: null, idPrefix: 'test-elements', onSelect: vi.fn(), onKindChange: vi.fn(), onPageChange: vi.fn(), ...overrides };
   return { props, tree: ElementTableView(props) };
@@ -39,15 +40,23 @@ describe('keyboard-native semantic element table', () => {
     expect(frames.find(frame => frame.phase === 1)?.page).toBe(1); expect(frames.filter(frame => frame.phase === 3).every(frame => frame.page === 0 && frame.start === 0)).toBe(true);
   });
   it('renders the real stateful entry with explicit unavailable and empty states', () => {
-    function Mounted(props: ElementTableProps) { return ElementTable(props); }
-    const unavailable = renderToStaticMarkup(createElement(Mounted, { projection: null, selectedId: null, onSelect() {} }));
+    const onSelect = vi.fn();
+    const unavailable = renderToStaticMarkup(createElement(ElementTable, { projection: null, selectedId: null, onSelect }));
     expect(unavailable).toContain('No captured graph is loaded.'); expect(unavailable).toContain('id="element-kind"'); expect(unavailable).not.toContain('data-element-id=');
-    const empty = renderToStaticMarkup(createElement(Mounted, { projection: tableProjection(0), selectedId: null, onSelect() {} })); expect(empty).toContain('No visible vertices in this projection.'); expect(empty).toContain('aria-rowcount="1"');
+    const empty = renderToStaticMarkup(createElement(ElementTable, { projection: tableProjection(0), selectedId: null, onSelect }));
+    expect(empty).toContain('No visible vertices in this projection.'); expect(empty).toContain('aria-rowcount="1"');
+    expect(onSelect).not.toHaveBeenCalled();
   });
   it('uses a caption, scoped native headers and global counts/row indices for a bounded page', () => {
-    const { tree } = view({ window: elementTableWindow(tableProjection(26), 'vertices', 1) }); const html = renderToStaticMarkup(tree);
+    const { props } = view({ window: elementTableWindow(tableProjection(26), 'vertices', 1) });
+    const tree = ElementTableView(props);
+    expect(tree).toMatchObject({ type: 'section', props: { 'aria-labelledby': 'test-elements-heading' } });
+    const html = renderToStaticMarkup(tree);
+    expect(html).toContain('id="test-elements-table" aria-describedby="test-elements-status"');
+    expect(html).toContain('role="status" aria-live="polite" aria-atomic="true"');
+    expect(html).toContain('aria-controls="test-elements-table" aria-disabled="true">Next elements');
     expect(elements(tree, 'tbody')[0]?.props.children).toHaveLength(1); expect(html).toContain('aria-rowcount="27"'); expect(html).toContain('aria-rowindex="27"'); expect(html).toContain('Showing 26–26 of 26 visible vertices. Page 2 of 2.');
-    expect(html).toContain('<caption>Visible vertices in the current bounded graph projection</caption>'); expect(elements(tree, 'th')).toHaveLength(5); expect(elements(tree, 'th').every(header => header.props.scope === 'col')).toBe(true);
+    expect(html).toContain('<caption>Visible vertices in the current bounded graph projection</caption>'); expect(elements(tree, 'th')).toHaveLength(5); expect(elements(tree, 'th').every(columnHeader)).toBe(true);
     expect(html.indexOf('<nav')).toBeLessThan(html.indexOf('<table')); expect(html).not.toContain('role="grid"');
   });
   it('keeps duplicate labels distinct through ordinal button names and exact identity details', () => {

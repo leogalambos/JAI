@@ -10,7 +10,7 @@ def sha(x): return hashlib.sha256(canonical(x)).hexdigest()
 def file_sha(p): return hashlib.sha256(Path(p).read_bytes()).hexdigest()
 def load(p): return json.loads(Path(p).read_text(encoding='utf-8'))
 def check(pub,man,rendered=None):
-    """Validate projected publication hash, mappings and optional rendered hash.
+    """Validate projection and mappings, requiring a hash for a supplied artifact.
 
     Args:
         pub: Publication model dictionary.
@@ -28,9 +28,12 @@ def check(pub,man,rendered=None):
         src=mapping.get('source','')
         if src.startswith('claim:') and src.split(':',1)[1] not in claims: probs.append(f'mapped claim missing: {src}')
         if src.startswith('evidence:') and src.split(':',1)[1] not in evidence: probs.append(f'mapped evidence missing: {src}')
-    if rendered:
+    if rendered is not None:
         expected=(man.get('render') or {}).get('render_hash')
-        if expected and expected!=file_sha(rendered): probs.append('render hash mismatch')
+        if not expected:
+            probs.append('render hash missing')
+        elif expected!=file_sha(rendered):
+            probs.append('render hash mismatch')
     return probs
 def verify_content(pub, man, directory, trusted_executions=None, authority=None):
     """Verify current QA, canonical source and exact mandatory-unit fidelity.

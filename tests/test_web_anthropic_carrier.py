@@ -5,6 +5,8 @@
 from dataclasses import replace
 from hashlib import sha256
 import json
+from pathlib import Path
+import sys
 import time
 
 import httpx2
@@ -12,9 +14,10 @@ import pytest
 from jsonschema import Draft202012Validator
 
 from test_web_openai_carrier import ApiBoundary, inventory, _KEY, _choice, layered, native, _late_terminal_recovery
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / ".ai/setup/web"))
 from authentication.secrets import InjectedSecrets, Purpose, Secret
 from carrier.anthropic_api import AnthropicCarrier, AnthropicLaunchContext, _MessagesPeer, _usage
-from carrier.api_runtime import _ProviderFailure
+from carrier.api_runtime import ApiCarrierBase, _ProviderFailure
 from carrier.contracts import CarrierError, document_digest, job_handle
 
 
@@ -187,10 +190,10 @@ def test_exact_author_and_independent_reviewer(anthropic):
     assert observation["billed_micros"] is None
     _, carrier = anthropic.controller._carrier(author)
     handle = job_handle(author.launch)
-    assert carrier.allowance_sha256() == author.launch["budget"]["allowance_sha256"]
-    assert not carrier.requires_reconciliation(handle)
+    assert ApiCarrierBase.allowance_sha256(carrier) == author.launch["budget"]["allowance_sha256"]
+    assert not ApiCarrierBase.requires_reconciliation(carrier, handle)
     _, physical = anthropic.session._invocation(author_binding.invocation)
-    assert not carrier.admission_claim(physical, handle)
+    assert not ApiCarrierBase.admission_claim(carrier, physical, handle)
     created = anthropic.created
     anthropic.session = layered.LayeredSession.open(anthropic.session.locator)
     cold = anthropic.reopen()
@@ -222,11 +225,13 @@ def test_unknown_dispatch_is_never_repeated(anthropic, mode):
     assert job.settlement is None
     _, carrier = anthropic.controller._carrier(job)
     handle = job_handle(job.launch)
-    assert carrier.requires_reconciliation(handle)
+    assert ApiCarrierBase.requires_reconciliation(carrier, handle)
     _, physical = anthropic.session._invocation(anthropic.binding.invocation)
-    assert not carrier.admission_claim(physical, "foreign-handle")
+    assert not ApiCarrierBase.admission_claim(carrier, physical, "foreign-handle")
     if mode == "ambiguous":
-        assert carrier.admission_claim(physical, handle)
+        assert ApiCarrierBase.admission_claim(carrier, physical, handle)
+        assert not ApiCarrierBase.admission_claim(carrier, {**physical, "provider": "openai-api"}, handle)
+        assert not ApiCarrierBase.admission_claim(carrier, {**physical, "invocation_id": "foreign"}, handle)
     original = list(anthropic.requests)
     anthropic.session = layered.LayeredSession.open(anthropic.session.locator)
     cold = anthropic.reopen()
@@ -311,6 +316,23 @@ def test_terminal_observation_after_physical_deadline_settles_without_admission(
     assert _late_terminal_recovery(anthropic, monkeypatch, metered).settlement["capture"] is None
 
 
+def test_workspace_identity_and_workload_are_bound_before_credential_access(tmp_path):
+    """Building a scoped peer neither reads credentials nor guesses another workload."""
+    def forbidden(*args):
+        pytest.fail("Context and peer construction must not resolve credentials")
+
+    selectors = tuple((name, "claude-" + name) for name in ("light", "standard", "heavy", "research"))
+    context = AnthropicLaunchContext(tmp_path, "wrkspc_fixture", selectors, InjectedSecrets(forbidden))
+    assert context.project_id == context.workspace_id == "wrkspc_fixture"
+    assert context.organization_id is None
+    assert context.model_for("research") == "claude-research"
+    assert context.model_for("light") == "claude-light"
+    with pytest.raises(KeyError):
+        context.model_for("unconfigured")
+    peer = AnthropicLaunchContext.peer(context, forbidden)
+    assert isinstance(peer, _MessagesPeer) and peer.context is context
+
+
 def test_protected_credentials_and_rejected_http_operations(tmp_path, monkeypatch):
     absent = AnthropicLaunchContext(tmp_path, "wrkspc_fixture", "claude-fixture", InjectedSecrets(lambda _: None))
     with pytest.raises(CarrierError, match="ANTHROPIC_CREDENTIAL_UNAVAILABLE"):
@@ -321,7 +343,7 @@ def test_protected_credentials_and_rejected_http_operations(tmp_path, monkeypatc
         replace(absent, max_requests=0)
     context = replace(absent, secret_store=InjectedSecrets(lambda _: Secret(_KEY, 100)))
     assert _KEY not in repr(context)
-    peer = _MessagesPeer(context, lambda: 10)
+    peer = context.peer(lambda: 10)
     responses = [(200, {"input_tokens": 1}, {}), (429, {"error": {"type": "rate_limit_error"}}, {"retry-after": "999"}),
                  (200, {"echo": _KEY}, {}), (200, {"echo": _KEY}, {"escaped": True})]
     original = httpx2.AsyncClient

@@ -15,7 +15,9 @@ it('exposes accepted source revisions, observed time and recorded verification f
 });
 it('renders diagnostic contexts when source is null and preserves safe literal labels', () => {
   const state = { ...shell, sources: [{ sourceId: 'fabric', relativePath: 'broken.jsonl', projectId: 'project', rootId: 'root', family: 'fabric', readHandle: 'opaque' }], report: { ...report(), diagnostics: [{ code: 'invalid-model', message: '<broken>', severity: 'error', source: null }], diagnosticContexts: [{ sourceId: 'fabric', pointer: '/entry', sequence: '7' }], diagnosticTotal: '1' } } as ShellState;
-  const html = renderToStaticMarkup(SourceHealth({ shell: state }));
+  const health = SourceHealth({ shell: state });
+  expect(health).toHaveProperty('props.children');
+  const html = renderToStaticMarkup(health);
   expect(html).toContain('broken.jsonl'); expect(html).toContain('/entry'); expect(html).toContain('[7]'); expect(html).toContain('&lt;broken&gt;');
 });
 it('uses an explicit empty state before any import', () => { expect(renderToStaticMarkup(SourceHealth({ shell: null }))).toContain('No import report yet.'); });

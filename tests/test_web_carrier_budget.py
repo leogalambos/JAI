@@ -80,6 +80,7 @@ def _small():
 
 
 def test_quotes_are_strict_deterministic_and_use_one_upward_rounding(settings):
+    """Bind canonical quote and policy hashes to their entire validated documents."""
     config, raw = settings["policy"], settings["price"]
     policy = BudgetPolicy.from_dict(config)
     quote = Pricing.from_dict(raw)
@@ -88,6 +89,9 @@ def test_quotes_are_strict_deterministic_and_use_one_upward_rounding(settings):
     assert quote.cost(dict.fromkeys(settings["limits"], 0)) == 0
     assert quote.sha256 == Pricing.from_dict(dict(reversed(list(raw.items())))).sha256
     assert policy.sha256 == BudgetPolicy.from_dict(dict(reversed(list(config.items())))).sha256
+    assert policy.document() == config
+    assert policy.sha256 != BudgetPolicy.from_dict(config | {"max_slots": 1}).sha256
+    assert quote.sha256 != Pricing.from_dict(raw | {"expires_at": 200001}).sha256
     quote.document()["rates_micros_per_million"]["input_tokens"] = 0
     assert quote.document()["rates_micros_per_million"]["input_tokens"] == 4_000_000
     for changes in ({"schema_version": "future/2"}, {"currency": "EUR"}, {"source_sha256": PIN.upper()},
@@ -104,14 +108,20 @@ def test_quotes_are_strict_deterministic_and_use_one_upward_rounding(settings):
 
 @pytest.mark.integration
 def test_sqlite_reservation_and_intent_replay_and_scope(tmp_path, settings):
-    ledger = _ledger(tmp_path, settings)
+    """One immutable attempt can occupy only one reservation and one dispatch intent."""
+    ledger = Ledger(tmp_path / "ledger", clock=lambda: settings["now"][0])
     assert ledger.status(KEY, input_sha256=PIN) is None
     with pytest.raises(LedgerError, match="INVALID_ATTEMPT"):
         ledger.status(replace(KEY, attempt=True), input_sha256=PIN)
     with pytest.raises(LedgerError, match="RESERVATION_DENIED"):
         _reserve(ledger, settings, authorize=lambda row: False)
     assert ledger.status(KEY, input_sha256=PIN) is None
-    reserved = _reserve(ledger, settings, authorize=lambda row: row["reserved_micros"] == 93)
+    reserved = ledger.reserve(
+        KEY, input_sha256=PIN, invocation_sha256=KEY.sha256, provider="test-provider",
+        model="test-model", workload="standard", deadline=NOW + 30, limits=settings["limits"],
+        policy=BudgetPolicy.from_dict(settings["policy"]), pricing=Pricing.from_dict(settings["price"]),
+        authorize=lambda row: row["reserved_micros"] == 93)
+    assert reserved["id"] == KEY.sha256
     assert reserved["estimated_tokens"] == 23 and reserved["state"] == "reserved"
     assert _reserve(ledger, settings) == reserved
     with pytest.raises(LedgerError, match="RESERVATION_DENIED"):
@@ -124,7 +134,7 @@ def test_sqlite_reservation_and_intent_replay_and_scope(tmp_path, settings):
     with pytest.raises(LedgerError, match="INTENT_DENIED"):
         _intent(ledger, authorize=lambda row: False)
     assert ledger.status(KEY, input_sha256=PIN)["state"] == "reserved"
-    assert _intent(ledger)
+    assert ledger.intent(KEY, input_sha256=PIN, authorize=lambda row: row["state"] == "reserved")
     assert not _intent(_ledger(tmp_path, settings))
     assert not ledger.cancel_before_intent(KEY, input_sha256=PIN)
 
@@ -261,7 +271,8 @@ def test_lease_cannot_be_committed_after_authorization_crosses_its_deadline(tmp_
                                  "cached_input_tokens": 0, "request": 1}),
 ])
 def test_dispatch_cutoff_rechecks_project_state_after_intent(tmp_path, settings, kind, code, units):
-    root = _ledger(tmp_path, settings)
+    """An existing intent cannot outlive its cutoff or a new account-wide hold."""
+    root = Ledger(tmp_path / "ledger", clock=lambda: settings["now"][0])
     with pytest.raises(LedgerError, match="PENDING_INTENT_REQUIRED"):
         root.dispatch_cutoff(KEY, input_sha256=PIN)
     _reserve(root, settings)
@@ -311,11 +322,16 @@ def test_actuals_cumulative_replay_and_distinct_billing(tmp_path, settings):
 
 @pytest.mark.integration
 def test_overrun_preserves_every_unit_and_freezes_new_effects(tmp_path, settings):
-    ledger = _ledger(tmp_path, settings)
+    """Preserve the overrun even after an authorized account reconciliation."""
+    ledger = Ledger(tmp_path / "ledger", clock=lambda: settings["now"][0])
     _reserve(ledger, settings)
     assert _intent(ledger)
     overflow = _small() | {"input_tokens": 100}
-    partial = _observe(ledger, 1, "progress", units=overflow)
+    partial = ledger.observe(KEY, input_sha256=PIN, observation={
+        "schema_version": "jai-carrier-usage-observation/1", "sequence": 1,
+        "id": f"{KEY.job}-{KEY.attempt}-1", "kind": "progress", "usage": overflow,
+        "billed_micros": None, "evidence_sha256": OTHER,
+    })
     assert partial["usage"]["input_tokens"] == 100
     assert partial["estimated_micros"] == 417 and partial["breach"]
     with pytest.raises(LedgerError, match="BUDGET_BREACH"):

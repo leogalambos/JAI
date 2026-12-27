@@ -13,8 +13,10 @@ def test_python_audit_allows_local_ipc_and_rejects_network_and_real_provider(mon
     from offline_guard import install_python_audit
     hooks = []
     monkeypatch.setattr(sys, 'addaudithook', hooks.append)
-    install_python_audit()
+    assert install_python_audit() is None
+    assert len(hooks) == 1
     audit = hooks[0]
+    assert audit.__module__ == install_python_audit.__module__
     audit('socket.__new__', (None, 1, 1, 0))
     audit('subprocess.Popen', ('fake-provider', ['fake-provider'], None, {}))
     with pytest.raises(PermissionError):

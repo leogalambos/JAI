@@ -22,10 +22,13 @@ WEB = Path(__file__).resolve().parents[1] / ".ai/setup/web"
 sys.path.insert(0, str(WEB))
 
 from authentication.config import Deployment, main
-from authentication.ingress import Ingress, Rejected, check_browser_proof
-from authentication.oauth import Authenticator, Enrollment
+from authentication.ingress import Ingress, Rejected, check_browser_proof, discard_x_forwarded_metadata
+from authentication.oauth import Authenticator, Enrollment, Principal
 from authentication.policy import Authorization, ObjectPolicy
 from authentication.secrets import InjectedSecrets, Purpose, Secret, introspection_secret
+from authentication.secrets import SecretStore
+from inspect import signature
+from authentication.tunnel import TunnelAuthenticator
 from daemon.service import Principal as DaemonPrincipal
 
 
@@ -290,22 +293,36 @@ def test_invalid_deployment_fails_closed(changes):
 
 
 def test_config_loopback_defaults_metadata_and_doctor(tmp_path, capsys):
+    """Bind the metadata to the validated resource, issuer and exact scope vocabulary."""
     deploy = _config()
+    assert signature(SecretStore.get) == signature(InjectedSecrets.get)
+    credential = Secret(_SECRET, NOW + 1)
+    store = InjectedSecrets(lambda purpose: credential if purpose == Purpose.OAUTH_INTROSPECTION else None)
+    assert store.get(Purpose.OAUTH_INTROSPECTION) is credential
+    assert introspection_secret(store, NOW) == _SECRET
+    assert introspection_secret(store, NOW + 1) is None
     assert deploy.bind == "127.0.0.1" and deploy.exposure == "loopback"
     metadata = deploy.protected_resource_metadata()
     assert metadata["resource"] == deploy.resource and metadata["authorization_servers"] == [deploy.issuer]
     assert metadata["bearer_methods_supported"] == ["header"] and "artifact:read" in metadata["scopes_supported"]
     nested = replace(deploy, resource="https://localhost:18791/jai/mcp")
+    assert Deployment.protected_resource_metadata_url.fget(nested) == (
+        "https://localhost:18791/.well-known/oauth-protected-resource/jai/mcp")
     assert nested.protected_resource_metadata_url == (
         "https://localhost:18791/.well-known/oauth-protected-resource/jai/mcp")
-    assert nested.protected_resource_metadata(scopes=frozenset({"catalog:read"}))["scopes_supported"] == ["catalog:read"]
+    assert Deployment.protected_resource_metadata(nested, scopes=frozenset({"catalog:read"}))[
+        "scopes_supported"] == ["catalog:read"]
     with pytest.raises(ValueError, match="^INVALID_CONFIG$"):
         nested.protected_resource_metadata(scopes=frozenset({"unknown:read"}))
     example = WEB / "authentication/deployment.example.json"
+    loaded = Deployment.from_json(example.read_bytes())
+    assert loaded.resource == json.loads(example.read_bytes())["resource"]
     assert main([str(example)]) == 0
     assert capsys.readouterr().out == "OK (configuration only)\n"
     bad = tmp_path / "bad.json"
     bad.write_text('{"issuer":"first","issuer":"second"}')
+    with pytest.raises(ValueError, match="INVALID_CONFIG"):
+        Deployment.from_json(bad.read_bytes())
     assert main([str(bad)]) == 2
     assert main([str(tmp_path / "missing.json")]) == 2
     assert capsys.readouterr().out == "INVALID_CONFIG\n" * 2
@@ -346,7 +363,9 @@ def test_ingress_rejects_ambiguous_or_untrusted_metadata(changes):
 def test_ingress_rate_and_concurrency_with_controlled_clock():
     seconds = [0]
     ingress = Ingress(_config(requests_per_minute=2, max_inflight=1), clock=lambda: seconds[0])
-    with _admit(ingress) as header:
+    with Ingress.admit(ingress, peer="127.0.0.1", method="POST", target="/mcp",
+                       headers=[("Host", "localhost:18791"), ("Authorization", _HEADER)],
+                       body_bytes=128) as header:
         assert header == _HEADER
         with pytest.raises(Rejected, match="RATE_LIMITED"), _admit(ingress):
             pytest.fail("concurrent admission passed")
@@ -484,3 +503,81 @@ def test_unmodified_daemon_contract_reauthenticates_before_cached_result(idp, bu
     idp.document["active"] = True
     host.policy_allowed = False
     assert service.execute(_HEADER, request)["status"] == "error"
+
+
+def test_malformed_bearers_stop_before_enrollment_or_introspection(monkeypatch):
+    """Reject malformed input before any clock, secret, enrollment or network lookup."""
+    calls = []
+
+    def unexpected(*args):
+        calls.append(args)
+        pytest.fail('Malformed input reached an authentication dependency')
+
+    auth = Authenticator(_config(), InjectedSecrets(unexpected), unexpected, clock=unexpected)
+    monkeypatch.setattr(auth, '_inspect', unexpected)
+    assert Authenticator.authenticate(auth, 'Bearer malformed token') is None
+    assert auth.authenticate('Bearer opaque\r\nvalue') is None
+    assert auth.authenticate('Bearer ' + 'x' * 4097) is None
+    assert auth.authenticate('Bearer one.two.three') is None
+    assert auth.authenticate('Basic local') is None
+    assert auth.authenticate(None) is None
+    assert calls == []
+
+
+def test_preflight_requires_live_oauth_secret_and_current_enrollment(monkeypatch):
+    """Local startup checks must reject expiry and revocation without introspection."""
+    now = [10]
+    enrollment = [_ENROLLMENT]
+    credentials = {Purpose.OAUTH_INTROSPECTION: Secret(_SECRET, 11),
+                   Purpose.PROVIDER_API: Secret("provider-fixture", 100)}
+    store = InjectedSecrets(credentials.get)
+    auth = Authenticator(_config(), store, lambda: enrollment[0], clock=lambda: now[0])
+    monkeypatch.setattr(auth, "_inspect", lambda *args: pytest.fail("unexpected introspection"))
+    assert auth.preflight() is True
+    now[0] = 11
+    assert auth.preflight() is False
+    credentials[Purpose.OAUTH_INTROSPECTION] = Secret(_SECRET, 12)
+    enrollment[0] = None
+    assert auth.preflight() is False
+
+
+def test_tunnel_proof_is_listener_bound_and_cannot_disclose_foreign_objects():
+    """Enforce transport identity, object ownership and exclusive expiry offline."""
+    now = [10]
+    principal = Principal("tenant-a", "owner", "private", "listener",
+                          frozenset({"engagement:read"}), frozenset({"jai_get_status"}))
+    tunnel = TunnelAuthenticator(principal, deadline=11, clock=lambda: now[0])
+    other = TunnelAuthenticator(principal, deadline=11, clock=lambda: now[0])
+    proof = tunnel.transport_proof()
+    assert tunnel.authenticate(proof) is principal
+    assert other.authenticate(proof) is None
+    request, context = _scenario("B-read", "jai_get_status")
+    foreign = ObjectPolicy("tenant-a", "other", request["engagement"], request["object"],
+                           request["revision"], context)
+    boundary = Authorization(tunnel, lambda *args: foreign)
+    args = {"operation": "jai_get_status", "profile": "B-read", "engagement": request["engagement"],
+            "object_id": request["object"], "revision": request["revision"], "payload_sha256": request["payload_sha256"]}
+    denied = boundary.authorize(proof, **args)
+    assert denied.code == "NOT_FOUND" and denied.principal is None
+    now[0] = 11
+    assert tunnel.authenticate(proof) is None
+    expired = boundary.authorize(proof, **args)
+    assert expired.code == "UNAUTHENTICATED" and expired.principal is None
+
+
+def test_forwarded_metadata_cannot_replace_the_ingress_credential():
+    """Discard well-formed forwarding metadata and retain ambiguity for rejection."""
+    headers = [(b"Host", b"localhost:18791"), (b"Authorization", _HEADER.encode("ascii"))]
+    forwarded = headers + [(b"X-Forwarded-Host", b"untrusted.invalid")]
+    filtered = discard_x_forwarded_metadata(forwarded)
+    assert filtered == headers
+    duplicate = forwarded + [(b"x-forwarded-host", b"localhost:18791")]
+    assert discard_x_forwarded_metadata(duplicate) == duplicate
+    ingress = Ingress(_config())
+    with Ingress.admit(ingress, peer="127.0.0.1", method="POST", target="/mcp", body_bytes=128,
+                       headers=[(name.decode(), value.decode()) for name, value in filtered]) as credential:
+        assert credential == _HEADER
+    with pytest.raises(Rejected, match="FORBIDDEN|INVALID_INPUT"):
+        with ingress.admit(peer="127.0.0.1", method="POST", target="/mcp", body_bytes=128,
+                           headers=[(name.decode(), value.decode()) for name, value in duplicate]):
+            pytest.fail("ambiguous forwarding metadata admitted")

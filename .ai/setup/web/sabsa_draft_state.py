@@ -611,7 +611,7 @@ def integrate_row(checkpoint, matrix, layer, summary):
 
 
 def native_evidence(checkpoint, matrix):
-    """Extract only untrusted source inputs, draft candidates and supporting evidence.
+    """Extract untrusted source inputs, non-stale draft candidates and supporting evidence.
 
     Args:
         checkpoint: Structurally valid draft checkpoint.
@@ -628,7 +628,8 @@ def native_evidence(checkpoint, matrix):
                      'evidence': checkpoint['evidence'], 'provenance': checkpoint['provenance'],
                      'candidates': {key: {'candidate': row['candidate'], 'evidence_ids': row['evidence_ids'],
                                             'standard_ids': row['standard_ids']}
-                                    for key, row in checkpoint['cells'].items() if row['candidate'] is not None}})
+                                    for key, row in checkpoint['cells'].items()
+                                    if row['candidate'] is not None and row['status'] != 'stale'}})
 
 
 def _read_portable(path):

@@ -63,6 +63,7 @@ def test_subscription_account_pin_and_terminal_parser_reject_unbound_protocol():
 
 
 def test_subscription_local_pins_and_account_preflight_are_isolated(subscription_context, monkeypatch):
+    """Pin the simulated account, interface and executable before any model invocation."""
     context = subscription_context
     context.validate_local()
     seen = []
@@ -82,7 +83,7 @@ def test_subscription_local_pins_and_account_preflight_are_isolated(subscription
         return subprocess.CompletedProcess(command, 0, raw, b'')
 
     monkeypatch.setattr(claude.subprocess, 'run', run)
-    identity = context.verify(time.monotonic() + 10)
+    identity = claude.ClaudeLaunchContext.verify(context, time.monotonic() + 10)
     assert identity['auth_method'] == 'claude.ai'
     assert len(seen) == 3
     assert seen[-1][-2:] == ['auth', 'status']
@@ -97,8 +98,9 @@ def test_subscription_local_pins_and_account_preflight_are_isolated(subscription
     with pytest.raises(ValueError, match='incompatible'):
         replace(context, interface_version='2.1.284').validate_local()
     context.binary.write_bytes(b'changed')
-    with pytest.raises(ValueError, match='executable identity'):
-        context.validate_local()
+    with pytest.raises(ValueError, match='executable identity') as rejected:
+        claude.ClaudeLaunchContext.validate_local(context)
+    assert rejected.value.args == ('Native Claude executable identity mismatch',)
 
 
 def _prepared_subscription():
@@ -203,6 +205,7 @@ def test_subscription_execute_confines_cli_and_binds_terminal_before_admission(s
 
 
 def test_subscription_setup_failure_confirms_no_dispatch_before_process(subscription_context, monkeypatch):
+    """A missing local broker cannot create a provider process or a start record."""
     @contextmanager
     def unavailable(*_args):
         raise OSError('fixture local socket unavailable')
@@ -210,7 +213,8 @@ def test_subscription_setup_failure_confirms_no_dispatch_before_process(subscrip
 
     monkeypatch.setattr(claude, '_subscription_broker', unavailable)
     monkeypatch.setattr(claude.subprocess, 'Popen', lambda *_args, **_kwargs: pytest.fail('must not launch'))
-    result = subscription_context.execute(_prepared_subscription(), None, deadline=time.monotonic() + 5,
+    result = claude.ClaudeLaunchContext.execute(subscription_context, _prepared_subscription(), None,
+        deadline=time.monotonic() + 5,
         permitted=lambda: True, on_started=lambda _: pytest.fail('must not bind'), identity={'version': '2.1.285'})
     assert result.state == 'not-dispatched' and result.returncode is None and not result.raw
 

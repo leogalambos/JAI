@@ -38,6 +38,7 @@ def test_explicit_workload_uses_selected_model_and_installed_layout_has_no_setup
     source = tmp_path / 'canonical-agent.md'
     source.write_text('---\nname: example\nmodel_class: standard\ntools: Read\n---\nExact role body\n')
     registry = json.loads((ROOT / '.ai/runtime/models/model-registry.json').read_bytes())
+    assert projection.model_selector(registry, 'claude', 'heavy') == registry['providers']['claude']['classes']['heavy']['model_selector']
     assert 'Workload class: `heavy`' in projection.render_codex_skill(source, 'agent', 'example', registry, workload_class='heavy').decode()
     claude = projection.render_claude_agent(source, registry, workload_class='heavy').decode()
     assert 'model: ' + registry['providers']['claude']['classes']['heavy']['model_selector'] in claude

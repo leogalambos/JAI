@@ -12,6 +12,29 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / '.ai/runtime/tools'
 from governed_structured_output import CodexMaterialError, normalize_codex_return, project_codex_schema
 
 
+def test_selection_projection_binds_only_host_owned_fields():
+    """Keep the worker's choice and require its receipt until the host binds it."""
+    from governed_structured_output import claude_content_schema
+
+    fields = {'member': {'type': 'string'}, 'logical_id': {'type': 'string'},
+              'kind': {'const': 'selection'}, 'selection_receipt': {'type': 'string'},
+              'choice': {'enum': ['first', 'second']}}
+    item = {'type': 'object', 'properties': fields, 'required': list(fields),
+            'additionalProperties': False}
+    canonical = {'properties': {'results': {'items': item}}}
+    projection = claude_content_schema(canonical, 'selection', bind_selection_receipt=True)
+    validator = Draft202012Validator(projection)
+    work = {'choice': 'first'}
+    assert validator.is_valid({'work': work})
+    assert not validator.is_valid({'work': {'choice': 'other'}})
+    for field in ('member', 'logical_id', 'kind', 'selection_receipt'):
+        assert not validator.is_valid({'work': {**work, field: 'invented'}})
+    unbound = Draft202012Validator(claude_content_schema(canonical, 'selection'))
+    assert not unbound.is_valid({'work': work})
+    assert unbound.is_valid({'work': {**work, 'selection_receipt': 'fixture'}})
+    assert item['required'] == ['member', 'logical_id', 'kind', 'selection_receipt', 'choice']
+
+
 def test_projection_preserves_closed_choices_and_optional_presence():
     schema = {'type': 'object', 'additionalProperties': False, 'required': ['finding'],
               'properties': {'finding': {'type': 'object', 'additionalProperties': False,

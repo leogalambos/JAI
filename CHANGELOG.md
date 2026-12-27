@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+- Added an opt-in [Framework Registry](docs/using/framework-registry.md)
+  with versioned capability bindings, customer-defined qualitative criteria
+  and scoped risk and opportunity checks for native SABSA. The generated DCS
+  index binds selected methods to existing content units. Lite and SABSA
+  Draft provide advisory guidance. Professional approval and live provider
+  qualification remain pending.
+- Added owner-reviewed methodology revisions within enrolled native SABSA
+  engagements. The existing signed source continuation invalidates dependent
+  work and permissions. Combined profiles preserve architectural traceability,
+  and a scenario can carry a separate qualitative comparison.
+
 ## 26.12.7
 
 ### Evidence-bounded SABSA architecture delivery

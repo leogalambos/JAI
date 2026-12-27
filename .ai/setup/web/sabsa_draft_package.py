@@ -580,7 +580,8 @@ def _role_projection(snapshot, digest):
         row["navigation"] = path
         links = ["\n## Selective knowledge", "", "Open matching sections only."]
         for part in row["knowledge"]:
-            scope = "; ".join(f"{key} = {' or '.join(value)}" for key, value in part["scope"].items())
+            # Use canonical IR key order even when projecting a fresh in-memory inventory.
+            scope = "; ".join(f"{key} = {' or '.join(value)}" for key, value in sorted(part["scope"].items()))
             links.append(f'- {compiler._markdown_link(path, part["files"][0], part["id"])} ({part["delivery"]}; {scope})')
         if row["knowledge"]:
             files[path] += ("\n".join(links) + "\n").encode()
@@ -675,8 +676,9 @@ def _inputs(root):
                                                     profile_id=matrix["baseline_profile"]["id"],
                                                     profile_version=matrix["baseline_profile"]["version"],
                                                     profile_digest=matrix["baseline_profile"]["digest"],
-                                                    baseline_rules=baseline_rules).encode(), _STANDARD_GUIDANCE,
-        (_AUTHORING, _CATALOGUE, _BASELINE))
+                                                    baseline_rules=baseline_rules).encode()
+        + inventory.framework_reference(snapshot), _STANDARD_GUIDANCE,
+        (_AUTHORING, _CATALOGUE, _BASELINE, inventory.FRAMEWORK_SOURCE))
     template = sabsa_draft_state.new_checkpoint(matrix, {
         "id": "example-engagement", "scope": "Replace with confirmed scope", "context": "Replace with confirmed context"})
     checkpoint_text = _CHECKPOINT.encode() + b"\n## Initial JSON template\n\n```json\n" + ir.encode(template) + b"```\n"

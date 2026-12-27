@@ -9,7 +9,59 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'.ai/runtime/tools'))
 import operator_actions as op
 
 
+def test_canonical_operator_bytes_reject_nonfinite_numbers():
+    """Keep nested request text exact and reject invalid JSON numbers before hashing."""
+    data = {'z': 'résumé', 'a': {'b': True, 'a': 1}}
+    assert op.canonical(data) == '{"a":{"a":1,"b":true},"z":"résumé"}'.encode('utf-8')
+    for invalid in (float('nan'), float('inf'), float('-inf')):
+        with pytest.raises(ValueError):
+            op.canonical({'parameter': invalid})
+
+
+def test_trust_reader_rejects_mismatched_and_empty_local_keyring(tmp_path, monkeypatch):
+    """A local fixture with no enrolled keys cannot satisfy any purpose."""
+    path = tmp_path / 'fixture-keyring.json'
+    monkeypatch.setattr(op, 'trust_path', lambda purpose: path)
+    ring = {'schema_version': 3, 'policy_version': 'governed-keyring/1', 'purpose': 'render',
+            'host_policy': {'authority_policy_ids': ['fictional'], 'routing_policy_ids': ['fictional']},
+            'keys': []}
+    path.write_bytes(op.canonical(ring))
+    with pytest.raises(ValueError) as mismatch:
+        op.trusted_keys('delivery-accept')
+    assert mismatch.value.args == ('fresh purpose-specific governed keyring required',)
+    with pytest.raises(ValueError, match='enrolled historical and active keys required'):
+        op.trusted_keys('render')
+    assert path.read_bytes() == op.canonical(ring)
+
+
+def test_human_intent_preflight_rejects_nondecision_and_expired_descriptors(tmp_path, monkeypatch):
+    """Stop at the purpose and expiry boundaries before any enrollment or decision."""
+    import governed_delivery as delivery
+
+    clock = [1000]
+    monkeypatch.setattr(op.time, 'time', lambda: clock[0])
+    source = tmp_path / 'fixture.json'
+    source.write_bytes(b'{}')
+    target = tmp_path / 'unused.jsonl'
+    render = op.request('render', 'Fixture', source, target, {})
+    with pytest.raises(ValueError) as wrong:
+        op.validate_human_intent_request(render)
+    assert wrong.value.args == ('only purpose-specific human requests may use this console',)
+    intent = dict.fromkeys(('delivery_request_id', 'engagement', 'scope', 'expected_head',
+                            'context', 'profile', 'policy_digest', 'origin', 'issued_at_ms', 'causes',
+                            'decision'))
+    intent.update(protocol=delivery.PROTOCOL, expires_at_ms=1001000)
+    source.write_bytes(op.canonical(intent))
+    wrapper = op.request('delivery-change', 'Expired fixture', source, target,
+                         {'intent': intent, 'intent_digest': op.sha(source.read_bytes())})
+    clock[0] += 1
+    with pytest.raises(ValueError, match='human decision intent expired'):
+        op.validate_human_intent_request(wrapper)
+    assert not target.exists()
+
+
 def test_regular_descriptor_opens_only_exact_single_link_files(tmp_path):
+    """Read only the exact regular inode and close its descriptor on exit."""
     source = tmp_path / 'source'
     source.write_bytes(b'')
     with op.regular_descriptor(source) as fd:
@@ -17,6 +69,9 @@ def test_regular_descriptor_opens_only_exact_single_link_files(tmp_path):
     source.write_bytes(b'exact')
     with op.regular_descriptor(source) as fd:
         assert os.read(fd, 5) == b'exact'
+        assert os.fstat(fd).st_ino == source.stat().st_ino
+    with pytest.raises(OSError):
+        os.fstat(fd)
     alias = tmp_path / 'alias'
     alias.symlink_to(source)
     with pytest.raises(OSError):

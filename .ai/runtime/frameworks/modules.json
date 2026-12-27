@@ -1,0 +1,819 @@
+[
+  {
+    "schema": "jai.module/1",
+    "id": "jai.sabsa",
+    "version": "1.1.0",
+    "source": {
+      "id": "jai.sabsa-baseline-delivery",
+      "edition": "1",
+      "reference": "https://sabsa.org/home/",
+      "scope": "JAI baseline delivery profile 1, S1 to S5. Business attributes, risk and opportunity, architecture and assurance. Detailed S6 guidance unavailable.",
+      "availability": "available",
+      "basis": "interpretation"
+    },
+    "category": "composition",
+    "capabilities": [
+      "lifecycle",
+      "architecture",
+      "treatment",
+      "monitoring"
+    ],
+    "maintainer": "JAI",
+    "license": "BSD-4-Clause",
+    "origin": "Original JAI methodological interpretation",
+    "claims": "Bounded guidance and deterministic risk checks. Professional review and engagement decisions remain separate.",
+    "support": "partial",
+    "approval": "pending",
+    "requires": [],
+    "optional": [],
+    "conflicts": [],
+    "excludes": [],
+    "applicability": {
+      "jurisdictions": [],
+      "scopes": []
+    },
+    "mappings": [
+      {
+        "concept": "sabsa.outcome",
+        "capability": "architecture",
+        "unit": "sabsa/risk-treatment-plan.business_traceability",
+        "artifact": "risk-treatment-plan",
+        "roles": [
+          "it-risk-manager",
+          "security-risk-and-opportunity-architect"
+        ],
+        "types": [
+          "BD"
+        ],
+        "inputs": [
+          "business objective",
+          "service boundary"
+        ],
+        "evidence": [
+          "business mandate"
+        ],
+        "checks": [
+          "Check each affected outcome against its owner and scope."
+        ],
+        "cells": [
+          "L1.what"
+        ],
+        "relations": [],
+        "guidance": "Describe the intended outcome and identify its business driver."
+      },
+      {
+        "concept": "sabsa.scenario",
+        "capability": "lifecycle",
+        "unit": "type/risk-assessment.evaluated_scenarios",
+        "artifact": "risk-assessment",
+        "roles": [
+          "it-risk-manager",
+          "security-risk-and-opportunity-architect"
+        ],
+        "types": [
+          "RO"
+        ],
+        "inputs": [
+          "affected outcome",
+          "threat or opportunity"
+        ],
+        "evidence": [
+          "evidence for the uncertain event"
+        ],
+        "checks": [
+          "Distinguish uncertain events from incidents and known constraints."
+        ],
+        "cells": [
+          "L1.why"
+        ],
+        "relations": [
+          "risk.attributes"
+        ],
+        "guidance": "Trace each scenario to an affected business attribute. Keep potential gains and harms separate."
+      },
+      {
+        "concept": "sabsa.attribute",
+        "capability": "architecture",
+        "unit": "sabsa/risk-treatment-plan.business_traceability",
+        "artifact": "risk-treatment-plan",
+        "roles": [
+          "it-risk-manager",
+          "security-risk-and-opportunity-architect"
+        ],
+        "types": [
+          "BA"
+        ],
+        "inputs": [
+          "business driver",
+          "quality requirement"
+        ],
+        "evidence": [
+          "business target and tolerance"
+        ],
+        "checks": [
+          "Check units, direction and owner against the stated objective."
+        ],
+        "cells": [
+          "L2.what"
+        ],
+        "relations": [
+          "attribute.drivers"
+        ],
+        "guidance": "Specify the measurable attribute and explain why its target serves the driver."
+      },
+      {
+        "concept": "sabsa.objective",
+        "capability": "treatment",
+        "unit": "sabsa/risk-treatment-plan.sabsa_risk_treatments",
+        "artifact": "risk-treatment-plan",
+        "roles": [
+          "it-risk-manager",
+          "security-risk-and-opportunity-architect"
+        ],
+        "types": [
+          "CO"
+        ],
+        "inputs": [
+          "evaluated scenario",
+          "treatment alternatives"
+        ],
+        "evidence": [
+          "design rationale"
+        ],
+        "checks": [
+          "Compare treatment with the status quo and identify displaced exposure."
+        ],
+        "cells": [
+          "L2.why"
+        ],
+        "relations": [
+          "objective.attributes",
+          "objective.risks"
+        ],
+        "guidance": "Link the objective to the scenario and attribute, including the intended effect of enabling an opportunity."
+      },
+      {
+        "concept": "sabsa.policy",
+        "capability": "architecture",
+        "unit": "sabsa/risk-treatment-plan.sabsa_risk_treatments",
+        "artifact": "risk-treatment-plan",
+        "roles": [
+          "it-risk-manager",
+          "security-risk-and-opportunity-architect"
+        ],
+        "types": [
+          "PL"
+        ],
+        "inputs": [
+          "control objective"
+        ],
+        "evidence": [
+          "policy decision"
+        ],
+        "checks": [
+          "Check coverage, enforcement scope and exceptions."
+        ],
+        "cells": [
+          "L3.why"
+        ],
+        "relations": [
+          "policy.objectives"
+        ],
+        "guidance": "Identify the policy rule that constrains each applicable treatment."
+      },
+      {
+        "concept": "sabsa.service",
+        "capability": "architecture",
+        "unit": "sabsa/risk-treatment-plan.sabsa_risk_treatments",
+        "artifact": "risk-treatment-plan",
+        "roles": [
+          "it-risk-manager",
+          "security-risk-and-opportunity-architect"
+        ],
+        "types": [
+          "SS"
+        ],
+        "inputs": [
+          "control objective",
+          "policy scope"
+        ],
+        "evidence": [
+          "service design"
+        ],
+        "checks": [
+          "Check whether the service can deliver the stated objective."
+        ],
+        "cells": [
+          "L3.how"
+        ],
+        "relations": [
+          "service.objectives",
+          "service.policies"
+        ],
+        "guidance": "Explain which service implements the policy and how a failure would affect the intended outcome."
+      },
+      {
+        "concept": "sabsa.mechanism",
+        "capability": "architecture",
+        "unit": "sabsa/risk-treatment-plan.sabsa_risk_treatments",
+        "artifact": "risk-treatment-plan",
+        "roles": [
+          "it-risk-manager",
+          "security-risk-and-opportunity-architect"
+        ],
+        "types": [
+          "SM"
+        ],
+        "inputs": [
+          "service design",
+          "implementation alternatives"
+        ],
+        "evidence": [
+          "design comparison"
+        ],
+        "checks": [
+          "Test assumptions about deployment and physical failure modes."
+        ],
+        "cells": [
+          "L4.how"
+        ],
+        "relations": [
+          "mechanism.services"
+        ],
+        "guidance": "Trace the selected mechanism to the service and record residual design assumptions."
+      },
+      {
+        "concept": "sabsa.component",
+        "capability": "architecture",
+        "unit": "sabsa/risk-treatment-plan.sabsa_risk_treatments",
+        "artifact": "risk-treatment-plan",
+        "roles": [
+          "it-risk-manager",
+          "security-risk-and-opportunity-architect"
+        ],
+        "types": [
+          "SC"
+        ],
+        "inputs": [
+          "mechanism",
+          "configuration"
+        ],
+        "evidence": [
+          "implementation verification"
+        ],
+        "checks": [
+          "Distinguish design specifications from implemented configurations."
+        ],
+        "cells": [
+          "L5.how"
+        ],
+        "relations": [
+          "component.mechanisms"
+        ],
+        "guidance": "Map the component and its deployment constraints to the mechanism and verification plan."
+      },
+      {
+        "concept": "sabsa.evidence",
+        "capability": "architecture",
+        "unit": "sabsa/risk-treatment-plan.business_traceability",
+        "artifact": "risk-treatment-plan",
+        "roles": [
+          "it-risk-manager",
+          "security-risk-and-opportunity-architect"
+        ],
+        "types": [
+          "EV"
+        ],
+        "inputs": [
+          "measure",
+          "implementation state"
+        ],
+        "evidence": [
+          "dated operational record"
+        ],
+        "checks": [
+          "Check the observation window and the version of the measured service."
+        ],
+        "cells": [
+          "L6.what"
+        ],
+        "relations": [
+          "evidence.measures"
+        ],
+        "guidance": "Link assurance information to a measure and identify the provenance of each observation."
+      },
+      {
+        "concept": "sabsa.residual",
+        "capability": "monitoring",
+        "unit": "sabsa/risk-treatment-plan.sabsa_residual_acceptance",
+        "artifact": "risk-treatment-plan",
+        "roles": [
+          "it-risk-manager",
+          "security-risk-and-opportunity-architect"
+        ],
+        "types": [
+          "RO"
+        ],
+        "inputs": [
+          "assessment",
+          "treatment",
+          "observation"
+        ],
+        "evidence": [
+          "current authority basis or justified absence"
+        ],
+        "checks": [
+          "Verify the residual basis and distinguish proposals from decisions."
+        ],
+        "cells": [
+          "L6.why"
+        ],
+        "relations": [
+          "exception.objectives",
+          "exception.policies"
+        ],
+        "guidance": "Reassess residual exposure against current criteria. Reference any applicable exception and its limited scope."
+      },
+      {
+        "concept": "sabsa.measure",
+        "capability": "architecture",
+        "unit": "sabsa/risk-treatment-plan.business_traceability",
+        "artifact": "risk-treatment-plan",
+        "roles": [
+          "it-risk-manager",
+          "security-risk-and-opportunity-architect"
+        ],
+        "types": [
+          "ME"
+        ],
+        "inputs": [
+          "attribute",
+          "service"
+        ],
+        "evidence": [
+          "measurement specification"
+        ],
+        "checks": [
+          "Check the calculation, unit, threshold, observation window and response trigger."
+        ],
+        "cells": [
+          "L6.how"
+        ],
+        "relations": [
+          "measure.attributes",
+          "measure.services"
+        ],
+        "guidance": "Trace each operational indicator to its business attribute and applicable service."
+      },
+      {
+        "concept": "sabsa.roadmap",
+        "capability": "architecture",
+        "unit": "sabsa/risk-treatment-plan.sabsa_risk_treatments",
+        "artifact": "risk-treatment-plan",
+        "roles": [
+          "it-risk-manager",
+          "security-risk-and-opportunity-architect"
+        ],
+        "types": [
+          "RM"
+        ],
+        "inputs": [
+          "objective",
+          "implementation dependencies"
+        ],
+        "evidence": [
+          "transition plan"
+        ],
+        "checks": [
+          "Check due dates, review triggers and verification responsibilities."
+        ],
+        "cells": [
+          "L6.when"
+        ],
+        "relations": [
+          "roadmap.objectives",
+          "roadmap.components"
+        ],
+        "guidance": "Identify the treatment sequence and reassessment trigger for each applicable transition."
+      }
+    ],
+    "validator": "jai.risk/1"
+  },
+  {
+    "schema": "jai.module/1",
+    "id": "jai.iso31000",
+    "version": "1.0.0",
+    "source": {
+      "id": "iso.31000",
+      "edition": "2018",
+      "reference": "https://www.iso.org/standard/31000",
+      "scope": "Lifecycle, governance and consultation informed by the public reference.",
+      "availability": "partial",
+      "basis": "guidance"
+    },
+    "category": "process",
+    "capabilities": [
+      "lifecycle",
+      "treatment",
+      "monitoring"
+    ],
+    "maintainer": "JAI",
+    "license": "BSD-4-Clause",
+    "origin": "Original JAI methodological interpretation",
+    "claims": "Bounded guidance and deterministic risk checks. Professional review and engagement decisions remain separate.",
+    "support": "partial",
+    "approval": "pending",
+    "requires": [],
+    "optional": [],
+    "conflicts": [],
+    "excludes": [],
+    "applicability": {
+      "jurisdictions": [],
+      "scopes": []
+    },
+    "mappings": [
+      {
+        "concept": "iso31000.context",
+        "capability": "lifecycle",
+        "unit": "type/risk-assessment.risk_method",
+        "artifact": "risk-assessment",
+        "roles": [
+          "it-risk-manager",
+          "security-risk-and-opportunity-architect"
+        ],
+        "types": [
+          "RO"
+        ],
+        "inputs": [
+          "purpose",
+          "criteria",
+          "stakeholders"
+        ],
+        "evidence": [
+          "consultation record"
+        ],
+        "checks": [
+          "Check ownership, decision use and criteria revision."
+        ],
+        "cells": [
+          "L1.why"
+        ],
+        "relations": [],
+        "guidance": "Agree the decision context and scope with affected parties. Record the criteria before analysing the scenarios."
+      },
+      {
+        "concept": "iso31000.treatment",
+        "capability": "treatment",
+        "unit": "type/risk-assessment.treatment_accountability",
+        "artifact": "risk-assessment",
+        "roles": [
+          "it-risk-manager",
+          "security-risk-and-opportunity-architect"
+        ],
+        "types": [
+          "CO"
+        ],
+        "inputs": [
+          "assessment",
+          "constraints"
+        ],
+        "evidence": [
+          "treatment comparison"
+        ],
+        "checks": [
+          "Check feasible alternatives and their accountability."
+        ],
+        "cells": [
+          "L2.why"
+        ],
+        "relations": [],
+        "guidance": "Compare the cost and side effects of treatment against retention or foregoing the opportunity."
+      },
+      {
+        "concept": "iso31000.review",
+        "capability": "monitoring",
+        "unit": "type/risk-assessment.treatment_accountability",
+        "artifact": "risk-assessment",
+        "roles": [
+          "it-risk-manager",
+          "security-risk-and-opportunity-architect"
+        ],
+        "types": [
+          "RO"
+        ],
+        "inputs": [
+          "decision record",
+          "monitoring results"
+        ],
+        "evidence": [
+          "review schedule"
+        ],
+        "checks": [
+          "Check how findings reach the decision maker and change the next assessment."
+        ],
+        "cells": [
+          "L6.why"
+        ],
+        "relations": [],
+        "guidance": "Record and communicate the review outcome, departure from expectations and proposed improvement."
+      }
+    ],
+    "validator": "jai.risk/1"
+  },
+  {
+    "schema": "jai.module/1",
+    "id": "jai.iso27005",
+    "version": "1.0.0",
+    "source": {
+      "id": "iso.27005",
+      "edition": "2022",
+      "reference": "https://www.iso.org/standard/80585.html",
+      "scope": "Information security context, assessment, treatment and monitoring informed by the public reference.",
+      "availability": "partial",
+      "basis": "guidance"
+    },
+    "category": "process",
+    "capabilities": [
+      "security-context"
+    ],
+    "maintainer": "JAI",
+    "license": "BSD-4-Clause",
+    "origin": "Original JAI methodological interpretation",
+    "claims": "Bounded guidance and deterministic risk checks. Professional review and engagement decisions remain separate.",
+    "support": "partial",
+    "approval": "pending",
+    "requires": [],
+    "optional": [],
+    "conflicts": [],
+    "excludes": [],
+    "applicability": {
+      "jurisdictions": [],
+      "scopes": []
+    },
+    "mappings": [
+      {
+        "concept": "iso27005.information",
+        "unit": "type/risk-assessment.evaluated_scenarios",
+        "artifact": "risk-assessment",
+        "roles": [
+          "it-risk-manager",
+          "security-risk-and-opportunity-architect"
+        ],
+        "types": [
+          "RO"
+        ],
+        "inputs": [
+          "information assets",
+          "dependencies"
+        ],
+        "evidence": [
+          "asset and control evidence"
+        ],
+        "checks": [
+          "Check the security consequence against the affected information and business outcome."
+        ],
+        "cells": [
+          "L1.why"
+        ],
+        "relations": [],
+        "guidance": "Identify information dependencies, existing controls and security events within the assessed boundary."
+      },
+      {
+        "concept": "iso27005.residual",
+        "unit": "type/risk-assessment.treatment_accountability",
+        "artifact": "risk-assessment",
+        "roles": [
+          "it-risk-manager",
+          "security-risk-and-opportunity-architect"
+        ],
+        "types": [
+          "RO"
+        ],
+        "inputs": [
+          "security treatment",
+          "ISMS criteria"
+        ],
+        "evidence": [
+          "ISMS decision reference"
+        ],
+        "checks": [
+          "Check residual assessment and monitoring against the applicable ISMS decision basis."
+        ],
+        "cells": [
+          "L6.why"
+        ],
+        "relations": [],
+        "guidance": "Connect security treatment and residual exposure to the relevant ISMS decision and monitoring procedure."
+      }
+    ],
+    "validator": "jai.risk/1"
+  },
+  {
+    "schema": "jai.module/1",
+    "id": "jai.nist80030",
+    "version": "1.0.0",
+    "source": {
+      "id": "nist.sp80030",
+      "edition": "Rev. 1",
+      "reference": "https://csrc.nist.gov/pubs/sp/800/30/r1/final",
+      "scope": "Threat-based assessment, communication and maintenance. DOI 10.6028/NIST.SP.800-30r1.",
+      "availability": "available",
+      "basis": "guidance"
+    },
+    "category": "method",
+    "capabilities": [
+      "assessment"
+    ],
+    "maintainer": "JAI",
+    "license": "BSD-4-Clause",
+    "origin": "Original JAI methodological interpretation",
+    "claims": "Bounded guidance and deterministic risk checks. Professional review and engagement decisions remain separate.",
+    "support": "partial",
+    "approval": "pending",
+    "requires": [],
+    "optional": [],
+    "conflicts": [],
+    "excludes": [],
+    "applicability": {
+      "jurisdictions": [],
+      "scopes": []
+    },
+    "mappings": [
+      {
+        "concept": "nist80030.scenario",
+        "unit": "type/risk-assessment.evaluated_scenarios",
+        "artifact": "risk-assessment",
+        "roles": [
+          "it-risk-manager",
+          "security-risk-and-opportunity-architect"
+        ],
+        "types": [
+          "RO"
+        ],
+        "inputs": [
+          "assessment purpose",
+          "threat source",
+          "predisposing conditions"
+        ],
+        "evidence": [
+          "threat and vulnerability evidence"
+        ],
+        "checks": [
+          "Check adversarial and non-adversarial sources, vulnerabilities, controls and rating uncertainty."
+        ],
+        "cells": [
+          "L1.why"
+        ],
+        "relations": [],
+        "guidance": "Prepare a bounded assessment. For each threat, relate the source to the event, vulnerabilities, predisposing conditions, likelihood and adverse consequences."
+      },
+      {
+        "concept": "nist80030.maintenance",
+        "unit": "type/risk-assessment.risk_method",
+        "artifact": "risk-assessment",
+        "roles": [
+          "it-risk-manager",
+          "security-risk-and-opportunity-architect"
+        ],
+        "types": [
+          "RO"
+        ],
+        "inputs": [
+          "assessment result",
+          "confidence"
+        ],
+        "evidence": [
+          "communication and review record"
+        ],
+        "checks": [
+          "Check the audience, limits and events that invalidate the assessment."
+        ],
+        "cells": [
+          "L6.why"
+        ],
+        "relations": [],
+        "guidance": "Communicate the assessment and its limits to the responsible parties. Identify changes that require maintenance."
+      }
+    ],
+    "validator": "jai.risk/1"
+  },
+  {
+    "schema": "jai.module/1",
+    "id": "jai.customer",
+    "version": "1.0.0",
+    "source": {
+      "id": "jai.criteria",
+      "edition": "1",
+      "reference": "urn:jai:criteria:1",
+      "scope": "Declarative qualitative criteria and evidence policy supplied for each engagement.",
+      "availability": "available",
+      "basis": "interpretation"
+    },
+    "category": "method",
+    "capabilities": [
+      "assessment",
+      "evaluation"
+    ],
+    "maintainer": "JAI",
+    "license": "BSD-4-Clause",
+    "origin": "Original JAI methodological interpretation",
+    "claims": "Bounded guidance and deterministic risk checks. Professional review and engagement decisions remain separate.",
+    "support": "partial",
+    "approval": "pending",
+    "requires": [],
+    "optional": [],
+    "conflicts": [],
+    "excludes": [],
+    "applicability": {
+      "jurisdictions": [],
+      "scopes": []
+    },
+    "mappings": [
+      {
+        "concept": "customer.assessment",
+        "unit": "type/risk-assessment.evaluated_scenarios",
+        "artifact": "risk-assessment",
+        "roles": [
+          "it-risk-manager",
+          "security-risk-and-opportunity-architect"
+        ],
+        "types": [
+          "RO"
+        ],
+        "inputs": [
+          "criteria and assessment basis",
+          "scenario evidence"
+        ],
+        "evidence": [
+          "reasoned dimension assignments"
+        ],
+        "checks": [
+          "Check the likelihood and impact rationale, uncertainty and evidence quality."
+        ],
+        "cells": [
+          "L1.why"
+        ],
+        "relations": [],
+        "guidance": "Assign the defined categories using the declared horizon. Record the assessment basis and do not infer observations from planned treatments.",
+        "capability": "assessment"
+      },
+      {
+        "concept": "customer.criteria",
+        "capability": "evaluation",
+        "unit": "risk-assessment.scoring_method",
+        "artifact": "risk-assessment",
+        "roles": [
+          "it-risk-manager",
+          "security-risk-and-opportunity-architect"
+        ],
+        "types": [
+          "RO"
+        ],
+        "inputs": [
+          "policy revision",
+          "likelihood and impact definitions"
+        ],
+        "evidence": [
+          "policy and rating evidence"
+        ],
+        "checks": [
+          "Recompute the band and decision from the exact adopted table. Check thresholds separately."
+        ],
+        "cells": [
+          "L1.why"
+        ],
+        "relations": [],
+        "guidance": "Apply the selected qualitative table to the declared dimensions. Preserve unresolved inputs and any breached nontradeable limits."
+      },
+      {
+        "concept": "customer.evaluation",
+        "capability": "evaluation",
+        "unit": "risk-assessment.risk_evaluation",
+        "artifact": "risk-assessment",
+        "roles": [
+          "it-risk-manager",
+          "security-risk-and-opportunity-architect"
+        ],
+        "types": [
+          "RO"
+        ],
+        "inputs": [
+          "residual assessment",
+          "decision limits"
+        ],
+        "evidence": [
+          "review evidence"
+        ],
+        "checks": [
+          "Verify the criteria revision and the reported decision basis."
+        ],
+        "cells": [
+          "L6.why"
+        ],
+        "relations": [],
+        "guidance": "Report the outcome using the selected terminology, limits and reporting obligations."
+      }
+    ],
+    "validator": "jai.risk/1"
+  }
+]

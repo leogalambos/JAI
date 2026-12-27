@@ -4,11 +4,14 @@
 import copy
 import importlib.util
 import json
+import sys
 from pathlib import Path
 
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'tools'))
+from workflow_professional_definitions import workflow_discovery_groups
 SPEC = importlib.util.spec_from_file_location('workflow_generator_tests', ROOT / 'tools/generate_content_workflows.py')
 generator = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(generator)
@@ -159,10 +162,9 @@ def test_appsec_method_paths_keep_exact_professional_contracts_and_distinct_evid
 
 
 def test_specialist_discovery_groups_are_disjoint_and_leave_staged_siem_out():
-    from workflow_professional_definitions import workflow_discovery_groups
-
     registered = generator.professional_workflows(ROOT)['workflows']
     groups = workflow_discovery_groups(registered)
+    assert set(groups) == {'Base workflows', 'Specialist workflows'}
     assert {row['key'] for row in groups['Specialist workflows']} == {
         'dast-control-assurance', 'technical-security-evidence-assessment',
         'application-security-control-assurance',
@@ -433,7 +435,9 @@ def test_staged_siem_registration_loads_without_changing_ordinary_bindings(tmp_p
         load_bindings(ROOT, pilot=artifact)
 
 
-def test_stage_siem_workflow_preserves_exact_authority_and_contract():
+def test_stage_siem_workflow_preserves_exact_authority_and_contract(monkeypatch):
+    """Stage two proposed handoffs without changing the existing workflows."""
+    monkeypatch.syspath_prepend(str(ROOT / '.ai/runtime/tools'))
     import yaml
     from compose_role_library import _ClosedLoader
     from workflow_role_selection import stage_siem_workflow

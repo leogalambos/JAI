@@ -285,6 +285,11 @@ def _record_ref(record):
     return record["reference"] or record["sources"][0]["path"]
 
 
+def _framework_roles(snapshot):
+    modules = ir._decode(snapshot["resources"][inventory.FRAMEWORK_SOURCE]["content"].encode())
+    return {role for module in modules for item in module["mappings"] for role in item["roles"]}
+
+
 def _origins(snapshot, index):
     entries = index["entries"]
     roles = entries["role"]
@@ -292,6 +297,7 @@ def _origins(snapshot, index):
     origins = {row["path"]: (_record_ref(row["canonical"]), guards[row["path"]], None)
                for row in index["guards"].values()}
     role_sources = {}
+    framework_roles = _framework_roles(snapshot)
     for identifier, row in roles.items():
         ref = _record_ref(row["canonical"])
         paths = _record_sources(snapshot, row["canonical"])
@@ -299,7 +305,8 @@ def _origins(snapshot, index):
             paths.update(guards[guard])
         role_sources[identifier] = paths
         origins[row["reference"]] = (ref, paths, f"role:{identifier}")
-        origins[row["navigation"]] = (ref, paths, None)
+        navigation_sources = paths | {inventory.FRAMEWORK_SOURCE} if identifier in framework_roles else paths
+        origins[row["navigation"]] = (ref, navigation_sources, None)
         for part in row["knowledge"]:
             sources = paths | set(part["canonical"]["source_paths"])
             origins.update({path: (ref, sources, None) for path in part["files"]})
@@ -402,6 +409,11 @@ def _projection(root):
     command_map = tuple(sorted((key, design["A"]["support"])
                                for key, design in index["commands"]["work"].items()))
     projected.update(_selection_pages(before, index, command_map))
+    for role in sorted(_framework_roles(snapshot)):
+        if role not in index["entries"]["role"]:
+            raise ValueError(f"Unknown framework role {role}")
+        path = index["entries"]["role"][role]["navigation"]
+        projected[path] += inventory.framework_reference(snapshot, role)
     assessment_pages, assessment_originals = _assessment_pages(snapshot, index, projected)
     projected.update(assessment_pages)
     before.update(assessment_originals)

@@ -135,6 +135,7 @@ nav:
           - Roles and disciplines: using/roles.md
           - Find an enterprise workflow: using/workflows.md
           - Governed SABSA: using/layered-engagement.md
+          - Framework registry: using/framework-registry.md
           - Interaction patterns: using/interaction-model.md
           - Commands and direct tools: using/commands.md
       - Materials and deliverables:
@@ -1034,6 +1035,7 @@ nav:
           - Governed delivery protocol: reference/governed-delivery-protocol.md
           - SABSA delivery profile: reference/sabsa-delivery-profile.md
           - SABSA baseline delivery catalogue: reference/sabsa-baseline-delivery-catalogue.md
+          - Framework risk matrix: reference/framework-risk-matrix.md
           - Expert reference format: reference/expert-reference-format.md
           - Reference selection and context delivery: reference/reference-selection-context.md
       - Product, compatibility and releases:

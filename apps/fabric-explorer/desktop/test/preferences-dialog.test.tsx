@@ -20,7 +20,24 @@ function fixture(reject = false) {
   return { api, onSaved, onClose, onStatus, tree, html, item: (id: string) => find(tree, id)! };
 }
 it('renders only current settings with a labelled native modal and explicit Save/Cancel', () => {
-  const f = fixture(); expect(f.html).toContain('<dialog'); expect(f.html).toContain('aria-labelledby="preferences-title"'); expect(f.html).toContain('Theme'); expect(f.html).toContain('Reduce motion'); expect(f.html).not.toContain('network');
+  const updatePreferences = vi.fn();
+  const onSaved = vi.fn();
+  const onClose = vi.fn();
+  const onStatus = vi.fn();
+  const html = renderToStaticMarkup(createElement(PreferencesDialog, {
+    open: true, api: { updatePreferences }, preferences: DEFAULT_PREFERENCES, onSaved, onClose, onStatus,
+  }));
+  expect(html).toContain('<dialog');
+  expect(html).toContain('aria-labelledby="preferences-title" aria-describedby="preferences-description"');
+  expect(html).toContain('Theme');
+  expect(html).toContain('Reduce motion');
+  expect(html).toContain('id="preferences-cancel">Cancel</button>');
+  expect(html).toContain('id="save">Save preferences</button>');
+  expect(html).not.toContain('network');
+  expect(updatePreferences).not.toHaveBeenCalled();
+  expect(onSaved).not.toHaveBeenCalled();
+  expect(onClose).not.toHaveBeenCalled();
+  expect(onStatus).not.toHaveBeenCalled();
 });
 it('edits a draft and discards Cancel without touching persistence', () => {
   const f = fixture(); (f.item('theme').props.onChange as Function)({ target: { value: 'dark' } }); (f.item('preferences-cancel').props.onClick as Function)(); expect(f.api.updatePreferences).not.toHaveBeenCalled(); expect(f.onSaved).not.toHaveBeenCalled(); expect(f.onClose).toHaveBeenCalledOnce();

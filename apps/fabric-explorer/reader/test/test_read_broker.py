@@ -2,7 +2,6 @@
 # Copyright (c) 2026 Leo Galambos and the Egothor team
 """Real retained-root broker admission and fixed-helper byte transport integration."""
 import base64
-import importlib.util
 import json
 import os
 from pathlib import Path
@@ -12,10 +11,9 @@ import sys
 import pytest
 
 REPO = Path(__file__).resolve().parents[4]
-sys.path.insert(0, str(REPO / 'apps/fabric-explorer/reader'))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from readonly_files import ReadOnlyRoot
-spec = importlib.util.spec_from_file_location('explorer_raw_reader', REPO / 'apps/fabric-explorer/reader/raw_reader.py')
-module = importlib.util.module_from_spec(spec); spec.loader.exec_module(module)
+import raw_reader as module
 
 
 @pytest.fixture
@@ -28,6 +26,26 @@ def inputs(tmp_path):
     reader = module.Reader(ReadOnlyRoot, [app])
     yield reader, selection, source, app
     reader.close()
+
+
+def test_reader_releases_only_selected_group_then_closes_all_capabilities(inputs):
+    """Releasing one admission must preserve an independent grant to the same source."""
+    reader, selection, source, app = inputs
+    before = source.read_bytes()
+    first = module.Reader.admit(reader, [selection])
+    second = module.Reader.admit(reader, [selection])
+    assert first['token'] != second['token']
+    assert first['sources'][0]['token'] != second['sources'][0]['token']
+    token = second['sources'][0]['token']
+    module.Reader.release(reader, first['token'])
+    assert set(reader.groups) == {second['token']}
+    page = module.Reader.page(reader, second['token'], token, '0', len(before))
+    assert base64.b64decode(page['bytesBase64']) == before and page['eof']
+    module.Reader.close(reader)
+    assert not reader.groups and not reader.writes
+    with pytest.raises(KeyError):
+        module.Reader.page(reader, second['token'], token, '0', 1)
+    assert source.read_bytes() == before and not list(app.iterdir())
 
 
 def test_external_explicit_source_exact_pages_append_and_release(inputs):

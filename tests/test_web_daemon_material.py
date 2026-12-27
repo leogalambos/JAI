@@ -37,8 +37,10 @@ def _zip(members, compression=zipfile.ZIP_STORED):
 @pytest.mark.parametrize(("media_type", "content"), [
     ("text/plain", "Fixture résumé\n".encode()),
     ("application/json", b'{"value":1.5}'),
-    ("application/zip", _zip([("reports/entry.txt", b"fixture")])),
-    ("application/zip", _zip([("reports/entry.txt", b"fixture")], zipfile.ZIP_DEFLATED)),
+    # ZIP headers carry wall-clock timestamps. Keep collection identities stable.
+    pytest.param("application/zip", _zip([("reports/entry.txt", b"fixture")]), id="zip-stored"),
+    pytest.param("application/zip", _zip([("reports/entry.txt", b"fixture")], zipfile.ZIP_DEFLATED),
+                 id="zip-deflated"),
 ])
 def test_artifact_returns_exact_pinned_bytes(media_type, content):
     assert validate_artifact(_payload(content, media_type)) == content

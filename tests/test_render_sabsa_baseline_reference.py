@@ -50,6 +50,8 @@ def test_reference_rejects_missing_required_information(profile):
 
 def test_reference_cli_detects_stale_output(profile, tmp_path, monkeypatch):
     output = tmp_path / "baseline.md"
+    matrix = tmp_path / "matrix.md"
+    monkeypatch.setattr(renderer, "_MATRIX", matrix)
     output.write_text("stale", encoding="utf-8")
     monkeypatch.setattr(renderer, "_OUTPUT", output)
     monkeypatch.setattr(renderer, "_ROOT", tmp_path)
@@ -60,3 +62,19 @@ def test_reference_cli_detects_stale_output(profile, tmp_path, monkeypatch):
     assert output.read_bytes() == renderer.render_reference(profile).encode("utf-8")
     monkeypatch.setattr("sys.argv", ["render_sabsa_baseline_reference.py", "--check"])
     assert renderer.main() == 0
+    matrix.write_text("stale", encoding="utf-8")
+    assert renderer.main() == 1
+
+
+def test_framework_reference_follows_enrolled_projections(profile):
+    rendered = renderer.render_framework_reference()
+    assert rendered.encode("utf-8") == renderer._MATRIX.read_bytes()
+    for coordinate in profile["cells"]:
+        assert rendered.count(f"| `{coordinate}` |") == 1
+    for name in ("native", "composed", "customer"):
+        assert f"**{name.capitalize()}**" in rendered
+    for mode in ("direct", "dependent", "no-additional-obligation"):
+        assert mode in rendered
+    assert "jai.risk/1" in rendered
+    assert "Threat" in rendered
+    assert "pending" in rendered

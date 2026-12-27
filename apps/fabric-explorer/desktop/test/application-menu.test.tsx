@@ -12,6 +12,21 @@ function find(input: unknown, id: string): ReactElement<Record<string, unknown>>
   if (!isValidElement(input)) return undefined; const element = input as ReactElement<Record<string, unknown>>;
   return element.props.id === id ? element : find(element.props.children, id);
 }
+it('links each closed menu trigger to its own popup and exposes only the first tab stop', () => {
+  const action = vi.fn();
+  const groups = [
+    { id: 'menu-file', label: 'File', commands: [{ id: 'open', label: 'Open sources', action }] },
+    { id: 'menu-help', label: 'Help', commands: [{ id: 'help', label: 'Help topics', action }] },
+  ];
+  const html = renderToStaticMarkup(createElement(ApplicationMenu, { groups }));
+  expect(html).toContain('role="menubar" aria-label="Application menu"');
+  expect(html).toContain('aria-expanded="false" aria-controls="menu-file-items" tabindex="0"');
+  expect(html).toContain('aria-expanded="false" aria-controls="menu-help-items" tabindex="-1"');
+  expect(html).not.toContain('id="open"');
+  expect(html).not.toContain('id="help"');
+  expect(action).not.toHaveBeenCalled();
+});
+
 it('has a labeled menubar, one tab stop and complete unavailable-action explanations', () => {
   const command: MenuCommand = { id: 'not-ready', label: 'Refresh snapshot', disabled: true, reason: 'Open sources first.', action: vi.fn() };
   const groups: MenuGroup[] = [{ id: 'menu-file', label: 'File', commands: [command] }, { id: 'menu-help', label: 'Help', commands: [] }];

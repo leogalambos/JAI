@@ -179,7 +179,7 @@ def bootstrap(store, task_bytes, criteria_bytes, provider, work_item, limits,
               destinations=(), tools=(), packet_bytes=2097152, total_bytes=8388608, local_budget=None,
               project=None, execution_profile=None, execution_context_policy=None, sabsa_row_policy=None,
               workflow_policy=None, workflow_scopes=(), knowledge_scopes=(), project_inputs=None, authoring_contract=None,
-              entry_question=None, result_spec=None, sabsa=False, sabsa_scope=None):
+              entry_question=None, result_spec=None, sabsa=False, sabsa_scope=None, framework_lock=None):
     """Start a new-format engagement from the actual operator's explicit inputs.
 
     Args:
@@ -203,6 +203,7 @@ def bootstrap(store, task_bytes, criteria_bytes, provider, work_item, limits,
         sabsa: Pin the dedicated SABSA profile in the immutable routing snapshot.
         sabsa_scope: Optional exact JSON scope, lifecycle stage and mandatory
             identified subjects or artefacts supplied by the native parent.
+        framework_lock: Optional resolved SABSA methodology for this enrollment only.
         knowledge_scopes: Exact standalone question-scope input bytes supplied by the host.
         execution_context_policy: Explicit context from a current session selection;
             captured once at new-run entry, never applied on resume.
@@ -242,12 +243,15 @@ def bootstrap(store, task_bytes, criteria_bytes, provider, work_item, limits,
     if sabsa:
         if entry_question is not None:
             raise ValueError('SABSA requires assessment of the full matrix')
-        authoring_contract = routing.enroll_sabsa_contract(authoring_contract)
+        authoring_contract = routing.enroll_sabsa_contract(authoring_contract, framework_lock=framework_lock)
         scoped_delivery = routing.delivery_scope(sabsa_scope, routing._parse_authoring_contract(authoring_contract))
+        if framework_lock is not None and scoped_delivery is not None:
+            if scoped_delivery['scope'] != framework_lock['lock']['selection']['scope']:
+                raise ValueError('Delivery scope differs from the selected methodology scope')
         if scoped_delivery is not None and not set(scoped_delivery.get('observed_inputs', [])) <= {
                 'project-input:' + name for name in (project_inputs or {})}:
             raise ValueError('Explicit observed evidence must name actual supplied project inputs')
-    elif sabsa_scope is not None:
+    elif sabsa_scope is not None or framework_lock is not None:
         raise ValueError('Explicit SABSA scope requires dedicated SABSA enrollment')
     if result_spec is not None:
         import content_spec
@@ -1464,6 +1468,38 @@ def _delivery_resources(session, run, assignment, profile, response_contract, op
                                'use it only to contextualize the assignment within the actual project evidence.')
         procedure_body['authoring_contract'] = add(
             'Scoped authoring contract: ' + coordinate, authoring_contract['cells'][coordinate], [policy])
+        if 'methodology' in authoring_contract:
+            projection = json.loads(authoring_contract['cells'][coordinate])['cell']['framework']
+            if projection['mode'] == 'direct':
+                authoring_rule += {
+                    'setter': ' Preserve the exact framework.criterion fields in one criterion. Use the actual '
+                              'assigned requirement reference and include the mapped checks in your tasks.',
+                    'author': ' Include one additional JSON material conforming to framework.schema. Link each '
+                              'mapped concept to actual baseline artefacts, typed records and exact evidence. '
+                              'For L6.why also follow framework.report_rule and framework.report_schema.',
+                    'reviewer': ' Independently verify the scoped framework criterion, actual materials and '
+                                'the host assessment. Explain deficiencies and unsupported source claims.',
+                }[kind]
+                if kind == 'reviewer':
+                    current = store.read() if state is None else state
+                    subject = packet['assessment_basis']['subject']['version_id']
+                    assessment = current._baseline_deliveries[subject]['framework']
+                    procedure_body['framework_assessment'] = add(
+                        'Exact framework checks for the reviewed answer', assessment, actual_sources)
+                if projection.get('upstream_targets'):
+                    import governed_sabsa_baseline
+                    current = store.read() if state is None else state
+                    prior = governed_sabsa_baseline._upstream_risks(
+                        current, packet['context'], assignment['use_scope'], True)
+                    registers = {version: [{'artefact': entry['artefact'], 'refs': entry['refs']}
+                                           for entry in answer['framework'].get('contributions', {}).values()
+                                           if entry['status'] == 'supported' and 'RO' in entry['refs']]
+                                 for version, answer in prior.items()}
+                    procedure_body['framework_upstream'] = add(
+                        'Current inherited contextual risk register references', registers, actual_sources)
+                    authoring_rule += ' Read framework_upstream for exact inherited register identities.'
+            elif projection['mode'] == 'dependent':
+                authoring_rule += ' Consider the linked framework contributions when present in the entitled inputs.'
         if routing.SABSA_BASELINE_KEY in snapshot['models']:
             current_state = store.read() if state is None else state
             request_id = current_state.sources[('default', 'request')]['version_id']

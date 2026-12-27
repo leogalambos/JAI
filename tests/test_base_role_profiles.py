@@ -3,12 +3,13 @@
 # https://www.egothor.org
 """Check role-profile coverage, professional content, and generated paths."""
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from mkdocs.config import load_config
 from mkdocs.structure.files import Files
 
-from hooks import jai_base_role_profiles as profiles
+import hooks.jai_base_role_profiles as profiles
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -17,10 +18,21 @@ def test_base_role_inventory_registers_every_profile_and_catalogue_link():
     """Check the exact canonical population reaches the index and catalogue."""
     roles = profiles._roles(ROOT)
     config = load_config(config_file=str(ROOT / 'mkdocs.yml'))
-    files = config.plugins.on_files(Files([]), config=config)
+    configured = config.plugins.on_files(Files([]), config=config)
+    files = profiles.on_files(Files([]), config=config)
+    assert {file.src_uri for file in configured} == {file.src_uri for file in files}
+    assert files.get_file_from_path('reference/base-role-profiles/software-engineer.md') is not None
     catalogue = (ROOT / 'docs/reference/roles.md').read_text(encoding='utf-8')
     linked_catalogue = profiles.link_base_rows(catalogue, roles)
     index = profiles.render_base_index(roles)
+    assert index.startswith('## ' + roles[0]['category'])
+    assert profiles.base_profile_path('software-engineer') == 'reference/base-role-profiles/software-engineer.md'
+    assert profiles.on_page_markdown(
+        profiles._INDEX_MARKER, page=SimpleNamespace(file=SimpleNamespace(src_uri=profiles._INDEX)),
+        config=config, files=files) == index
+    assert profiles.on_page_markdown(
+        catalogue, page=SimpleNamespace(file=SimpleNamespace(src_uri=profiles._CATALOGUE)),
+        config=config, files=files) == linked_catalogue
 
     assert len(files) == len(roles)
     for role in roles:

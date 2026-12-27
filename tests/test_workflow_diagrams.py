@@ -3,7 +3,7 @@
 # https://www.egothor.org
 """Protect complete workflow labels, figure ownership and readable SVG geometry."""
 from pathlib import Path
-import importlib.util
+import sys
 import json
 import re
 import xml.etree.ElementTree as ET
@@ -11,9 +11,8 @@ import xml.etree.ElementTree as ET
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-SPEC = importlib.util.spec_from_file_location('workflow_diagrams', ROOT / 'tools/generate_workflow_diagrams.py')
-diagrams = importlib.util.module_from_spec(SPEC)
-SPEC.loader.exec_module(diagrams)
+sys.path.insert(0, str(ROOT / 'tools'))
+import generate_workflow_diagrams as diagrams
 NS = {'svg': 'http://www.w3.org/2000/svg'}
 
 
@@ -36,6 +35,10 @@ def test_every_canonical_workflow_activity_is_complete_and_inside_its_node():
 
 
 def test_empty_or_nonconsecutive_workflow_steps_are_rejected():
+    """Refuse a workflow that omits its first step before generating a figure."""
+    with pytest.raises(ValueError, match='consecutively numbered') as rejected:
+        diagrams.render_workflow({'key': 'example', 'title': 'Example', 'steps': []})
+    assert 'consecutively numbered' in str(rejected.value)
     for steps in ([], [{'step': 2, 'role': 'Author', 'does': 'creates an output'}]):
         with pytest.raises(ValueError, match='consecutively numbered'):
             diagrams.render_workflow({'key': 'example', 'title': 'Example',

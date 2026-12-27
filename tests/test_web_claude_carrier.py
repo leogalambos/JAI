@@ -134,8 +134,9 @@ class Boundary:
             job = self.jobs.get(self.binding)
             _, carrier = self.controller._carrier(job)
             _, physical = session._invocation(invocation)
-            assert carrier.admission_claim(physical, job_handle(job.launch))
-            assert not carrier.admission_claim(physical, "foreign-handle")
+            assert ClaudeCarrier.admission_claim(carrier, physical, job_handle(job.launch))
+            assert not ClaudeCarrier.admission_claim(carrier, physical, "foreign-handle")
+            assert not ClaudeCarrier.admission_claim(carrier, {**physical, "provider": "codex"}, job_handle(job.launch))
         on_started({**identity, "pid": 9000 + len(self.invocations), "transport": "claude-print",
                     "requested_model": model, "requested_session_id": requested_session,
                     "binary_sha256": self.context.binary_sha256, "backend_sha256": self.context.backend_sha256,
@@ -212,6 +213,28 @@ class Boundary:
 @pytest.fixture
 def boundary(tmp_path, inventory, monkeypatch):
     return Boundary(tmp_path, inventory, monkeypatch)
+
+
+def test_claude_capabilities_and_claims_are_scoped_to_the_enrolled_job(boundary):
+    """The immutable model registry cannot authorize dispatch of prepared work."""
+    job = boundary.jobs.get(boundary.binding)
+    _, carrier = boundary.controller._carrier(job)
+    capabilities = ClaudeCarrier.capabilities(carrier)
+    assert capabilities["carrier"] == carrier.carrier_id
+    assert {model["workload"]: model["model"] for model in capabilities["models"]} == {
+        "light": "claude-fixture-light", "standard": "claude-fixture-standard",
+        "heavy": "claude-fixture-heavy", "research": "claude-fixture-research",
+    }
+    assert document_digest("capabilities", capabilities) == boundary.capability_pin
+    capabilities["models"][0]["model"] = "foreign"
+    assert document_digest("capabilities", ClaudeCarrier.capabilities(carrier)) == boundary.capability_pin
+    launch, _ = carrier.prepare_launch(object_id=boundary.binding.object, deadline=boundary.deadline)
+    handle = job_handle(launch)
+    _, physical = boundary.session._invocation(boundary.binding.invocation)
+    assert physical["state"] == "prepared"
+    assert not ClaudeCarrier.admission_claim(carrier, physical, handle)
+    assert not ClaudeCarrier.requires_reconciliation(carrier, handle)
+    assert not boundary.invocations and not boundary.preflights
 
 
 def test_exact_content_author_to_independent_reviewer_and_restart(boundary):
@@ -291,7 +314,7 @@ def test_uncertain_execution_never_redispatches_after_restart(boundary, mode):
     pending = cold.reconcile(boundary.binding)
     assert pending.settlement is None
     _, carrier = cold._carrier(pending)
-    assert carrier.requires_reconciliation(job_handle(pending.launch))
+    assert ClaudeCarrier.requires_reconciliation(carrier, job_handle(pending.launch))
     if mode == "wrong-session":
         assert cold.dispatch(boundary.binding, deadline=boundary.deadline).settlement is None
     assert len(boundary.invocations) == 1

@@ -11,7 +11,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / '.ai/runtime/tools'))
-from technical_security_evidence import load_method_manifest
+from technical_security_evidence import MethodManifest, load_method_manifest
 
 MANIFEST = ROOT / '.ai/skills/it-role-workflows/references/technical-security-evidence-methods.v1.json'
 APP = 'application-server-management-account-scope'
@@ -43,8 +43,8 @@ JOINT_EVIDENCE = {'id': 'paired-records', 'criterion': JOINT, 'criterion_revisio
 
 def test_mixed_assessment_keeps_unmapped_mandatory_question():
     manifest = load_method_manifest(MANIFEST)
-    result = manifest.assess([APP_ASSET, MQ_ASSET], [APP_CLAIM, JOINT_CLAIM],
-                             [APP_EVIDENCE, JOINT_EVIDENCE], [INTERFACE])
+    result = MethodManifest.assess(manifest, [APP_ASSET, MQ_ASSET], [APP_CLAIM, JOINT_CLAIM],
+                                   [APP_EVIDENCE, JOINT_EVIDENCE], [INTERFACE])
     assert result['asset_methods'] == {'server': 'application-server', 'broker': 'messaging'}
     assert result['claims']['account']['status'] == 'conforming'
     assert result['claims']['account']['assessment_question'] == manifest.criteria[APP]['question']

@@ -208,6 +208,45 @@ def test_cross_tenant_subject_and_unknown_engagement_have_same_error(host):
     assert known_errors == [unknown["error"], unknown["error"]]
 
 
+def test_foreign_draft_write_keeps_owner_revision_and_replay_unchanged(host):
+    """A foreign writer cannot mutate or replay an owned draft, even with its correct revision."""
+    raw, manifest, source, _ = host.bundle
+    service = Service(host.state, raw, manifest, source_sha256=source, authenticate=host.sessions.get,
+                      assurance_context=host.context, clock=lambda: host.now)
+    assert service.policy_sha256 == ir.load(raw, manifest)["sources"][".ai/runtime/policy.json"]["sha256"]
+    created = service.execute("owner", host.create())
+    assert created["status"] == "ok"
+    request = _submit(created["data"]["engagement_id"], "write", created["revision"])
+    before = host.state.snapshot()
+    denied = service.execute("other-subject", request)
+    assert denied["error"]["code"] == "NOT_FOUND" and denied["data"] is None
+    assert host.state.snapshot() == before
+    accepted = service.execute("owner", request)
+    assert accepted["revision"] == created["revision"] + 1
+    assert service.execute("owner", request) == accepted
+    assert service.execute("other-subject", request)["error"] == denied["error"]
+
+
+def test_transaction_rolls_back_owner_revision_and_read_only_rejects_writes(host):
+    """Both an aborted writer and a read-only connection must preserve committed state."""
+    engagement = host.engagement()
+    state = host.state
+    before = state.snapshot()
+    update = "UPDATE engagement SET revision = revision + 1 WHERE id = ?"
+    with pytest.raises(RuntimeError, match="abort"):
+        with LocalState.transaction(state, write=True) as db:
+            assert db.execute(update, (engagement,)).rowcount == 1
+            raise RuntimeError("abort")
+    assert state.snapshot() == before
+    with LocalState.transaction(state, write=False) as db:
+        assert db.execute("PRAGMA query_only").fetchone()[0] == 1
+        with pytest.raises(sqlite3.OperationalError, match="readonly"):
+            db.execute(update, (engagement,))
+        row = db.execute("SELECT subject, revision FROM engagement WHERE id = ?", (engagement,)).fetchone()
+        assert row["subject"] == "owner" and row["revision"] == 1
+    assert state.snapshot() == before
+
+
 def test_assurance_native_and_authority_denials_have_no_effect(host):
     engagement = host.engagement()
     before = host.state.snapshot()

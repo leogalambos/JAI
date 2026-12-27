@@ -29,8 +29,12 @@ describe('project source picker', () => {
   it('returns all sorted direct canonical ledgers without parsing their contents or opening file dialogs', async () => {
     const f = await fixture(); await mkdir(join(f.project, '.fabric')); await mkdir(join(f.project, '.findings'));
     const b = await f.put('.fabric/b.jsonl'); const a = await f.put('.fabric/a.jsonl'); const finding = await f.put('.findings/review.jsonl');
-    expect(await f.picker.project()).toBe(f.project);
-    expect(await f.select()).toEqual([a, b]); expect(await f.select('findings')).toEqual([finding]); expect(f.dialogs.files).not.toHaveBeenCalled();
+    const picker = createSourcePicker(f.dialogs);
+    expect(picker).toHaveProperty('files');
+    expect(await picker.project()).toBe(f.project);
+    const signal = new AbortController().signal;
+    expect(await picker.files('fabric', f.project, 128, signal)).toEqual([a, b]);
+    expect(await picker.files('findings', f.project, 128, signal)).toEqual([finding]); expect(f.dialogs.files).not.toHaveBeenCalled();
   });
   it('falls back only for the missing family and starts its dialog at the selected project', async () => {
     const f = await fixture(); await mkdir(join(f.project, '.fabric')); const fabric = await f.put('.fabric/one.jsonl');

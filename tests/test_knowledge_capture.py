@@ -4,6 +4,7 @@
 import importlib.util
 import json
 from pathlib import Path
+import sys
 
 import pytest
 
@@ -30,11 +31,15 @@ def proposal():
 
 
 def test_missing_metadata_and_destination_ask_without_writing(tmp_path):
+    """Require both selection metadata and destination before honoring a save request."""
+    sys.path.insert(0, str(ROOT / '.ai/runtime/tools'))
+    import knowledge as mod
     value = proposal()
     del value['reliability']
     del value['confidentiality']
-    result = tool().capture(value, library=tmp_path, save_requested=True)
+    result = mod.capture(value, library=tmp_path, save_requested=True)
     assert result['status'] == 'NEEDS_INPUT'
+    assert result['writes'] == 0 and result['save_intent'] is True
     assert {q['field'] for q in result['questions']} == {'reliability', 'confidentiality'}
     assert list(tmp_path.iterdir()) == []
     assert tool().capture(proposal(), save_requested=True)['status'] == 'NEEDS_INPUT'

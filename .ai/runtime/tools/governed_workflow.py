@@ -34,8 +34,13 @@ class Workflow:
         self.store = store
         self.dispatcher = governed_dispatch.Dispatcher(store, host_config)
 
-    def _record(self, scope, profile, proposal):
-        state = self.store.read()
+    def _record(self, scope, profile, proposal, *, state=None):
+        """Submit a host-derived record at the exact head used to construct it."""
+        if proposal['record_type'] not in {'assignment', 'context'} and (
+                proposal['record_type'] != 'source' or proposal['logical_id'] != 'role-routing'):
+            raise governed_dispatch.DispatchError('P_SCOPE', 'Unsupported structural record')
+        if state is None:
+            state = self.store.read()
         controller, context = self.dispatcher._controller(state, scope)
         policy = state.resolve(profile, 'profile')
         now = int(time.time() * 1000)
@@ -48,11 +53,8 @@ class Workflow:
                    'causes': [], 'attachments': [], 'payload': proposal}
         message['message_id'] = wire.message_id(message)
         response = self.dispatcher._submit(message)
-        family = 'delivery.' + proposal['record_type']
         manifest = lc.record_manifest(self.store.engagement, scope, proposal['logical_id'], proposal['record_type'], proposal['record'])
         reference = next(ref for ref in response['receipt']['created_versions'] if ref['version_id'] == lc.version_id(manifest))
-        if family not in {'delivery.assignment', 'delivery.context'}:
-            raise governed_dispatch.DispatchError('P_SCOPE', 'Workflow creates structural assignments or contexts only')
         return reference, response['receipt']
 
     def preview(self, assignment_ref):

@@ -20,11 +20,16 @@ const props = { attributes: null, endpoints: [], subjects: [], onSelect: () => {
 function renderInspector(input: InspectorProps) { return renderToStaticMarkup(createElement(Inspector, input)); }
 describe('literal source-backed inspector', () => {
   it('shows an empty selection without invented record or authority', () => {
-    const html = renderInspector({ ...props, element: null });
+    const html = renderToStaticMarkup(createElement(Inspector, { ...props, element: null }));
+    expect(html).toContain('id="inspector-heading" tabindex="-1"');
+    expect(html).not.toContain('role="tablist"');
     expect(html).toContain('Select a vertex or relation'); expect(html).not.toContain('read-source');
   });
   it('escapes hostile labels and preserves exact tagged integers and source provenance', () => {
-    const html = renderInspector({ ...props, element: vertex });
+    const html = renderToStaticMarkup(createElement(Inspector, { ...props, element: vertex }));
+    expect(html).toContain('role="tablist" aria-label="Inspector sections"');
+    expect(html).toContain('id="inspector-tab-overview" role="tab" aria-selected="true" aria-controls="inspector-overview"');
+    expect(html).toContain('id="inspector-evidence" role="tabpanel" aria-labelledby="inspector-tab-evidence" hidden=""');
     expect(html).toContain('&lt;script&gt;hostile()&lt;/script&gt;'); expect(html).not.toContain('<script>');
     expect(html).toContain('9007199254740993'); expect(html).toContain(metadata.revisionId); expect(html).toContain('/record');
   });

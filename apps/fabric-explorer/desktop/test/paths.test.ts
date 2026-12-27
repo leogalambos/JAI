@@ -18,16 +18,26 @@ function fixture() {
   return { base, port, events };
 }
 
+function expectPrivateDirectories(locations: readonly string[]) {
+  for (const path of locations) {
+    expect(lstatSync(path).isDirectory()).toBe(true);
+    if (process.platform !== 'win32') expect(lstatSync(path).mode & 0o077).toBe(0);
+  }
+}
+
 describe('application paths filesystem integration', () => {
   it('creates only fixed private trees before returning startup settings', () => {
     const { base, port, events } = fixture(); const paths = initializeApplicationPaths(port);
-    expect(paths.root).toBe(join(base, 'JAI Fabric Explorer'));
+    const root = join(base, 'JAI Fabric Explorer');
+    expect(paths).toEqual({
+      root, userData: join(root, 'user-data'), sessionData: join(root, 'session-data'),
+      logs: join(root, 'logs'), crashDumps: join(root, 'crash-dumps'), temp: join(root, 'temp'),
+      cache: join(root, 'cache'),
+    });
     expect(Object.isFrozen(paths)).toBe(true);
-    expect(applicationWriteLocations(paths)).toHaveLength(7);
-    for (const path of applicationWriteLocations(paths)) {
-      expect(lstatSync(path).isDirectory()).toBe(true);
-      if (process.platform !== 'win32') expect(lstatSync(path).mode & 0o077).toBe(0);
-    }
+    const locations = applicationWriteLocations(paths);
+    expect(locations).toEqual([root, paths.userData, paths.sessionData, paths.logs, paths.crashDumps, paths.temp, paths.cache]);
+    expectPrivateDirectories(locations);
     expect(events).toEqual(['userData', 'sessionData', 'crashDumps', 'temp', 'logs', 'cache', 'environment']);
     expect(initializeApplicationPaths(port)).toEqual(paths);
   });

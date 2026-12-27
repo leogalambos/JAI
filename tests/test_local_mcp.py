@@ -12,6 +12,11 @@ import sys
 
 import pytest
 
+ROOT = Path(__file__).resolve().parents[1]
+WEB = ROOT / ".ai/setup/web"
+TOOLS = ROOT / ".ai/runtime/tools"
+sys.path.insert(0, str(WEB))
+
 from test_web_authority import authority_lab, protected_tmp_path
 from test_web_authority_relay import _sign, relay_fixture
 from test_web_mcp_b0 import _args, _create, _service, inputs, local, routing_bundle
@@ -23,9 +28,6 @@ from mcp_b0.sdk import create_server
 from scoped_qualification import validate_local_product
 from workflow_listener import _READS, _remote_operations
 
-ROOT = Path(__file__).resolve().parents[1]
-WEB = ROOT / ".ai/setup/web"
-TOOLS = ROOT / ".ai/runtime/tools"
 pytestmark = pytest.mark.integration
 
 
@@ -198,7 +200,8 @@ def test_local_admission_refuses_changed_identity_runtime_scope_and_unprotected_
     anchor.chmod(0o666)
     assert check() == 2
     anchor.chmod(0o600)
-    assert check() == 0
+    assert main(argv, clock=lambda: NOW) == 0
+    assert "LOCAL_MCP_DOCTOR_OK" in capsys.readouterr().out
     assert main(argv, clock=lambda: config["listener_until"]) == 2
 
 

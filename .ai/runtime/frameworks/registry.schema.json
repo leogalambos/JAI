@@ -1,0 +1,147 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:jai:framework-registry:1",
+  "$comment": "SPDX-License-Identifier: BSD-4-Clause. Copyright (c) 2026 Leo Galambos and the Egothor team.",
+  "title": "JAI methodology registry and immutable engagement selection",
+  "oneOf": [
+    {"$ref": "#/$defs/catalogue"},
+    {"$ref": "#/$defs/module"},
+    {"$ref": "#/$defs/selection"},
+    {"$ref": "#/$defs/lock"}
+  ],
+  "$defs": {
+    "text": {"type": "string", "minLength": 1, "maxLength": 4096, "pattern": "\\S"},
+    "token": {"type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.:-]*$"},
+    "id": {"type": "string", "maxLength": 128, "pattern": "^[a-z][a-z0-9-]*(\\.[a-z][a-z0-9-]*)+$"},
+    "version": {"type": "string", "maxLength": 32, "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"},
+    "digest": {"type": "string", "minLength": 64, "maxLength": 64, "pattern": "^[0-9a-f]{64}$"},
+    "capability": {
+      "enum": ["lifecycle", "security-context", "assessment", "estimation", "evaluation", "prioritisation", "aggregation", "treatment", "monitoring", "control-mapping", "architecture"]
+    },
+    "texts": {"type": "array", "maxItems": 64, "uniqueItems": true, "items": {"$ref": "#/$defs/text"}},
+    "ids": {"type": "array", "maxItems": 64, "uniqueItems": true, "items": {"$ref": "#/$defs/id"}},
+    "source": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "edition", "reference", "scope", "availability", "basis"],
+      "properties": {
+        "id": {"$ref": "#/$defs/text"},
+        "edition": {"$ref": "#/$defs/text"},
+        "reference": {"type": "string", "maxLength": 1024, "pattern": "^(https://[a-zA-Z0-9.-]+(/[^\\s\\\\]*)?|urn:[a-zA-Z0-9][a-zA-Z0-9.:-]*)$"},
+        "scope": {"$ref": "#/$defs/text"},
+        "availability": {"enum": ["available", "partial", "unavailable"]},
+        "basis": {"enum": ["interpretation", "guidance", "policy", "normative"]}
+      }
+    },
+    "applicability": {
+      "type": "object", "additionalProperties": false,
+      "required": ["jurisdictions", "scopes"],
+      "properties": {
+        "jurisdictions": {"$ref": "#/$defs/texts"},
+        "scopes": {"$ref": "#/$defs/texts"}
+      }
+    },
+    "mapping": {
+      "type": "object", "additionalProperties": false,
+      "required": ["concept", "unit", "artifact", "roles", "types", "inputs", "evidence", "checks", "cells", "relations", "guidance"],
+      "properties": {
+        "concept": {"$ref": "#/$defs/text"},
+        "capability": {"$ref": "#/$defs/capability"},
+        "unit": {"type": "string", "maxLength": 256, "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.:/-]*$"},
+        "artifact": {"$ref": "#/$defs/token"},
+        "roles": {"$ref": "#/$defs/texts", "minItems": 1},
+        "types": {"$ref": "#/$defs/texts"},
+        "inputs": {"$ref": "#/$defs/texts", "minItems": 1},
+        "evidence": {"$ref": "#/$defs/texts", "minItems": 1},
+        "checks": {"$ref": "#/$defs/texts", "minItems": 1},
+        "cells": {"type": "array", "maxItems": 36, "uniqueItems": true, "items": {"type": "string", "pattern": "^L[1-6]\\.(what|why|how|who|where|when)$"}},
+        "relations": {"$ref": "#/$defs/texts"},
+        "guidance": {"$ref": "#/$defs/text"}
+      }
+    },
+    "module": {
+      "type": "object", "additionalProperties": false,
+      "required": ["schema", "id", "version", "source", "category", "capabilities", "maintainer", "license", "origin", "claims", "support", "approval", "requires", "optional", "conflicts", "excludes", "applicability", "mappings", "validator"],
+      "properties": {
+        "schema": {"const": "jai.module/1"},
+        "id": {"$ref": "#/$defs/id"},
+        "version": {"$ref": "#/$defs/version"},
+        "source": {"$ref": "#/$defs/source"},
+        "category": {"enum": ["process", "method", "overlay", "composition"]},
+        "capabilities": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "#/$defs/capability"}},
+        "maintainer": {"$ref": "#/$defs/text"},
+        "license": {"$ref": "#/$defs/text"},
+        "origin": {"$ref": "#/$defs/text"},
+        "claims": {"$ref": "#/$defs/text"},
+        "support": {"enum": ["implemented", "partial", "candidate"]},
+        "approval": {"const": "pending"},
+        "requires": {"$ref": "#/$defs/ids"},
+        "optional": {"$ref": "#/$defs/ids"},
+        "conflicts": {"$ref": "#/$defs/ids"},
+        "excludes": {"$ref": "#/$defs/ids"},
+        "applicability": {"$ref": "#/$defs/applicability"},
+        "mappings": {"type": "array", "minItems": 1, "maxItems": 64, "uniqueItems": true, "items": {"$ref": "#/$defs/mapping"}},
+        "validator": {"enum": [null, "jai.risk/1"]}
+      }
+    },
+    "catalogue": {"type": "array", "minItems": 1, "maxItems": 64, "items": {"$ref": "#/$defs/module"}},
+    "binding": {
+      "type": "object", "additionalProperties": false,
+      "required": ["capability", "id", "version", "edition", "digest", "applicability", "rationale", "authority", "config"],
+      "properties": {
+        "capability": {"$ref": "#/$defs/capability"},
+        "id": {"$ref": "#/$defs/id"},
+        "version": {"$ref": "#/$defs/version"},
+        "edition": {"$ref": "#/$defs/text"},
+        "digest": {"$ref": "#/$defs/digest"},
+        "applicability": {"enum": ["applicable", "pending", "excluded"]},
+        "rationale": {"$ref": "#/$defs/text"},
+        "authority": {"$ref": "#/$defs/text"},
+        "config": {"type": "object", "maxProperties": 32}
+      }
+    },
+    "selection": {
+      "type": "object", "additionalProperties": false,
+      "required": ["schema", "profile", "scope", "jurisdiction", "bindings"],
+      "properties": {
+        "schema": {"const": "jai.selection/1"},
+        "profile": {"$ref": "#/$defs/text"},
+        "scope": {"$ref": "#/$defs/text"},
+        "jurisdiction": {"$ref": "#/$defs/text"},
+        "bindings": {"type": "array", "minItems": 1, "maxItems": 64, "items": {"$ref": "#/$defs/binding"}},
+        "conflicts": {"$ref": "#/$defs/texts"}
+      }
+    },
+    "contract": {
+      "type": "object", "additionalProperties": false,
+      "required": ["spec_id", "spec_version", "compiled_spec_hash", "units"],
+      "properties": {
+        "spec_id": {"$ref": "#/$defs/text"},
+        "spec_version": {"$ref": "#/$defs/version"},
+        "compiled_spec_hash": {"$ref": "#/$defs/digest"},
+        "units": {"type": "array", "minItems": 1, "maxItems": 64, "items": {"type": "object", "required": ["id", "source_spec", "datatype", "category"]}}
+      }
+    },
+    "lock": {
+      "type": "object", "additionalProperties": false,
+      "required": ["schema", "registry_schema_digest", "selection", "modules", "contracts", "validators", "blockers", "digest"],
+      "properties": {
+        "schema": {"const": "jai.lock/1"},
+        "registry_schema_digest": {"$ref": "#/$defs/digest"},
+        "selection": {"$ref": "#/$defs/selection"},
+        "modules": {"$ref": "#/$defs/catalogue"},
+        "contracts": {"type": "object", "maxProperties": 64, "additionalProperties": {"$ref": "#/$defs/contract"}},
+        "validators": {
+          "type": "object", "additionalProperties": false,
+          "properties": {
+            "jai.risk/1": {
+              "type": "object", "additionalProperties": false, "required": ["criteria", "report"],
+              "properties": {"criteria": {"$ref": "#/$defs/digest"}, "report": {"$ref": "#/$defs/digest"}}
+            }
+          }
+        },
+        "blockers": {"$ref": "#/$defs/texts"},
+        "digest": {"$ref": "#/$defs/digest"}
+      }
+    }
+  }
+}

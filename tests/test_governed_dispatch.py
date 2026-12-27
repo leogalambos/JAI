@@ -8,12 +8,19 @@ import json
 import os
 from pathlib import Path
 import socket
+import sys
 from types import SimpleNamespace
 import time
 
 import pytest
 
 from governed_fixtures import GovernedHarness, lc
+
+ROOT = Path(__file__).resolve().parents[1]
+# Reuse the fixture search path without registering it twice.
+if str(ROOT / '.ai/runtime/tools') in sys.path:
+    sys.path.remove(str(ROOT / '.ai/runtime/tools'))
+sys.path.insert(0, str(ROOT / '.ai/runtime/tools'))
 import governed_dispatch as dispatch
 
 
@@ -143,11 +150,13 @@ def _answer(host):
 
 
 def test_real_worker_generates_captured_bytes_and_runtime_completion_with_measurement(host, tmp_path):
+    """Observe successful dispatch through the actual confined local worker."""
     actor = host.setup_author()
     config, _, output = _worker_config(tmp_path / 'worker', host, actor,
                                        settings={'materialize': True, 'measure': True})
     started = time.monotonic()
-    result = _dispatcher(host, config).dispatch(actor['author_context'])
+    consumer = dispatch.Dispatcher(host.store, config)
+    result = consumer.dispatch(actor['author_context'])
     elapsed = (time.monotonic() - started) * 1000
     assert result['usage_ms'] > 0
     assert result['usage_ms'] <= elapsed
@@ -254,12 +263,14 @@ def test_unsupported_provider_and_protected_asset_fail_before_launch(host, tmp_p
 
 
 def test_missing_declared_material_prevents_launch_without_fabricating_input(host, tmp_path):
+    """Cancel the issued context before launching a worker when its material is missing."""
     actor = host.setup_author()
     config, _, output = _worker_config(tmp_path / 'worker', host, actor)
     source = host.store.read().resolve(host.input_a, 'source')
     (host.store.material / source['material'][0]).unlink()
+    consumer = dispatch.Dispatcher(host.store, config)
     with pytest.raises(dispatch.DispatchError) as failure:
-        _dispatcher(host, config).dispatch(actor['author_context'])
+        consumer.dispatch(actor['author_context'])
     assert failure.value.code == 'P_CONTEXT'
     state = host.store.read()
     context = state.resolve(actor['author_context'], 'context')

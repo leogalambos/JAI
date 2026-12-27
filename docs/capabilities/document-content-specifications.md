@@ -100,3 +100,49 @@ that carry its ownership marker. Manual prose outside those blocks is retained.
 Check mode reports drift without changing files. The fast release validation
 checks this projection; generating documentation does not run an engagement,
 replay its history, perform review or grant authority.
+
+## Engagement methodology
+
+Owner — JAI maintainers. Review by 31 March 2027 or on a change to the
+methodology binding contract.
+
+The [Framework Registry](../using/framework-registry.md) supplies optional
+methodology bindings to the existing resolver. The generator
+`tools/generate_content_catalog.py` derives `framework_overlays` in
+`.ai/runtime/content/registry.json` from the canonical module descriptors.
+Each registration binds a module version and digest to a capability,
+artifact, concept and existing information unit.
+
+With an explicit lock, the resolver selects the normal artifact or role
+contract and filters mappings by the selected capabilities and applicable
+roles. It verifies the captured unit against the registered specification,
+merges compatible guidance and review checks, and updates the compiled and
+resolution hashes. The shared risk method, scenario evaluation, scoring
+and treatment units retain their registered identities. Conflicting fields
+or stale registrations fail resolution.
+
+For a semantic model governed by this selection, populate
+`semantic_units.framework_applicability` with exactly one row per module
+and capability in the effective contract's `methodology.references`.
+Copy the following fields unchanged.
+
+- Identity and source fields are `lock_digest`, `module`, `capability`,
+  `version`, `edition`, `module_digest` and `source`.
+- Selection fields are `scope`, `jurisdiction`, `authority`, `applicability`,
+  `rationale`, `tailoring` and `precedence`.
+- Each `method_mapping` entry contains `concept`, `output_unit_ref`, `method`,
+  `inputs`, `expected_evidence` and `reviewer_tests`.
+
+Complete each closed row with exactly three additional fields. Set
+`knowledge_status` to `known`, `unknown` or `pending`. Supply an
+`evidence_refs` array of strings or objects with exactly `id`, `version`
+and `hash`. A `known` row requires at least one reference. Provide a
+`review` object with exactly `owner` and `change_trigger`, both substantive
+strings.
+
+Pass the same lock to `content_lint.py check`
+using `--methodology` alongside the semantic model, `--spec` and
+`--output`. The checker reconstructs the registered resolution and reports
+missing references or pending obligations. The proposed DCS checks retain
+their review status. Native SABSA separately enforces the captured scoped
+criterion and product checks through its existing Store lifecycle.

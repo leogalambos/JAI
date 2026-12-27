@@ -20,6 +20,19 @@ def resources(tmp_path, data, rules=None):
     (tmp_path/'RELEASE-SCOPE.json').write_text(json.dumps(data))
 
 
+def test_registry_resolves_exact_schema_and_rejects_unknown_name(capsys):
+    """Verify the maintained registry identity and reject lookup by an unknown name."""
+    catalog = schema_resolver.registry()
+    assert catalog == schema_resolver.load(schema_resolver.REGISTRY)
+    record = next(entry for entry in catalog['schemas'] if entry['name'] == 'AssuranceRecord')
+    document = schema_resolver.schema(record['name'])
+    assert document['$id'] == 'https://ai-it-house.local/' + record['path']
+    assert schema_resolver.self_test() == 0
+    assert f"{len(catalog['schemas'])} registered schemas" in capsys.readouterr().out
+    with pytest.raises(KeyError, match='expected exactly one'):
+        schema_resolver.schema('UnknownSchema')
+
+
 def test_release_scope_stdlib_matches_jsonschema_for_valid_and_invalid_values(tmp_path):
     canonical=json.loads((ROOT/'RELEASE-SCOPE.json').read_text())
     rules=json.loads((ROOT/'.ai/runtime/schema/release-scope.schema.json').read_text())

@@ -97,7 +97,12 @@ describe('read-only versioned consumer protocol', () => {
 
   it('binds cursors to query/filter/order/session and preserves opaque source strings', () => {
     const input = request('search.page', { text: 'café', filter, order: 'identity', limit: 2, cursor: null }) as Extract<Request, { operation: 'search.page' }>;
-    const next = { binding, operation: 'search.page', queryKey: queryKey(input), offset: '1', token: 'opaque-server-cursor' };
+    const key = queryKey(input);
+    expect(key).toBe(JSON.stringify(['jai.fabric-explorer.query/1', 'search.page', 'café', [], [], [], [], 'identity', 2]));
+    const frame = encodeFrame(input);
+    expect(frame).toBe(JSON.stringify(input));
+    expect(decodeRequestFrame(frame)).toEqual(input);
+    const next = { binding, operation: 'search.page', queryKey: key, offset: '1', token: 'opaque-server-cursor' };
     const output = response(input, { items: [fixture.vertices[0]], hidden: '100', complete: false, nextCursor: next });
     expect(() => assertResponseForRequest(output, input, binding)).not.toThrow();
     const continued = { ...input, payload: { ...input.payload, cursor: next } };

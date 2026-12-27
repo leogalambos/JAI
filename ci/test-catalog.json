@@ -204,7 +204,9 @@
     },
     "tests/test_web_authentication.py": {
       "category": "integration",
-      "tags": ["security"],
+      "tags": [
+        "security"
+      ],
       "rationale": "Exercise a local TLS introspection responder and connect verified callers to existing web policy and daemon transactions."
     },
     "tests/test_anthropic.py": {
@@ -217,27 +219,37 @@
     },
     "tests/test_local_mcp.py": {
       "category": "integration",
-      "tags": ["security"],
+      "tags": [
+        "security"
+      ],
       "rationale": "Exercise the pinned SDK over a local stdio subprocess, protected local admission, exact operation ceilings and durable recovery."
     },
     "tests/test_web_authority.py": {
       "category": "integration",
-      "tags": ["security"],
+      "tags": [
+        "security"
+      ],
       "rationale": "Check synthetic purpose-specific native signer, binding and Fabric writer parity for an authority handoff."
     },
     "tests/test_web_authority_relay.py": {
       "category": "integration",
-      "tags": ["security"],
+      "tags": [
+        "security"
+      ],
       "rationale": "Check protected request ownership and native Fabric application of exact public receipts."
     },
     "tests/test_web_authority_preparation.py": {
       "category": "integration",
-      "tags": ["security"],
+      "tags": [
+        "security"
+      ],
       "rationale": "Exercise production output package preparation, the native signer, receipt binding and exact Fabric application."
     },
     "tests/test_web_mcp_receipt.py": {
       "category": "integration",
-      "tags": ["security"],
+      "tags": [
+        "security"
+      ],
       "rationale": "Relay real native signed proofs through the scoped MCP authorization and Fabric writer."
     },
     "tests/test_web_assurance.py": {
@@ -246,7 +258,9 @@
     },
     "tests/test_web_carrier.py": {
       "category": "integration",
-      "tags": ["security"],
+      "tags": [
+        "security"
+      ],
       "rationale": "Exercise exact assurance and inventory bindings through an offline carrier, including dispatch and capture boundaries."
     },
     "tests/test_web_carrier_budget.py": {
@@ -255,32 +269,44 @@
     },
     "tests/test_web_api_accounting.py": {
       "category": "integration",
-      "tags": ["security"],
+      "tags": [
+        "security"
+      ],
       "rationale": "Verify optional API reservations and exact usage settlement against the durable governed job contract."
     },
     "tests/test_web_openai_carrier.py": {
       "category": "integration",
-      "tags": ["security"],
+      "tags": [
+        "security"
+      ],
       "rationale": "Exercise direct API structured results, independent review, scoped access and durable recovery through offline protocol fixtures."
     },
     "tests/test_web_anthropic_carrier.py": {
       "category": "integration",
-      "tags": ["security"],
+      "tags": [
+        "security"
+      ],
       "rationale": "Verify Messages API HTTP protocol, exact structured captures, scoped broker, observed usage and durable failure recovery offline."
     },
     "tests/test_web_codex_carrier.py": {
       "category": "integration",
-      "tags": ["security"],
+      "tags": [
+        "security"
+      ],
       "rationale": "Exercise scoped Codex carrier admission and recovery over native protocol fixtures and the real Fabric Store."
     },
     "tests/test_web_claude_carrier.py": {
       "category": "integration",
-      "tags": ["security"],
+      "tags": [
+        "security"
+      ],
       "rationale": "Exercise isolated Claude CLI response fixtures, native structured capture, exact independent handoff and durable job recovery through Fabric."
     },
     "tests/test_native_execution.py": {
       "category": "integration",
-      "tags": ["security"],
+      "tags": [
+        "security"
+      ],
       "rationale": "Compose host authorization, durable daemon lease, exact native launch and recovery over a scripted peer."
     },
     "tests/test_native_limits.py": {
@@ -293,7 +319,9 @@
     },
     "tests/test_web_native_jobs.py": {
       "category": "integration",
-      "tags": ["security"],
+      "tags": [
+        "security"
+      ],
       "rationale": "Host-only governed job reservation, shared capacity, durable fencing and exact projection use the existing SQLite daemon store."
     },
     "tests/test_web_daemon_material.py": {
@@ -310,26 +338,36 @@
     },
     "tests/test_web_mcp_b0.py": {
       "category": "integration",
-      "tags": ["security"],
+      "tags": [
+        "security"
+      ],
       "rationale": "Exercise typed offline MCP callbacks with the canonical router, scoped OAuth and real draft transactions."
     },
     "tests/test_read_only_operator.py": {
       "category": "integration",
-      "tags": ["security"]
+      "tags": [
+        "security"
+      ]
     },
     "tests/test_read_probe.py": {
       "category": "integration",
-      "tags": ["security"],
+      "tags": [
+        "security"
+      ],
       "rationale": "Verify the pinned B-read fixture launch, OAuth discovery and server-enforced read boundary over TLS."
     },
     "tests/test_workflow_listener.py": {
       "category": "integration",
-      "tags": ["security"],
+      "tags": [
+        "security"
+      ],
       "rationale": "Verify persistent workflow startup, authenticated writes, deterministic continuation and scoped qualification over TLS."
     },
     "tests/test_web_mcp_http.py": {
       "category": "integration",
-      "tags": ["security"],
+      "tags": [
+        "security"
+      ],
       "rationale": "Exercise the pinned SDK and Inspector through verified loopback TLS, authentication introspection and durable local daemon state."
     },
     "tests/test_web_release_readiness.py": {
@@ -346,22 +384,30 @@
     },
     "tests/test_mcp_package.py": {
       "category": "integration",
-      "tags": ["security"],
+      "tags": [
+        "security"
+      ],
       "rationale": "Check the canonical B-read package, relocation, reproducibility and exclusion of private material."
     },
     "tests/test_mcp_binding.py": {
       "category": "integration",
-      "tags": ["security"],
+      "tags": [
+        "security"
+      ],
       "rationale": "Check private registered MCP mapping, exact scope joins, output ownership and controlled-clock expiry."
     },
     "tests/test_web_lite_package.py": {
       "category": "integration",
-      "tags": ["security"],
+      "tags": [
+        "security"
+      ],
       "rationale": "Build the Work Lite plugin from canonical sources and verify routing, layout, provenance and reproducibility."
     },
     "tests/test_web_lite_modular.py": {
       "category": "integration",
-      "tags": ["security"],
+      "tags": [
+        "security"
+      ],
       "rationale": "Check platform-specific Modular layouts, canonical coverage, closure, merged lineage, packaging policy and exact verification."
     },
     "tests/test_lite_copilot_config.py": {
@@ -374,27 +420,37 @@
     },
     "tests/test_work_references.py": {
       "category": "contract",
-      "tags": ["security"],
+      "tags": [
+        "security"
+      ],
       "rationale": "Validate Markdown destinations and skill containment across supported reference forms."
     },
     "tests/test_standalone_skill.py": {
       "category": "contract",
-      "tags": ["security"],
+      "tags": [
+        "security"
+      ],
       "rationale": "Check the standalone Agent Skills folder-root archive format independently of the plugin adapter."
     },
     "tests/test_copilot.py": {
       "category": "contract",
-      "tags": ["security"],
+      "tags": [
+        "security"
+      ],
       "rationale": "Check Copilot depth, filename collision, resource safety and package limit rejection independently of the common projection."
     },
     "tests/test_copilot_agent_app.py": {
       "category": "integration",
-      "tags": ["security"],
+      "tags": [
+        "security"
+      ],
       "rationale": "Verify complete Copilot declarative agent packages against pinned Microsoft schemas, embedded skill integrity, app limits and shared configuration semantics."
     },
     "tests/test_modular_export.py": {
       "category": "integration",
-      "tags": ["security"],
+      "tags": [
+        "security"
+      ],
       "rationale": "Verify cumulative Modular export ownership, transactions, interruption recovery, incremental catalogue and checksum integrity."
     },
     "tests/test_compose_role_library.py": {
@@ -526,7 +582,9 @@
     },
     "tests/test_governed_claude_mcp_bridge.py": {
       "category": "integration",
-      "tags": ["security"],
+      "tags": [
+        "security"
+      ],
       "rationale": "Exercise the confined Claude CLI broker and its bounded resource and subprocess interfaces with deterministic local fixtures."
     },
     "tests/test_governed_structured_output.py": {
@@ -575,7 +633,7 @@
     },
     "tests/test_governed_escalation_relay.py": {
       "category": "integration",
-      "rationale": "One genuine transport entry precedes an L2\u2013L1\u2013L0 escalation relay. Conservative integration classification: filesystem, process, runtime or repository resources may participate."
+      "rationale": "One genuine transport entry precedes an L2–L1–L0 escalation relay. Conservative integration classification: filesystem, process, runtime or repository resources may participate."
     },
     "tests/test_governed_escalation_scheduling.py": {
       "category": "integration",
@@ -805,7 +863,9 @@
     },
     "tests/test_installer_mcp_b_read.py": {
       "category": "integration",
-      "tags": ["security"],
+      "tags": [
+        "security"
+      ],
       "rationale": "Verify offline B-read installer export, universal source parity, write rollback and selective checksum-owned cleanup."
     },
     "tests/test_uninstaller.py": {
@@ -974,7 +1034,9 @@
     },
     "tests/test_governed_sabsa_baseline.py": {
       "category": "contract",
-      "tags": ["security"],
+      "tags": [
+        "security"
+      ],
       "rationale": "Exact product admission, scoped acceptance and immutable baseline delivery state."
     },
     "tests/test_sabsa_ea_profile.py": {
@@ -1052,6 +1114,99 @@
     "tests/test_test_workflow_selection.py": {
       "category": "contract",
       "rationale": "Selection framework real filesystem/CLI checks; pure helper cases override explicitly."
+    },
+    "tests/test_code_gate.py": {
+      "category": "integration",
+      "rationale": "Session-scoped documentation and testing enforcement."
+    },
+    "tests/test_framework_native.py": {
+      "category": "integration",
+      "tags": [
+        "security"
+      ],
+      "rationale": "Native enrollment, scoped methodology resources, candidate and review bindings across carriers."
+    },
+    "tests/test_framework_registry.py": {
+      "category": "integration",
+      "tags": [
+        "security"
+      ],
+      "rationale": "Offline registry intake, deterministic composition, reference integrity and immutable lock replay."
+    },
+    "tests/test_framework_risk.py": {
+      "category": "integration",
+      "rationale": "Risk methodology composition, criteria tables, evidence and traceability under synthetic scenarios."
+    },
+    "tests/test_governed_framework.py": {
+      "category": "contract",
+      "tags": [
+        "security"
+      ],
+      "rationale": "Capture and restore exact methodology inputs at the governed delivery boundary."
+    },
+    "tests/test_install_role.py": {
+      "category": "integration",
+      "rationale": "Role selection, install layout and refusal to overwrite."
+    },
+    "tests/test_invoice_demo.py": {
+      "category": "integration",
+      "rationale": "Disposable SQLite invoice lifecycle and arithmetic boundaries."
+    },
+    "tests/test_qualification.py": {
+      "category": "integration",
+      "rationale": "Exact partition and reconciliation of maintained qualification phases."
+    },
+    "tests/test_qualification_preflight.py": {
+      "category": "integration",
+      "rationale": "Preflight checks fixture storage protections, cleanup and toolchain rejection using local resources."
+    },
+    "tests/test_quality_tools.py": {
+      "category": "integration",
+      "rationale": "Review criteria, diagnostics, documentation and performance utility behavior."
+    },
+    "tests/test_read_only_operator_offline.py": {
+      "category": "integration",
+      "rationale": "Offline operator SQLite state and rejection of unauthorized use."
+    },
+    "tests/test_role_scripts.py": {
+      "category": "integration",
+      "rationale": "Role binding parity, gate verdicts and local survey behavior."
+    },
+    "tests/test_sabsa_cli_contracts.py": {
+      "category": "integration",
+      "rationale": "SABSA CLI matrix, trace, lifecycle, evidence, reuse and authoring failure contracts."
+    },
+    "tests/test_service_levels.py": {
+      "category": "integration",
+      "rationale": "Objective validation and rejection of malformed service contracts."
+    },
+    "tests/test_test_check.py": {
+      "category": "contract",
+      "rationale": "Test-presence warnings distinguish missing assertions from multiline Python and Node callback bodies."
+    },
+    "tests/test_framework_answer.py": {
+      "category": "integration",
+      "rationale": "Direct framework answer obligations, scope rejection and ordinary enrolled cells."
+    },
+    "tests/test_native_boundaries.py": {
+      "category": "integration",
+      "rationale": "Native session identity, current methodology, cold replay and authority boundaries in disposable journals."
+    },
+    "tests/test_listener_storage.py": {
+      "category": "integration",
+      "rationale": "Verify local SQLite storage identity and listener state pin failures without any network connections."
+    },
+    "tests/test_native_observations.py": {
+      "category": "integration",
+      "rationale": "Native selection receipts, metadata controls and refusal of unsafe sinks."
+    },
+    "tests/test_quality_diagnostics.py": {
+      "category": "integration",
+      "rationale": "Controlled diagnostics for criteria selection, declaration ownership and process failure counts."
+    },
+    "tests/test_delivery_observables.py": {
+      "category": "integration",
+      "rationale": "Exact delivery message identity and rejection of missing replay basis and malformed evidence."
     }
   },
   "isolated_dependency_nodes": {
@@ -1106,11 +1261,17 @@
   "node_tags": {
     "tests/test_governed_sabsa_baseline.py::test_validate_answer_requires_exact_envelope_and_source_basis": {
       "category": "contract",
-      "tags": ["control", "security"]
+      "tags": [
+        "control",
+        "security"
+      ]
     },
     "tests/test_governed_sabsa_entry.py::test_immutable_baseline_profile_rejects_replaced_scope_or_projection": {
       "category": "contract",
-      "tags": ["control", "security"]
+      "tags": [
+        "control",
+        "security"
+      ]
     },
     "tests/test_sabsa_draft_state.py::test_multi_cell_conflict_and_restart": {
       "category": "contract",
@@ -1120,23 +1281,34 @@
     },
     "tests/test_governed_native_provider.py::test_assessment_schema_uses_only_assigned_criterion_ids": {
       "category": "contract",
-      "tags": ["control"]
+      "tags": [
+        "control"
+      ]
     },
     "tests/test_web_packaging.py::test_preview_matches_portable_plugin_shape": {
       "category": "contract",
-      "tags": ["control"]
+      "tags": [
+        "control"
+      ]
     },
     "tests/test_web_packaging.py::test_provider_manifest_rejects_invalid_shape_and_permission_labels": {
       "category": "contract",
-      "tags": ["control", "security"]
+      "tags": [
+        "control",
+        "security"
+      ]
     },
     "tests/test_governed_session.py::test_structured_native_repair_is_targeted_and_bounded_across_resume": {
       "category": "integration",
-      "tags": ["control"]
+      "tags": [
+        "control"
+      ]
     },
     "tests/test_governed_session.py::test_rejected_lower_layer_returns_are_routed_to_adjacent_owner": {
       "category": "integration",
-      "tags": ["control"]
+      "tags": [
+        "control"
+      ]
     },
     "tests/test_governed_delivery_protocol.py::test_published_positive_shapes_are_accepted_offline": {
       "category": "contract",
@@ -1327,9 +1499,20 @@
       ],
       "rationale": "Complete six-layer SABSA engagement executes all questions, native handoffs and rendering of its exact current output. Tagged slow following observed maintained-suite execution."
     },
+    "tests/test_framework_native.py::test_six_layer_native_store_reconciles_the_shared_risk_report": {
+      "category": "e2e",
+      "tags": [
+        "slow",
+        "security"
+      ],
+      "rationale": "Complete synthetic six-layer native Store progression checks scoped risk contributions, independent reviews and the exact contextual register through the final output."
+    },
     "tests/test_governed_sabsa_entry.py::test_baseline_six_layer_native_progression_and_signed_scoped_acceptance": {
       "category": "e2e",
-      "tags": ["slow", "security"],
+      "tags": [
+        "slow",
+        "security"
+      ],
       "rationale": "Complete new baseline enrollment and 36 cell admission through the native Store, independent review and signed L0 acceptance."
     },
     "tests/test_content_eval.py::ContentEvalTests::test_every_registered_dimension_has_actual_three_way_evaluation": {
@@ -1393,9 +1576,44 @@
   "impact_rules": [
     {
       "paths": [
+        ".ai/runtime/frameworks/**",
+        ".ai/runtime/tools/framework_*.py",
+        ".ai/runtime/tools/governed_framework.py",
+        ".ai/runtime/tools/content_spec.py",
+        ".ai/runtime/tools/content_lint.py",
+        "tools/generate_content_catalog.py",
+        ".ai/runtime/roles.json",
+        ".ai/runtime/content/registry.json",
+        ".ai/runtime/content/types/risk-assessment.yaml",
+        ".ai/runtime/content/sabsa/risk-treatment-plan.yaml",
+        ".ai/runtime/sabsa/schema/elements.json"
+      ],
+      "tests": [
+        "tests/test_framework_registry.py",
+        "tests/test_framework_risk.py",
+        "tests/test_framework_native.py",
+        "tests/test_governed_framework.py",
+        "tests/test_render_sabsa_baseline_reference.py",
+        "tests/test_framework_applicability.py",
+        "tests/test_content_catalog.py",
+        "tests/test_content_spec.py",
+        "tests/test_content_lint.py",
+        "tests/test_governed_routing.py",
+        "tests/test_governed_sabsa_entry.py",
+        "tests/test_web_inventory.py",
+        "tests/test_web_lite_package.py",
+        "tests/test_web_lite_modular.py",
+        "tests/test_sabsa_draft_state.py",
+        "tests/test_sabsa_draft_package.py"
+      ],
+      "reason": "The registry binds DCS, role and SABSA identities at enrollment and supplies captured method inputs to native delivery and advisory projections."
+    },
+    {
+      "paths": [
         ".ai/runtime/sabsa/baseline-delivery-profile.json",
         "scripts/render_sabsa_baseline_reference.py",
-        "docs/reference/sabsa-baseline-delivery-catalogue.md"
+        "docs/reference/sabsa-baseline-delivery-catalogue.md",
+        "docs/reference/framework-risk-matrix.md"
       ],
       "tests": [
         "tests/test_sabsa_baseline.py",
@@ -2322,6 +2540,28 @@
     },
     {
       "paths": [
+        "scripts/qualification_preflight.py",
+        "scripts/check_ci_environment.py",
+        "requirements-ci.txt",
+        "requirements.txt"
+      ],
+      "tests": [
+        "tests/test_qualification_preflight.py"
+      ],
+      "reason": "Qualification preflight depends on the CI dependency contract and local toolchain probes."
+    },
+    {
+      "paths": [
+        ".ai/runtime/tools/test_check.py",
+        ".ai/runtime/tools/doc_check.py"
+      ],
+      "tests": [
+        "tests/test_test_check.py"
+      ],
+      "reason": "The assertion scanner consumes the shared language mapping and feeds the code gate."
+    },
+    {
+      "paths": [
         "scripts/run_tests.py",
         "scripts/test_selection.py",
         "conftest.py",
@@ -2522,6 +2762,178 @@
         "tests/test_specialized_assessment_projection.py"
       ],
       "reason": "Canonical method and product profile documentation, shared operator guidance, deployment selection and worked cases feed public and installed discovery."
+    },
+    {
+      "paths": [
+        ".ai/runtime/hooks/code_gate.py"
+      ],
+      "tests": [
+        "tests/test_code_gate.py"
+      ],
+      "reason": "Session-scoped documentation and testing enforcement."
+    },
+    {
+      "paths": [
+        ".ai/runtime/scripts/install_role.py"
+      ],
+      "tests": [
+        "tests/test_install_role.py"
+      ],
+      "reason": "Role selection, install layout and refusal to overwrite."
+    },
+    {
+      "paths": [
+        ".ai/runtime/tools/service_levels.py"
+      ],
+      "tests": [
+        "tests/test_service_levels.py"
+      ],
+      "reason": "Objective validation and rejection of malformed service contracts."
+    },
+    {
+      "paths": [
+        ".ai/setup/web/read_only_operator.py"
+      ],
+      "tests": [
+        "tests/test_read_only_operator_offline.py"
+      ],
+      "reason": "Offline operator SQLite state and rejection of unauthorized use."
+    },
+    {
+      "paths": [
+        ".ai/skills"
+      ],
+      "tests": [
+        "tests/test_role_scripts.py"
+      ],
+      "reason": "Role binding parity, gate verdicts and local survey behavior."
+    },
+    {
+      "paths": [
+        ".ai/runtime/demo/projects/invoice-service"
+      ],
+      "tests": [
+        "tests/test_invoice_demo.py"
+      ],
+      "reason": "Disposable SQLite invoice lifecycle and arithmetic boundaries."
+    },
+    {
+      "paths": [
+        ".ai/runtime/tools/criteria.py",
+        ".ai/runtime/tools/doc_survey.py",
+        ".ai/runtime/tools/defect.py",
+        ".ai/runtime/tools/doc_check.py",
+        ".ai/runtime/tools/human_text_width.py",
+        ".ai/runtime/tools/role_context_contract.py",
+        ".ai/runtime/tools/integration_adapters.py",
+        ".ai/runtime/tools/performance_budget.py"
+      ],
+      "tests": [
+        "tests/test_quality_tools.py"
+      ],
+      "reason": "Review criteria, diagnostics, documentation and performance utility behavior."
+    },
+    {
+      "paths": [
+        "scripts/qualification.py",
+        "scripts/qualification_preflight.py",
+        "scripts/run_tests.py",
+        "scripts/test_selection.py",
+        "pytest.ini",
+        "conftest.py",
+        ".ai/runtime/tools/offline_guard.py"
+      ],
+      "tests": [
+        "tests/test_qualification.py"
+      ],
+      "reason": "Exact partition and reconciliation of maintained qualification phases."
+    },
+    {
+      "paths": [
+        ".ai/runtime/tools/sabsa.py",
+        ".ai/runtime/tools/sabsa_authoring.py",
+        ".ai/runtime/tools/sabsa_input_gaps.py",
+        ".ai/runtime/tools/sabsa_publication_demo.py"
+      ],
+      "tests": [
+        "tests/test_sabsa_cli_contracts.py"
+      ],
+      "reason": "SABSA CLI matrix, trace, lifecycle, evidence, reuse and authoring failure contracts."
+    },
+    {
+      "paths": [
+        ".ai/runtime/tools/governed_framework.py",
+        ".ai/runtime/tools/sabsa_baseline.py",
+        ".ai/runtime/tools/governed_sabsa_baseline.py",
+        ".ai/runtime/frameworks/examples/composed.json"
+      ],
+      "tests": [
+        "tests/test_framework_answer.py"
+      ],
+      "reason": "Direct framework answer obligations, scope rejection and ordinary enrolled cells."
+    },
+    {
+      "paths": [
+        ".ai/runtime/tools/governed_layered.py",
+        ".ai/runtime/tools/governed_native.py",
+        ".ai/runtime/tools/lifecycle.py",
+        ".ai/runtime/frameworks/examples",
+        ".ai/runtime/tools/governed_native_provider.py",
+        ".ai/runtime/tools/governed_routing.py"
+      ],
+      "tests": [
+        "tests/test_native_boundaries.py"
+      ],
+      "reason": "Native session identity, current methodology, cold replay and authority boundaries in disposable journals."
+    },
+    {
+      "paths": [
+        ".ai/setup/web/workflow_listener.py",
+        ".ai/setup/web/mcp_b0/read_probe.py",
+        ".ai/setup/web/daemon/store.py"
+      ],
+      "tests": [
+        "tests/test_listener_storage.py"
+      ],
+      "reason": "Verify local SQLite storage identity and listener state pin failures without any network connections."
+    },
+    {
+      "paths": [
+        ".ai/runtime/tools/governed_native_provider.py",
+        ".ai/runtime/tools/governed_layered.py",
+        ".ai/runtime/tools/governed_native.py",
+        ".ai/runtime/tools/lifecycle.py",
+        ".ai/runtime/tools/governed_telemetry.py",
+        ".ai/runtime/tools/governed_routing.py",
+        "tests/governed_fixtures.py",
+        "tests/test_governed_routing.py"
+      ],
+      "tests": [
+        "tests/test_native_observations.py"
+      ],
+      "reason": "Native selection receipts, metadata controls and refusal of unsafe sinks."
+    },
+    {
+      "paths": [
+        ".ai/runtime/tools/criteria.py",
+        ".ai/runtime/tools/doc_check.py",
+        ".ai/runtime/tools/defect.py"
+      ],
+      "tests": [
+        "tests/test_quality_diagnostics.py"
+      ],
+      "reason": "Controlled diagnostics for criteria selection, declaration ownership and process failure counts."
+    },
+    {
+      "paths": [
+        ".ai/runtime/tools/governed_delivery.py",
+        ".ai/runtime/tools/lifecycle.py",
+        ".ai/runtime/protocol/governed-delivery/v1/examples"
+      ],
+      "tests": [
+        "tests/test_delivery_observables.py"
+      ],
+      "reason": "Exact delivery message identity and rejection of missing replay basis and malformed evidence."
     },
     {
       "paths": [

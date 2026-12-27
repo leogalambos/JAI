@@ -105,7 +105,11 @@ class CommercialSpecialistContractsTests(unittest.TestCase):
         return artifacts.validate(self.root)[0]
 
     def test_native_contracts_validate_and_projection_matches_canonical(self):
+        """Check the exact native registry against the five-role fixture before projection."""
         self.assertEqual([], self.problems())
+        errors, state = artifacts.validate(self.root)
+        self.assertEqual(errors, [])
+        self.assertEqual(len(state[3]), 15)
         projected, problems = artifacts.generated_registry(self.root)
         self.assertEqual([], problems)
         canonical = json.loads((ROOT / '.ai/runtime/artifacts/role-deliverables.json').read_text())
@@ -202,9 +206,12 @@ class CommercialSpecialistContractsTests(unittest.TestCase):
         self.assertTrue(any('must contain contract objects' in p for p in self.problems()))
 
     def test_registry_helpers_preserve_numbered_source_identity(self):
+        """Preserve numbered obligations and refuse missing registries."""
         roles_path, skills, _, runtime = artifacts.locate(self.root)
         self.assertEqual(self.runtime, runtime)
         self.assertEqual(self.runtime / 'roles.json', roles_path)
+        with self.assertRaisesRegex(SystemExit, 'cannot find roles.json'):
+            artifacts.locate(self.root / 'absent')
         self.assertEqual(self.runtime, artifacts.paths(self.root)['runtime'])
         self.assertEqual('One two', artifacts.clean(' **One**  `two` '))
         text = '## 3. Inputs\nitem\n## 6. Deliverables\nvalue\n'

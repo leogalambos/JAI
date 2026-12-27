@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import copy
+from functools import lru_cache
 import hashlib
 import json
 from pathlib import Path
@@ -62,6 +63,17 @@ def load_json(path):
                           parse_constant=lambda value: (_ for _ in ()).throw(SpecError(f'NONFINITE: {value}')))
     except (json.JSONDecodeError, UnicodeError) as exc:
         raise SpecError(f'INVALID_JSON: {path}: {exc}') from exc
+
+
+@lru_cache(maxsize=2048)
+def _validated_schema(schema_json, document_json):
+    """Cache only successful structural checks on immutable, exact JSON inputs."""
+    jsonschema.Draft202012Validator(json.loads(schema_json)).validate(json.loads(document_json))
+
+
+def _validate_schema(schema, document):
+    """Revalidate changes to either input without sharing mutable registry objects."""
+    _validated_schema(json.dumps(schema, allow_nan=False), json.dumps(document, allow_nan=False))
 
 
 class ContentSpec:
@@ -123,7 +135,7 @@ class ContentSpec:
     def _validate_spec(self, spec):
         if spec.get('completeness') == 'complete':
             try:
-                jsonschema.Draft202012Validator(self.schema).validate(spec)
+                _validate_schema(self.schema, spec)
             except jsonschema.ValidationError as exc:
                 raise SpecError(f'SCHEMA_INVALID: {spec.get("id")}: {exc.message}') from exc
         required = ('id', 'version', 'status', 'inherits', 'applies_to', 'purpose',
@@ -390,18 +402,27 @@ class ContentSpec:
             raise SpecError(f'SPEC_CONFLICT: {ident}: narrowed applicability')
         old.update(new)
 
-    def resolve(self, artifact_id, context=None):
+    def resolve(self, artifact_id, context=None, *, methodology=None):
         """Resolve an explicit role contract or registered standalone document kind.
 
         Args:
             artifact_id: Exact stable v3 role contract ID, or kind/<registered-kind>
                 for standalone document-kind selection without role authority.
             context: Typed context values used for applicability.
+            methodology: Optional exact engagement lock for registered, scoped
+                methodology contributions. Historical callers omit this argument.
         Returns:
             Compiled blueprint with selection reason and migration state.
         Raises:
-            SpecError: If binding, kind or selected reference is invalid.
+            SpecError: Invalid binding, scope, overlay registration or unit conflict.
+            ValueError: Invalid or inconsistent methodology lock.
         """
+        result = self._resolve_binding(artifact_id, context)
+        if methodology is not None:
+            self._apply_methodology(result, methodology)
+        return result
+
+    def _resolve_binding(self, artifact_id, context):
         if isinstance(artifact_id,str) and artifact_id.startswith('kind/'):
             return self._resolve_document_kind(artifact_id,context)
         binding = self.bindings.get(artifact_id)
@@ -436,6 +457,104 @@ class ContentSpec:
                       decision_supported=copy.deepcopy(binding.get('decision_supported', {'status': 'pending-correction'})))
         result['resolution_hash'] = canonical_hash({'artifact_id': artifact_id, 'binding': binding, 'compiled_spec_hash': result['compiled_spec_hash'], 'context_hash': result['context_hash']})
         return result
+
+    def _apply_methodology(self, result, lock):
+        """Strengthen only units reached through an actual role or kind binding."""
+        import framework_registry as registry
+
+        schemas = None
+        if isinstance(lock, dict) and lock.get('validators'):
+            import framework_risk
+            schemas = framework_risk.schemas()
+        registry.verify_lock(lock, schemas=schemas)
+        artifact = result.get('semantic_family', result['document_kind'])
+        role = result['artifact_id'].partition(':')[0] if result['artifact_id'] in self.bindings else None
+        relevant = [(module, mapping) for module, mapping in registry.mappings(lock, include_pending=True)
+                    if mapping['artifact'] == artifact and (role is None or role in mapping['roles'])]
+        if not relevant:
+            return
+        registrations = self.registry.get('framework_overlays', {})
+        bindings = {(row['id'], row['capability']): row for row in lock['selection']['bindings']}
+        references, contributions = {}, {}
+        blockers = set(lock['selection'].get('conflicts', []))
+        for module, mapping in relevant:
+            ident = module['id']
+            capability = mapping.get('capability', module['capabilities'][0])
+            binding = bindings[ident, capability]
+            registration = registrations.get(ident, {})
+            target = {'capability': capability, 'artifact': artifact, 'unit': mapping['unit'],
+                      'concept': mapping['concept']}
+            if (registration.get('digest') != binding['digest'] or
+                    registration.get('version') != binding['version'] or
+                    registration.get('status') != 'proposed' or target not in registration.get('bindings', [])):
+                raise SpecError(f'UNREGISTERED_FRAMEWORK: {ident}')
+            reference = references.setdefault((ident, capability), {
+                'lock_digest': lock['digest'], 'module': ident, 'capability': capability,
+                'version': binding['version'], 'edition': binding['edition'], 'module_digest': binding['digest'],
+                'source': module['source'], 'scope': lock['selection']['scope'],
+                'jurisdiction': lock['selection']['jurisdiction'], 'authority': binding['authority'],
+                'applicability': binding['applicability'], 'rationale': binding['rationale'],
+                'tailoring': binding['config'], 'precedence': self.specs['global/invariants']['precedence'],
+                'method_mapping': []
+            })
+            reference['method_mapping'].append({
+                'concept': mapping['concept'], 'output_unit_ref': mapping['unit'],
+                'method': mapping['guidance'], 'inputs': mapping['inputs'],
+                'expected_evidence': mapping['evidence'], 'reviewer_tests': mapping['checks']
+            })
+            if binding['applicability'] == 'pending':
+                blockers.add(f'{ident}: {capability} applicability pending')
+                continue
+            source = module['source']
+            if source['availability'] == 'unavailable' or (
+                    source['basis'] in ('normative', 'policy') and source['availability'] != 'available'):
+                blockers.add(f'{ident}: required source unavailable')
+            contributions.setdefault(mapping['unit'], []).append({
+                'module': ident, 'capability': capability, 'concept': mapping['concept'],
+                'inputs': mapping['inputs'], 'evidence': mapping['evidence'],
+                'guidance': mapping['guidance'], 'checks': mapping['checks'],
+                'config': binding['config']
+            })
+        if contributions:
+            contract = registry.contracts(lock, artifact=artifact, role=role)[artifact]
+            self._strengthen_units(result, contract, contributions)
+        result['methodology'] = {
+            'digest': lock['digest'], 'scope': lock['selection']['scope'],
+            'references': copy.deepcopy(list(references.values())), 'blockers': sorted(blockers)
+        }
+        exclusions = {'compiled_spec_hash', 'artifact_id', 'document_kind', 'spec_selection_reason',
+                      'decision_supported', 'resolution_hash'}
+        result['compiled_spec_hash'] = canonical_hash({k: v for k, v in result.items() if k not in exclusions})
+        result['resolution_hash'] = canonical_hash({
+            'base_resolution': result['resolution_hash'], 'compiled_spec_hash': result['compiled_spec_hash']
+        })
+
+    def _strengthen_units(self, result, contract, contributions):
+        base = self.compile(contract['spec_id'])
+        if base['compiled_spec_hash'] != contract['compiled_spec_hash']:
+            raise SpecError('STALE_FRAMEWORK_CONTRACT')
+        current = {unit['id']: unit for unit in result['blueprint']['semantic_units']}
+        registered = {unit['id']: unit for unit in base['blueprint']['semantic_units']}
+        for pinned in contract['units']:
+            ident = pinned['id']
+            if registered.get(ident) != pinned:
+                raise SpecError(f'STALE_FRAMEWORK_CONTRACT: {ident}')
+            if pinned['category'] != 'required_information' or pinned['acceptance_predicate']['op'] != 'review':
+                raise SpecError(f'UNSUPPORTED_FRAMEWORK_UNIT: {ident}')
+            if ident in current:
+                self._merge_unit(current[ident], pinned)
+            else:
+                for existing in current.values():
+                    if set(pinned['semantic_fields']) & set(existing.get('semantic_fields', [])) and (
+                            existing['category'] == 'forbidden_information' or
+                            existing.get('datatype') != pinned['datatype']):
+                        raise SpecError(f'SPEC_CONFLICT: {ident}: incompatible semantic field')
+                current[ident] = copy.deepcopy(pinned)
+            unit = current[ident]
+            unit['methodology'] = copy.deepcopy(contributions[ident])
+            checks = [check for item in contributions[ident] for check in item['checks']]
+            unit['acceptance_criteria'] = list(dict.fromkeys(unit['acceptance_criteria'] + checks))
+        result['blueprint']['semantic_units'] = [current[key] for key in sorted(current)]
 
     def _resolve_document_kind(self, ref, context):
         """Resolve a registered non-role kind without claiming role provenance."""
@@ -597,6 +716,14 @@ class ContentSpec:
             Sorted unique error strings; an empty list means structural consistency.
         """
         errors = self._taxonomy_errors()
+        if 'framework_overlays' in self.registry:
+            import framework_registry as registry
+            try:
+                modules = registry.load(self.base.parent / 'frameworks/modules.json')
+                if self.registry['framework_overlays'] != registry.overlay_index(modules):
+                    errors.append('FRAMEWORK_OVERLAY_REGISTRATION_MISMATCH')
+            except (OSError, ValueError) as exc:
+                errors.append(f'FRAMEWORK_OVERLAY_REGISTRATION: {exc}')
         contract_path = self.base.parent / 'artifacts/contracts/role-deliverables.v3.json'
         if contract_path.is_file():
             contracts = {c['id']: c for c in load_json(contract_path)['contracts']}
@@ -726,6 +853,8 @@ def main(argv=None):
             command.add_argument('--spec-ref', '--spec', required=True)
         if name in ('resolve', 'outline'):
             command.add_argument('--artifact-id', required=True)
+        if name == 'resolve':
+            command.add_argument('--methodology')
         if name == 'outline':
             command.add_argument('--reference-complexity', choices=('simple', 'medium', 'complex'), default='medium')
             command.add_argument('--reference-audience')
@@ -740,7 +869,11 @@ def main(argv=None):
         elif args.command == 'compile':
             result = engine.compile(args.spec_ref, context)
         elif args.command == 'resolve':
-            result = engine.resolve(args.artifact_id, context)
+            methodology = None
+            if args.methodology:
+                from framework_registry import load
+                methodology = load(args.methodology)
+            result = engine.resolve(args.artifact_id, context, methodology=methodology)
         elif args.command == 'outline':
             result = engine.outline(args.artifact_id, context, reference_complexity=args.reference_complexity,
                                     user_root=args.user_root, organisation_root=args.organisation_root,

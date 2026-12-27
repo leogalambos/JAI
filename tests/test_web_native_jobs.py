@@ -15,7 +15,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / ".ai/setup/web"))
 
 from carrier.native_jobs import NativeJobBinding, NativeJobs
-from carrier.native_base import JobLease
+from carrier.native_base import JobLease, NativeCarrierBase
 from carrier.contracts import CarrierError, document_digest
 from daemon.jobs import JobError, new_job, project_native_terminal
 from daemon.store import LocalState
@@ -338,6 +338,21 @@ def test_abandon_preserves_indeterminate_dispatch_intent(scoped_job, monkeypatch
     assert boundary.peer.methods.count("turn/start") == int(receipt_stage == "sending")
     with pytest.raises(JobError, match="JOB_PENDING"):
         jobs.reserve(_binding("second"), expires_at=boundary.now + 20)
+
+
+def test_native_base_abandonment_binds_local_stop_to_the_original_invocation(scoped_job):
+    """A pinned but unstarted job yields a durable stop without provider exposure."""
+    boundary, jobs, binding = scoped_job
+    proof = NativeCarrierBase.abandon_unstarted(
+        boundary.adapter, boundary.launch, fence=lambda: jobs.fence(binding).carrier_lease())
+    assert proof["handle"] == boundary.handle
+    assert proof["launch_sha256"] == document_digest("launch", boundary.launch)
+    assert proof["reason"] == "permission-ended"
+    _, physical = boundary.session._invocation(binding.invocation)
+    assert physical["state"] == "cancelled"
+    assert physical["capture_blob_id"]
+    assert boundary.adapter.confirmed_no_dispatch(boundary.handle) == proof
+    assert boundary.peer.methods == []
 
 
 def test_abandon_requires_current_cancellation_authority_before_fencing(scoped_job):

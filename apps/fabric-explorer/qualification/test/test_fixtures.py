@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: BSD-4-Clause
 # Copyright (c) 2026 Leo Galambos and the Egothor team
 """Actual owned filesystem/ACL fixture tests; no product or GUI qualification is inferred."""
-import importlib.util
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -10,9 +10,8 @@ import sys
 import pytest
 
 MODULE = Path(__file__).resolve().parents[1] / 'fixtures.py'
-SPEC = importlib.util.spec_from_file_location('security_fixtures', MODULE)
-fixtures = importlib.util.module_from_spec(SPEC)
-SPEC.loader.exec_module(fixtures)
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import fixtures
 ROOT = Path(__file__).resolve().parents[4]
 PYTHON = ROOT / 'build/fabric-explorer/helper-venv/bin/python'
 
@@ -26,14 +25,20 @@ def prepared(tmp_path):
     fixtures.restore_fixture(manifest)
 
 
-def test_real_acl_preparation_proves_denials_and_read_integrity(prepared):
-    path, manifest = prepared
+def test_real_acl_preparation_proves_denials_and_read_integrity(tmp_path, request):
+    path = fixtures.prepare_fixture(tmp_path, PYTHON, Path('/usr/bin/true'), ROOT / 'apps/fabric-explorer/desktop')
+    manifest = fixtures.load_manifest(path)
+    request.addfinalizer(lambda: fixtures.restore_fixture(manifest))
     assert path.name == 'security-input.json'
+    assert manifest['sourceRoot'] == str(tmp_path / 'synthetic-source')
+    assert manifest['appRoot'] == str(tmp_path / 'application')
     assert str(PYTHON) not in manifest['trustedExecutables']
     assert str(PYTHON.resolve()) not in manifest['trustedExecutables']
     assert {probe['operation'] for probe in manifest['negativeWriteProbes']} == {'file-write', 'directory-create', 'source-rename', 'source-unlink'}
     assert all(probe['denied'] and probe['errno'] == 13 for probe in manifest['negativeWriteProbes'])
-    assert fixtures.check_fixture(manifest)['unchanged']
+    integrity = fixtures.check_fixture(manifest)
+    assert integrity['unchanged']
+    assert integrity['after'] == manifest['sourceSnapshotBefore']
     rows = fixtures.snapshot_source(Path(manifest['sourceRoot']))
     assert rows == manifest['sourceSnapshotBefore']
     assert any(row['kind'] == 'file' and '.blobs/' in row['path'] for row in rows)
@@ -74,6 +79,19 @@ def test_manifest_schema_and_owned_root_checks(prepared, tmp_path):
         fixtures.load_manifest(alias)
 
 
+def test_restore_refuses_foreign_identity_before_changing_any_mode(prepared):
+    """Check all identities before restoring the first directory or source mode."""
+    _, manifest = prepared
+    root = Path(manifest['sourceRoot'])
+    before = fixtures.snapshot_source(root)
+    rows = list(manifest['sourceSnapshotBefore'])
+    rows[-1] = {**rows[-1], 'inode': '0'}
+    with pytest.raises(ValueError) as rejected:
+        fixtures.restore_fixture({**manifest, 'sourceSnapshotBefore': rows})
+    assert str(rejected.value) == 'Refusing restoration of an unowned/replaced fixture entry.'
+    assert fixtures.snapshot_source(root) == before
+
+
 def test_check_cli_and_restore_do_not_delete_sources(prepared, monkeypatch):
     path, manifest = prepared
     output = path.parent / 'integrity.json'
@@ -82,6 +100,8 @@ def test_check_cli_and_restore_do_not_delete_sources(prepared, monkeypatch):
     assert json.loads(output.read_text())['unchanged']
     before = {row['path'] for row in manifest['sourceSnapshotBefore']}
     fixtures.restore_fixture(manifest)
+    assert Path(manifest['fabric']).stat().st_mode & 0o777 == 0o600
+    assert Path(manifest['sourceRoot']).stat().st_mode & 0o777 == 0o700
     assert {row['path'] for row in fixtures.snapshot_source(Path(manifest['sourceRoot']))} == before
     assert not fixtures.check_fixture(manifest)['unchanged']  # Explicit driver mode restoration is outside the product interval.
 
@@ -122,6 +142,7 @@ def test_native_identity_missing_symlink_and_config_bounds(tmp_path, monkeypatch
     monkeypatch.setattr(fixtures, 'NATIVE_EXECUTABLES', (alias, tmp_path / 'absent'))
     monkeypatch.setattr(fixtures, 'NATIVE_CONFIG', config)
     report = fixtures.native_runtime_identities()
+    assert report['executables'][0]['resolved']['sha256'] == hashlib.sha256(executable.read_bytes()).hexdigest()
     assert report['executables'][0]['resolvedPath'] == str(executable)
     assert report['executables'][0]['linkTarget'] == str(executable)
     assert report['executables'][1]['status'] == report['configs']['status'] == 'missing'

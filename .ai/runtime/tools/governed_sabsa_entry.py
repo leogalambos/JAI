@@ -31,6 +31,35 @@ def main(argv=None):
         return 0
     selector_length = 1 if arguments and arguments[0].startswith('--transport=') else 2
     args = parser.parse_args(arguments[:selector_length])
+    if arguments[selector_length:selector_length + 1] in (['methodology'], ['revise']):
+        import governed_layered as layered
+        import governed_routing as routing
+        import operator_actions as operator
+
+        inspect = arguments[selector_length] == 'methodology'
+        revision = argparse.ArgumentParser(description='Inspect or propose an enrolled methodology')
+        revision.add_argument('--session', required=True)
+        if inspect:
+            revision.add_argument('--proposal', help='Recover the latest unsigned decision for an exact proposal')
+            revision.add_argument('--expected-head')
+        else:
+            revision.add_argument('--framework-selection', required=True)
+            revision.add_argument('--expected-head', required=True)
+            revision.add_argument('--previous', required=True)
+            revision.add_argument('--reason', required=True)
+            revision.add_argument('--evidence', action='append', required=True)
+        options = revision.parse_args(arguments[selector_length + 1:])
+        session_type = layered.ClaudeLayeredSession if args.transport == 'claude' else layered.LayeredSession
+        session = session_type.open(options.session)
+        routing.require_sabsa_session(session.store, args.transport)
+        if inspect:
+            result = session.methodology(options.proposal, options.expected_head)
+        else:
+            result = session.propose_methodology(operator.regular(options.framework_selection),
+                expected_head=options.expected_head, previous=options.previous,
+                reason=options.reason, evidence=options.evidence)
+        print(json.dumps(result, ensure_ascii=False))
+        return 0
     if args.transport == 'codex':
         import governed_codex_carrier as carrier
 

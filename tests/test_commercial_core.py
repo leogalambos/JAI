@@ -5,14 +5,13 @@ import copy
 import contextlib
 import io
 import hashlib
-import importlib.util
+import sys
 from pathlib import Path
 import tempfile
 import unittest
 
-SPEC = importlib.util.spec_from_file_location("commercial_core", Path(__file__).resolve().parents[1] / ".ai/runtime/tools/commercial_core.py")
-core = importlib.util.module_from_spec(SPEC)
-SPEC.loader.exec_module(core)
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / '.ai/runtime/tools'))
+import commercial_core as core
 
 
 def entity(kind, key, data=None):
@@ -35,6 +34,22 @@ def activate_projection(data):
 
 
 class CommercialCoreTests(unittest.TestCase):
+    def test_blob_storage_preserves_bytes_and_rejects_text(self):
+        """Bind the binary attachment to its exact digest and reject ambiguous input."""
+        import base64
+        import json
+
+        with tempfile.TemporaryDirectory() as directory:
+            store = core.SnapshotStore(directory)
+            payload = b'\x00\xfffixture'
+            digest = core.SnapshotStore.put_blob(store, payload)
+            self.assertEqual(digest, hashlib.sha256(payload).hexdigest())
+            target = Path(directory) / ('blob-' + digest + '.json')
+            self.assertEqual(base64.b64decode(json.loads(target.read_text())['base64']), payload)
+            with self.assertRaises(core.CommercialError):
+                store.put_blob('fixture')
+            self.assertEqual(list(Path(directory).iterdir()), [target])
+
     def test_opt_in_unknown_versions_and_dangling_edges_rejected(self):
         data = snapshot()
         self.assertTrue(core.validate_snapshot(data))

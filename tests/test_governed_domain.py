@@ -540,9 +540,35 @@ def test_prepared_proposal_handoff_uses_actual_component_provenance_and_current_
     assert result['status'] == 'BLOCKED' and not (tmp_path/'withdrawn').exists()
 
 
+def test_nested_domain_actions_share_only_the_current_snapshot(tmp_path, monkeypatch):
+    """Reuse the outer snapshot and clear it even when a nested operation fails."""
+    host = _fixture(tmp_path, monkeypatch)
+    adapter = domain.GovernedDomain(host.store, [{'ref': host.input_a, 'use_scope': host.scope}])
+    read = host.store.read
+    snapshots = []
+
+    def capture():
+        state = read()
+        snapshots.append(state)
+        return state
+
+    monkeypatch.setattr(host.store, 'read', capture)
+    with pytest.raises(RuntimeError, match='interrupted'):
+        with adapter.action() as outer:
+            with outer.action() as inner:
+                assert inner._state is snapshots[0]
+                raise RuntimeError('interrupted')
+    assert adapter._state is None
+    with adapter.action() as current:
+        assert current._state is snapshots[1]
+    assert len(snapshots) == 2
+    assert adapter._state is None
+
+
 def test_internal_locator_arguments_open_existing_store_without_source_selected_trust(tmp_path, monkeypatch, capsys):
     parser = argparse.ArgumentParser()
     domain.add_arguments(parser)
+    assert parser.parse_args([]).governed_operation == 'draft'
     assert domain.from_arguments(parser.parse_args([])) == (None, None)
     with pytest.raises(ValueError):
         domain.from_arguments(parser.parse_args(['--governed-engagement', 'missing']))

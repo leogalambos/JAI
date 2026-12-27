@@ -404,6 +404,7 @@ def enrich_professional_guidance(files, roles, bindings):
 def build():
     """Return every reproducible catalogue file without mutating canonical contracts."""
     from generate_role_output_guidance import build_guidance
+    from framework_registry import load, overlay_index
     guidance = {row['id']: row for row in build_guidance(ROOT)['outputs']}
     files={}
     registry={'schema_version':'1.0.0','version':'26.11.0','status':'proposed','calibration_status':'synthetic-only','specifications':[],
@@ -587,6 +588,7 @@ def build():
             value['inherits']=['kind/risk-assessment','domain/security']
         registry['mappings']['sabsa_views'][name]=value['id'];add(value,f'sabsa/{name}.yaml')
     enrich_professional_guidance(files, roles, bindings)
+    registry['framework_overlays'] = overlay_index(load(RUNTIME / 'frameworks/modules.json'))
     files[CONTENT/'registry.json']=registry
     validate_reference_bindings(files[CONTENT/'expert-reference-bindings.json'],{value['id']:value for value in files.values() if 'id' in value},{row['id'] for row in contracts})
     return files

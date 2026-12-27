@@ -15,6 +15,22 @@ import visual_qa
 
 
 class VisualQaTests(unittest.TestCase):
+    def test_seed_pixels_and_findings_preserve_critical_warning_distinction(self):
+        """Check generated raster bytes and severity at the visual QA boundary."""
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'seed.png'
+            visual_qa.make_seed(path, 'blank', valid=False)
+            self.assertEqual(visual_qa.image_findings(path), [
+                ('blank', 'critical', 'page is empty or nearly empty')])
+            visual_qa.make_seed(path, 'excessive-density', valid=False)
+            with Image.open(path) as image:
+                self.assertEqual(image.size, (450, 600))
+                self.assertEqual(image.getpixel((40, 0)), (0, 0, 0))
+                self.assertEqual(image.getpixel((40, 4)), (255, 255, 255))
+            findings = visual_qa.image_findings(path)
+            self.assertIn(('excessive-density', 'warning'), [(code, severity) for code, severity, _ in findings])
+            self.assertNotIn('blank', [code for code, _, _ in findings])
+
     def test_transparent_paper_canvas_does_not_create_false_edge_clipping(self):
         with tempfile.TemporaryDirectory() as directory:
             image = Image.new('RGBA', (800, 600), (0, 0, 0, 0))
@@ -52,6 +68,7 @@ class VisualQaTests(unittest.TestCase):
             self.assertIn('document-control', {code for code, _, _ in visual_qa.source_findings(html)})
             text = root / 'unsupported.txt'; text.write_text('fixture')
             with self.assertRaises(ValueError): visual_qa.render_to_images(text, root / 'unsupported')
+            self.assertEqual(visual_qa.qa(text)[0][:2], ('render-failed', 'critical'))
             self.assertIn('render-failed', {code for code, _, _ in visual_qa.qa(text)})
             with self.assertRaises(RuntimeError): visual_qa.pdf_pages(root / 'missing.pdf', root / 'missing-pages')
 

@@ -3,6 +3,7 @@
 # https://www.egothor.org
 """Install-time provider projections preserve canonical runtime bindings."""
 import copy
+from hashlib import sha256
 import importlib.util
 import json
 from pathlib import Path
@@ -18,6 +19,43 @@ import agent_runtime
 spec = importlib.util.spec_from_file_location('tested_installer', ROOT / '.ai/setup/installer.py')
 installer = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(installer)
+sys.path.insert(0, str(ROOT / '.ai/setup'))
+import modular_export
+
+
+def test_modular_export_checksum_identity_and_duplicate_rejection(tmp_path):
+    """Validate the exact archive family and reject ambiguous checksum ownership."""
+    family = 'jai-lite-modular-1.2.3-chatgpt'
+    archive = 'jai-lite-modular-alpha-1.2.3-chatgpt'
+    names = [family + '.catalogue.json', family + '.catalogue.md', archive + '.zip',
+             archive + '.manifest.json', archive + '.envelope.json']
+    checksums = tmp_path / (family + '.sha256')
+    expected = {name: sha256(name.encode()).hexdigest() for name in names}
+    raw = ''.join(f'{value}  {name}\n' for name, value in expected.items()).encode()
+    assert modular_export.digest(archive.encode()) == sha256(archive.encode()).hexdigest()
+    assert modular_export.checksum_entries(checksums, raw) == expected
+    with pytest.raises(ValueError, match='checksum manifest'):
+        modular_export.checksum_entries(checksums, raw + raw)
+    with pytest.raises(ValueError, match='checksum manifest'):
+        modular_export.checksum_entries(checksums, raw.replace(b'alpha', b'../alpha'))
+
+
+def test_modular_export_dry_run_checks_collection_without_publishing(tmp_path, monkeypatch):
+    """Exercise the real dry-run lock and planner, including unsupported native locking."""
+    destination = tmp_path / 'new' / 'collection'
+    if sys.platform == 'win32':
+        with pytest.raises(ImportError, match='fcntl'):
+            modular_export.export_collection(destination, {}, dry_run=True, atomic_write=installer.atomic_write)
+        assert not destination.parent.exists()
+        return
+    from test_modular_export import fixture_files
+    monkeypatch.syspath_prepend(str(ROOT / '.ai/setup/web'))
+    files = fixture_files('alpha')
+    with modular_export.export_lock(destination, dry_run=True) as locked:
+        assert locked == destination
+    planned = modular_export.export_collection(destination, files, dry_run=True, atomic_write=installer.atomic_write)
+    assert planned == files
+    assert not destination.parent.exists()
 
 
 class InstallerProjectionTests(unittest.TestCase):
@@ -26,7 +64,9 @@ class InstallerProjectionTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             base = Path(directory)
             house, claude, codex = (base / name for name in ('house', 'claude', 'codex'))
-            outputs, modes = installer.desired_outputs(ROOT, ['codex', 'claude'], house, claude, codex, registry)
+            result = installer.desired_outputs(ROOT, ['codex', 'claude'], house, claude, codex, registry)
+            outputs, modes = result
+            assert result[1][str(house / 'tools/governed_sabsa_entry.py')] == 0o755
             for filename in ('governed_sabsa_entry.py', 'governed_codex_carrier.py'):
                 relative = Path('tools') / filename
                 entry = str(house / relative)

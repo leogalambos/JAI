@@ -16,6 +16,30 @@ sys.path.insert(0, str(ROOT / '.ai/runtime/tools'))
 import artifacts
 
 
+def test_composed_output_inheritance_requires_exact_ancestry_and_version(tmp_path):
+    """Resolve one derived role only while the owner, boundaries and contract version match."""
+    owner = {'slug': 'owner', 'path': 'owner.md', 'primary_deliverables': ['Report'],
+             'category': 'Software', 'tool_tier': 'read-only'}
+    contract = {'id': 'owner:1', 'role_slug': 'owner', 'version': '1.0.0'}
+    derived = dict(owner, slug='derived', path='derived.md', inherited_outputs={
+        'schema_version': 1, 'owner': 'owner', 'contracts': [{'id': 'owner:1', 'version': '1.0.0'}]})
+    manifest = {'schema_version': 1, 'roles': {'owner': {}, 'derived': {
+        'source_kind': 'composed', 'legacy_anchor': 'owner', 'ancestry': ['owner'],
+        'projection_path': 'derived.md', 'legacy_row_sha256': artifacts._record_hash(owner)}}}
+    path = tmp_path / 'role-composition.json'
+    path.write_text(json.dumps(manifest))
+    roles = [owner, derived]
+    assert artifacts.output_owners(roles, [contract], tmp_path) == {'owner': 'owner', 'derived': 'owner'}
+    with pytest.raises(ValueError, match='identity or version differs'):
+        artifacts.output_owners(roles, [dict(contract, version='2.0.0')], tmp_path)
+    with pytest.raises(ValueError, match='professional boundary differs'):
+        artifacts.output_owners([owner, dict(derived, category='Security')], [contract], tmp_path)
+    manifest['roles']['derived']['ancestry'] = ['unrelated']
+    path.write_text(json.dumps(manifest))
+    with pytest.raises(ValueError, match='composition ancestry'):
+        artifacts.output_owners(roles, [contract], tmp_path)
+
+
 def test_all_outputs_have_effective_delivery_forms_and_non_generic_acceptance():
     from generate_role_output_guidance import build_guidance
     document = build_guidance(ROOT)

@@ -16,7 +16,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / ".ai/setup/web"))
 
 from carrier.codex import CARRIER, CodexCarrier, CodexLaunchContext
-from carrier.native_base import TOOLS, JobLease, Qualification
+from carrier.native_base import TOOLS, JobLease, NativeCarrierBase, Qualification
+from carrier.native_limits import NativeExecutionLimits
 from carrier.contracts import CarrierError, document_digest, job_handle, protocol_pins
 from carrier.service import IssuedLaunch
 from daemon.jobs import new_job, transition
@@ -329,7 +330,7 @@ def test_scoped_worker_content_is_projected_and_replayed(tmp_path, inventory, mo
 
 
 def test_unbound_recovery_confirms_and_replays_the_exact_native_stop(bound):
-    with bound.adapter.unbound_recovery() as confirm:
+    with NativeCarrierBase.unbound_recovery(bound.adapter) as confirm:
         proof = confirm()
     _, physical = bound.session._invocation(bound.invocation)
     assert physical["state"] == "cancelled"
@@ -339,7 +340,7 @@ def test_unbound_recovery_confirms_and_replays_the_exact_native_stop(bound):
         "reason": "permission-ended",
     }
     head = bound.session.store.read().head
-    with bound.adapter.unbound_recovery() as confirm:
+    with NativeCarrierBase.unbound_recovery(bound.adapter) as confirm:
         assert confirm() == proof
     assert bound.session.store.read().head == head
     assert bound.peer.methods == []
@@ -383,15 +384,38 @@ def test_subscription_route_pins_executable_and_cleans_environment(bound, monkey
     args = []
     with monkeypatch.context() as patch:
         patch.setattr(native, "Stdio", lambda *a, **k: args.append((a, k)))
-        bound.context.peer()
+        CodexLaunchContext.peer(bound.context)
+    assert args[0][0] == (bound.context.binary, bound.context.workspace)
+    assert args[0][1]["quiet"] is True
+    assert set(args[0][1]["env"]) == {"HOME", "CODEX_HOME", "PATH"}
     assert args[0][1]["env"]["CODEX_HOME"] == str(bound.context.codex_home)
     assert "OPENAI_API_KEY" not in args[0][1]["env"]
     assert 'forced_login_method="chatgpt"' in args[0][1]["config"]
     assert 'model_provider="openai"' in args[0][1]["config"]
     assert 'chatgpt_base_url="https://chatgpt.com/backend-api/"' in args[0][1]["config"]
-    with pytest.raises(CarrierError, match="INVALID_NATIVE_LAUNCH_CONTEXT"):
-        replace(bound.context, binary_sha256="0" * 64).peer()
-    bound.context.verify_peer(bound.peer, 1)
+    with pytest.raises(CarrierError, match="INVALID_NATIVE_LAUNCH_CONTEXT") as rejected:
+        CodexLaunchContext.peer(replace(bound.context, binary_sha256="0" * 64))
+    assert rejected.value.code == "INVALID_NATIVE_LAUNCH_CONTEXT"
+    assert len(args) == 1
+    CodexLaunchContext.verify_peer(bound.context, bound.peer, 1)
+    assert bound.peer.account_reads == ["account/read"]
+    assert bound.peer.methods == []
+
+
+def test_subscription_peer_rejects_interface_and_account_before_a_turn(bound):
+    """An incompatible interface must not even perform the read-only account lookup."""
+    incompatible = replace(bound.context, interface_version="foreign")
+    with pytest.raises(CarrierError, match="NATIVE_INTERFACE_MISMATCH") as mismatch:
+        CodexLaunchContext.verify_peer(incompatible, bound.peer, 1)
+    assert mismatch.value.code == "NATIVE_INTERFACE_MISMATCH"
+    assert bound.peer.account_reads == []
+    bound.peer.account_response["workspaceRouting"]["chatgptAccountId"] = "foreign"
+    with pytest.raises(CarrierError, match="NATIVE_SUBSCRIPTION_UNCONFIRMED") as denied:
+        CodexLaunchContext.verify_peer(bound.context, bound.peer, 1)
+    assert denied.value.code == "NATIVE_SUBSCRIPTION_UNCONFIRMED"
+    assert bound.peer.account_reads == ["account/read"]
+    assert not bound.adapter._intent.exists()
+    assert bound.peer.methods == []
 
 
 @pytest.mark.parametrize("plan", [None, "changed-plan"])
@@ -446,6 +470,17 @@ def test_preflight_does_not_spend_an_expired_launch_permit(bound, monkeypatch):
     with pytest.raises(CarrierError, match="NATIVE_ALLOWANCE_EXHAUSTED"):
         bound.start()
     assert not bound.adapter._intent.exists()
+    assert bound.peer.methods == []
+
+
+def test_native_attempt_uses_exact_issued_singleton_and_rejects_altered_state(bound):
+    """Derive the attempt from the journal, never from a caller-selected physical state."""
+    state, physical = bound.session._invocation(bound.invocation)
+    limits = NativeExecutionLimits(max_attempts=1)
+    assert NativeExecutionLimits.attempt(limits, state, physical) == bound.launch["attempt"] == 1
+    with pytest.raises(CarrierError, match="NATIVE_ASSIGNMENT_MISMATCH"):
+        NativeExecutionLimits.attempt(limits, state, {**physical, "state": "running"})
+    assert bound.session.status(bound.invocation)["state"] == "prepared"
     assert bound.peer.methods == []
 
 
@@ -716,3 +751,56 @@ def test_terminal_receipt_replays_without_opening_provider(bound, monkeypatch):
     assert result["usage_final"] is False
     assert bound.adapter.capture(bound.handle) is not None
     assert bound.peer.methods.count("turn/start") == 1
+
+def test_native_base_pins_invocation_allowance_and_read_only_capabilities(bound):
+    """Distinguish a changed local allowance from the same immutable invocation."""
+    adapter = bound.adapter
+    capabilities = NativeCarrierBase.capabilities(adapter)
+    assert capabilities['carrier'] == CARRIER and capabilities['kind'] == 'native'
+    assert capabilities['tools'] == TOOLS
+    assert capabilities['models'] == [bound.launch['model']]
+    assert 'readonly-review' in capabilities['supports']
+    launch, prompt = NativeCarrierBase.prepare_launch(
+        adapter, object_id=bound.launch['object'], deadline=bound.launch['deadline'])
+    assert launch == bound.launch
+    assert prompt == NativeCarrierBase.prepared_prompt(adapter) == bound.prompt
+    assert launch['context_sha256'] == sha256(prompt).hexdigest()
+    assert NativeCarrierBase.invocation_sha256(adapter) == launch['invocation_sha256']
+    assert NativeCarrierBase.allowance_sha256(adapter) == launch['budget']['allowance_sha256']
+    changed = bound.make(max_tokens=4999)
+    assert NativeCarrierBase.invocation_sha256(changed) == launch['invocation_sha256']
+    assert NativeCarrierBase.allowance_sha256(changed) != launch['budget']['allowance_sha256']
+    with pytest.raises(CarrierError, match='NATIVE_ASSIGNMENT_MISMATCH') as rejected:
+        NativeCarrierBase.launch(changed, bound.handle, launch, prompt, permit_until=bound.now + 5)
+    assert rejected.value.code == 'NATIVE_ASSIGNMENT_MISMATCH'
+    assert bound.peer.methods == []
+    assert bound.session.status(bound.invocation)['state'] == 'prepared'
+
+
+def test_native_base_absent_intent_never_exposes_or_recreates_a_turn(bound):
+    """Observe an unlaunched job without allowing any provider or journal effect."""
+    adapter = bound.adapter
+    before = bound.session.store.read().head
+    _, physical = bound.session._invocation(bound.invocation)
+    assert not NativeCarrierBase.admission_claim(adapter, physical, bound.handle)
+    assert not NativeCarrierBase.requires_reconciliation(adapter, bound.handle)
+    assert NativeCarrierBase.status(adapter, bound.handle) is None
+    assert NativeCarrierBase.capture(adapter, bound.handle) is None
+    assert NativeCarrierBase.confirmed_no_dispatch(adapter, bound.handle) is None
+    assert NativeCarrierBase.cancel(adapter, bound.handle) is None
+    assert NativeCarrierBase.reconcile(adapter, bound.handle) is None
+    assert bound.peer.methods == []
+    assert bound.session.store.read().head == before
+    assert not adapter._intent.exists() and not adapter._cancel.exists()
+
+
+def test_native_base_rejects_foreign_lease_without_touching_peer(bound):
+    """A missing or wrongly typed lease cannot mint another launch envelope."""
+    adapter = bound.make(read_job=lambda: None)
+    before = bound.session.store.read().head
+    with pytest.raises(CarrierError, match='NATIVE_JOB_SCOPE_MISMATCH'):
+        NativeCarrierBase.prepare_launch(adapter, object_id=bound.launch['object'],
+                                         deadline=bound.launch['deadline'])
+    assert bound.session.store.read().head == before
+    assert not adapter._intent.exists()
+    assert bound.peer.methods == []

@@ -20,6 +20,42 @@ it('takes an immutable nine-field palette snapshot and rejects invalid unresolve
   expect(() => canvasPalette({ ...input, node: 'url(https://example.invalid)' })).toThrow(); expect(() => canvasPalette({ ...input, edge: '#abc' })).toThrow();
   const { finding: _finding, ...missing } = input; expect(() => canvasPalette(missing)).toThrow(); expect(() => canvasPalette(null)).toThrow();
 });
+it('uses the current selection for edge styling without changing the source record', () => {
+  const selected = vi.fn<() => string | null>().mockReturnValue(null);
+  const reducers = canvasReducers(selected);
+  expect(reducers).toHaveProperty('edgeReducer');
+  const graph = new MultiDirectedGraph();
+  const edge = { color: '#000000', size: 1.5, label: 'Relation' };
+  const state = { isHovered: false, isLabelHovered: false, isHidden: false, isHighlighted: false, parallelIndex: 0, parallelCount: 1 };
+  const view = { isIdle: true, isPanning: false, isZooming: false, isDragging: false, hasHovered: false, hasHighlighted: false };
+  const active = evaluateEdgeStyle(canvasOptions().styles?.edges, edge, state, view, graph);
+  expect(reducers.edgeReducer!('edge', active, edge, state, view, graph)).toEqual({ color: DEFAULT_CANVAS_PALETTE.edge });
+  selected.mockReturnValue('edge');
+  expect(reducers.edgeReducer!('edge', active, edge, state, view, graph)).toEqual({
+    color: DEFAULT_CANVAS_PALETTE.selected, size: 3, depth: 'topEdges',
+  });
+  expect(edge).toEqual({ color: '#000000', size: 1.5, label: 'Relation' });
+});
+
+it('takes the current finding selection from the reducer without modifying its source size', () => {
+  const selected = vi.fn().mockReturnValue(null);
+  const reducers = canvasReducers(selected);
+  expect(reducers).toHaveProperty('nodeReducer');
+  const graph = new MultiDirectedGraph();
+  const attrs = { size: 9, color: '#000000', label: 'Finding', x: 0, y: 0, kind: 'finding', shape: 'diamond' };
+  graph.addNode('finding', attrs);
+  const state = { isHovered: false, isLabelHovered: false, isHidden: false, isHighlighted: false, isDragged: false };
+  const view = { isIdle: true, isPanning: false, isZooming: false, isDragging: false, hasHovered: false, hasHighlighted: false };
+  const active = evaluateNodeStyle(canvasOptions().styles?.nodes, attrs, state, view, graph);
+  expect(reducers.nodeReducer!('finding', active, attrs, state, view, graph)).toEqual({ color: DEFAULT_CANVAS_PALETTE.finding });
+  selected.mockReturnValue('finding');
+  expect(reducers.nodeReducer!('finding', active, attrs, state, view, graph)).toEqual({
+    color: DEFAULT_CANVAS_PALETTE.selected, size: 11, depth: 'topNodes',
+  });
+  expect(graph.getNodeAttribute('finding', 'size')).toBe(9);
+  expect(attrs.size).toBe(9);
+});
+
 it.each([LIGHT_THEME, DARK_THEME].map(theme => [theme.name, theme.canvas] as const))('applies actual %s SDK reducer colors with qualifying text/nontext contrast and non-colour cues', (_name, colors) => {
   const palette = canvasPalette(colors); const options = canvasOptions(); const graph = new MultiDirectedGraph(); const source = { size: 7, color: '#000000', label: 'Node', x: 0, y: 0, kind: 'version', shape: 'circle' }; graph.addNode('node', source);
   const state = { isHovered: false, isLabelHovered: false, isHidden: false, isHighlighted: false, isDragged: false }; const gs = { isIdle: true, isPanning: false, isZooming: false, isDragging: false, hasHovered: false, hasHighlighted: false };

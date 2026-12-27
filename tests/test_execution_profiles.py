@@ -3,10 +3,13 @@
 """Execution preferences are explicit, pinned and independent of authority."""
 import copy
 import json
+from pathlib import Path
+import sys
 
 import pytest
 
 from governed_fixtures import ROOT
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / '.ai/runtime/tools'))
 import execution_profiles as profiles
 import model_router
 
@@ -192,10 +195,21 @@ def test_invalid_registry_does_not_resolve_preferences(tmp_path, registry):
 
 
 def test_local_alternate_workload_keeps_full_model_selection_autonomy(tmp_path, registry):
+    """Distinguish a preference deviation from a claim about a served model."""
     snapshot = profiles.resolve(tmp_path, registry, 'codex', profile='stronger-author')
     workload, selected = profiles.mapping(snapshot, 'author', 'research', registry)
     assert workload == 'research'
     assert selected == registry['providers']['codex']['classes']['research']
+    assert profiles.routing_mode(snapshot) == 'profile'
+    assert profiles.routing_mode({'configured': False}) == 'workload'
+    observation = profiles.routing_observation(snapshot, 'author', workload, selected)
+    assert observation['preference']['workload_class'] == 'heavy'
+    assert observation['selected']['workload_class'] == 'research'
+    assert observation['differs'] is True and observation['served_model'] is None
+    with pytest.raises(ValueError, match='routing_mode'):
+        profiles.routing_mode({'routing_mode': 'unknown'})
+    with pytest.raises(ValueError, match='Selected model identity'):
+        profiles.routing_observation(snapshot, 'author', workload, {})
 
 
 def test_snapshot_validation_preserves_isolation_and_uses_no_ambient_files(tmp_path, registry):

@@ -11,6 +11,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / ".ai/runtime/tools"))
 from content_spec import canonical_hash
 from workflow_role_selection import PROTOCOL, compile_requirements, eligible_roles
+from workflow_specialist_profiles import effective_obligations, profile_for, role_revision
 
 
 @pytest.fixture
@@ -54,6 +55,61 @@ def _evaluate(policy):
     versions = inputs.pop("contract_versions")
     compiled = compile_requirements(catalogue, reviewed, roles, ancestry, versions) if reviewed else None
     return eligible_roles(catalogue, compiled, **inputs)
+
+
+def test_compiled_requirements_pin_the_exact_endpoint_and_deployment(policy):
+    """Keep deployment identities and mapping digests tied to the reviewed endpoint."""
+    catalogue = policy["catalogue"]
+    reviewed = policy["reviewed"]
+    inputs = (policy["roles"], policy["ancestry"], policy["contract_versions"])
+    requirement = reviewed["requirements"][0]
+    result = compile_requirements(catalogue, reviewed, *inputs)
+    assert result["workflow_catalogue"] == catalogue["catalog_hash"]
+    compiled = result["requirements"]
+    assert set(compiled) == {("pilot:1", "trial", "producer")}
+    endpoint = compiled["pilot:1", "trial", "producer"]
+    assert endpoint["digest"] == canonical_hash(requirement)
+    for mapping in requirement["mappings"]:
+        entry = endpoint["mappings"][mapping["slug"]]
+        assert entry["digest"] == canonical_hash(mapping)
+        assert entry["deployments"] == [canonical_hash(mapping["deployments"][0])]
+    repeated = dict(reviewed, requirements=[requirement, deepcopy(requirement)])
+    with pytest.raises(ValueError, match="WORKFLOW_ROLE_DUPLICATE"):
+        compile_requirements(catalogue, repeated, *inputs)
+    with pytest.raises(ValueError, match="WORKFLOW_ROLE_CATALOGUE"):
+        compile_requirements(catalogue, dict(reviewed, workflow_catalogue="other"), *inputs)
+
+
+def test_specialist_profile_pins_role_and_normalizes_only_local_unit_names(policy):
+    """Retain receiver checks, exact contract and controls while normalizing unit names."""
+    row = policy["catalogue"]["bindings"][0]
+    binding = row["variant_bindings"]["trial"]
+    row.update(handover="Versioned evidence", receiver_checks=["exact subject"])
+    binding["acceptance_criterion"] = "Review the exact evidence."
+    binding["handoff_content_contract"]["units"][0]["id"] = "handoff/pilot:1.source"
+    original = deepcopy(binding)
+    obligations, units = effective_obligations(row, binding)
+    assert units == {"handoff/pilot:1.source": "source"}
+    assert obligations["content"]["id"] == "local-handoff"
+    assert obligations["content"]["units"] == [{"id": "source"}]
+    assert obligations["receiver_checks"] == row["receiver_checks"]
+    assert binding == original
+    base = policy["roles"]["security-engineer"]
+    contract = policy["reviewed"]["requirements"][0]["contract"]
+    profile = profile_for(row, binding, base, contract)
+    assert profile["contract"] == {**contract, "digest": canonical_hash(contract)}
+    assert profile["controls"] == base
+    assert profile["obligations"] == obligations
+    pin = "a" * 64
+    assert role_revision(base, pin) == canonical_hash({"role": base, "instruction_blob": pin})
+    assert role_revision(base, pin) != role_revision(base, "b" * 64)
+    with pytest.raises(ValueError, match="WORKFLOW_PROFILE_DIGEST"):
+        role_revision(base, "unbound")
+    with pytest.raises(ValueError, match="WORKFLOW_PROFILE_CONTRACT"):
+        profile_for(row, binding, base, dict(contract, id="assessor:1"))
+    binding["handoff_content_contract"]["units"].append({"id": "source"})
+    with pytest.raises(ValueError, match="WORKFLOW_PROFILE_UNIT_COLLISION"):
+        effective_obligations(row, binding)
 
 
 @pytest.mark.parametrize("product", ["splunk-es", "qradar-siem"])

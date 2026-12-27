@@ -57,7 +57,11 @@ describe('read-only React application entry', () => {
     expect(bridge.importSnapshot).toHaveBeenCalledOnce(); expect(bridge.getState).toHaveBeenCalledTimes(2);
   });
   it('provides named source, search, graph and evidence controls while awaiting initialization', () => {
-    const html = render(new ExploreController(api));
+    const html = renderToStaticMarkup(createElement(ExplorerApp, { api, presentation: new ExploreController(api) }));
+    expect(html).toContain('<h1>Fabric Explorer</h1>');
+    expect(html).toContain('aria-label="Source and history actions"');
+    expect(html).toContain('Application initialization is in progress.');
+    expect(html).toContain('data-canvas-ready="false" aria-hidden="true"');
     expect(html).toContain('Open sources…'); expect(html).toContain('Read-only'); expect(html).toContain('No snapshot imported.');
     expect(html).toContain('id="search-text"'); expect(html).toContain('Visible vertices in the current bounded graph projection'); expect(html).toContain('Select a vertex or relation');
     expect(html).not.toContain('id="import"'); expect(html).not.toContain('Import sources</button>'); expect(html).not.toContain('contenteditable');

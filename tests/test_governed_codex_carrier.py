@@ -4,6 +4,7 @@
 import base64
 from contextlib import contextmanager
 import json
+from pathlib import Path
 import sys
 import time
 from textwrap import dedent
@@ -12,9 +13,10 @@ from unittest.mock import Mock
 
 import pytest
 
-from test_governed_native_batches import _choice, _layer_session, _role_result, lc, layered
-
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / '.ai/runtime/tools'))
 import governed_codex_carrier as carrier
+from test_governed_native_batches import _choice, _layer_session, _role_result, lc, layered
 
 
 @pytest.fixture
@@ -973,6 +975,12 @@ def test_stdio_roundtrips_utf8_and_rejects_unsolicited_tools(tmp_path):
         send({'id': init['id'], 'result': {}})
         assert read() == {'method': 'initialized'}
         request = read()
+        assert request == {'method': 'fixture/observe', 'params': {'value': 'café'}}
+        send({'id': 990, 'method': 'unregistered/tool'})
+        denial = read()
+        assert denial['id'] == 990 and denial['error']['code'] == -32601
+        send({'method': 'fixture/ack', 'params': request['params']})
+        request = read()
         assert request['method'] == 'turn/start'
         send({'id': 991, 'method': 'unknown/tool', 'params': {}})
         denied = read()
@@ -984,8 +992,17 @@ def test_stdio_roundtrips_utf8_and_rejects_unsolicited_tools(tmp_path):
     executable.chmod(0o700)
     phrase = 'Exact cafe\u0301 🛠\nSecond line Ω'
     schema = {'type': 'object', 'properties': {'exact': {'type': 'string'}}}
-    with carrier._capture_diagnostics(tmp_path, True), carrier.Stdio(executable, tmp_path).open() as rpc:
-        response = rpc.call('turn/start', {'text': phrase, 'outputSchema': schema}, time.monotonic() + 5)
+    peer = carrier.Stdio(executable, tmp_path)
+    with carrier._capture_diagnostics(tmp_path, True), peer.open() as rpc:
+        assert rpc is peer and peer.process.poll() is None
+        deadline = time.monotonic() + 5
+        peer.send({'method': 'fixture/observe', 'params': {'value': 'café'}}, deadline)
+        request = peer.receive(deadline)
+        assert request == {'id': 990, 'method': 'unregistered/tool'}
+        peer.deny(request, deadline)
+        assert peer.receive(deadline) == {'method': 'fixture/ack', 'params': {'value': 'café'}}
+        response = peer.call('turn/start', {'text': phrase, 'outputSchema': schema}, deadline)
+    assert peer.process.poll() is not None
     assert response == {'exact': phrase}
     trace, = tmp_path.glob('debug-*.jsonl')
     assert trace.stat().st_mode & 0o777 == 0o600

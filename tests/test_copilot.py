@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / '.ai/setup/web'))
 
 import ir
-from adapters import copilot
+import adapters.copilot as copilot
 from routing import route
 
 
@@ -53,7 +53,8 @@ def test_catalogue_paths_reject_unsafe_or_aliased_logical_members(paths):
 
 
 def test_adapter_maps_skill_and_licence_roots(skill):
-    adapter, members = skill
+    _, members = skill
+    adapter = copilot.CopilotSkillAdapter('example', copilot.catalogue_paths(['index.json', 'manifest.json']))
     assert adapter.spec.host == 'copilot' and adapter.spec.manifest_path is None
     assert adapter.manifest() is None
     assert adapter.map_path('LICENSE') == 'LICENSE.txt'
@@ -77,9 +78,11 @@ def test_adapter_rejects_prohibited_member(skill, path, message):
 
 
 def test_adapter_rejects_missing_link_and_tampered_catalogue(skill):
-    adapter, members = skill
-    with pytest.raises(ValueError, match='missing Markdown reference'):
+    _, members = skill
+    adapter = copilot.CopilotSkillAdapter('example', copilot.catalogue_paths(['index.json', 'manifest.json']))
+    with pytest.raises(ValueError) as rejected:
         adapter.validate({path: raw for path, raw in members.items() if path != 'references/roles/example.md'})
+    assert 'missing Markdown reference' in str(rejected.value)
     with pytest.raises(ValueError, match='member digest mismatch'):
         adapter.validate(members | {'references/catalogue/index.json': b'{}'})
 

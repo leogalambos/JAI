@@ -4,6 +4,7 @@
 /** Deterministic phase tests: no timer sleeps, GPU, or source access. */
 import { expect, it, vi } from 'vitest';
 import { PhasedCanvasView, scheduleCanvasTask } from '../src/renderer/canvas-phases.js';
+import type { CanvasTaskScheduler } from '../src/renderer/canvas-phases.js';
 import type { GraphProjection } from '@jai/fabric-explorer-contracts';
 import type { LayoutResult } from '../src/layout/types.js';
 import type { GraphCanvas } from '../src/renderer/canvas/index.js';
@@ -11,6 +12,21 @@ import type { CanvasPalette } from '../src/renderer/canvas/palette.js';
 import { DEFAULT_CANVAS_PALETTE } from '../src/renderer/canvas/palette.js';
 const projection = { snapshot: { sessionId: 's', generation: '1' }, vertices: [{ id: 'v' }], edges: [] } as unknown as GraphProjection;
 const layout = { binding: projection.snapshot } as unknown as LayoutResult;
+function awaitTask(scheduler: CanvasTaskScheduler): Promise<void> {
+  return new Promise<void>(resolve => scheduler(resolve));
+}
+
+it('cancels a queued task twice without losing the next scheduled publication', async () => {
+  const scheduler: CanvasTaskScheduler = scheduleCanvasTask;
+  const stale = vi.fn();
+  const cancel = scheduleCanvasTask(stale);
+  expect(cancel).toEqual(expect.any(Function));
+  cancel();
+  cancel();
+  await awaitTask(scheduler);
+  expect(stale).not.toHaveBeenCalled();
+});
+
 function fixture() {
   const tasks: { run: () => void; cancelled: boolean }[] = [];
   const schedule = (run: () => void) => { const task = { run, cancelled: false }; tasks.push(task); return () => { task.cancelled = true; }; };
@@ -104,10 +120,15 @@ it('owns and closes both message ports for deferred execution and cancellation',
     constructor() { channels.push(this); }
   });
   try {
-    const run = vi.fn(); scheduleCanvasTask(run); expect(run).not.toHaveBeenCalled();
+    const run = vi.fn();
+    scheduleCanvasTask(run);
+    expect(channels[0]!.port2.postMessage).toHaveBeenCalledWith(null);
+    expect(run).not.toHaveBeenCalled();
     channels[0]!.port1.onmessage!(); expect(run).toHaveBeenCalledOnce();
     for (const port of [channels[0]!.port1, channels[0]!.port2]) expect(port.close).toHaveBeenCalledOnce();
-    const cancel = scheduleCanvasTask(run); cancel(); cancel(); channels[1]!.port1.onmessage!(); expect(run).toHaveBeenCalledOnce();
+    const cancel = scheduleCanvasTask(run);
+    expect(channels[1]!.port2.postMessage).toHaveBeenCalledWith(null);
+    cancel(); cancel(); channels[1]!.port1.onmessage!(); expect(run).toHaveBeenCalledOnce();
     for (const port of [channels[1]!.port1, channels[1]!.port2]) expect(port.close).toHaveBeenCalledOnce();
   } finally { vi.unstubAllGlobals(); }
 });

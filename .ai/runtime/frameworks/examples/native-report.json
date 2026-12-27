@@ -1,0 +1,674 @@
+{
+  "schema": "jai.risk/1",
+  "digest": "d7650e29653cd5fa8a640dd86941769777d673f5799f7e5ce1de4509490f4665",
+  "context": {
+    "id": "quarter",
+    "scope": "Synthetic book delivery service",
+    "objective": "Complete inter-branch book deliveries on schedule.",
+    "owner": "Library operations lead",
+    "as_of": "2026-03-31",
+    "horizon_days": 90,
+    "source": "12ea0a6aec6c7f4f17f1c780ca3cbf1d3cec03a5a21cae2d02511ae1b0bd643b",
+    "appetite": {
+      "policy": "library.appetite",
+      "version": "1.0.0",
+      "authority": "Service owner",
+      "evidence": "11d70c0cb942bdfa0763538873f29fb4d14ed0e62436c562378b1d5101e619eb",
+      "threat_max": "medium",
+      "opportunity_min": "medium",
+      "rationale": "The synthetic owner requires escalation for high disruption."
+    }
+  },
+  "evidence": [
+    {
+      "id": "12ea0a6aec6c7f4f17f1c780ca3cbf1d3cec03a5a21cae2d02511ae1b0bd643b",
+      "blob": "848fd11c67865a5b9d595ef25a9996707799c14dc916cc2f799f439112f110ae",
+      "kind": "source",
+      "as_of": "2026-03-01",
+      "valid_until": "2026-06-30",
+      "status": "supported"
+    },
+    {
+      "id": "11d70c0cb942bdfa0763538873f29fb4d14ed0e62436c562378b1d5101e619eb",
+      "blob": "ce8c9ef47b6f0d0887fd55458e2ce5f80ca0f2626ca5db3afb37c032f491f07e",
+      "kind": "decision",
+      "as_of": "2026-03-01",
+      "valid_until": "2026-06-30",
+      "status": "supported"
+    },
+    {
+      "id": "b8d45985310c9af49ca2dd44c00790ed429c5c82b1012ad6508b2c12342ed1f7",
+      "blob": "d7e905745d9ab6875a54b7a1389b1ad108aae9f3fa9e704417d22c3b552a466f",
+      "kind": "implementation",
+      "as_of": "2026-03-01",
+      "valid_until": "2026-06-30",
+      "status": "supported"
+    },
+    {
+      "id": "192724b2d914b5d36c2536d6935a8b93d6035b7477c15bb15940e00b1504773c",
+      "blob": "4a34aff9a79667e9e90bd001167317da2cd9cfb5669c8f04e293e4a73d659778",
+      "kind": "operation",
+      "as_of": "2026-03-01",
+      "valid_until": "2026-06-30",
+      "status": "supported"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "RO-001",
+      "cause": "The shared dispatch queue may stall.",
+      "event": "A stall could delay route assignment beyond the collection window if both independent bypass routes fail concurrently.",
+      "consequence": "Several branches could lose a day of service.",
+      "kind": "threat",
+      "dependencies": [
+        "dispatch"
+      ],
+      "context": "quarter",
+      "scope": "Synthetic book delivery service",
+      "horizon_days": 90,
+      "asset": "Dispatch queue",
+      "outcome": "On-time delivery",
+      "owner": "Dispatch lead",
+      "attributes": [
+        "BA-001"
+      ],
+      "control_assumptions": [
+        "The synthetic model assumes either bypass route alone can meet the deadline. The routes operate independently of each other and the queue. A shared failure mode would invalidate the rare rating."
+      ],
+      "evidence": [
+        "12ea0a6aec6c7f4f17f1c780ca3cbf1d3cec03a5a21cae2d02511ae1b0bd643b"
+      ],
+      "status": "supported"
+    },
+    {
+      "id": "RO-002",
+      "cause": "Duplicate requests can fill the dispatch queue.",
+      "event": "A dispatch retry could allocate the same parcel twice.",
+      "consequence": "One branch receives a late parcel.",
+      "kind": "threat",
+      "dependencies": [
+        "dispatch"
+      ],
+      "context": "quarter",
+      "scope": "Synthetic book delivery service",
+      "horizon_days": 90,
+      "asset": "Dispatch queue",
+      "outcome": "On-time delivery",
+      "owner": "Dispatch lead",
+      "attributes": [
+        "BA-001"
+      ],
+      "control_assumptions": [
+        "The exercise assumes retries continue under the observed queue conditions. Duplicate allocation can delay a parcel even when both bypass routes are available."
+      ],
+      "evidence": [
+        "12ea0a6aec6c7f4f17f1c780ca3cbf1d3cec03a5a21cae2d02511ae1b0bd643b"
+      ],
+      "status": "supported"
+    },
+    {
+      "id": "RO-003",
+      "cause": "A spare delivery slot may be available.",
+      "event": "If a spare slot opens, consolidated requests could take a direct route before the usual next-day transfer.",
+      "consequence": "Several branches could receive books one day earlier.",
+      "kind": "opportunity",
+      "dependencies": [
+        "routing"
+      ],
+      "context": "quarter",
+      "scope": "Synthetic book delivery service",
+      "horizon_days": 90,
+      "asset": "Dispatch queue",
+      "outcome": "On-time delivery",
+      "owner": "Dispatch lead",
+      "attributes": [
+        "BA-001"
+      ],
+      "control_assumptions": [
+        "The exercise assumes compatible requests and spare capacity. The benefit depends on meeting the earlier deadline without displacing other deliveries."
+      ],
+      "evidence": [
+        "12ea0a6aec6c7f4f17f1c780ca3cbf1d3cec03a5a21cae2d02511ae1b0bd643b"
+      ],
+      "status": "supported"
+    }
+  ],
+  "assessments": [
+    {
+      "id": "assessment-1-inherent",
+      "scenario": "RO-001",
+      "context": "quarter",
+      "method": "529727c46a64841dc2b30e7d9ad32e6524bfaca694754109dfc8aab97e7b8f81",
+      "criteria": "b82f463be6b2130622d34420dd37e88acf0cf37b6806810107dff44400ce9fc6",
+      "as_of": "2026-03-31",
+      "basis": "inherent",
+      "likelihood": "rare",
+      "impact": "major",
+      "band": "medium",
+      "decision": "within",
+      "evidence": [
+        "12ea0a6aec6c7f4f17f1c780ca3cbf1d3cec03a5a21cae2d02511ae1b0bd643b"
+      ],
+      "assumptions": [
+        "Assume a simultaneous bypass outage during a stall without the proposed reduction. The baseline count of two late deliveries is a fictional input."
+      ],
+      "confidence": "medium",
+      "rationale": "Both independent routes would have to fail together for the stall to cause missed windows. Several branches could lose a day. The rare rating is conditional on route independence.",
+      "limits": "These synthetic assumptions do not establish empirical likelihood or seasonal performance.",
+      "controls": [],
+      "measurements": [],
+      "treatment": null,
+      "dimensions": [
+        {
+          "id": "late-deliveries",
+          "unit": "count",
+          "value": 2,
+          "evidence": "12ea0a6aec6c7f4f17f1c780ca3cbf1d3cec03a5a21cae2d02511ae1b0bd643b"
+        }
+      ]
+    },
+    {
+      "id": "assessment-2-inherent",
+      "scenario": "RO-002",
+      "context": "quarter",
+      "method": "529727c46a64841dc2b30e7d9ad32e6524bfaca694754109dfc8aab97e7b8f81",
+      "criteria": "b82f463be6b2130622d34420dd37e88acf0cf37b6806810107dff44400ce9fc6",
+      "as_of": "2026-03-31",
+      "basis": "inherent",
+      "likelihood": "likely",
+      "impact": "limited",
+      "band": "medium",
+      "decision": "outside",
+      "evidence": [
+        "12ea0a6aec6c7f4f17f1c780ca3cbf1d3cec03a5a21cae2d02511ae1b0bd643b"
+      ],
+      "assumptions": [
+        "Assume six late deliveries from duplicate allocation without duplicate rejection. This is a fictional baseline count."
+      ],
+      "confidence": "medium",
+      "rationale": "Retries are expected under the assumed queue pressure. Duplicate allocation could affect one branch in a single delivery window.",
+      "limits": "These synthetic assumptions do not establish empirical likelihood or seasonal performance.",
+      "controls": [],
+      "measurements": [],
+      "treatment": null,
+      "dimensions": [
+        {
+          "id": "late-deliveries",
+          "unit": "count",
+          "value": 6,
+          "evidence": "12ea0a6aec6c7f4f17f1c780ca3cbf1d3cec03a5a21cae2d02511ae1b0bd643b"
+        }
+      ]
+    },
+    {
+      "id": "assessment-3-inherent",
+      "scenario": "RO-003",
+      "context": "quarter",
+      "method": "529727c46a64841dc2b30e7d9ad32e6524bfaca694754109dfc8aab97e7b8f81",
+      "criteria": "b82f463be6b2130622d34420dd37e88acf0cf37b6806810107dff44400ce9fc6",
+      "as_of": "2026-03-31",
+      "basis": "inherent",
+      "likelihood": "likely",
+      "impact": "major",
+      "band": "high",
+      "decision": "within",
+      "evidence": [
+        "12ea0a6aec6c7f4f17f1c780ca3cbf1d3cec03a5a21cae2d02511ae1b0bd643b"
+      ],
+      "assumptions": [
+        "Assume compatible requests and a spare slot this quarter. Two late deliveries are a hypothetical count for the eligible group under usual routing."
+      ],
+      "confidence": "medium",
+      "rationale": "The spare slot could let several branches gain a day of service. The benefit depends on availability at the earlier cutoff.",
+      "limits": "These synthetic assumptions do not establish empirical likelihood or seasonal performance.",
+      "controls": [],
+      "measurements": [],
+      "treatment": null,
+      "dimensions": [
+        {
+          "id": "late-deliveries",
+          "unit": "count",
+          "value": 2,
+          "evidence": "12ea0a6aec6c7f4f17f1c780ca3cbf1d3cec03a5a21cae2d02511ae1b0bd643b"
+        }
+      ]
+    },
+    {
+      "id": "assessment-1-observed-residual",
+      "scenario": "RO-001",
+      "context": "quarter",
+      "method": "529727c46a64841dc2b30e7d9ad32e6524bfaca694754109dfc8aab97e7b8f81",
+      "criteria": "b82f463be6b2130622d34420dd37e88acf0cf37b6806810107dff44400ce9fc6",
+      "as_of": "2026-03-31",
+      "basis": "observed-residual",
+      "likelihood": "rare",
+      "impact": "limited",
+      "band": "low",
+      "decision": "within",
+      "evidence": [
+        "12ea0a6aec6c7f4f17f1c780ca3cbf1d3cec03a5a21cae2d02511ae1b0bd643b",
+        "b8d45985310c9af49ca2dd44c00790ed429c5c82b1012ad6508b2c12342ed1f7",
+        "192724b2d914b5d36c2536d6935a8b93d6035b7477c15bb15940e00b1504773c"
+      ],
+      "assumptions": [
+        "The synthetic log attributes two late deliveries in one window to a stall with simultaneous bypass failures."
+      ],
+      "confidence": "medium",
+      "rationale": "The remaining disruption affected one window. The rare rating still depends on the independent-route assumption. The count does not establish a failure rate or prove effectiveness.",
+      "limits": "These synthetic assumptions do not establish empirical likelihood or seasonal performance.",
+      "controls": [
+        "dispatch"
+      ],
+      "measurements": [
+        "ME-001"
+      ],
+      "treatment": "treatment-1",
+      "dimensions": [
+        {
+          "id": "late-deliveries",
+          "unit": "count",
+          "value": 2,
+          "evidence": "192724b2d914b5d36c2536d6935a8b93d6035b7477c15bb15940e00b1504773c",
+          "measurement": "ME-001"
+        }
+      ]
+    },
+    {
+      "id": "assessment-3-projected",
+      "scenario": "RO-003",
+      "context": "quarter",
+      "method": "529727c46a64841dc2b30e7d9ad32e6524bfaca694754109dfc8aab97e7b8f81",
+      "criteria": "b82f463be6b2130622d34420dd37e88acf0cf37b6806810107dff44400ce9fc6",
+      "as_of": "2026-03-31",
+      "basis": "projected",
+      "likelihood": "likely",
+      "impact": "major",
+      "band": "high",
+      "decision": "within",
+      "evidence": [
+        "12ea0a6aec6c7f4f17f1c780ca3cbf1d3cec03a5a21cae2d02511ae1b0bd643b"
+      ],
+      "assumptions": [
+        "Assume the proposed consolidation uses a spare slot without displacing other jobs. Two late deliveries is a projected count for the eligible group."
+      ],
+      "confidence": "medium",
+      "rationale": "The direct route could save a day by avoiding the next-day transfer. The projection assumes slot availability and requires verification at rollout.",
+      "limits": "These synthetic assumptions do not establish empirical likelihood or seasonal performance.",
+      "controls": [
+        "routing"
+      ],
+      "measurements": [],
+      "treatment": "treatment-3",
+      "dimensions": [
+        {
+          "id": "late-deliveries",
+          "unit": "count",
+          "value": 2,
+          "evidence": "12ea0a6aec6c7f4f17f1c780ca3cbf1d3cec03a5a21cae2d02511ae1b0bd643b"
+        }
+      ]
+    },
+    {
+      "id": "assessment-2-observed-residual",
+      "scenario": "RO-002",
+      "context": "quarter",
+      "method": "529727c46a64841dc2b30e7d9ad32e6524bfaca694754109dfc8aab97e7b8f81",
+      "criteria": "b82f463be6b2130622d34420dd37e88acf0cf37b6806810107dff44400ce9fc6",
+      "as_of": "2026-03-31",
+      "basis": "observed-residual",
+      "likelihood": "likely",
+      "impact": "limited",
+      "band": "medium",
+      "decision": "outside",
+      "evidence": [
+        "12ea0a6aec6c7f4f17f1c780ca3cbf1d3cec03a5a21cae2d02511ae1b0bd643b",
+        "b8d45985310c9af49ca2dd44c00790ed429c5c82b1012ad6508b2c12342ed1f7",
+        "192724b2d914b5d36c2536d6935a8b93d6035b7477c15bb15940e00b1504773c"
+      ],
+      "assumptions": [
+        "The synthetic log attributes six late deliveries in one branch window to duplicate allocation."
+      ],
+      "confidence": "medium",
+      "rationale": "The remaining delay affected one delivery window. The six deliveries breach the count limit even though the impact is limited. The count does not establish control effectiveness.",
+      "limits": "These synthetic assumptions do not establish empirical likelihood or seasonal performance.",
+      "controls": [
+        "dispatch"
+      ],
+      "measurements": [
+        "ME-002"
+      ],
+      "treatment": "treatment-2",
+      "dimensions": [
+        {
+          "id": "late-deliveries",
+          "unit": "count",
+          "value": 6,
+          "evidence": "192724b2d914b5d36c2536d6935a8b93d6035b7477c15bb15940e00b1504773c",
+          "measurement": "ME-002"
+        }
+      ]
+    }
+  ],
+  "treatments": [
+    {
+      "id": "treatment-1",
+      "scenario": "RO-001",
+      "assessment": "assessment-1-inherent",
+      "objective": "CO-001",
+      "owner": "Dispatch lead",
+      "due": "2026-04-15",
+      "response": "reduce",
+      "alternatives": [
+        {
+          "response": "retain",
+          "cost": "Current staffing",
+          "constraints": "No new capacity",
+          "expected_change": "Current exposure continues",
+          "side_effects": "Existing queue pressure remains"
+        },
+        {
+          "response": "reduce",
+          "cost": "One engineering day",
+          "constraints": "Requires route testing",
+          "expected_change": "Fewer late deliveries",
+          "side_effects": "Reserve queue may delay low-priority jobs"
+        }
+      ],
+      "dependencies": [
+        "dispatch"
+      ],
+      "implementation_plan": "Test dispatch changes before rollout.",
+      "evidence_plan": "Retain dated dispatch log and deployment record.",
+      "verification": "Recheck the count against the service tolerance.",
+      "authority": "Service owner",
+      "controls": [
+        "dispatch"
+      ],
+      "roadmap": "RM-001"
+    },
+    {
+      "id": "treatment-2",
+      "scenario": "RO-002",
+      "assessment": "assessment-2-inherent",
+      "objective": "CO-001",
+      "owner": "Dispatch lead",
+      "due": "2026-04-15",
+      "response": "reduce",
+      "alternatives": [
+        {
+          "response": "retain",
+          "cost": "Current staffing",
+          "constraints": "No new capacity",
+          "expected_change": "Current exposure continues",
+          "side_effects": "Existing queue pressure remains"
+        },
+        {
+          "response": "reduce",
+          "cost": "One engineering day",
+          "constraints": "Requires route testing",
+          "expected_change": "Fewer late deliveries",
+          "side_effects": "Reserve queue may delay low-priority jobs"
+        }
+      ],
+      "dependencies": [
+        "dispatch"
+      ],
+      "implementation_plan": "Test dispatch changes before rollout.",
+      "evidence_plan": "Retain dated dispatch log and deployment record.",
+      "verification": "Recheck the count against the service tolerance.",
+      "authority": "Service owner",
+      "controls": [
+        "dispatch"
+      ],
+      "roadmap": "RM-001"
+    },
+    {
+      "id": "treatment-3",
+      "scenario": "RO-003",
+      "assessment": "assessment-3-inherent",
+      "objective": "CO-002",
+      "owner": "Dispatch lead",
+      "due": "2026-04-15",
+      "response": "enhance",
+      "alternatives": [
+        {
+          "response": "forgo",
+          "cost": "Current staffing",
+          "constraints": "No new capacity",
+          "expected_change": "Keep the usual next-day transfer and forgo the possible day of earlier service.",
+          "side_effects": "The spare slot remains available for other deliveries."
+        },
+        {
+          "response": "enhance",
+          "cost": "One engineering day",
+          "constraints": "Requires route testing and a spare slot before the cutoff.",
+          "expected_change": "Consolidation could bypass the next-day transfer and deliver books one day earlier than usual.",
+          "side_effects": "Using the slot may delay other jobs if capacity is misjudged."
+        }
+      ],
+      "dependencies": [
+        "routing"
+      ],
+      "implementation_plan": "At rollout, test whether eligible requests can share a direct slot without delaying other jobs.",
+      "evidence_plan": "Record slot availability, the usual transfer schedule and actual delivery times for comparable requests.",
+      "verification": "Compare delivery dates with the usual schedule to test the projected one-day gain. Review displaced jobs and late deliveries against the limit.",
+      "authority": "Service owner",
+      "controls": [
+        "routing"
+      ],
+      "roadmap": "RM-001"
+    }
+  ],
+  "controls": [
+    {
+      "id": "dispatch",
+      "description": "Reject duplicate jobs and route stalled requests to a reserve queue.",
+      "state": "operating",
+      "evidence": [
+        "b8d45985310c9af49ca2dd44c00790ed429c5c82b1012ad6508b2c12342ed1f7",
+        "192724b2d914b5d36c2536d6935a8b93d6035b7477c15bb15940e00b1504773c"
+      ],
+      "service": "SS-001",
+      "component": "SC-001"
+    },
+    {
+      "id": "routing",
+      "description": "Propose consolidated routes for available slots.",
+      "state": "proposed",
+      "evidence": [],
+      "service": "SS-001",
+      "component": "SC-001"
+    }
+  ],
+  "measurements": [
+    {
+      "id": "ME-001",
+      "scenario": "RO-001",
+      "attribute": "BA-001",
+      "control": "dispatch",
+      "indicator": "Late deliveries",
+      "source": "Dispatch log",
+      "unit": "count",
+      "calculation": "Count each late inter-branch delivery once in the synthetic dispatch log for January 1 through March 31, 2026. Include only stalls with simultaneous bypass failures. Exclude duplicate allocations counted in ME-002.",
+      "threshold": 5,
+      "owner": "Dispatch lead",
+      "frequency_days": 7,
+      "trigger": "More than five missed dates",
+      "as_of": "2026-03-31",
+      "value": 2,
+      "evidence": "192724b2d914b5d36c2536d6935a8b93d6035b7477c15bb15940e00b1504773c",
+      "assurance": "EV-001"
+    },
+    {
+      "id": "ME-002",
+      "scenario": "RO-002",
+      "attribute": "BA-001",
+      "control": "dispatch",
+      "indicator": "Late deliveries",
+      "source": "Dispatch log",
+      "unit": "count",
+      "calculation": "Count each late inter-branch delivery once in the synthetic dispatch log for January 1 through March 31, 2026. Include only duplicate allocations. Exclude stalls with simultaneous bypass failures counted in ME-001.",
+      "threshold": 5,
+      "owner": "Dispatch lead",
+      "frequency_days": 7,
+      "trigger": "More than five missed dates",
+      "as_of": "2026-03-31",
+      "value": 6,
+      "evidence": "192724b2d914b5d36c2536d6935a8b93d6035b7477c15bb15940e00b1504773c",
+      "assurance": "EV-002"
+    }
+  ],
+  "proposals": [
+    {
+      "id": "proposal-1",
+      "assessment": "assessment-1-observed-residual",
+      "criteria": "b82f463be6b2130622d34420dd37e88acf0cf37b6806810107dff44400ce9fc6",
+      "scope": "Synthetic book delivery service",
+      "authority": "Service owner",
+      "delegation": "11d70c0cb942bdfa0763538873f29fb4d14ed0e62436c562378b1d5101e619eb",
+      "rationale": "Consider retaining the disruption for RO-001 alone. Escalate the service-wide breach separately.",
+      "effective": "2026-03-31",
+      "expiry": "2026-06-30",
+      "triggers": [
+        "Service breach or route change"
+      ],
+      "status": "proposed"
+    }
+  ],
+  "gaps": [
+    {
+      "id": "gap-1",
+      "subject": "RO-002",
+      "severity": "non-blocking",
+      "reason": "No weekend comparison in the working-day scope.",
+      "owner": "Dispatch lead",
+      "evidence": [
+        "12ea0a6aec6c7f4f17f1c780ca3cbf1d3cec03a5a21cae2d02511ae1b0bd643b"
+      ]
+    }
+  ],
+  "architecture": {
+    "BD-001": {},
+    "BA-001": {
+      "drivers": [
+        "BD-001"
+      ]
+    },
+    "RO-001": {
+      "attributes": [
+        "BA-001"
+      ]
+    },
+    "RO-002": {
+      "attributes": [
+        "BA-001"
+      ]
+    },
+    "RO-003": {
+      "attributes": [
+        "BA-001"
+      ]
+    },
+    "CO-001": {
+      "attributes": [
+        "BA-001"
+      ],
+      "risks": [
+        "RO-001",
+        "RO-002"
+      ]
+    },
+    "CO-002": {
+      "attributes": [
+        "BA-001"
+      ],
+      "risks": [
+        "RO-003"
+      ]
+    },
+    "PL-001": {
+      "objectives": [
+        "CO-001",
+        "CO-002"
+      ]
+    },
+    "SS-001": {
+      "objectives": [
+        "CO-001",
+        "CO-002"
+      ],
+      "policies": [
+        "PL-001"
+      ]
+    },
+    "SM-001": {
+      "services": [
+        "SS-001"
+      ]
+    },
+    "SC-001": {
+      "mechanisms": [
+        "SM-001"
+      ]
+    },
+    "ME-001": {
+      "attributes": [
+        "BA-001"
+      ],
+      "services": [
+        "SS-001"
+      ]
+    },
+    "EV-001": {
+      "measures": [
+        "ME-001"
+      ]
+    },
+    "RM-001": {
+      "objectives": [
+        "CO-001",
+        "CO-002"
+      ],
+      "components": [
+        "SC-001"
+      ]
+    },
+    "ME-002": {
+      "attributes": [
+        "BA-001"
+      ],
+      "services": [
+        "SS-001"
+      ]
+    },
+    "EV-002": {
+      "measures": [
+        "ME-002"
+      ]
+    }
+  },
+  "profiles": [
+    {
+      "attribute": "BA-001",
+      "metric": "Late deliveries",
+      "unit": "count",
+      "target": 2,
+      "tolerance": 5,
+      "direction": "maximum",
+      "owner": "Service owner",
+      "evidence": "11d70c0cb942bdfa0763538873f29fb4d14ed0e62436c562378b1d5101e619eb"
+    }
+  ],
+  "aggregation": {
+    "status": "separate",
+    "rationale": "Keep the dependent scenarios and their ratings separate. In this fictional quarter each late delivery has one primary cause. ME-001 and ME-002 exhaust the working-day log without overlap. Two plus six gives eight late deliveries across the service, above five. The RO-001 result applies only to its two deliveries."
+  },
+  "absence": null,
+  "deferred_monitoring": [
+    {
+      "treatment": "treatment-3",
+      "rationale": "The proposed route remains in design. Verify slot availability and delivery performance at rollout.",
+      "evidence": "12ea0a6aec6c7f4f17f1c780ca3cbf1d3cec03a5a21cae2d02511ae1b0bd643b"
+    }
+  ]
+}

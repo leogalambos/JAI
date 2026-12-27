@@ -4,6 +4,7 @@
 
 from dataclasses import replace
 from io import BytesIO
+from pathlib import Path
 import os
 import subprocess
 import sys
@@ -13,9 +14,11 @@ from zipfile import ZipFile
 import pytest
 from jsonschema import Draft202012Validator
 
-from test_web_inventory import ROOT, WEB, _clone, ir
+from test_web_inventory import ROOT, _clone, ir
 
+WEB = Path(__file__).resolve().parents[1] / ".ai/setup/web"
 sys.path.insert(0, str(ROOT / ".ai/runtime/tools"))
+sys.path.insert(0, str(WEB))
 
 from mcp_b0.registry import tool_matrix
 import mcp_package
@@ -75,7 +78,9 @@ def test_prepare_runtime_projects_registered_tools_and_private_operator_template
     raw = (output / "connection.json").read_bytes()
     descriptor = ir._decode(raw)
     expected = tool_matrix()["operations"]
-    plan = mcp_package.package_plan(ROOT, profile=profile)[0]
+    plan, adapter, options = mcp_package.package_plan(ROOT, profile=profile)
+    assert adapter.required_tools == plan.required_tools
+    assert options["profile"] == profile
     assert digest == ir._sha(raw)
     assert descriptor["qualification"] == "UNQUALIFIED" and descriptor["connection"] == "unbound"
     assert descriptor["execution_carrier"] is None

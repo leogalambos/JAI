@@ -18,6 +18,25 @@ sys.path.insert(0, str(TOOLS))
 import findings
 
 
+def test_review_cli_filters_open_items_and_reports_stored_evidence(tmp_path, monkeypatch, capsys):
+    """Check the persisted review and its filtered and full public CLI views."""
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(findings, 'HOME', str(tmp_path / 'scratch'))
+    review = tmp_path / 'review.json'
+    item = dict(title='Wrong total', severity='low', kind='defect', location='table.md:4',
+                criterion='accuracy', evidence='Two rows sum to five', recommendation='Correct total')
+    review.write_text(json.dumps(dict(reviewer='reviewer', criteria='accuracy', findings=[item])))
+    findings.cmd_add(Namespace(ledger='review', file=str(review)))
+    assert 'F-0001' in capsys.readouterr().out
+    assert findings.load('review')[0]['data']['findings'] == [dict(item, id='F-0001')]
+    findings.cmd_list(Namespace(ledger='review', state='verified'))
+    assert capsys.readouterr().out == ''
+    findings.cmd_list(Namespace(ledger='review', state='open'))
+    assert 'F-0001  open' in capsys.readouterr().out
+    findings.cmd_report(Namespace(ledger='review'))
+    assert '| F-0001 | open | 0 | low | defect | `table.md:4` | Wrong total | Correct total |' in capsys.readouterr().out
+
+
 class FindingsArchiveTest(unittest.TestCase):
     def setUp(self):
         self.temporary = tempfile.TemporaryDirectory()
@@ -225,6 +244,7 @@ class FindingsArchiveTest(unittest.TestCase):
                 findings.path(name)
 
     def test_review_resolution_verification_and_reports_survive_snapshot_parser(self):
+        """Check separation of duties and exact state through the CLI and ledger."""
         review = self.workspace / 'review.json'
         review.write_text(json.dumps({'reviewer': 'reviewer', 'target': 'docs/',
             'criteria': 'synthetic accuracy criterion', 'findings': [{
@@ -235,6 +255,7 @@ class FindingsArchiveTest(unittest.TestCase):
         output = io.StringIO()
         with contextlib.redirect_stdout(output):
             findings.cmd_add(Namespace(ledger='lifecycle', file=str(review)))
+            self.assertIn('F-0001', output.getvalue())
             self.assertEqual(1, findings.cmd_status(Namespace(ledger='lifecycle')))
             with self.assertRaises(findings.LedgerError):
                 findings.cmd_resolve(Namespace(ledger='lifecycle', id='F-0001',
@@ -247,7 +268,9 @@ class FindingsArchiveTest(unittest.TestCase):
             findings.cmd_verify(Namespace(ledger='lifecycle', id='F-0001',
                 by='reviewer', ok=True, note='Compared with source'))
             findings.cmd_list(Namespace(ledger='lifecycle', state='verified'))
+            self.assertIn('F-0001  verified', output.getvalue())
             findings.cmd_report(Namespace(ledger='lifecycle'))
+            self.assertIn('# Findings: lifecycle', output.getvalue())
             self.assertEqual(0, findings.cmd_status(Namespace(ledger='lifecycle')))
         events = findings.load('lifecycle')
         self.assertEqual(['add', 'resolve', 'verify'], [event['data']['op'] for event in events])
@@ -281,6 +304,26 @@ class FindingsArchiveTest(unittest.TestCase):
         self.assertEqual('accepted', findings.get(accepted, 'F-0001')['state'])
         self.assertEqual('test', accepted[-1]['data']['approved_via'])
         self.assertIn('expires', accepted[-1]['data'])
+
+    def test_append_and_withdraw_preserve_the_original_review_chain(self):
+        """A withdrawal must extend the chain once and cannot be repeated."""
+        path = self.create_ledger('withdrawal', complete=False)
+        events = findings.load('withdrawal')
+        original = path.read_bytes()
+        details = {'op': 'resolve', 'id': 'F-0001', 'by': 'author', 'note': 'Reworked'}
+        findings.append('withdrawal', events, [details])
+        self.assertEqual(events, findings.load('withdrawal'))
+        self.assertEqual(events[-1]['prev'], events[0]['hash'])
+        self.assertTrue(path.read_bytes().startswith(original))
+        request = Namespace(ledger='withdrawal', id='F-0001', by='reviewer', note='Evidence withdrawn')
+        with contextlib.redirect_stdout(io.StringIO()) as output:
+            findings.cmd_withdraw(request)
+        self.assertIn('F-0001  withdrawn', output.getvalue())
+        self.assertEqual(findings.get(findings.load('withdrawal'), 'F-0001')['state'], 'withdrawn')
+        before = path.read_bytes()
+        with self.assertRaisesRegex(findings.LedgerError, 'already withdrawn'):
+            findings.cmd_withdraw(request)
+        self.assertEqual(path.read_bytes(), before)
 
     def test_authority_requires_terminal_or_configured_gate_outside_test_mode(self):
         with patch.dict(os.environ, {'FINDINGS_TEST_AUTHORITY': '0'}):

@@ -5,18 +5,48 @@ import { createHash } from 'node:crypto';
 import { mkdtemp, open, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { importRecordedSources } from '../src/import/recorded-import.js';
 import type { RecordedInput, RecordedReadHandle, RecordedWriteHandle } from '../src/import/recorded-import.js';
 import type { CanonicalFact } from '../src/broker/semantic-types.js';
 const add = { seq: 1, ts: '2026-11-11', hash: 'a'.repeat(64), prev: '0'.repeat(64), data: { op: 'add', reviewer: 'synthetic', target: 'recorded', findings: [{ id: 'F-1', title: 'Ω😀', severity: 'low', kind: 'gap', location: 'x', criterion: 'c', evidence: [], recommendation: 'r' }] } };
-async function files(raw: Buffer, run: (input: RecordedInput, archive: string) => Promise<void>): Promise<void> {
-  const dir = await mkdtemp(join(tmpdir(), 'jai-recorded-')); const source = join(dir, 'source'); const archive = join(dir, 'archive');
-  await writeFile(source, raw); const read = await open(source, 'r'); const write = await open(archive, 'wx+');
-  try { await run({ sourceId: 'synthetic', family: 'findings', byteLength: raw.length, sourceHandle: read, archiveHandle: write }, archive); }
-  finally { await Promise.all([read.close(), write.close()]); await rm(dir, { recursive: true }); }
+async function openFiles(raw: Buffer) {
+  const dir = await mkdtemp(join(tmpdir(), 'jai-recorded-'));
+  const source = join(dir, 'source');
+  const archive = join(dir, 'archive');
+  await writeFile(source, raw);
+  const read = await open(source, 'r');
+  const write = await open(archive, 'wx+');
+  const input: RecordedInput = { sourceId: 'synthetic', family: 'findings', byteLength: raw.length, sourceHandle: read, archiveHandle: write };
+  async function close() {
+    await Promise.all([read.close(), write.close()]);
+    await rm(dir, { recursive: true });
+  }
+  return { input, archive, close };
 }
-for (const terminator of ['\n', '\r\n', '\r', '']) it('retains exact row bytes and span for terminator' + JSON.stringify(terminator), async () => {
+
+async function files(raw: Buffer, run: (input: RecordedInput, archive: string) => Promise<void>): Promise<void> {
+  const { input, archive, close } = await openFiles(raw);
+  try { await run(input, archive); } finally { await close(); }
+}
+
+it('retains the exact digest, row and archived bytes for a newline-terminated record', async () => {
+  const raw = Buffer.from(JSON.stringify(add) + '\n');
+  const { input, archive, close } = await openFiles(raw);
+  try {
+    const sink = vi.fn();
+    const observed = await importRecordedSources([input], sink, { cancelled: vi.fn().mockReturnValue(false) });
+    expect(observed).toMatchObject([{
+      sourceId: input.sourceId, digest: createHash('sha256').update(raw).digest('hex'),
+      verification: { mode: 'recorded' }, sequence: '1',
+    }]);
+    expect(sink).toHaveBeenCalledOnce();
+    expect(sink.mock.calls[0]![0].origin).toMatchObject({ byteOffset: '0', byteLength: String(raw.length) });
+    expect(await readFile(archive)).toEqual(raw);
+  } finally { await close(); }
+});
+
+for (const terminator of ['\r\n', '\r', '']) it('retains exact row bytes and span for terminator' + JSON.stringify(terminator), async () => {
   const raw = Buffer.from(JSON.stringify(add) + terminator); const facts: CanonicalFact[] = [];
   await files(raw, async (input, archive) => {
     const observed = await importRecordedSources([input], fact => facts.push(fact), { cancelled: () => false });

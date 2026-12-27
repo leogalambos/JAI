@@ -11,7 +11,7 @@ import sys
 import pytest
 
 from governed_fixtures import lc, op
-from test_web_authority import _host_sign, authority_lab
+from test_web_authority import _host_sign, authority_lab, protected_tmp_path
 import governed_layered
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -96,11 +96,16 @@ def test_native_relay_checks_transport_permission_again_for_exact_replay(relay_f
 @pytest.mark.integration
 @pytest.mark.security
 def test_native_relay_keeps_rejected_proofs_and_denials_out_of_fabric(relay_fixture, monkeypatch, capsys):
-    store, _, _, prepared, _, _, keyring, now = relay_fixture
+    """Keep the original journal head on refusal, forged input and stale authority."""
+    store, binding, relay, prepared, _, _, keyring, now = relay_fixture
     before = store.read().head
     original = keyring.read_bytes()
     refused = _sign(relay_fixture, monkeypatch, capsys, "DENY")
-    assert _submit(relay_fixture, refused, lambda *args: True) == {"status": "denied", "native_head": before}
+    assert ReceiptRelay.binding(relay, binding.tenant, "foreign", binding.engagement) is None
+    message = prepared["message"]
+    result = ReceiptRelay.submit(relay, binding, message["request_id"], message["expected_head"],
+                                 refused, lambda *args: True)
+    assert result == {"status": "denied", "native_head": before}
     assert not (Path(prepared["package"]) / "proof.json").exists()
     forged = dict(refused, accepted=True)
     with pytest.raises(NativeViewError) as error:

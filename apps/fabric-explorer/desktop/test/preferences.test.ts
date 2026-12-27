@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Leo Galambos and the Egothor team
 // https://www.egothor.org
 /** Preference and namespace persistence use real private temporary directories. */
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -17,10 +17,21 @@ function fixture() {
 describe('closed local preferences', () => {
   it('preserves defaults and validates each declared preference', () => {
     expect(assertPreferences(DEFAULT_PREFERENCES)).toEqual(DEFAULT_PREFERENCES);
-    for (const theme of ['system', 'light', 'dark']) expect(assertPreferences({ version: 1, theme, reducedMotion: true }).theme).toBe(theme);
-    for (const value of [{ ...DEFAULT_PREFERENCES, path: '/untrusted' }, { ...DEFAULT_PREFERENCES, version: 2 }, { ...DEFAULT_PREFERENCES, theme: 'remote' }]) expect(() => assertPreferences(value)).toThrowError(StorageError);
-    let invoked = false; const getter = Object.defineProperty({}, 'version', { enumerable: true, get() { invoked = true; return 1; } });
-    expect(() => assertPreferences(getter)).toThrowError(StorageError); expect(invoked).toBe(false);
+    expect(assertPreferences({ version: 1, theme: 'system', reducedMotion: true }).theme).toBe('system');
+    expect(assertPreferences({ version: 1, theme: 'light', reducedMotion: true }).theme).toBe('light');
+    const input = { version: 1, theme: 'dark', reducedMotion: true };
+    const selected = assertPreferences(input);
+    expect(selected).toEqual(input);
+    expect(Object.isFrozen(selected)).toBe(true);
+    input.theme = 'system';
+    expect(selected.theme).toBe('dark');
+    expect(() => assertPreferences({ ...DEFAULT_PREFERENCES, path: '/untrusted' })).toThrow(StorageError);
+    expect(() => assertPreferences({ ...DEFAULT_PREFERENCES, version: 2 })).toThrow(StorageError);
+    expect(() => assertPreferences({ ...DEFAULT_PREFERENCES, theme: 'remote' })).toThrow(StorageError);
+    const readVersion = vi.fn().mockReturnValue(1);
+    const getter = Object.defineProperty({}, 'version', { enumerable: true, get: readVersion });
+    expect(() => assertPreferences(getter)).toThrow(StorageError);
+    expect(readVersion).not.toHaveBeenCalled();
   });
   it('reports malformed state without silently overwriting it', () => {
     const paths = fixture(); const store = new PreferenceStore(paths);

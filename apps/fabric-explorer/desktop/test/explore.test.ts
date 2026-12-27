@@ -140,10 +140,17 @@ it('filters original numeric projection masks and enforces independent output ow
   expect(() => f.service.filterProjection({ ...selection, requestId: 'overflow' })).toThrow(/limit/);
   expect(() => f.service.filterProjection({ ...selection, binding: { ...binding, generation: '2' } })).toThrow();
 });
+function expectInvalidFilterVariants(view: ReturnType<typeof projectionFilterView>, selection: Parameters<typeof projectionFilterView>[1]) {
+  for (const changed of [{ authority: true }, { baseProjectionToken: 'different' }, { binding: { ...binding, generation: '2' } }, { vertexMask: '!' }, { vertexMask: 'AB==' }, { hiddenVertices: '-1' }, { handles: [0, 0] }, { omissions: ['work-limit'] }]) expect(() => projectionFilterView({ ...view, ...changed }, selection)).toThrow();
+}
+
 it('rejects closed filtered metadata with changed correlation, counts, masks or private fields', () => {
   const f = setup(); const base = f.service.start(request('graph.neighbours', { identity: f.records[0]!.identity, direction: 'both', relations: DEFAULT_RELATIONS, causalOnly: false, limits: DEFAULT_QUERY_LIMITS }));
   const selection = { binding, requestId: 'filter', baseProjectionToken: base.projectionToken!, filter };
   const view = f.service.filterProjection(selection);
-  for (const changed of [{ authority: true }, { requestId: 'different' }, { baseProjectionToken: 'different' }, { binding: { ...binding, generation: '2' } }, { vertexMask: '!' }, { vertexMask: 'AB==' }, { vertexMask: 'AA==' }, { hiddenVertices: '-1' }, { handles: [0, 0] }, { omissions: ['work-limit'] }]) expect(() => projectionFilterView({ ...view, ...changed }, selection)).toThrow();
-  expect(() => f.service.filterProjection(selection, { cancelled: () => true })).toThrow();
+  expect(projectionFilterView(view, selection)).toEqual(view);
+  expect(() => projectionFilterView({ ...view, vertexMask: 'AA==' }, selection)).toThrow('mask/handle mismatch');
+  expect(() => projectionFilterView({ ...view, requestId: 'different' }, selection)).toThrow('metadata');
+  expectInvalidFilterVariants(view, selection);
+  expect(() => f.service.filterProjection(selection, { cancelled: vi.fn().mockReturnValue(true) })).toThrow();
 });

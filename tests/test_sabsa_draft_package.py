@@ -15,7 +15,8 @@ from jsonschema import Draft202012Validator
 
 ROOT = Path(__file__).resolve().parents[1]
 WEB = ROOT / '.ai/setup/web'
-sys.path[:0] = [str(WEB), str(ROOT / '.ai/runtime/tools')]
+sys.path.insert(0, str(ROOT / '.ai/runtime/tools'))
+sys.path.insert(0, str(WEB))
 
 import ir
 import lifecycle
@@ -99,6 +100,38 @@ def test_baseline_advisory_projection_and_source_binding(packages):
             assert manifest_files[path]['sources'][draft._BASELINE] == ir._sha(source)
 
 
+def test_advisory_framework_references_and_input_transfer(packages):
+    from framework_registry import digest
+
+    source = draft.inventory.FRAMEWORK_SOURCE
+    raw = (ROOT / source).read_bytes()
+    modules = json.loads(raw)
+    for package in packages.values():
+        members = _members(package)
+        path = next(name for name in members if name.endswith('/references/standards.md'))
+        page = members[path].decode()
+        assert 'Advisory framework selection' in page
+        assert 'grants no validator execution' in page
+        assert all(digest(module) in page for module in modules)
+        record = next(row for row in json.loads(package.manifest)['files'] if row['path'] == path)
+        assert record['sources'][source] == ir._sha(raw)
+        assert not any(name.endswith(('framework_registry.py', 'framework_risk.py')) for name in members)
+        matrix = json.loads(members[path.replace('standards.md', 'matrix.json')])
+        module = modules[0]
+        standard = {'title': module['source']['id'] + ' ' + module['source']['edition'],
+                    'version': module['version'], 'reference': digest(module),
+                    'availability': 'project-reference', 'evidence_ids': ['criteria']}
+        evidence = {'criteria': {'reference': 'Synthetic service criteria', 'version': '1',
+                                 'availability': 'missing', 'sha256': None}}
+        checkpoint = state.new_checkpoint(matrix, {'id': 'example', 'scope': 'service', 'context': 'pilot'},
+                                          standards={module['id']: standard}, evidence=evidence)
+        saved = json.loads(state.export_checkpoint(checkpoint, matrix))
+        transfer = state.native_evidence(saved, matrix)
+        assert transfer['standards'] == checkpoint['standards']
+        assert transfer['evidence'] == evidence
+        assert transfer['trust'] == 'untrusted-input-reissue-assignments'
+
+
 def test_baseline_change_retains_historical_checkpoint_interpretation():
     version = (ROOT / 'VERSION').read_text().strip()
     original, _ = draft._matrix(ROOT, version)
@@ -159,12 +192,18 @@ def test_both_target_layouts_and_manifest_integrity(packages):
 
 
 def test_reproducibility(packages):
+    """Canonical JSON round trips must not alter projected scope text or archive bytes."""
     rebuilt = draft.build_draft(ROOT)
     assert rebuilt == packages
+    snapshot = draft.inventory.compile_inventory(ROOT)
+    encoded = ir.encode(snapshot)
+    digest = ir._sha(encoded)
+    assert draft._role_projection(snapshot, digest) == draft._role_projection(json.loads(encoded), digest)
 
 
 def test_target_names_and_versioned_export(packages):
     version = (ROOT / 'VERSION').read_text().strip()
+    assert draft.archive_name(version, 'chatgpt') in packages
     for target in ('chatgpt', 'claude'):
         assert draft.archive_name(version, target) == f'jai-sabsa-draft-{version}-development-{target}.zip'
         assert draft.archive_name(version, target, development=False) == f'jai-sabsa-draft-{version}-{target}.zip'

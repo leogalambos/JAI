@@ -3,11 +3,14 @@
 """Honest incremental model-time analytics and private project history."""
 import copy
 import json
+from pathlib import Path
+import sys
 from types import SimpleNamespace
 
 import pytest
 
-from governed_fixtures import ROOT
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / '.ai/runtime/tools'))
 import execution_stats as stats
 from test_governed_native_session import prepared
 
@@ -31,6 +34,7 @@ def _summary(profile='standard', **changes):
 
 
 def test_new_effect_suffix_counts_reworks_findings_and_physical_time_once():
+    """Consume only the new suffix and avoid counting duplicate findings or physical calls."""
     state = _state()
     state.invocations['call'] = {'responsibility': 'author', 'started_at_ms': 100, 'finished_at_ms': 500,
                                  'model_controls': {'model_selector': 'test-model'}, 'members': [{}, {}]}
@@ -43,8 +47,8 @@ def test_new_effect_suffix_counts_reworks_findings_and_physical_time_once():
         _transaction({'op': 'register', 'manifest': assessment}),
     ])
     accumulator = stats.Accumulator('run')
-    assert accumulator.update(state)
-    initial = accumulator.summary()
+    assert stats.Accumulator.update(accumulator, state)
+    initial = stats.Accumulator.summary(accumulator)
     assert initial['elapsed_ms'] == 400
     assert initial['role_elapsed_ms'] == {'author': 400}
     assert initial['invocations'] == 1
@@ -93,6 +97,7 @@ def test_untrusted_display_labels_are_rejected(field, value):
 
 
 def test_project_history_atomic_upsert_filter_and_no_task_content(tmp_path):
+    """Persist one opaque aggregate per run and avoid rewriting identical snapshots."""
     first = _summary()
     path = stats.record(tmp_path, first)
     assert path.parent == tmp_path / '.jai' / 'stats'
@@ -112,6 +117,20 @@ def test_project_history_atomic_upsert_filter_and_no_task_content(tmp_path):
     contaminated = dict(first, task='confidential request')
     with pytest.raises(ValueError, match='Closed'):
         stats.record(tmp_path, contaminated)
+
+
+def test_aggregate_upsert_replaces_progress_and_binds_the_run_filename(tmp_path):
+    """Replace progress for one run and reject a valid aggregate under a different identity."""
+    progress = _summary(outcome='in progress')
+    path = stats.record(tmp_path, progress)
+    complete = dict(progress, outcome='accepted', elapsed_ms=1200, role_elapsed_ms={'author': 1200})
+    assert stats.record(tmp_path, complete) == path
+    assert stats.history(tmp_path) == [complete]
+    assert json.loads(path.read_text(encoding='utf-8')) == complete
+    foreign = path.with_name('b' * 64 + '.json')
+    path.rename(foreign)
+    with pytest.raises(ValueError, match='opaque run identity'):
+        stats.history(tmp_path)
 
 
 def test_project_storage_rejects_directory_and_record_symlinks(tmp_path):

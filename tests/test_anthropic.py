@@ -2,14 +2,14 @@
 # Copyright (c) 2026 Leo Galambos and the Egothor team
 """Verify the thin Anthropic remote connector declaration."""
 
+from pathlib import Path
 import sys
 
 import pytest
 
-from test_web_inventory import WEB
-
+WEB = Path(__file__).resolve().parents[1] / ".ai/setup/web"
 sys.path.insert(0, str(WEB))
-from adapters import anthropic
+import adapters.anthropic as anthropic
 
 
 @pytest.mark.parametrize("surface", sorted(anthropic.REMOTE_SURFACES))

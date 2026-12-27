@@ -9,6 +9,9 @@ import time
 
 import pytest
 
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / '.ai/runtime/tools'))
+
 from test_governed_dispatch import _ElapsedHarness, _worker_config, _execution
 from test_governed_native_batches import _layer_session
 from governed_dispatch import DispatchError
@@ -45,6 +48,7 @@ def test_change_blocked_row_order_requires_an_instruction_and_current_conflict(t
     procedure, = state.procedures.values()
     assert state.procedure_next(procedure) == {
         'waiting': 'question_order_conflict', 'questions': ['what'], 'procedure': procedure}
+    assert workflow.advance(procedure) == state.procedure_next(procedure)
     waiting = session.next()
     assert waiting['status'] == 'waiting'
     assert waiting['procedure_waits'][0]['questions'] == ['what']
@@ -186,3 +190,199 @@ def test_process_entry_cli_omits_aggregate_bounds_but_issues_a_finite_context(tm
     assert host.path.read_bytes() == before
     unrelated, _ = host.assignment('unrelated-cli-work', 'setter', owner=host.owner(work_item='foreign-service'))
     assert workflow.issue(unrelated, 'selection')['context'] != issued['context']
+
+
+def test_readiness_and_expiry_do_not_authorize_or_advance_an_inflight_job(gateway, monkeypatch):
+    """Observe a real local lease without dispatch and reject work at the exact cutoff."""
+    host, original = gateway
+    clock = [int(time.time() * 1000)]
+    monkeypatch.setattr(lc.time, 'time', lambda: clock[0] / 1000)
+    store = lc.Store(host.path, host.engagement)
+    workflow = governed_workflow.Workflow(store, original.dispatcher.config)
+    entered = workflow.entry(host.scope, 'service-controls',
+                             [{'metric': 'elapsed_ms', 'unit': 'ms', 'ceiling': 60000}],
+                             clock[0] + 240000)
+    assignment = entered['assignment']
+    before = host.path.read_bytes()
+    facts = workflow.ready(host.scope)
+    assert len(facts) == 1 and facts[0]['assignment'] == assignment
+    assert facts[0]['ready'] and facts[0]['phase'] == 'selection'
+    assert workflow.ready('foreign-scope') == []
+    assert workflow.preview(assignment)['assignment'] == assignment
+    assert workflow.attempt_status(assignment)['outcome'] is None
+    with pytest.raises(lc.ERROR) as malformed:
+        workflow.drive(True, host.scope)
+    assert malformed.value.code == 'P_BUDGET'
+    assert host.path.read_bytes() == before
+
+    issued = workflow.issue(assignment, 'selection')
+    reference = issued['context']
+    state = store.read()
+    context = state.resolve(reference, 'context')
+    assert context['ready_basis'] == facts[0]['basis']
+    assert state.ready_basis(assignment) == context['ready_basis']
+    routed = state.assignment_routing(state.resolve(assignment, 'assignment'))
+    assert routed['policy_use'] == {'ref': host.routing_policy, 'use_scope': host.scope}
+    execution = state.context_execution(context)
+    assert execution['phase'] == 'selection' and execution['allowed_operations'] == ['read']
+    execution['allowed_operations'].clear()
+    assert state.context_execution(context)['allowed_operations'] == ['read']
+    clock[0] = context['expires_at_ms'] - 1
+    assert state.execution_eligible(reference, at_ms=clock[0])
+    clock[0] += 1
+    with pytest.raises(lc.ERROR) as expired:
+        state.execution_eligible(reference, at_ms=clock[0])
+    assert expired.value.code == 'P_STATE'
+    with pytest.raises(lc.ERROR) as foreign:
+        state.resolve(dict(assignment, engagement='foreign'), 'assignment')
+    assert foreign.value.code == 'P_CONTEXT'
+
+    pinned = host.path.read_bytes()
+    waiting = workflow.step(host.scope)
+    assert waiting['status'] == 'waiting' and not waiting['readiness'][0]['ready']
+    assert workflow.drive(1, host.scope) == {**waiting, 'steps': []}
+    assert host.path.read_bytes() == pinned
+    assert store.read().head == state.head
+    # A bare journal has no material reader and must fail closed on historical dependencies.
+    with pytest.raises(lc.ERROR, match='historical validation material') as incomplete:
+        lc.read(host.path, host.engagement)
+    assert incomplete.value.code == 'P_INTEGRITY'
+    assert lc.Store(host.path, host.engagement).read().head == state.head
+    assert host.path.read_bytes() == pinned
+
+
+def test_manifest_and_message_identity_bind_exact_scope_without_creating_authority(gateway, monkeypatch):
+    """Compare the original admission to recomputed identity and reject cross-scope queries."""
+    host, original = gateway
+    clock = [int(time.time() * 1000)]
+    monkeypatch.setattr(lc.time, 'time', lambda: clock[0] / 1000)
+    store = lc.Store(host.path, host.engagement)
+    workflow = governed_workflow.Workflow(store, original.dispatcher.config)
+    entered = workflow.entry(host.scope, 'service-controls',
+                             [{'metric': 'elapsed_ms', 'unit': 'ms', 'ceiling': 60000}],
+                             clock[0] + 240000)
+    reference = entered['assignment']
+    state = store.read()
+    record = state.resolve(reference, 'assignment')
+    manifest = lc.record_manifest(host.engagement, host.scope, reference['logical_id'], 'assignment', record)
+    assert lc.version_id(manifest) == reference['version_id']
+    assert lc.version_id(lc.record_manifest(host.engagement, 'foreign', reference['logical_id'],
+                                           'assignment', record)) != reference['version_id']
+    with pytest.raises(lc.ERROR) as malformed:
+        lc.record_manifest(host.engagement, host.scope, reference['logical_id'],
+                           'assignment', dict(record, unknown=True))
+    assert malformed.value.code == 'P_SCHEMA'
+
+    message = host.message('record_proposal', {'record_type': 'assignment',
+                                               'logical_id': reference['logical_id'], 'record': record})
+    assert lc.message_id(message) == message['message_id']
+    assert lc.message_id(dict(message, message_id='0' * 64)) == message['message_id']
+    assert lc.message_id(dict(message, scope='foreign')) != message['message_id']
+    before = host.path.read_bytes()
+    query = {'protocol': lc.PROTOCOL, 'assessment_scope': host.scope,
+             'subject': dict(reference, engagement='foreign')}
+    with pytest.raises(lc.ERROR) as foreign:
+        store.current_basis(query)
+    assert foreign.value.code == 'P_SCOPE'
+    assert host.path.read_bytes() == before
+
+
+def test_review_closure_and_current_assessment_are_distinct_from_permission(tmp_path, monkeypatch):
+    """Observe a real review and prove that its exact closure alone grants no permission."""
+    from governed_fixtures import GovernedHarness
+    from governed_scheduling_fixtures import workflow as fixture_workflow
+
+    host = GovernedHarness(tmp_path, monkeypatch, engagement='unsigned-review-boundary')
+    host.bootstrap()
+    _, subject, review = host.qualified_answer(suffix='qualified-without-permission')
+    store = lc.Store(host.path, host.engagement)
+    workflow = governed_workflow.Workflow(store, fixture_workflow(host).dispatcher.config)
+    state = store.read()
+    record = state.resolve(review, 'assessment')
+    assignment = state.resolve(record['assignment'], 'assignment')
+    closure = state.assessment_closure(subject, record['assignment'])
+    assert closure == record['assessed_closure']
+    assert {'ref': subject, 'use_scope': host.scope} in closure
+    assert {'ref': review, 'use_scope': host.scope} not in closure
+    assert host.input_a['version_id'] in state.criteria_requirement_versions(assignment)
+    assert state.assignment_feedback(assignment) == []
+    with pytest.raises(lc.ERROR) as mismatch:
+        state.assessment_closure(subject, review)
+    assert mismatch.value.code == 'P_CONTEXT'
+
+    pinned = host.path.read_bytes()
+    current = state.evaluate(subject, host.scope)
+    assert current['qualified'] and not current['accepted'] and not current['release_eligible']
+    assert {'ref': review, 'use_scope': host.scope} in current['proofs']
+    point = {'ref': subject, 'use_scope': host.scope}
+    status = workflow.status(point)
+    assert status['closure_hash'] == current['closure_hash']
+    assert not status['complete_layer'] and not status['release_eligible']
+    query = {'protocol': lc.PROTOCOL, 'subject': subject, 'assessment_scope': host.scope}
+    basis = store.current_basis(query)
+    assert basis['eligibility']['qualified'] and not basis['eligibility']['accepted']
+    assert basis['closure'] == current['closure']
+    assert not store.current_basis(dict(query, assessment_scope='unrelated'))['eligibility']['qualified']
+
+    decision = {'action': 'accept', 'subject': subject, 'closure_hash': current['closure_hash']}
+    assert state.assess_output_decision(decision, host.scope)['closure_hash'] == current['closure_hash']
+    with pytest.raises(lc.ERROR) as stale:
+        state.assess_output_decision(dict(decision, closure_hash='0' * 64), host.scope)
+    assert stale.value.code == 'P_PROOF'
+    with pytest.raises(lc.ERROR) as premature:
+        state.assess_output_decision(dict(decision, action='release', acceptance=review), host.scope)
+    assert premature.value.code == 'P_PROOF'
+    with pytest.raises(lc.ERROR) as reserved:
+        workflow.prepare_decision(decision, host.scope)
+    assert reserved.value.code == 'P_SCOPE'
+    with pytest.raises(lc.ERROR) as forged:
+        workflow.submit_decision({'message_type': 'decision', 'payload': decision})
+    assert forged.value.code == 'P_SCOPE'
+    assert host.path.read_bytes() == pinned
+
+
+def test_controller_cannot_promote_an_input_to_an_episode_or_handoff(gateway):
+    """Check that structural ingress and policy previews cannot fabricate an assignment."""
+    host, original = gateway
+    store = lc.Store(host.path, host.engagement)
+    workflow = governed_workflow.Workflow(store, original.dispatcher.config)
+    state = store.read()
+    before = host.path.read_bytes()
+    source = {'ref': host.input_a, 'use_scope': host.scope}
+    with pytest.raises(lc.ERROR):
+        workflow.local_entry(source, 'receiver')
+    with pytest.raises(lc.ERROR):
+        workflow.handling_entry(host.input_a, 'collect')
+    message = host.message('record_proposal', {'logical_id': 'foreign-input',
+                          'record_type': 'source', 'record': state.resolve(host.input_a, 'source')})
+    digest = state.policy_digest(message)
+    assert digest == state.policy_digest(dict(message, request_id='unrelated-request'))
+    with pytest.raises(lc.ERROR) as wrong_profile:
+        state.policy_digest(dict(message, profile=host.input_a))
+    assert wrong_profile.value.code == 'P_CONTEXT'
+    with pytest.raises(lc.ERROR) as origin:
+        state.derive(message, {'kind': 'controller', 'id': 'foreign'}, message['issued_at_ms'])
+    assert origin.value.code == 'P_ORIGIN'
+    assert host.path.read_bytes() == before
+
+
+def test_content_policy_and_public_projection_are_read_only(tmp_path, monkeypatch):
+    """Use a scoped semantic product to check policy identity and projection privacy."""
+    from test_governed_sabsa_runtime import CANARY, ContentHarness
+    from governed_scheduling_fixtures import workflow as fixture_workflow
+
+    host = ContentHarness(tmp_path, monkeypatch, engagement='private-semantic-projection')
+    host.bootstrap(include_neighbor=True)
+    _, subject = host.deliver_content('private-projection', private=True)
+    store = lc.Store(host.path, host.engagement)
+    workflow = governed_workflow.Workflow(store, fixture_workflow(host).dispatcher.config)
+    state = store.read()
+    before = host.path.read_bytes()
+    assert state.content_policy(host.profile) == {'ref': host.semantic_policy_ref, 'use_scope': host.scope}
+    point = {'ref': subject, 'use_scope': host.scope}
+    public = workflow.content_views(point, audience='public')
+    assert public['report']['status'] == 'incomplete'
+    assert not public['publication']['eligible']
+    assert CANARY not in json.dumps(public)
+    assert workflow.content_status(point, audience='public') == public['report']
+    assert host.path.read_bytes() == before

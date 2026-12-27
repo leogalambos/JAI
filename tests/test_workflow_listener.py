@@ -9,6 +9,7 @@ import json
 import os
 from pathlib import Path
 import ssl
+import sys
 from tempfile import TemporaryDirectory
 from threading import Event, Thread
 
@@ -24,7 +25,13 @@ from test_web_mcp_b0 import _args, inputs, local, routing_bundle
 from test_web_mcp_http import _request, _rpc
 from test_web_codex_carrier import bound, inventory
 from test_web_claude_carrier import boundary as claude_boundary
+WEB = Path(__file__).resolve().parents[1] / ".ai/setup/web"
+sys.path.insert(0, str(WEB))
 from daemon.store import LocalState
+import ir
+from mcp_b0.registry import tool_matrix
+from scoped_qualification import validate_scope
+import workflow_listener
 from workflow_listener import _build, main
 
 
@@ -280,6 +287,27 @@ def test_remote_product_receipt_is_scope_bound_and_never_promotes_provider_obser
                     {"status": "PENDING"}, {"witnesses": {}}):
         with pytest.raises(ValueError):
             validate_remote_product(receipt | changed, scope)
+
+
+def test_product_scope_binds_exact_runtime_and_tool_schema(monkeypatch):
+    """Derive both pins from the serving contract and reject an extra scope field."""
+    manifest = workflow_listener.product_runtime_manifest(profile="B0")
+    source = ".ai/setup/web/inventory.py"
+    assert manifest["source_files"][source] == ir._sha((WEB / "inventory.py").read_bytes())
+    monkeypatch.setattr(workflow_listener, "product_runtime_manifest", lambda *, profile: manifest)
+    runtime = workflow_listener.product_runtime_digest(profile="B0")
+    assert runtime == ir._sha(ir.encode(manifest))
+    operations = tool_matrix()["operations"]
+    tools = {name: operations[name]["tool"] for name in workflow_listener._OPERATIONS | {"jai_submit_receipt"}}
+    schema = workflow_listener.product_tool_schema_digest()
+    assert schema == ir._sha(ir.encode(tools))
+    scope = {"schema_version": "jai-web-qualification-scope/1", "kind": "PRODUCT", "profile": "B0",
+             "host": "chatgpt", "surface": "work", "auth_mode": "private-tunnel-single-user",
+             "source_sha256": "a" * 64, "policy_sha256": "b" * 64,
+             "runtime_sha256": runtime, "tool_schema_sha256": schema}
+    assert validate_scope(scope) == ir._sha(ir.encode(scope))
+    with pytest.raises(ValueError, match="invalid qualification scope identity"):
+        validate_scope(scope | {"extra": True})
 
 
 def test_native_carrier_route_requires_exact_observed_configured_provider():

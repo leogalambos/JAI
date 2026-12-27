@@ -30,6 +30,42 @@ async function fixture() {
   const options={payloadRoot:payload,manifestBytes:encodeManifest(manifest),signature:null,publicKey:null,allowDevelopment:true,installRoot:join(base,'install'),preferencesRoot:join(base,'preferences'),platform:'linux',architecture:'x64',dryRun:false};
   return {base,payload,manifest,inventory,options,dispose:()=>fs.rm(base,{recursive:true,force:true})};
 }
+
+test('rollback rejects a first installation and leaves the active version intact', async () => {
+  const f = await fixture();
+  try {
+    await install(f.options);
+    const active = join(f.options.installRoot, 'active');
+    const before = await fs.readFile(active);
+    await assert.rejects(rollback(f.options.installRoot), /No previous version/);
+    assert.deepEqual(await fs.readFile(active), before);
+  } finally {
+    await f.dispose();
+  }
+});
+test('dry-run removal preserves the active installation and explicit preferences', async () => {
+  const f = await fixture();
+  try {
+    const { installRoot, preferencesRoot } = f.options;
+    await install(f.options);
+    const pointer = join(installRoot, 'active');
+    const before = await fs.readFile(pointer, 'utf8');
+    await fs.mkdir(preferencesRoot);
+    const prefs = join(preferencesRoot, 'settings.json');
+    await fs.writeFile(prefs, '{}');
+    const removed = await uninstall(installRoot, true);
+    assert.equal(removed.version, before.split('\n')[0]);
+    assert.equal(removed.dryRun, true);
+    const purged = await purgePreferences(installRoot, preferencesRoot, true);
+    assert.equal(purged.operation, 'purge');
+    assert.equal(purged.dryRun, true);
+    assert.equal(await fs.readFile(pointer, 'utf8'), before);
+    assert.equal(await fs.readFile(prefs, 'utf8'), '{}');
+  } finally {
+    await f.dispose();
+  }
+});
+
 test('dry run and wrong architecture leave destination and preferences absent',async()=>{const f=await fixture();try{const result=await install({...f.options,dryRun:true});assert.equal(result.dryRun,true);assert.deepEqual(await fs.readdir(f.base),['payload']);await assert.rejects(install({...f.options,architecture:'arm64'}),/architecture/);assert.deepEqual(await fs.readdir(f.base),['payload']);}finally{await f.dispose();}});
 test('upgrade rollback uninstall retain preferences and unrelated content',async()=>{const f=await fixture();try{await install(f.options);const first=await fs.readFile(join(f.options.installRoot,'active'),'utf8');await fs.mkdir(f.options.preferencesRoot);await fs.writeFile(join(f.options.preferencesRoot,'prefs'),'keep');await fs.writeFile(join(f.options.installRoot,'unrelated'),'keep');const inv={...f.inventory,productVersion:'2.0.0'};const bytes=Buffer.from(JSON.stringify(inv));await fs.writeFile(join(f.payload,'inventory.json'),bytes);const newer={...f.manifest,productVersion:'2.0.0',asset:{...f.manifest.asset,sha256:'c'.repeat(64)},inventory:{...f.manifest.inventory,byteLength:bytes.length,sha256:sha256(bytes)}};await install({...f.options,manifestBytes:encodeManifest(newer)});assert.match(await fs.readFile(join(f.options.installRoot,'active'),'utf8'),/^2.0.0-/);await rollback(f.options.installRoot);assert.equal((await fs.readFile(join(f.options.installRoot,'active'),'utf8')).split('\n')[0],first.split('\n')[0]);await uninstall(f.options.installRoot);assert.equal(await fs.readFile(join(f.options.installRoot,'unrelated'),'utf8'),'keep');assert.equal(await fs.readFile(join(f.options.preferencesRoot,'prefs'),'utf8'),'keep');await purgePreferences(f.options.installRoot,f.options.preferencesRoot);await assert.rejects(fs.stat(f.options.preferencesRoot),{code:'ENOENT'});}finally{await f.dispose();}});
 test('bad payload and interrupted staging preserve active pointer',async()=>{const f=await fixture();try{await install(f.options);const before=await fs.readFile(join(f.options.installRoot,'active'));await fs.writeFile(join(f.payload,'notices/sbom.json'),'bad');await assert.rejects(install(f.options));assert.deepEqual(await fs.readFile(join(f.options.installRoot,'active')),before);await fs.writeFile(join(f.payload,'notices/sbom.json'),'{}');await fs.writeFile(join(f.options.installRoot,'.install-claim'),'occupied');await assert.rejects(install(f.options),{code:'EEXIST'});assert.deepEqual(await fs.readFile(join(f.options.installRoot,'active')),before);}finally{await f.dispose();}});

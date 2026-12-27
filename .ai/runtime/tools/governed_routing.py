@@ -71,7 +71,7 @@ def _parse_authoring_contract(raw):
         raise ValueError('Authoring contract requires exact UTF-8 bytes')
     contract = json.loads(raw.decode('utf-8'), object_pairs_hook=object_pairs,
                           parse_float=finite_number, parse_constant=finite_number)
-    if (not isinstance(contract, dict) or set(contract) != {'protocol', 'version', 'cells'}
+    if (not isinstance(contract, dict) or set(contract) - {'methodology'} != {'protocol', 'version', 'cells'}
             or contract['protocol'] != AUTHORING_CONTRACT_PROTOCOL or not _text(contract['version'])
             or not isinstance(contract['cells'], dict) or set(contract['cells']) != _AUTHORING_CELLS
             or any(not isinstance(cell, dict) or not cell for cell in contract['cells'].values())):
@@ -103,7 +103,7 @@ def validate_sabsa_contract(raw):
                 raise ValueError(f'SABSA requires the compiled normative contract for {coordinate}')
 
 
-def enroll_sabsa_contract(raw=None):
+def enroll_sabsa_contract(raw=None, *, framework_lock=None):
     """Capture the built-in baseline and optional local extension for a new run.
 
     The installed baseline applies at enrollment. Resume and historical replay
@@ -111,6 +111,7 @@ def enroll_sabsa_contract(raw=None):
 
     Args:
         raw: Optional compiled engagement-specific contract bytes.
+        framework_lock: Optional explicitly resolved methodology for this enrollment.
     Returns:
         Exact combined contract bytes for immutable enrollment.
     Raises:
@@ -122,8 +123,13 @@ def enroll_sabsa_contract(raw=None):
     if raw is not None:
         validate_sabsa_contract(raw)
         extension = _parse_authoring_contract(raw)
+        if 'methodology' in extension or any('framework' in cell for cell in extension['cells'].values()):
+            raise ValueError('Framework projections must come from explicit selection, not an extension')
     contract = (sabsa_baseline.compile_baseline() if extension is None
                 else sabsa_baseline.merge_baseline(extension))
+    if framework_lock is not None:
+        import governed_framework
+        governed_framework.enroll(contract, framework_lock)
     result = json.dumps(contract, ensure_ascii=False, sort_keys=True,
                         separators=(',', ':'), allow_nan=False).encode('utf-8')
     validate_sabsa_contract(result)
@@ -246,7 +252,13 @@ def validate_baseline_binding(profile_id, models, *, new=False):
             raise ValueError('Routing policy differs from the immutable SABSA baseline engagement profile')
 
 
-def validate_baseline_policy_source(record, read, profile_id, *, new=False, observed_inputs=None, legacy_origin=None):
+def _projection_digest(descriptor, models):
+    revision = descriptor.get('methodology_revision')
+    return revision['projection_digest'] if revision else models[SABSA_PROJECTION_KEY]
+
+
+def validate_baseline_policy_source(record, read, profile_id, *, new=False, observed_inputs=None,
+                                    legacy_origin=None, state=None, live=True):
     """Validate the baseline binding before enrolling or replacing a routing source.
 
     Args:
@@ -257,6 +269,8 @@ def validate_baseline_policy_source(record, read, profile_id, *, new=False, obse
         observed_inputs: Actual attributable input identities at new enrollment.
         legacy_origin: Optional lazy check of original historical enrollment
             when a newly proposed routing source advertises the old marker.
+        state: Current Store projection for replacement ancestry and evidence.
+        live: Resolve installed definitions only for new live proposals.
     Raises:
         ValueError: Invalid marker, missing contract, altered scope or projection.
     """
@@ -283,8 +297,12 @@ def validate_baseline_policy_source(record, read, profile_id, *, new=False, obse
             raise ValueError('Enrolled baseline requires exact declared authoring contract material')
         raw = read(identifier)
         if (baseline_digest(raw) != models[SABSA_BASELINE_KEY]
-                or hashlib.sha256(raw).hexdigest() != models[SABSA_PROJECTION_KEY]):
+                or hashlib.sha256(raw).hexdigest() != _projection_digest(descriptor, models)):
             raise ValueError('Routing source does not preserve the enrolled baseline contract')
+        if 'methodology_revision' in descriptor:
+            if state is None:
+                raise ValueError('A methodology revision requires its enrolled predecessor')
+            _validate_revision(state, record, descriptor, raw, read, models, live)
         if new:
             # Compare a new enrollment with the installed normative profile.
             # Historical replay and routing revisions use the immutable digest.
@@ -294,6 +312,9 @@ def validate_baseline_policy_source(record, read, profile_id, *, new=False, obse
             selected = _parse_authoring_contract(raw)
             validate_sabsa_contract(raw)
             scope = delivery_scope(lc.canonical(models[SABSA_SCOPE_KEY]), selected) if SABSA_SCOPE_KEY in models else None
+            if 'methodology' in selected:
+                import governed_framework
+                governed_framework.validate_enrollment(selected, scope)
             if scope is not None and not set(scope.get('observed_inputs', [])) <= set(observed_inputs or ()):
                 raise ValueError('Explicit observed evidence must name actual supplied project inputs')
             for coordinate, cell in selected['cells'].items():
@@ -302,6 +323,120 @@ def validate_baseline_policy_source(record, read, profile_id, *, new=False, obse
                 if ({key: value for key, value in specification.items() if key != 'envelope_schema'} != reference['baseline']
                         or specification.get('envelope_schema', cell['common_schema']) != reference['common_schema']):
                     raise ValueError('New enrollment must use the installed normative baseline projection')
+
+
+def _obligations(contract):
+    return {mapping['concept']: mapping for cell in contract['cells'].values()
+            for mapping in cell['framework'].get('mappings', [])}
+
+
+def _revision_basis(state, previous, old, updated, reason, evidence):
+    """Describe the exact changed methodology and its conservative impact."""
+    if 'methodology' not in old:
+        raise ValueError('A prior methodology lock is required')
+    before = old['methodology']['lock']
+    after = updated['methodology']['lock']
+    if before['digest'] == after['digest'] or before['selection']['scope'] != after['selection']['scope']:
+        raise ValueError('Revision requires a distinct methodology in the same scope')
+    if not isinstance(reason, str) or not reason.strip() or len(reason) > 4096:
+        raise ValueError('Revision requires a bounded rationale')
+    if not isinstance(evidence, list) or not evidence or len(evidence) > 1024:
+        raise ValueError('Revision requires current attributable evidence')
+    for ref in evidence:
+        if (state.sources.get(('default', ref['logical_id'])) != ref
+                or state.resolve(ref, 'source')['source_role'] != 'input'
+                or not state._governing_input(state._point(ref, 'default'), True)):
+            raise ValueError('Revision evidence must be a current input')
+    if len(set(map(lc.canonical, evidence))) != len(evidence):
+        raise ValueError('Duplicate revision evidence')
+    changed = sorted(key for key in before.keys() | after.keys() if before.get(key) != after.get(key))
+    changed_cells = sorted(key for key in old['cells']
+                           if old['cells'][key]['framework'] != updated['cells'][key]['framework'])
+    prior, proposed = _obligations(old), _obligations(updated)
+    concepts = sorted(key for key in prior.keys() | proposed.keys() if prior.get(key) != proposed.get(key))
+    affected = state._affected([previous])
+    return lc._detach_json({'previous': previous, 'before': before['digest'], 'after': after['digest'],
+            'projection': lc.blob(lc.canonical(updated)),
+            'projection_digest': hashlib.sha256(lc.canonical(updated)).hexdigest(), 'scope': after['selection']['scope'],
+            'reason': reason, 'evidence': evidence, 'owner': state.resolve(previous, 'source')['owner'],
+            'changed_lock_fields': changed, 'changed_obligations': concepts,
+            'changed_projections': changed_cells, 'cells': sorted(updated['cells']),
+            'affected': affected, 'head': state.head})
+
+
+def _without_methodology(old):
+    contract = copy.deepcopy(old)
+    if 'methodology' not in contract:
+        raise ValueError('A prior methodology lock is required')
+    del contract['methodology']
+    for cell in contract['cells'].values():
+        del cell['framework']
+    return contract
+
+
+def _reproject(old, methodology):
+    import governed_framework
+
+    contract = _without_methodology(old)
+    governed_framework.enroll(contract, methodology)
+    return contract
+
+
+def _revision_source(source, descriptor, revision, put):
+    updated = {**descriptor, 'authoring_contract_blob_id': revision['projection'],
+               'methodology_revision': revision}
+    assets = [put(lc.canonical(updated)), *source['material'][1:]]
+    assets[assets.index(descriptor['authoring_contract_blob_id'])] = revision['projection']
+    return {**lc._detach_json(source), 'material': assets}
+
+
+def propose_methodology(store, state, selection, reason, evidence):
+    """Build a bounded replacement of the current role-routing source.
+
+    Args:
+        store: Existing journal and immutable material store.
+        state: Current Store projection at the requested head.
+        selection: Explicit selection bytes.
+        reason: Operator rationale for the change.
+        evidence: Exact current input references.
+    Returns:
+        Replacement source and its private impact record.
+    Raises:
+        ValueError: Invalid selection, scope, evidence or missing enrollment.
+    """
+    import governed_framework
+
+    previous = state.sources['default', 'role-routing']
+    source = state.resolve(previous, 'source')
+    descriptor = lc.loads(store._blob(source['material'][0]))
+    old = _parse_authoring_contract(store._blob(descriptor['authoring_contract_blob_id']))
+    updated = _reproject(old, governed_framework.resolve_selection(selection))
+    revision = _revision_basis(state, previous, old, updated, reason, evidence)
+    store.put_blob(lc.canonical(updated))
+    return _revision_source(source, descriptor, revision, store.put_blob), revision
+
+
+def _validate_revision(state, record, descriptor, raw, read, models, live):
+    """Reconstruct the only permitted policy delta from the current source."""
+    revision = descriptor['methodology_revision']
+    previous = state.sources['default', 'role-routing']
+    source = state.resolve(previous, 'source')
+    parent = lc.loads(read(source['material'][0]))
+    old = _parse_authoring_contract(read(parent['authoring_contract_blob_id']))
+    updated = _parse_authoring_contract(raw)
+    if live:
+        import governed_framework
+
+        governed_framework.validate_enrollment(updated, models.get(SABSA_SCOPE_KEY))
+        for ref in revision['evidence']:
+            state._material(state.resolve(ref, 'source'), True)
+    # Historical projections were checked at admission. Replay verifies the
+    # captured delta and signed source identity without reading today's matrix.
+    basis = _revision_basis(state, previous, old, updated, revision['reason'], revision['evidence'])
+    if (_without_methodology(old) != _without_methodology(updated)
+            or lc.canonical(updated) != raw or revision != basis
+            or record != _revision_source(source, parent, basis, lc.blob)):
+        raise ValueError('Revision must preserve the exact enrolled policy outside the selected methodology')
 
 
 def require_sabsa_session(store, transport=None):
@@ -332,7 +467,7 @@ def require_sabsa_session(store, transport=None):
                 if models[SABSA_PROFILE_KEY] == SABSA_PROFILE:
                     raw = store._blob(descriptor['authoring_contract_blob_id'])
                     if (models.get(SABSA_BASELINE_KEY) != baseline_digest(raw)
-                            or models.get(SABSA_PROJECTION_KEY) != hashlib.sha256(raw).hexdigest()):
+                            or _projection_digest(descriptor, models) != hashlib.sha256(raw).hexdigest()):
                         raise ValueError('New SABSA enrollment lacks its exact baseline projection')
                 else:
                     if not state._historical_sabsa_enrolled():
@@ -440,7 +575,8 @@ def load_policy(source, blob_reader, *, current_workflows=None, current_contract
     _closed(descriptor, fields + (('workflow_policy_blob_id',) if workflow else ())
             + (('reference_blobs',) if has_references else ())
             + (('context_sections',) if scoped else ())
-            + (('authoring_contract_blob_id',) if authoring else ()))
+            + (('authoring_contract_blob_id',) if authoring else ())
+            + (('methodology_revision',) if 'methodology_revision' in descriptor else ()))
     if version not in {PROTOCOL, WORKFLOW_PROTOCOL, REFERENCE_PROTOCOL, CONTEXT_PROTOCOL} or not _text(descriptor['policy_id']):
         raise lc.ERROR('P_SCHEMA', 'Unsupported routing policy descriptor')
     catalogue = lc.loads(read(descriptor['catalogue_blob_id']))
@@ -536,10 +672,11 @@ def load_policy(source, blob_reader, *, current_workflows=None, current_contract
         try:
             contract = _parse_authoring_contract(raw)
             if SABSA_BASELINE_KEY in models and (baseline_digest(raw) != models[SABSA_BASELINE_KEY]
-                    or models.get(SABSA_PROJECTION_KEY) != hashlib.sha256(raw).hexdigest()):
+                    or _projection_digest(descriptor, models) != hashlib.sha256(raw).hexdigest()):
                 raise ValueError('Captured baseline identity differs from enrollment')
             snapshot['authoring_contract'] = {
                 'version': contract['version'],
+                **({'methodology': contract['methodology']} if 'methodology' in contract else {}),
                 'summaries': {coordinate: cell['summary'] for coordinate, cell in contract['cells'].items()
                               if 'summary' in cell},
                 'cells': {coordinate: json.dumps({

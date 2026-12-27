@@ -15,7 +15,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 LICENSE_CHECK = ROOT / '.ai/runtime/tools/license_check.py'
-sys.path.insert(0, str(LICENSE_CHECK.parent))
+sys.path.insert(0, str(ROOT / '.ai/runtime/tools'))
+import license_check
 
 
 class LicensePolicyFixtures(unittest.TestCase):
@@ -42,8 +43,9 @@ class LicensePolicyFixtures(unittest.TestCase):
         self.assertEqual(self.policy.check(self.root), [])
 
     def test_unlicensed_published_source_fails(self):
+        """Report both required header fields for a published source without notices."""
         self._write('tests/example.py', 'print("example")\n')
-        self.assertEqual(self.policy.check(self.root), [
+        self.assertEqual(license_check.check(self.root), [
             'tests/example.py: compact SPDX header missing',
             'tests/example.py: compact copyright header missing'])
 

@@ -278,7 +278,7 @@ class LayeredSession(native.NativeSession):
                limit_ms=None, criteria=None, config=None, model_config=None, local_budget=None, execution_profile=None, execution_context_policy=None,
                *, single_member=False, sabsa_row_mode=None, question_dependencies=None, sabsa_row_modes=None,
                workflow_policy=None, workflow_scopes=(), knowledge_scopes=(), project_inputs=None, authoring_contract=None,
-               entry_question=None, result_spec=None, sabsa=False, sabsa_scope=None):
+               entry_question=None, result_spec=None, sabsa=False, sabsa_scope=None, framework_selection=None):
         """Capture an actual request and create the initial L1 structural gateway.
 
         Args:
@@ -305,6 +305,7 @@ class LayeredSession(native.NativeSession):
             workflow_policy: Exact reviewed workflow policy bytes for initial enrollment only.
             authoring_contract: Optional exact 36-cell authoring contract bytes for initial enrollment.
             sabsa_scope: Optional exact explicit SABSA scope and obligation specification.
+            framework_selection: Optional explicit UTF-8 methodology selection bytes for new SABSA enrollment.
             workflow_scopes: Explicitly supplied exact workflow question-scope bytes for initial enrollment.
             knowledge_scopes: Explicitly supplied standalone question-scope bytes for initial enrollment.
             project_inputs: Optional explicit mapping from relative file names to source bytes.
@@ -319,6 +320,12 @@ class LayeredSession(native.NativeSession):
         if (not isinstance(engagement, str) or not engagement or len(engagement) > 128
                 or engagement in {'.', '..'} or any(char in engagement for char in '/\\')):
             raise ValueError('Bounded nontraversing engagement identity required')
+        framework_lock = None
+        if framework_selection is not None:
+            if not sabsa or not isinstance(framework_selection, bytes):
+                raise ValueError('Framework selection requires dedicated SABSA enrollment and exact JSON bytes')
+            import governed_framework
+            framework_lock = governed_framework.resolve_selection(framework_selection)
         if sabsa:
             if entry_question is not None:
                 raise ValueError('SABSA requires the full matrix')
@@ -356,7 +363,7 @@ class LayeredSession(native.NativeSession):
             workflow_policy=workflow_policy, workflow_scopes=workflow_scopes, knowledge_scopes=knowledge_scopes,
             project_inputs=project_inputs,
             authoring_contract=authoring_contract, entry_question=entry_question, result_spec=result_spec,
-            sabsa=sabsa, sabsa_scope=sabsa_scope)
+            sabsa=sabsa, sabsa_scope=sabsa_scope, framework_lock=framework_lock)
         session = cls(store, supplied, locator, single_member=single_member)
         entry = session.workflow.entry('default', work_item, limits, deadline_ms)
         return session, {'locator': str(locator), 'inputs': initialized['sources'],
@@ -414,13 +421,86 @@ class LayeredSession(native.NativeSession):
         state = self.store.read()
         if not state.initialized:
             raise ValueError('Startup did not commit inputs; start again with the actual task')
-        if not self._roots():
+        roots = self._roots()
+        policy = state.sources.get(('default', 'role-routing'))
+        if roots and policy is not None:
+            current = state.resolve(policy, 'source')
+            descriptor = lc.loads(self.store._blob(current['material'][0]))
+            if 'methodology_revision' in descriptor:
+                roots = [ref for ref in roots if state.resolve(ref, 'assignment')['routing']['policy'] == policy]
+        if not roots:
             message = state.transactions[0]['operations'][0]['data']['message']
             if message['message_type'] != 'bootstrap':
                 raise lc.ERROR('P_CONTEXT', 'Current-format bootstrap is required for initial entry continuation')
             profile = message['payload']['profile']['record']
             self.workflow.entry(message['scope'], message['correlation_id'],
                 profile['scheduling']['control_limits'], profile['scheduling']['initial_deadline_ms'])
+
+    def methodology(self, proposal=None, expected_head=None):
+        """Inspect the active methodology or recover a pending owner package.
+
+        Args:
+            proposal: Optional latest proposal version ID.
+            expected_head: Required exact head when preparing a replacement package.
+        Returns:
+            Private current source identities and methodology or unsigned owner package.
+        Raises:
+            ProtocolError, OSError: Stale proposal or unavailable material.
+        """
+        state = self.store.read()
+        source = state.sources['default', 'role-routing']
+        if proposal is not None:
+            if state.head != expected_head or state.provenance[proposal]['sequence'] != len(state.transactions):
+                raise lc.ERROR('P_HEAD', 'Only the latest exact proposal can be recovered')
+            pending = state._reference(proposal)
+            record = state.resolve(pending, 'source')
+            descriptor = lc.loads(self.store._blob(record['material'][0]))
+            impact = descriptor.get('methodology_revision')
+            if not impact or impact['previous'] != source or pending['logical_id'] != 'role-routing':
+                raise lc.ERROR('P_CONFLICT', 'Proposal does not replace the current methodology')
+            return self._methodology_package(pending, impact)
+        record = state.resolve(source, 'source')
+        descriptor = lc.loads(self.store._blob(record['material'][0]))
+        contract = lc.loads(self.store._blob(descriptor['authoring_contract_blob_id']))
+        return {'head': state.head, 'source': source, 'lock': contract.get('methodology', {}).get('lock'),
+                'revision': descriptor.get('methodology_revision'),
+                'inputs': [ref for (scope, _), ref in state.sources.items()
+                           if scope == 'default' and state.resolve(ref, 'source')['source_role'] == 'input']}
+
+    def _methodology_package(self, proposal, impact):
+        decision = {'action': 'continue', 'reason': impact['reason'], 'verification_path': proposal,
+                    'replacements': [{'previous': impact['previous'], 'replacement': proposal}]}
+        return {'proposal': proposal, 'impact': impact,
+                'owner_decision': self.prepare_human(decision, 'delivery-change')}
+
+    def propose_methodology(self, selection, *, expected_head, previous, reason, evidence):
+        """Propose an exact routing revision and prepare its existing owner decision.
+
+        Args:
+            selection: Explicit registry selection bytes.
+            expected_head: Current journal head inspected by the operator.
+            previous: Current routing source version ID.
+            reason: Rationale for changing the methodology.
+            evidence: Logical IDs of current supporting input sources.
+        Returns:
+            Recorded proposal, impact and unsigned delivery-change package.
+        Raises:
+            ValueError, ProtocolError, OSError: Stale or invalid proposal, missing
+                evidence or material, or an unresolved native invocation.
+        """
+        state = self.store.read()
+        source = state.sources['default', 'role-routing']
+        if state.head != expected_head or source['version_id'] != previous:
+            raise lc.ERROR('P_HEAD', 'Revision requires the exact current head and policy')
+        if any(call['state'] in UNRESOLVED_INVOCATION_STATES for call in state.invocations.values()):
+            raise lc.ERROR('P_STATE', 'Reconcile outstanding native work before revising methodology')
+        references = [state.sources['default', name] for name in evidence]
+        replacement, impact = routing.propose_methodology(self.store, state, selection, reason, references)
+        _, context = Dispatcher._controller(state, 'default')
+        profile = state.resolve(context, 'context')['profile']
+        proposal, receipt = self.workflow._record('default', profile, {
+            'record_type': 'source', 'logical_id': 'role-routing', 'record': replacement}, state=state)
+        return {'receipt': receipt, **self._methodology_package(proposal, impact)}
 
     @telemetry.planning_boundary
     def next(self, scope='default', speculation=None, *, observed_running=None, max_parallel=1, ready_queue=None, observe_l0=None):
@@ -1251,6 +1331,8 @@ def main(argv=None, *, sabsa=False, executable=False):
     start.add_argument('--question-dependencies', help='JSON file with additional hard prerequisites by layer')
     start.add_argument('--authoring-contract', help='Optional engagement-specific versioned cell contract extension')
     start.add_argument('--delivery-scope', help='Optional explicit SABSA scope and required artefacts JSON')
+    if sabsa:
+        start.add_argument('--framework-selection', help='Explicit methodology selection JSON for new SABSA enrollment')
     start.add_argument('--execution-context-policy', choices=sorted(provider.execution_profiles.CONTEXT_POLICIES))
     resume = commands.add_parser('resume')
     resume.add_argument('--session', required=True)
@@ -1344,6 +1426,7 @@ def main(argv=None, *, sabsa=False, executable=False):
             project_inputs=capture_project_inputs(args.input),
             authoring_contract=operator.regular(args.authoring_contract) if args.authoring_contract else None,
             sabsa_scope=operator.regular(args.delivery_scope) if args.delivery_scope else None,
+            framework_selection=operator.regular(args.framework_selection) if sabsa and args.framework_selection else None,
             single_member=args.provider in {'claude', 'openai-api', 'anthropic-api'}, sabsa=sabsa)
         result = {'created': created, 'next': session.next(), 'checkpoint': session.checkpoint()}
     else:

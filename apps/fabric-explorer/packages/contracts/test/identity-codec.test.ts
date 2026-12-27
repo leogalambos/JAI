@@ -16,15 +16,22 @@ const identities: ElementIdentity[] = [
   { kind: 'location', projectId: 'project', origin: encodeStableLocator(source), text: 'docs/café.md:12' },
 ];
 it('preserves every typed identity tuple and source address exactly', () => {
-  for (const identity of identities) expect(encodeElementKey(identity)).toBe(elementKey(identity));
+  expect(identities.map(encodeElementKey)).toEqual(identities.map(elementKey));
+  expect(encodeElementKey(identities[7]!)).toBe(elementKey(identities[7]!));
   expect(encodeStableLocator(source)).toEqual(stableLocator(source));
 });
 it('preserves explicit and parallel occurrence keys and lexical ordering with third-origin identities', () => {
-  const keys: EdgeIdentity[] = [2, 10, Number.MAX_SAFE_INTEGER].map(occurrence => ({ kind: 'occurrence', projectId: 'project', origin: identities[2]!, from: identities[0]!, to: identities[1]!, pointer: '/x/"\\\n', occurrence }));
+  const keys = occurrenceKeys();
   keys.push({ kind: 'explicit', projectId: 'project', origin: identities[2]!, from: identities[0]!, to: identities[1]!, sourceEdgeId: 'edge-🎨' });
   expect(encodeEdgeKey(keys[0]!)).toBe(edgeKey(keys[0]!));
   expect(keys.map(encodeEdgeKey)).toEqual(keys.map(edgeKey)); expect(keys.map(encodeEdgeKey).sort()).toEqual(keys.map(edgeKey).sort());
 });
+function occurrenceKeys(): EdgeIdentity[] {
+  return [2, 10, Number.MAX_SAFE_INTEGER].map(occurrence => ({
+    kind: 'occurrence', projectId: 'project', origin: identities[2]!, from: identities[0]!,
+    to: identities[1]!, pointer: '/x/"\\\n', occurrence,
+  }));
+}
 it('retains public nested location namespace and Unicode rejection', () => {
   const invalid = { ...identities[7]!, projectId: 'other' } as ElementIdentity;
   expect(() => elementKey(invalid)).toThrow();

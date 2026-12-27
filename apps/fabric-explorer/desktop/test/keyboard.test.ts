@@ -26,6 +26,9 @@ describe('safe application shortcuts', () => {
   });
   it('cancels only active work with an unmodified Escape outside native editing', () => {
     expect(keyboardAction(event('Escape'), enabled)).toBe('cancel'); expect(keyboardAction(event('Escape'), { ...enabled, activeWork: false })).toBeNull();
-    for (const modifier of ['ctrlKey', 'metaKey', 'altKey', 'shiftKey'] as const) expect(keyboardAction(event('Escape', { [modifier]: true }), enabled)).toBeNull();
+    expect(keyboardAction(event('Escape', { ctrlKey: true }), enabled)).toBeNull();
+    expect(keyboardAction(event('Escape', { metaKey: true }), enabled)).toBeNull();
+    expect(keyboardAction(event('Escape', { altKey: true }), enabled)).toBeNull();
+    expect(keyboardAction(event('Escape', { shiftKey: true }), enabled)).toBeNull();
   });
 });

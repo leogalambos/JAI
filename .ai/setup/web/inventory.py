@@ -33,6 +33,7 @@ _RELEASE = "RELEASE-SCOPE.json"
 _RELEASE_SCHEMA = _RUNTIME + "schema/release-scope.schema.json"
 _PROJECT_LICENSE = "BSD-4-Clause"
 LITE_BRAND_SOURCE = "docs/assets/images/logo-mark.svg"
+FRAMEWORK_SOURCE = _RUNTIME + "frameworks/modules.json"
 # Advisory assessment requires local evidence guidance when external fetches are unavailable.
 ASSESSMENT_REFERENCE_ROOT = ".ai/skills/it-role-workflows/references/"
 # Explicit advisory references for specialist engineering handoffs. The sources
@@ -73,6 +74,8 @@ _PORTABLE_ASSESSMENT_DATA = frozenset(
     for name in names if name.endswith(".json")
 )
 _RUNTIME_FILES = {
+    "tools/framework_registry.py", "tools/framework_risk.py", "tools/governed_framework.py",
+    "frameworks/registry.schema.json", "frameworks/risk.schema.json", "frameworks/criteria.schema.json",
     "fabric/fabric.py", "tools/artifacts.py", "tools/content_spec.py", "tools/content_workflow.py",
     "tools/governed_claude_transport.py", "tools/governed_claude_mcp_bridge.py",
     "tools/governed_codex_carrier.py", "tools/governed_delivery.py",
@@ -541,6 +544,8 @@ def _protocol(sources):
 
 
 def _runtime(sources):
+    sources.record("runtime-contract", "frameworks/modules.json", {}, [FRAMEWORK_SOURCE],
+                   reference=sources.asset(FRAMEWORK_SOURCE, export="reference-only"))
     for path in sorted(_RUNTIME + item for item in _RUNTIME_FILES):
         if path not in sources.resources:
             sources.asset(path, export="native-only", include=False)
@@ -557,6 +562,70 @@ def _runtime(sources):
     for path in ("docs/reference/installed-cli-guide.md", "docs/reference/commands.md",
                  "docs/operations/human-authority.md", "docs/architecture/gen2-native-execution-bridge.md"):
         sources.record("runtime-contract", path, {}, [path], reference=sources.asset(path, export="reference-only"))
+
+
+def framework_reference(snapshot, role=None):
+    """Render the canonical advisory method reference for a role or SABSA Draft.
+
+    Args:
+        snapshot: Trusted build inventory with the original module catalogue.
+        role: Exact role slug, or None for the full Draft reference.
+    Returns:
+        Markdown bytes with pinned descriptor identities and scoped checks.
+        An unrelated role receives empty bytes.
+    Raises:
+        ValueError: Invalid or ambiguous canonical catalogue.
+    """
+    from framework_registry import overlay_index
+
+    modules = ir._decode(snapshot["resources"][FRAMEWORK_SOURCE]["content"].encode())
+    registrations = overlay_index(modules)
+    lines = []
+    for module in modules:
+        registration = registrations[module["id"]]
+        mappings = [(item, binding) for item, binding in zip(module["mappings"], registration["bindings"], strict=True)
+                    if role is None or role in item["roles"]]
+        if not mappings:
+            continue
+        identifier = module["id"]
+        source = module["source"]
+        digest = registration["digest"]
+        lines.extend(["", f"### {identifier} {module['version']}", "",
+                      f"Descriptor SHA-256 `{digest}`",
+                      f"{source['id']} ({source['edition']}). {source['scope']}",
+                      f"Source availability {source['availability']}. Support {module['support']}. "
+                      f"Professional approval {module['approval']}.", ""])
+        for item, binding in mappings:
+            cells = ", ".join(item["cells"])
+            lines.append(f"- **{binding['capability']}** · {cells} · `{item['unit']}`. "
+                         f"{item['guidance']} Inputs include {', '.join(item['inputs'])}. "
+                         f"Evidence includes {', '.join(item['evidence'])}. {' '.join(item['checks'])}")
+    if not lines:
+        return b""
+    intro = [
+        "", "## Advisory framework selection", "",
+        "Confirm the scope, applicable obligations and exact source edition with the user. "
+        "Choose one primary method per capability and assessment. Preserve applicable laws, "
+        "contracts and policies. Record dependencies, conflicting obligations and missing "
+        "inputs as pending. No external framework is required by this catalogue.",
+        "Use the relevant entries for the selected output only. Keep risk and opportunity "
+        "separate. Ask for the scale, decision table, evidence requirements and business "
+        "tolerance. Leave unsupported ratings unknown. A proposal grants no risk acceptance.",
+        "These original JAI interpretations provide advisory guidance only. Portable use "
+        "grants no validator execution, independent review, signatures, governed writes, "
+        "approval or release. Transfer the exact selection and inputs for native enrollment "
+        "and independent review.",
+    ]
+    if role is None:
+        intro.append(
+            "For each selected module, use the Draft checkpoint standards mapping. Use the "
+            "module ID as key, source ID and edition as title, module version as version and "
+            "descriptor SHA-256 as reference. Record availability and link evidence IDs for "
+            "the exact inputs, including any selection file, criteria and dependencies. "
+            "Use missing for unavailable inputs. Attach standard IDs only to the relevant "
+            "cells. Preserve pending facts in the draft and retain the original input files."
+        )
+    return ("\n".join(intro + lines) + "\n").encode()
 
 
 def _markdown_references(sources):

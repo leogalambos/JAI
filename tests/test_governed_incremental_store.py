@@ -2,8 +2,13 @@
 # Copyright (c) 2026 Leo Galambos and the Egothor team
 """Ordinary recording advances a verified prefix without internal credentials."""
 import copy
+from pathlib import Path
+import sys
 
 import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / '.ai/runtime/tools'))
 
 from governed_fixtures import GovernedHarness, delivery, op
 import lifecycle as lc
@@ -306,3 +311,32 @@ def test_complete_but_unsynced_append_is_invisible_until_exclusive_recovery(tmp_
     assert fresh.read().head == response['receipt']['after_head']
     assert host.path.read_bytes() == raw
     assert not fresh._pending_path.exists()
+
+
+def test_current_head_completion_rejects_an_ordinary_message_even_on_exact_retry(tmp_path, monkeypatch):
+    """Only an observed completion may enter the writer-owned callback submission path."""
+    host = GovernedHarness(tmp_path, monkeypatch, engagement='completion-family-boundary')
+    host.bootstrap()
+    host.assignment('ordinary-mandate', 'setter')
+    store = lc.Store(host.path, host.engagement)
+    message = host.last_message
+    assert message['message_type'] == 'record_proposal'
+    pinned = host.path.read_bytes()
+    head = store.read().head
+    duplicate = store.submit(lc.canonical(message))
+    assert duplicate['status'] == 'already_committed'
+    assert duplicate['receipt']['after_head'] == head
+    observed = []
+
+    def build_completion(state):
+        observed.append(state.head)
+        return message
+
+    rejected = store.submit_invocation_completion(build_completion)
+    assert observed == [head]
+    assert rejected['status'] == 'rejected' and rejected['error']['code'] == 'P_SCOPE'
+    assert rejected['receipt'] is None
+    tampered = dict(message, correlation_id='different-work')
+    assert store.submit(lc.canonical(tampered))['error']['code'] == 'P_IDENTITY'
+    assert store.read().head == head
+    assert host.path.read_bytes() == pinned

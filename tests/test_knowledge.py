@@ -42,17 +42,23 @@ def setup(tmp_path):
 
 
 def test_explicit_prepare_preview_save_preserves_immutable_record(tmp_path):
-    mod = tool()
+    """Observe the reviewed record at every explicit step of the real write boundary."""
+    sys.path.insert(0, str(ROOT / '.ai/runtime/tools'))
+    import knowledge as mod
     source, library = setup(tmp_path)
+    assert mod.validate(source, 'draft.json') == record()
     prepared = mod.prepare(library, source, 'draft.json', [], capture_requested=True)
+    assert not (library / 'records').exists()
     digest = prepared['digest']
     preview = mod.preview(library, 'acme-lesson', 1, digest, source_root=source)
     assert preview['envelope']['record']['observations'] == record()['observations']
     assert preview['envelope']['destination'] == str(library / 'records/acme-lesson/v1.json')
     saved = mod.save(library, 'acme-lesson', 1, digest, digest, source_root=source, user_reviewed=True)
     assert json.loads(Path(saved['destination']).read_text()) == record()
+    original = Path(saved['destination']).read_bytes()
     with pytest.raises(ValueError, match='exists'):
         mod.save(library, 'acme-lesson', 1, digest, digest, source_root=source, user_reviewed=True)
+    assert Path(saved['destination']).read_bytes() == original
     assert json.loads(Path(saved['destination']).read_text()) == record()
 
 

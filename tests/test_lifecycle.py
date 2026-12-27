@@ -5,7 +5,8 @@ import sys
 from pathlib import Path
 import unittest
 import pytest
-sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'.ai/runtime/tools'))
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / '.ai/runtime/tools'))
 import lifecycle as lc
 
 
@@ -52,3 +53,40 @@ def test_exact_manifest_identity_keeps_logical_identity_separate_from_versions()
     assert lc.version_id(base) != lc.version_id(changed)
     assert lc.version_id(base) == lc.version_id(lc.loads(lc.canonical(base)))
     assert lc.blob(lc.canonical(base)) != lc.version_id(base)
+
+
+def test_immutable_material_is_idempotent_and_refuses_conflicting_bytes(tmp_path):
+    """A repeated upload preserves the object and cannot repair a corrupted identity silently."""
+    store = lc.Store(tmp_path / 'ledger.jsonl', 'material-only')
+    payload = b'bounded source'
+    identifier = store.put_blob(payload)
+    assert identifier == lc.blob(payload)
+    target = store.material / identifier
+    inode = target.stat().st_ino
+    assert store.put_blob(payload) == identifier
+    assert target.stat().st_ino == inode
+    target.write_bytes(b'changed source')
+    with pytest.raises(ValueError, match='identity conflict'):
+        store.put_blob(payload)
+    assert target.read_bytes() == b'changed source'
+    assert not store.path.exists()
+    with pytest.raises(ValueError, match='bounded exact'):
+        store.put_blob('not bytes')
+
+
+@pytest.mark.skipif(sys.platform == 'win32', reason='Native journal locking requires POSIX flock')
+def test_journal_lock_serializes_writers_and_preserves_inode(tmp_path):
+    """Competing writers fail immediately and a reader may borrow its own writer lock."""
+    journal = tmp_path / 'ledger.jsonl'
+    lock = tmp_path / 'ledger.jsonl.lock'
+    with lc.store_lock(journal):
+        inode = lock.stat().st_ino
+        with lc.store_lock(journal, shared=True):
+            assert lock.stat().st_ino == inode
+        with pytest.raises(lc.ERROR) as competing:
+            with lc.store_lock(journal):
+                pytest.fail('A competing writer entered an occupied lock')
+        assert competing.value.code == 'P_HEAD'
+    with lc.store_lock(journal):
+        assert lock.stat().st_ino == inode
+    assert not journal.exists()

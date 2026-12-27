@@ -1,10 +1,14 @@
 # SPDX-License-Identifier: BSD-4-Clause
 # Copyright (c) 2026 Leo Galambos and the Egothor team
 """Public-source extraction and real canonical-writer coverage; no example authority decisions."""
+import hashlib
 import json
 from pathlib import Path
 import tempfile
 import unittest
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'examples'))
 from public_workflows import collect_workflows, generate
 
 class PublicWorkflowsTest(unittest.TestCase):
@@ -12,6 +16,13 @@ class PublicWorkflowsTest(unittest.TestCase):
     def test_public_stages_and_real_canonical_capture(self):
         """Import real maintained table rows and submit a source-only canonical message."""
         rows = collect_workflows()
+        root = Path(__file__).resolve().parents[3]
+        for row in rows:
+            source = (root / row['path']).read_bytes()
+            self.assertEqual(row['sha256'], hashlib.sha256(source).hexdigest())
+            for stage in row['stages']:
+                line = source.decode('utf-8').splitlines()[stage['line'] - 1]
+                self.assertIn(stage['activity'], line)
         self.assertEqual([len(row['stages']) for row in rows], [14, 8])
         self.assertEqual(rows[0]['stages'][6]['role'], 'Software Engineer')
         self.assertEqual(rows[0]['stages'][6]['activity'], 'implements with tests and telemetry')
@@ -20,6 +31,8 @@ class PublicWorkflowsTest(unittest.TestCase):
                          'executes automated tests against the exact reviewed mobile build')
         with tempfile.TemporaryDirectory() as directory:
             manifest = generate(Path(directory))
+            self.assertEqual(manifest['workflows'], rows)
+            self.assertEqual(json.loads((Path(directory) / 'showcase.json').read_text()), manifest)
             self.assertEqual(manifest['source_records'], 44)
             roles = {item['role']: item for item in manifest['roles']}
             self.assertEqual(len(roles), 20)

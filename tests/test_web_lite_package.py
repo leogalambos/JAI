@@ -19,6 +19,7 @@ from jsonschema import Draft202012Validator
 
 from test_web_inventory import ROOT, WEB, _clone, _regenerate, ir
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / ".ai/setup/web"))
 import lite_package
 import packaging_archive as archive
 from routing import route
@@ -44,6 +45,8 @@ def members(package):
 
 
 def test_canonical_lite_build(package, members):
+    """The public builder reproduces the same exact bytes and portable identity."""
+    assert lite_package.build_lite(ROOT).archive == package.archive
     metadata = json.loads(members["plugin.json"])
     assert set(metadata) == {"$schema", "name", "version", "description", "author", "homepage", "extensions"}
     assert metadata["name"] == "jai-lite"
@@ -70,6 +73,19 @@ def test_canonical_lite_build(package, members):
         assert packed.namelist() == sorted(members)
         assert all(stat.S_ISREG(info.external_attr >> 16) and info.date_time == (1980, 1, 1, 0, 0, 0)
                    for info in packed.infolist())
+
+
+def test_advisory_methods_are_bound_to_matching_roles(package, members):
+    source = lite_package.inventory.FRAMEWORK_SOURCE
+    records = {row["path"]: row for row in json.loads(package.manifest)["files"]}
+    for role in ("it-risk-manager", "security-risk-and-opportunity-architect"):
+        page = f"{CATALOGUE}/roles/{role}.md"
+        assert b"Advisory framework selection" in members[page]
+        assert b"Descriptor SHA-256" in members[page]
+        assert b"grants no validator execution" in members[page]
+        assert records[page]["sources"][source] == ir._sha((ROOT / source).read_bytes())
+    assert b"Advisory framework selection" not in members[f"{CATALOGUE}/roles/{ROLE}.md"]
+    assert not any(path.endswith(("framework_registry.py", "framework_risk.py")) for path in members)
 
 
 def test_complete_canonical_provenance(package, members):

@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: BSD-4-Clause
 # Copyright (c) 2026 Leo Galambos and the Egothor team
 """DCS foundation contract and adversarial filesystem integration tests."""
-import importlib.util
 import json
 from pathlib import Path
 import tempfile
@@ -10,13 +9,32 @@ import subprocess
 import sys
 import unittest
 
-MODULE = Path(__file__).resolve().parents[1] / '.ai/runtime/tools/content_spec.py'
-SPEC = importlib.util.spec_from_file_location('content_spec_tested', MODULE)
-cs = importlib.util.module_from_spec(SPEC)
-SPEC.loader.exec_module(cs)
+ROOT = Path(__file__).resolve().parents[1]
+MODULE = ROOT / '.ai/runtime/tools/content_spec.py'
+sys.path.insert(0, str(ROOT / '.ai/runtime/tools'))
+import content_spec as cs
 
 
 class ContentSpecTests(unittest.TestCase):
+    def test_schema_validation_reuse_requires_exact_schema_and_document(self):
+        """Reuse only a successful structural check. Changed inputs must be validated anew."""
+        from unittest.mock import patch
+
+        cs._validated_schema.cache_clear()
+        self.addCleanup(cs._validated_schema.cache_clear)
+        model = {'type': 'object', 'required': ['id']}
+        value = {'id': 'example'}
+        validator = cs.jsonschema.Draft202012Validator
+        with patch.object(cs.jsonschema, 'Draft202012Validator', wraps=validator) as factory:
+            cs._validate_schema(model, value)
+            cs._validate_schema(dict(model), dict(value))
+            self.assertEqual(factory.call_count, 1)
+            with self.assertRaises(cs.jsonschema.ValidationError):
+                cs._validate_schema(model, {})
+            with self.assertRaises(cs.jsonschema.ValidationError):
+                cs._validate_schema(dict(model, required=['other']), value)
+            self.assertEqual(factory.call_count, 3)
+
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
@@ -104,11 +122,19 @@ class ContentSpecTests(unittest.TestCase):
             self.engine().compile('kind/test')
 
     def test_lint_coverage_and_cli_expose_draft_status(self):
+        """Report structural completeness without inferring approval or exposing mutable metadata."""
         engine = self.engine()
-        self.assertEqual(engine.lint_registry(), [])
+        self.assertEqual(cs.ContentSpec.lint_registry(engine), [])
         self.assertEqual(cs.lint_registry(self.root), [])
-        self.assertEqual(engine.coverage()['priority_complete'], 0)
-        self.assertEqual(len(engine.list_specs()), 1)
+        coverage = cs.ContentSpec.coverage(engine)
+        self.assertEqual(coverage['priority_complete'], 0)
+        self.assertFalse(coverage['production_ready'])
+        self.assertIsNone(coverage['coverage_dimensions']['document_kind']['verified_human_approved'])
+        self.assertEqual(coverage['errors'], [])
+        specs = cs.ContentSpec.list_specs(engine)
+        self.assertEqual(specs, self.registry['specifications'])
+        specs[0]['path'] = 'edited.yaml'
+        self.assertEqual(engine.list_specs()[0]['path'], 'test.yaml')
         self.assertEqual(cs.main(['list', '--root', str(self.root)]), 0)
 
     def test_malformed_conditions_nonobject_context_and_negative_limits_fail(self):

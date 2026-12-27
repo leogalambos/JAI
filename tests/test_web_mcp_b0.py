@@ -8,10 +8,15 @@ from contextlib import contextmanager
 from dataclasses import replace
 from hashlib import sha256
 import json
+from pathlib import Path
+import sys
 from threading import Barrier, Event
 
 import pytest
 from jsonschema import Draft202012Validator
+
+WEB = Path(__file__).resolve().parents[1] / ".ai/setup/web"
+sys.path.insert(0, str(WEB))
 
 from governed_fixtures import GovernedHarness
 from test_web_authentication import _HEADER, _auth, _config, certificate, idp
@@ -30,7 +35,9 @@ from daemon.service import AuthorizationTarget
 from daemon.store import LocalState
 from ir import load
 from mcp_b0.ingress import ToolIngress
-from mcp_b0.registry import API_VERSION, MAX_RESPONSE_BYTES, MAX_WORKFLOW_DISCOVERY_BYTES, tool_matrix
+from mcp_b0.registry import (
+    API_VERSION, MAX_RESPONSE_BYTES, MAX_WORKFLOW_DISCOVERY_BYTES, governed_tool_contracts, tool_matrix,
+)
 from mcp_b0.service import ToolService
 
 pytestmark = pytest.mark.integration
@@ -136,10 +143,10 @@ def test_governed_tools_require_current_separate_admission_and_exact_server_job(
     files = ((pinned, workflow_admission.file_stamp(pinned)),)
     admission = workflow_admission.admit(*admission_args, files=files, now=local.now,
                                         listener_until=local.now + 30, profile="B1")
-    assert admission.covers(scope, local.now)
+    assert workflow_admission.WorkflowAdmission.covers(admission, scope, local.now)
     assert not admission.covers(scope, local.now + 30)
     assert not admission.covers(scope | {"workspace": "different"}, local.now)
-    assert admission.current(local.now)
+    assert workflow_admission.WorkflowAdmission.current(admission, local.now)
     with pytest.raises(ValueError, match="different deployment"):
         workflow_admission.admit(scope, "f" * 64, *admission_args[2:], files=(), now=local.now,
                                  listener_until=local.now + 30, profile="B1")
@@ -250,7 +257,6 @@ def test_governed_sdk_registers_only_private_profile_contract(local, monkeypatch
     lowlevel = pytest.importorskip("mcp.server.lowlevel")
     service = SimpleNamespace(governed_configured=True)
     from mcp_b0.http import create_app
-    from mcp_b0.registry import governed_tool_contracts
 
     with pytest.raises(ValueError, match="admitted connection"):
         create_app(_config(), _FixtureAuth(local.callers.get), service)
@@ -313,6 +319,58 @@ def test_workflow_admission_keeps_persistent_product_and_deployment_pins_separat
         workflow_admission.deployment_digest({"invalid": object()}, **pins)
 
 
+def test_admission_rejects_mixed_channels_and_noncanonical_sources(tmp_path, monkeypatch):
+    """Reject ambiguous admission before consulting any administrator record."""
+    monkeypatch.setattr(workflow_admission, "_approval_bytes", lambda *args: pytest.fail("unexpected approval read"))
+    with pytest.raises(ValueError) as channel_error:
+        workflow_admission.admit({}, "a" * 64, "b" * 64, "c" * 64, files=(), now=10,
+                                 listener_until=20, remote=True, local=True)
+    assert str(channel_error.value) == "unknown deployment approval profile"
+    source = tmp_path.resolve() / "policy.json"
+    source.write_text("{}", encoding="utf-8")
+    link = source.with_name("alias.json")
+    link.symlink_to(source)
+    with pytest.raises(ValueError) as path_error:
+        workflow_admission.file_stamp(link)
+    assert str(path_error.value) == "admission sources require canonical file paths"
+
+
+def test_discovery_and_invocation_recheck_operation_grants(local):
+    """Revoking one operation immediately hides it and prevents direct invocation."""
+    raw, manifest, source, workflow = local.bundle
+    service = ToolService(local.state, raw, manifest, source_sha256=source, catalogue=local.catalogue,
+                          authenticator=_FixtureAuth(local.callers.get),
+                          profile_for=lambda principal: local.profiles.get(principal.client_id),
+                          assurance_context=local.context, clock=lambda: local.now)
+    name = "jai_create_engagement"
+    original = local.callers["owner"]
+    before = local.state.snapshot()
+    initial = service.list_tools("owner")
+    assert name in {tool["name"] for tool in initial["data"]["tools"]}
+    local.callers["owner"] = replace(original, operations=original.operations - {name})
+    discovery = service.list_tools("owner")
+    assert name not in {tool["name"] for tool in discovery["data"]["tools"]}
+    args = _args({"intent": "Synthetic draft", "workflow_id": workflow}, key="create")
+    response = service.call_tool("owner", name, args)
+    assert response["error"]["code"] == "FORBIDDEN"
+    assert response["error"]["reason"] == "TOOL_NOT_PERMITTED"
+    assert local.state.snapshot() == before
+
+
+def test_governed_job_contracts_refuse_client_supplied_authority():
+    """Only enrolled job references and exact revisions may reach native operations."""
+    contracts = governed_tool_contracts()
+    assert set(contracts) == {"jai_dispatch", "jai_job_status", "jai_cancel_job", "jai_submit_receipt"}
+    request = {"api_version": API_VERSION, "engagement_id": "b" * 32,
+               "payload": {"job_id": "c" * 32, "revision": "a" * 64}}
+    for name in ("jai_dispatch", "jai_job_status", "jai_cancel_job"):
+        schema = Draft202012Validator(contracts[name]["inputSchema"])
+        assert schema.is_valid(request)
+        assert not schema.is_valid(request | {"payload": request["payload"] | {"authority": "admin"}})
+        assert not schema.is_valid(request | {"payload": {"job_id": "c" * 32}})
+        assert contracts[name]["annotations"]["readOnlyHint"] == (name == "jai_job_status")
+
+
 def test_tool_service_shares_one_validated_inventory_with_daemon(local, monkeypatch):
     import ir
 
@@ -342,7 +400,9 @@ def test_tool_service_rejects_mismatched_catalogue_without_state_effect(local, m
 def test_closed_discovery_matches_registry_and_current_grants(local):
     service = _service(local)
     reader, writer = _listed(service, "reader"), _listed(service, "owner")
-    matrix = tool_matrix()["operations"]
+    registry = tool_matrix()
+    matrix = registry["operations"]
+    assert matrix["jai_create_engagement"]["profiles"]["B-read"] == "unavailable"
     assert matrix == tool_matrix()["operations"]
     assert set(name for name, row in matrix.items() if "tool" in row) - {"jai_submit_receipt"} == set(writer)
     assert set(reader) == {name for name in writer if matrix[name]["profiles"]["B-read"] == "offline-handler"}
@@ -727,11 +787,23 @@ def _http():
                                           ("Accept", "application/json, text/event-stream")]}
 
 
+def test_ingress_rejects_session_before_authentication():
+    """A session header cannot establish identity or reach the authenticator."""
+    config = _config(resource="https://localhost:18791/mcp", exposure="loopback")
+    ingress = ToolIngress(config, _FixtureAuth(lambda value: pytest.fail("unexpected authentication")))
+    request = _http()
+    request["headers"].append(("Mcp-Session-Id", "unknown"))
+    with pytest.raises(Rejected, match="UNSUPPORTED_CAPABILITY"):
+        with ingress.admit(**request):
+            pytest.fail("session admitted")
+
+
 def test_ingress_stateless_tls_origin_rate_and_size(local):
+    """Require the exact bearer, enforce rate limits and reject ambiguous metadata."""
     config = _config(resource="https://localhost:18791/mcp", exposure="loopback", requests_per_minute=1)
     auth = _FixtureAuth(lambda value: local.callers.get("owner") if value == _HEADER else None)
     ingress = ToolIngress(config, auth)
-    with ingress.admit(**_http()) as bearer:
+    with ToolIngress.admit(ingress, **_http()) as bearer:
         assert bearer == _HEADER
     with pytest.raises(Rejected, match="RATE_LIMITED"), ingress.admit(**_http()):
         pytest.fail("rate limit admitted")

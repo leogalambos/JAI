@@ -88,6 +88,38 @@ def _credential_locations(model):
     return sorted(locations)
 
 
+def _framework_matches(actual, expected):
+    """Keep author-supplied evidence and ownership separate from pinned method facts."""
+    if not isinstance(actual, list) or len(actual) != len(expected):
+        return False
+    remaining = {(row['module'], row['capability']): row for row in expected}
+    for row in actual:
+        if not isinstance(row, dict):
+            return False
+        key = (row.get('module'), row.get('capability'))
+        if not all(isinstance(value, str) for value in key):
+            return False
+        required = remaining.pop(key, None)
+        if required is None or row.keys() != required.keys() | {'knowledge_status', 'evidence_refs', 'review'}:
+            return False
+        actual_fields = {field: row[field] for field in required}
+        if content_spec.canonical_hash(actual_fields) != content_spec.canonical_hash(required):
+            return False
+        if row['knowledge_status'] not in ('known', 'pending', 'unknown'):
+            return False
+        review = row['review']
+        if not isinstance(review, dict) or review.keys() != {'owner', 'change_trigger'} or not all(
+                isinstance(value, str) and _substantive(value) for value in review.values()):
+            return False
+        refs = row['evidence_refs']
+        if not isinstance(refs, list) or (row['knowledge_status'] == 'known' and not refs):
+            return False
+        if any(not isinstance(ref, str) and (
+                not isinstance(ref, dict) or ref.keys() != {'id', 'version', 'hash'}) for ref in refs):
+            return False
+    return not remaining
+
+
 def _compiled_hash(spec):
     body = copy.deepcopy(spec)
     for key in ('compiled_spec_hash', 'artifact_id', 'document_kind', 'spec_selection_reason', 'decision_supported', 'resolution_hash'):
@@ -304,6 +336,18 @@ def evaluate(model, spec, mode='advisory', reviewer=None, trusted_executions=Non
         finding('COMPILED_SPEC_HASH_MISMATCH', '$.compiled_spec_hash', 'Compiled content specification is stale or tampered.', 'existing-gate')
     if model.get('context', {}) != spec.get('context', {}) or spec.get('context_hash') != content_spec.canonical_hash(spec.get('context', {})):
         finding('CONTEXT_MISMATCH', '$.context', 'Applicability context differs from the compiled context.')
+    methodology = spec.get('methodology')
+    if methodology is not None:
+        expected = methodology['references']
+        actual = _field(model, 'framework_applicability')
+        if not _framework_matches(actual, expected):
+            finding('FRAMEWORK_BINDING_MISMATCH', '$.semantic_units.framework_applicability',
+                    'Provide exact scoped method references, evidence, an accountable owner and a review trigger.',
+                    'material-content')
+        if methodology['blockers']:
+            finding('FRAMEWORK_PENDING', '$.semantic_units.framework_applicability',
+                    'Resolve pending applicability, authority conflicts or unavailable sources.',
+                    'material-content')
     for unit in spec.get('blueprint', {}).get('semantic_units', []):
         ident, category = unit['id'], unit.get('category')
         values = [(field, _field(model, field)) for field in unit.get('semantic_fields', [])]
@@ -563,6 +607,7 @@ def main(argv=None):
     command = sub.add_parser('check')
     command.add_argument('semantic')
     command.add_argument('--spec', required=True)
+    command.add_argument('--methodology')
     command.add_argument('--root')
     command.add_argument('--output', required=True)
     command.add_argument('--provider', choices=('codex', 'claude'), default='codex')
@@ -571,7 +616,12 @@ def main(argv=None):
     try:
         _provider_profile(args.provider)
         model, spec = content_spec.load_json(args.semantic), content_spec.load_json(args.spec)
-        resolved = content_spec.ContentSpec(args.root).resolve(model['contract_id'], model.get('context', {}))
+        methodology = None
+        if args.methodology:
+            from framework_registry import load
+            methodology = load(args.methodology)
+        resolved = content_spec.ContentSpec(args.root).resolve(
+            model['contract_id'], model.get('context', {}), methodology=methodology)
         if resolved != spec:
             raise ValueError('UNTRUSTED_COMPILED_SPEC: supplied profile differs from registered resolution')
         report = evaluate(model, spec, mode=args.mode)

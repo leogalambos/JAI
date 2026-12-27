@@ -17,6 +17,7 @@ from jsonschema import Draft202012Validator
 from test_web_assurance import NOW, _scenario
 from test_web_inventory import ROOT, WEB, _clone, _regenerate, ir, inventory
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / ".ai/setup/web"))
 from assurance.contracts import contract_manifest
 from assurance.profiles import command_matrix, profile_matrix
 from routing import compiler, route
@@ -98,7 +99,8 @@ def test_golden(catalogue):
 
 
 def test_shortlist_boundaries(catalogue):
-    result = catalogue.shortlist("sdet", limit=1)
+    """Bound the result set and preserve ambiguity even when only one item is returned."""
+    result = route.Catalogue.shortlist(catalogue, "sdet", limit=1)
     assert result["status"] == "AMBIGUOUS_ROLE"
     assert [row["id"] for row in result["result"]["candidates"]] == ["android-test-automation-specialist"]
     category = "it-roles-quality-and-testing"
@@ -242,7 +244,7 @@ def test_guard_and_design_ceilings(catalogue, inputs):
     assert selected["status"] == "GUARD_REQUIRED"
     assert '"does"' not in selected["result"]["files"][0]["content"]
     assert catalogue.context("role", "supplier-commercial-deal-manager")["result"]["guard"] == "commercial-coordinator"
-    assert catalogue.command("publish", profile="A")["status"] == "DRAFT_ONLY"
+    assert route.Catalogue.command(catalogue, "publish", profile="A")["status"] == "DRAFT_ONLY"
     assert catalogue.command("fabric-report", profile="A")["status"] == "UNSUPPORTED_CAPABILITY"
     assert catalogue.command("publish", profile="B-read")["status"] == "UNSUPPORTED_CAPABILITY"
     assert catalogue.command("guide", surface="chat")["status"] == "DEFERRED"
@@ -342,6 +344,7 @@ def test_isolated_canonical_edit(inputs, bundle, tmp_path):
 
 
 def test_verified_build_inputs(inputs, tmp_path):
+    """Bind the compiled routing files to exact source and assurance inputs."""
     snapshot, digest, matrices, tools = inputs
     raw = ir.encode(matrices)
     (tmp_path / "canonical-ir.json").write_bytes(ir.encode(snapshot))
@@ -360,14 +363,19 @@ def test_verified_build_inputs(inputs, tmp_path):
     envelope.write_bytes(ir.encode({"surface_manifests": manifests}))
     accepted = compiler.load_inputs(ROOT, tmp_path, tmp_path)
     assert accepted == (snapshot, digest, matrices, tools)
+    files = compiler.build_plan(snapshot, ir_sha256=digest, matrices=matrices, tool_sources=tools)
+    assert files == _build(accepted)
+    assert files["route.py"] == tools["route.py"]
     matrix.write_bytes(raw + b" ")
     with pytest.raises(ValueError):
         compiler.load_inputs(ROOT, tmp_path, tmp_path)
 
 
 def test_dummy_consumer_uses_existing_assurance(catalogue, inputs):
+    """A read decision applies only to the exact selected object and current evidence."""
     matrices = inputs[2]
-    selected = catalogue.context("role", "enterprise-architect", profile="B-read")
+    selected = route.Catalogue.context(catalogue, "role", "enterprise-architect", profile="B-read")
+    assert selected["manifest_sha256"] == catalogue.manifest_sha256
     request, facts = _scenario("B-read", "jai_get_contract")
     digest = ir._sha(ir.encode(selected))
     request.update(object="enterprise-architect", payload_sha256=digest)
@@ -378,7 +386,9 @@ def test_dummy_consumer_uses_existing_assurance(catalogue, inputs):
         proof["scope"] = dict(facts["scope"])
     def decide(result=selected, action=request, context=facts, now=NOW):
         return compiler.evaluate_access(catalogue, result, action, context, now=now, matrices=matrices, surface="work")
-    assert decide()["outcome"] == "allow", decide()
+    current = compiler.evaluate_access(catalogue, selected, request, facts, now=NOW, matrices=matrices,
+                                       surface="work")
+    assert current["outcome"] == "allow", current
     assert decide(now=NOW + 21)["outcome"] in {"blocked", "deny"}
     assert decide(context={**facts, "evidence": []})["outcome"] in {"blocked", "deny"}
     assert decide(action={**request, "payload_sha256": "malformed"})["outcome"] in {"blocked", "deny"}

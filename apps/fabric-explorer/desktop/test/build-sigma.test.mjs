@@ -7,13 +7,37 @@ import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, copyFile, writeFile, readFile, rm, symlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { resolve, join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { buildSigma } from '../tools/build-sigma.mjs';
 const desktop = resolve(import.meta.dirname, '..');
-test('buildSigma compiles the prepared source into every declared JS and type entry', async () => {
-  await buildSigma({ offline: true }); const manifest = JSON.parse(await readFile(join(desktop, 'vendor/sigma/package.json'), 'utf8'));
-  for (const [name, entry] of Object.entries(manifest.exports)) if (name !== './package.json') for (const field of ['import', 'require', 'types']) assert.ok((await readFile(join(desktop, 'vendor/sigma', entry[field]))).length > 0);
+
+test('offline build refuses an empty source cache without creating build artifacts', async () => {
+  const fixture = await mkdtemp(join(tmpdir(), 'jai-sdk-no-cache-'));
+  try {
+    const recipe = join(fixture, 'vendor/sigma');
+    await mkdir(join(fixture, 'tools'));
+    await mkdir(recipe, { recursive: true });
+    await symlink(join(desktop, 'node_modules'), join(fixture, 'node_modules'), process.platform === 'win32' ? 'junction' : 'dir');
+    for (const name of ['build-sigma.mjs', 'prepare-sigma.mjs']) await copyFile(join(desktop, 'tools', name), join(fixture, 'tools', name));
+    for (const name of ['provenance.json', 'label-programs.patch']) await copyFile(join(desktop, 'vendor/sigma', name), join(recipe, name));
+    const isolated = await import(pathToFileURL(join(fixture, 'tools/build-sigma.mjs')).href);
+    await assert.rejects(isolated.buildSigma({ offline: true }), /Sigma source cache is missing/);
+    await assert.rejects(readFile(join(recipe, '.cache/upstream/.jai-prepared.json')), { code: 'ENOENT' });
+  } finally {
+    await rm(fixture, { recursive: true, force: true });
+  }
 });
+test('buildSigma compiles the prepared source into every declared JS and type entry', async () => {
+  await assert.doesNotReject(buildSigma({ offline: true }));
+  await checkPublicEntries();
+});
+
+/** Require all declared runtime and type entry points to contain generated output. */
+async function checkPublicEntries() {
+  const manifest = JSON.parse(await readFile(join(desktop, 'vendor/sigma/package.json'), 'utf8'));
+  for (const [name, entry] of Object.entries(manifest.exports)) if (name !== './package.json') for (const field of ['import', 'require', 'types']) assert.ok((await readFile(join(desktop, 'vendor/sigma', entry[field]))).length > 0);
+}
 test('a real compiler error rejects a disposable build instead of leaving a successful result', async () => {
   const fixture = await mkdtemp(join(tmpdir(), 'jai-sdk-type-error-')); const recipe = join(fixture, 'vendor/sigma');
   try {

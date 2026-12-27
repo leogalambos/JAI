@@ -90,6 +90,23 @@ def test_assess_output_and_require_acceptance_keep_review_and_authority_separate
     assert governed.require_acceptance(state, subject, 'default', decision, True) is None
 
 
+def test_framework_integration_requires_a_current_reassessment():
+    state, record, assignment, _, _, snapshot, subject = _state('L6.why')
+    result = governed.validate_answer(state, record, assignment, 'default', True, {'version_id': 'context'})
+    state._baseline_deliveries['answer'] = result
+    record['product_kind'] = 'bundle'
+    governed.require_framework_integration(state, subject, 'default', True)
+    snapshot['authoring_contract']['methodology'] = {'lock': {'digest': 'selected'}}
+    result['framework'] = {'digest': 'selected'}
+    with pytest.raises(lc.ERROR, match='complete risk reassessment'):
+        governed.require_framework_integration(state, subject, 'default', True)
+    result['framework']['assessment'] = {'status': 'complete'}
+    governed.require_framework_integration(state, subject, 'default', True)
+    result['framework']['digest'] = 'stale'
+    with pytest.raises(lc.ERROR, match='stale framework'):
+        governed.require_framework_integration(state, subject, 'default', True)
+
+
 def test_final_bundle_requires_assessment_of_all_coordinates():
     state, record, assignment, _, _, _, subject = _state('L6.when')
     state._baseline_deliveries['answer'] = governed.validate_answer(state, record, assignment, 'default', True, {'version_id': 'context'})

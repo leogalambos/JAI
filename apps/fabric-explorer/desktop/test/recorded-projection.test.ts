@@ -88,6 +88,9 @@ it('preserves floatbits and rejects float/surrogate identity values', () => {
   expect(() => recordedVersionId(parseRecordedJSON('{"x":1.0}', 'fabric'))).toThrow();
   expect(() => recordedVersionId(parseRecordedJSON('{"x":"\\ud800"}', 'fabric'))).toThrow();
   expect(identityJSON(parseRecordedJSON('{"𐀀":1,"\ue000":2,"cafe\\u0301":3}', 'fabric'))).toBe('{"café":3,"\ue000":2,"𐀀":1}');
+  expect(compareCodepoints('𐀀', '\ue000')).toBe(0x10000 - 0xe000);
+  expect(compareCodepoints('a', 'ab')).toBe(-1);
+  expect(compareCodepoints('𐀀', '𐀀')).toBe(0);
   expect(() => identityJSON(parseRecordedJSON('{"é":1,"e\\u0301":2}', 'fabric'))).toThrow();
 });
 

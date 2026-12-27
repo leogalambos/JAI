@@ -16,6 +16,7 @@ from carrier.ledger import Attempt, Ledger
 from carrier.native_jobs import NativeJobs
 from daemon.store import LocalState
 from test_web_native_jobs import _binding, _document, NOW
+from test_web_assurance import _scenario
 
 
 @pytest.fixture(params=[("openai-api", "openai-responses-api"), ("anthropic-api", "anthropic-messages-api")])
@@ -62,12 +63,48 @@ def _observation(launch, *, sequence=1, final=True, usage=None):
     }
 
 
+def test_metered_quote_and_intent_remain_bound_to_exact_ceiling(metered):
+    """A changed price pin or reduced token ceiling must never create a cheaper hold."""
+    account, ledger, context, launch, key, _, now = metered
+    request, _ = _scenario("B1", "jai_dispatch", carrier="api")
+    budget = ApiAccounting.launch_budget(account, launch["model"], context)
+    assert budget == launch["budget"]
+    expected = ApiAccounting.proof(account, request, launch, context, prospective=True)
+    assert expected["estimated_cost_micros"] == 23
+    assert expected["reservation"] == key.sha256
+    assert _status(ledger, key, launch) is None
+    for changed in ({"pricing_sha256": "f" * 64}, {"policy_sha256": "f" * 64},
+                    {"limits": budget["limits"] | {"input_tokens": 1}},
+                    {"limits": budget["limits"] | {"request": 1}}):
+        wrong = launch | {"budget": budget | changed}
+        with pytest.raises(CarrierError, match="API_BUDGET_MISMATCH"):
+            account.proof(request, wrong, context, prospective=True)
+        with pytest.raises(CarrierError, match="API_BUDGET_MISMATCH"):
+            account.reserve(wrong, context, lambda row: None)
+        assert _status(ledger, key, wrong) is None
+    changed_context = SimpleNamespace(**(vars(context) | {"max_requests": 4}))
+    with pytest.raises(CarrierError, match="API_BUDGET_MISMATCH"):
+        account.reserve(launch, changed_context, lambda row: None)
+    with pytest.raises(CarrierError, match="API_BUDGET_MISMATCH"):
+        account.reserve(launch, SimpleNamespace(project_id=context.project_id), lambda row: None)
+    assert _status(ledger, key, launch) is None
+    ApiAccounting.reserve(account, launch, context, lambda row: None)
+    assert ApiAccounting.proof(account, request, launch, context) == expected
+    assert ApiAccounting.claim(account, launch, context, lambda row: None, lease_until=NOW + 5) == NOW + 5
+    assert ApiAccounting.current(account, launch, context) == NOW + 5
+    now[0] += 5
+    with pytest.raises(CarrierError, match="STALE_INTENT"):
+        account.current(launch, context)
+
+
 def test_metered_api_reservation_and_exact_observed_usage(metered):
+    """Reserve each provider's exact launch once and settle cumulative usage once."""
     account, ledger, context, launch, key, jobs, _ = metered
     assert jobs.bind_launch(_binding(), launch).launch == launch
     assert launch["budget"]["limits"] == {"input_tokens": 10, "output_tokens": 5, "request": 3}
-    account.reserve(launch, context, lambda row: None)
-    assert _status(ledger, key, launch)["reserved_micros"] == 23
+    ApiAccounting.reserve(account, launch, context, lambda row: None)
+    held = ledger.status(key, input_sha256=document_digest("launch", launch))
+    assert held["reserved_micros"] == 23 and held["state"] == "reserved"
     assert account.claim(launch, context, lambda row: None, lease_until=NOW + 20) == NOW + 20
     with pytest.raises(CarrierError, match="RECONCILIATION_REQUIRED"):
         account.claim(launch, context, lambda row: None, lease_until=NOW + 20)
@@ -77,7 +114,8 @@ def test_metered_api_reservation_and_exact_observed_usage(metered):
     if launch["model"]["provider"] == "anthropic-api":
         usage.update(cache_write_tokens=1, cache_write_5m_tokens=1, cache_write_1h_tokens=0)
     final = _observation(launch, sequence=2, usage=usage)
-    account.observe(launch, context, final)
+    ApiAccounting.observe(account, launch, context, final)
+    assert _status(ledger, key, launch)["estimated_micros"] == 15
     account.observe(launch, context, final)
     result = _status(ledger, key, launch)
     assert result["state"] == "settled" and result["estimated_micros"] == 15
@@ -87,13 +125,13 @@ def test_metered_api_reservation_and_exact_observed_usage(metered):
 def test_metered_binding_and_limit_denial(metered):
     account, ledger, context, launch, key, _, _ = metered
     with pytest.raises(CarrierError, match="MAPPING_MISMATCH"):
-        account.reserve(launch, SimpleNamespace(project_id="other"), lambda row: None)
+        account.reserve(launch, SimpleNamespace(**(vars(context) | {"project_id": "other"})), lambda row: None)
     with pytest.raises(CarrierError, match="ATTEMPT_LIMIT"):
         account.reserve(launch | {"attempt": 3}, context, lambda row: None)
+    oversized = SimpleNamespace(**(vars(context) | {"max_input_tokens": 60, "max_output_tokens": 15}))
     with pytest.raises(CarrierError, match="USAGE_LIMIT"):
-        account.reserve(launch | {"budget": launch["budget"] | {"limits": {"input_tokens": 60,
-                                                                          "output_tokens": 15, "request": 3}}},
-                        context, lambda row: None)
+        account.reserve(launch | {"budget": account.launch_budget(launch["model"], oversized)},
+                        oversized, lambda row: None)
     assert _status(ledger, key, launch) is None
 
 
