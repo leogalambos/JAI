@@ -19,9 +19,9 @@
     "agent_git_required": false
   },
   "counts": {
-    "roles": 320,
+    "roles": 321,
     "base_roles": 286,
-    "role_specializations": 34,
+    "role_specializations": 35,
     "role_categories": 17,
     "agents": 27,
     "skills": 24,

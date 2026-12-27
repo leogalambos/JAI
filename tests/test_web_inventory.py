@@ -93,7 +93,7 @@ def test_native_projection_and_typed_id_parity(compiled, tmp_path, monkeypatch):
 
     reference = compose(ROOT)
     assert set(compiled["records"]["role"]) == set(reference.instructions)
-    assert len(reference.instructions) == 320
+    assert len(reference.instructions) == 321
     workflows = compiled["records"]["workflow"]
     assert len(workflows) == 30
     steps = [step for workflow in workflows.values() for step in workflow["data"]["steps"]]

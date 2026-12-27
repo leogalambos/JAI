@@ -45,6 +45,14 @@ evidence. Installed activation and live-provider qualification are separate fact
 
 ## Chains
 
+During software design, check whether data size, unbounded state, join fan-out,
+global ordering, candidate generation, I/O or index amortization could change the
+algorithm choice. For material decisions, use the [large-scale data algorithms
+method](../it-roles-software-development-and-engineering/references/knowledge/methods/large-scale-data-algorithms/large-scale-data-algorithms.md)
+within the existing design assignment or select `large-scale-data-algorithms-engineer`
+where eligible. Keep the existing handoffs, review gates and authority limits.
+Routine bounded work proceeds directly.
+
 <!-- JAI:WORKFLOW-GROUPS:START -->
 ### Base workflows
 

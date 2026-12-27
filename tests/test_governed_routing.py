@@ -565,6 +565,48 @@ def test_application_security_method_product_scope(captured):
             assert (f'{method}-profile.md' in text) == (target == product)
 
 
+def test_large_data_specialist_native_scope(captured):
+    """Keep the inherited execution ceiling and expose the method only to matching work."""
+    from pathlib import Path
+
+    from tools.compose_role_library import compose
+
+    host, source, snapshot, reference = captured
+    composition = compose(Path(__file__).resolve().parents[1])
+    slug = 'large-scale-data-algorithms-engineer'
+    parent = 'senior-software-engineer'
+    roles = {row['slug']: row for row in composition.registry['roles']}
+    lineage = composition.manifest['roles']
+    assert lineage[slug]['professional_parent'] == parent
+    assert lineage[slug]['controls'] == lineage[parent]['controls']
+    assert roles[slug]['tool_tier'] == 'execute'
+    assert roles[slug]['inherited_outputs']['owner'] == parent
+    assert roles[slug]['primary_deliverables'] == roles[parent]['primary_deliverables']
+    section, = lineage[slug]['context_sections']
+    name = section['reference']
+    path = Path('.ai') / Path(roles[slug]['path']).parent / name
+    raw = composition.files[path.as_posix()]
+    descriptor = snapshot['descriptor']
+    material = routing.capture_policy(
+        descriptor['policy_id'], lc.canonical(composition.registry),
+        host.store._blob(descriptor['models_blob_id']), composition.instructions,
+        descriptor['bootstrap'], descriptor['capabilities'], host.store.put_blob,
+        references={slug: {name: raw}}, context_sections={slug: [section]})
+    policy = routing.load_policy({**source, 'material': material}, host.store._blob)
+    assignment = _assignment(host, reference)
+    scope_ref = {**reference, 'logical_id': routing.question_knowledge_scope_id(assignment['owner'])}
+    for method in ('sast', 'large-scale-data-algorithms'):
+        standalone = {'owner': assignment['owner'], 'knowledge_targets': [{'method': [method]}]}
+        scope = routing.standalone_knowledge_scope(assignment['owner'], standalone, scope_ref, policy)
+        execution = routing.select_execution(assignment, policy, _choice(reference, [slug]), knowledge_scope=scope)
+        execution.update(phase='work', snapshot=policy)
+        handles = routing.deferred_reference_handles(execution)
+        if method == 'large-scale-data-algorithms':
+            assert host.store._blob(handles[f'role-reference:{slug}:{name}']) == raw
+        else:
+            assert not handles
+
+
 def test_itsm_specialization_inheritance_and_product_scope(captured):
     """Preserve each professional contract and select only matching ITSM knowledge."""
     import json

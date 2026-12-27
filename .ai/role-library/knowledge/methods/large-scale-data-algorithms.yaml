@@ -1,0 +1,35 @@
+# SPDX-License-Identifier: BSD-4-Clause
+# Copyright (c) 2026 Leo Galambos and the Egothor team
+# https://www.egothor.org
+schema_version: 1
+id: methods/large-scale-data-algorithms
+title: Algorithm selection for large collections and streams
+version: 1.0.0
+applicability: General software design and implementation where data volume or access patterns affect feasibility.
+sections:
+- id: algorithm-selection
+  source: external-memory
+  delivery: optional
+  reference: large-scale-data-algorithms.md
+  read_when: Compare algorithms before committing to a material large-data design, including repeated queries and unbounded streams.
+  applicability: General software design and implementation where data volume or access patterns affect feasibility.
+  exclusions: Infrastructure ownership, independent acceptance and production authorization.
+  owner: JAI software engineering maintainers
+  reviewed: '2026-12-27'
+  scope:
+    method: [large-scale-data-algorithms]
+  classification:
+    reviewer: Codebase Reviewer
+    rule_version: 1
+    binding_sha256: a8ac1418ef25ca2a672ff563c9980c45d4e618d25af7a8a502418f6bf5c65177
+sources:
+  external-memory:
+    publisher: ACM
+    authority: Primary research
+    title: The input/output complexity of sorting and related problems (Aggarwal and Vitter, 1988)
+    url: https://doi.org/10.1145/48529.48535
+    applicability: Block transfer model and external sorting bounds.
+    owner: JAI software engineering maintainers
+    reviewed: '2026-12-27'
+    use_restrictions: Original guidance and public bibliographic references only.
+    review_trigger: Recheck when the workload or storage model changes.

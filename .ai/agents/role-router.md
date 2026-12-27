@@ -28,6 +28,12 @@ For requests to design a specialization, read `specialist-roles.md` beside the i
 1. Reuse an established selection when its deliverable, scope and applicable role contract still match. For ordinary native discovery use the shared installation directory, `AI_IT_HOUSE` when set, otherwise `it-role-house` under `AI_IT_HOME` (default `~/.ai`). Search `role-indexes/discovery.jsonl` with Grep. Each line contains one complete routing record. For an exact slug search the literal JSON field, for example `"slug":"enterprise-architect"`. Otherwise search candidate names, aliases, category or deliverable keywords. Read matching records, not the entire registry. If the compact index is unavailable, the installed `roles.json` remains the fallback; narrow the read to relevant records where possible.
 2. Match the requested **deliverable**. For example, a threat model traced to business attributes may require a Conceptual Security Architect. A lexical match is a discovery aid; broaden the search if it misses the remit.
 3. Open only the plausible candidate references at their recorded paths. Check section 1 scope, section 2 activation and out-of-scope boundaries before selecting.
+   For software design, consider `large-scale-data-algorithms-engineer` when collections
+   may exceed memory, streams are unbounded, joins or aggregates have high cardinality,
+   global sorting or deduplication is costly, or pairwise comparisons generate many
+   candidates. Also consider expensive random I/O, repeated full-data materialization
+   and indexes whose build or upkeep might outweigh reuse. Check materiality against
+   the actual workload. Keep ordinary small tasks with the existing engineer.
 4. Return the selected slug, path, tool tier, recorded `operator_agent` and one sentence of justification. Where two roles genuinely share work, return both and state the boundary. If the chosen role is in category 12 (Offensive Security), name `engagement-authorisation-guard` as the next step instead of the recorded operator.
 
 ## Limits

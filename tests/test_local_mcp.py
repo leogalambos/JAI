@@ -117,6 +117,13 @@ def _qualify(path, config, runtime, monkeypatch, capsys):
 
 
 @pytest.fixture
+def sdk_errlog():
+    """Keep subprocess diagnostics on stderr even if the SDK imported under capsys."""
+    with os.fdopen(os.dup(2), "w") as stream:
+        yield stream
+
+
+@pytest.fixture
 def tmp_path(protected_tmp_path):
     """Keep synthetic administrator and native input paths under protected ancestry."""
     return protected_tmp_path
@@ -208,7 +215,7 @@ def test_local_admission_refuses_changed_identity_runtime_scope_and_unprotected_
 @pytest.mark.security
 @pytest.mark.parametrize("profile", ["B-read", "B0"])
 def test_local_sdk_discovery_scoped_reads_workflow_recovery_and_revocation(
-        profile, local, routing_bundle, runtime_manifest, tmp_path, monkeypatch, capsys, request):
+        profile, local, routing_bundle, runtime_manifest, tmp_path, monkeypatch, capsys, request, sdk_errlog):
     import anyio
     from mcp import ClientSession, types
     from mcp.client.stdio import stdio_client
@@ -233,7 +240,7 @@ def test_local_sdk_discovery_scoped_reads_workflow_recovery_and_revocation(
 
     async def exercise():
         create = _args({"intent": "Test local MCP", "workflow_id": workflow}, key="local-create")
-        async with stdio_client(params) as streams:
+        async with stdio_client(params, errlog=sdk_errlog) as streams:
             async with ClientSession(*streams, client_info=types.Implementation(name="untrusted-identity", version="1")) as client:
                 # The actual pinned SDK negotiates and discovers; the client name cannot select a principal.
                 assert (await client.initialize()).server_info.name == "JAI"
@@ -264,7 +271,7 @@ def test_local_sdk_discovery_scoped_reads_workflow_recovery_and_revocation(
                     await client.list_tools()
         _private(anchor, grant)
         if profile == "B0":
-            async with stdio_client(params) as streams:
+            async with stdio_client(params, errlog=sdk_errlog) as streams:
                 async with ClientSession(*streams) as client:
                     await client.initialize()
                     assert (await client.call_tool("jai_create_engagement", create)).structured_content == created
@@ -289,7 +296,7 @@ def _read_line(stream):
 
 
 def test_local_stdio_stdout_refusal_frame_limit_cancellation_and_restart(
-        local, routing_bundle, runtime_manifest, tmp_path, monkeypatch, capsys):
+        local, routing_bundle, runtime_manifest, tmp_path, monkeypatch, capsys, sdk_errlog):
     path, config, (workflow, _, _) = _configuration("B0", local, routing_bundle, tmp_path)
     grant = _qualify(path, config, runtime_manifest, monkeypatch, capsys)
     anchor = _anchor("B0", tmp_path, monkeypatch)
@@ -329,7 +336,7 @@ def test_local_stdio_stdout_refusal_frame_limit_cancellation_and_restart(
     from mcp.client.stdio import stdio_client
 
     async def replay():
-        async with stdio_client(_wire(script, path)) as streams:
+        async with stdio_client(_wire(script, path), errlog=sdk_errlog) as streams:
             async with ClientSession(*streams) as client:
                 await client.initialize()
                 first = await client.call_tool("jai_create_engagement", create)

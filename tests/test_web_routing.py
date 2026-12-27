@@ -200,6 +200,28 @@ def test_variant_context_includes_only_its_actual_draft_producer(catalogue):
            step=1, variant="aws-assessment", limit_bytes=1000)
 
 
+def test_large_data_algorithm_selection(catalogue):
+    """Find the specialist and preserve the portable execute-tier handoff."""
+    slug = "large-scale-data-algorithms-engineer"
+    for query in (slug, "transform a large file with bounded-memory streaming",
+                  "design out-of-core processing for high-cardinality joins",
+                  "join two files larger than memory", "deduplicate a 100 GB collection",
+                  "document similarity detection by pairwise comparison"):
+        candidates = catalogue.shortlist(query)["result"]["candidates"]
+        assert candidates[0]["id"] == slug
+    small = catalogue.shortlist("software engineer for a small input validation fix")
+    assert small["result"]["candidates"][0]["id"] != slug
+    row = catalogue.index["entries"]["role"][slug]
+    assert row["ancestry"] == ["senior-software-engineer"]
+    method = "large-scale-data-algorithms"
+    section = f"methods/{method}/algorithm-selection"
+    handoff = catalogue.context("role", slug)
+    assert handoff["status"] == "HANDOFF_REQUIRED"
+    assert not handoff["result"]["knowledge"]
+    _error("UNSUPPORTED_CAPABILITY", catalogue.context, "role", slug,
+           scope={"method": method}, sections=[section])
+
+
 def test_enterprise_zero_trust_knowledge_is_task_scoped_and_preserves_role_boundaries(catalogue):
     """Expose the enterprise method to each drafting duty and retain engineering handoffs."""
     roles = catalogue.index["entries"]["role"]

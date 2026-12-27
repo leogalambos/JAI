@@ -52,6 +52,7 @@ dimensions:
   - workforce-sign-in-policy
   method:
   - dast
+  - large-scale-data-algorithms
   - sabsa
   - sast
   - sca
