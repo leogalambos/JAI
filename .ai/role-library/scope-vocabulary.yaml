@@ -53,6 +53,7 @@ dimensions:
   method:
   - dast
   - large-scale-data-algorithms
+  - large-scale-data-processing
   - sabsa
   - sast
   - sca

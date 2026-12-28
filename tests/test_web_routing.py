@@ -200,6 +200,27 @@ def test_variant_context_includes_only_its_actual_draft_producer(catalogue):
            step=1, variant="aws-assessment", limit_bytes=1000)
 
 
+def test_large_scale_pipeline_discovery(catalogue):
+    """Distinguish pipeline delivery from policy, database operations and modelling."""
+    slug = 'large-scale-data-processing-specialist'
+    row = catalogue.index['entries']['role'][slug]
+    assert row['ancestry'] == ['data-engineer']
+    for query in (slug, 'MapReduce Specialist', 'External Memory Algorithms Specialist',
+                  'High-Throughput Data Processing Engineer', 'Big Data Processing Specialist',
+                  'Large-Scale Batch and Stream Processing Specialist',
+                  'optimize large-scale data pipelines with shuffle',
+                  'optimize a data pipeline for files larger than memory',
+                  'design streaming aggregation with bounded state',
+                  'external sorting of large datasets', 'large CSV file processing'):
+        assert catalogue.shortlist(query)['result']['candidates'][0]['id'] == slug
+    for query in ('data governance policy', 'database administration', 'semantic modelling for reporting'):
+        assert catalogue.shortlist(query)['result']['candidates'][0]['id'] != slug
+    assert catalogue.context('role', slug)['status'] == 'HANDOFF_REQUIRED'
+    _error('UNSUPPORTED_CAPABILITY', catalogue.context, 'role', slug,
+           scope={'method': 'large-scale-data-processing'},
+           sections=['methods/large-scale-data-processing/cost'])
+
+
 def test_large_data_algorithm_selection(catalogue):
     """Find the specialist and preserve the portable execute-tier handoff."""
     slug = "large-scale-data-algorithms-engineer"

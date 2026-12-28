@@ -32,9 +32,9 @@ Enabled features: `role-workflows`, `workspace-authoring`,
 `local-publication`, `human-git`, `operator-handoff`,
 `operator-attested-local-l0`.
 
-- Unique professional roles: **321**
+- Unique professional roles: **322**
 - Base roles: **286**
-- Specialized roles: **35**
+- Specialized roles: **36**
 - Role categories: **17**
 - Agents: **27**
 - Source skills: **24**

@@ -1961,6 +1961,26 @@
     },
     {
       "paths": [
+        ".ai/role-library/roles/large-scale-data-processing-specialist.yaml",
+        ".ai/role-library/knowledge/methods/large-scale-data-processing*",
+        ".ai/role-library/knowledge/methods/large-scale-data-algorithms*",
+        ".ai/role-library/scope-vocabulary.yaml"
+      ],
+      "tests": [
+        "tests/test_compose_role_library.py",
+        "tests/test_governed_routing.py",
+        "tests/test_installer.py",
+        "tests/test_documentation_navigation.py",
+        "tests/test_web_inventory.py",
+        "tests/test_web_routing.py",
+        "tests/test_web_lite_package.py",
+        "tests/test_web_lite_modular.py",
+        "tests/test_workflow_role_selection.py"
+      ],
+      "reason": "Pipeline specialization and shared algorithm guidance affect scoped native selection, provider installation, profiles, advisory discovery and archive capacity."
+    },
+    {
+      "paths": [
         ".ai/role-library/roles/methods/zero-trust/**",
         ".ai/role-library/roles/domains/cloud/landing-zone-evidence/**",
         ".ai/role-library/knowledge/methods/zero-trust/**"

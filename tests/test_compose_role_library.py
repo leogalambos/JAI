@@ -46,6 +46,39 @@ def _module(key, includes=()):
             'sources': {'example-institute': source}}
 
 
+def test_pipeline_cost_examples():
+    """Recompute synthetic quantities against the exact projected reference."""
+    from fractions import Fraction
+
+    composition = compose(ROOT)
+    slug = 'large-scale-data-processing-specialist'
+    row = composition.manifest['roles'][slug]
+    assert all(composition.manifest['knowledge_sections'][s['id']]['classified']
+               for s in row['context_sections'])
+    cost = next(s for s in row['context_sections'] if s['id'].endswith('/cost'))
+    path = Path('.ai') / Path(row['projection_path']).parent / cost['reference']
+    reference = composition.files[path.as_posix()].decode()
+    volume, capacity, fan_in = 256, 4, 16
+    runs = [volume // capacity]
+    while runs[-1] > 1:
+        runs.append((runs[-1] + fan_in - 1) // fan_in)
+    assert runs == [64, 4, 1]
+    traffic = 2 * len(runs) * volume
+    for quantity in (traffic, traffic - volume, 2 * volume):
+        assert f'{quantity} GiB' in reference
+    for seconds in (traffic // 2, (traffic - volume) // 2, traffic):
+        assert f'{seconds} s' in reference
+    assert f'{2**20 * 2**20 * 256 // 2**40} TiB' in reference
+    assert f'{2 * 8 * 3} GiB' in reference
+    assert f'{100 + 2 * (10 + 2 + 2)} GB' in reference
+    crossover = (10 - Fraction(1, 10)) / (Fraction(4, 5) * Fraction(1, 1000))
+    assert f'{int(crossover):,} pages' in reference
+    assert '0.9 s' in reference and '80.1 s' in reference
+    execution = next(s for s in row['context_sections'] if s['id'].endswith('/execution'))
+    path = Path('.ai') / Path(row['projection_path']).parent / execution['reference']
+    assert f'{1000 * 5 * 32:,} bytes' in composition.files[path.as_posix()].decode()
+
+
 def test_passthrough_preserves_all_catalogue_and_instruction_bytes(tmp_path):
     result = compose(ROOT, tmp_path)
     expected = (ROOT / '.ai/runtime/roles.json').read_bytes()

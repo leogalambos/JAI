@@ -1,0 +1,93 @@
+# SPDX-License-Identifier: BSD-4-Clause
+# Copyright (c) 2026 Leo Galambos and the Egothor team
+# https://www.egothor.org
+schema_version: 1
+id: methods/large-scale-data-processing
+title: Large-scale pipeline engineering
+version: 1.0.0
+includes: []
+applicability: Resource-constrained pipeline design and qualification
+sections:
+- id: plan-and-evidence
+  delivery: required
+  scope:
+    method:
+    - large-scale-data-processing
+  classification:
+    reviewer: Independent professional content reviewer
+    rule_version: 1
+    binding_sha256: eb657ea06038436c2ee07b93c49ac2692bdde4c6f62f3ef39781b5a08e709282
+  source: pipeline-practice
+  applicability: Resource-constrained pipeline design and qualification
+  exclusions: Reserved authority, unrelated operations and independent acceptance
+  owner: JAI data engineering maintainers
+  reviewed: '2026-12-28'
+  text: Define snapshot, record boundaries, multiplicity, order, exactness, quality and recovery.
+    Compare equivalent local and distributed graphs with exchanges, barriers and materialization.
+    Model widths, skew, selectivity, output bounds, memory, blocks and access patterns. Charge
+    passes, spills, replay and shared resources. Reject infeasible output or state. Require
+    agreed error limits for approximation. Preserve reduction order unless proven safe. Bound
+    buffers and protect intermediates. Report reads, writes, passes, peak memory and scratch,
+    input and output rates, time range, bottleneck, confidence, sensitivity and missing measurements.
+    Separate proofs, supplied values, assumptions, estimates and observations. Model gaps conditionally.
+    Verify semantics independently, benchmark only when authorized and reconcile observations.
+    Record the decision and limitations in the inherited output for independent review.
+- id: operators
+  delivery: optional
+  source: pipeline-practice
+  applicability: Resource-constrained pipeline design and qualification
+  exclusions: Reserved authority, unrelated operations and independent acceptance
+  owner: JAI data engineering maintainers
+  reviewed: '2026-12-28'
+  reference: large-scale-data-processing-operators.md
+  read_when: Choose operators, joins, placement or approximation.
+  scope:
+    method:
+    - large-scale-data-processing
+  classification:
+    reviewer: Independent professional content reviewer
+    rule_version: 1
+    binding_sha256: 92d712fad2445b2ceba0fcddf44fdf2bfe2af470bf617d6d8be88575ee83bebc
+- id: cost
+  delivery: optional
+  source: pipeline-practice
+  applicability: Resource-constrained pipeline design and qualification
+  exclusions: Reserved authority, unrelated operations and independent acceptance
+  owner: JAI data engineering maintainers
+  reviewed: '2026-12-28'
+  reference: large-scale-data-processing-cost.md
+  read_when: Estimate costs, compare access paths or check examples A through D.
+  scope:
+    method:
+    - large-scale-data-processing
+  classification:
+    reviewer: Independent professional content reviewer
+    rule_version: 1
+    binding_sha256: faaca8e48fc50a1429f5567845b280cf53bcc5f179cf48b4b4b844074dd89b38
+- id: execution
+  delivery: optional
+  source: pipeline-practice
+  applicability: Resource-constrained pipeline design and qualification
+  exclusions: Reserved authority, unrelated operations and independent acceptance
+  owner: JAI data engineering maintainers
+  reviewed: '2026-12-28'
+  reference: large-scale-data-processing-execution.md
+  read_when: Design record handling, streaming, recovery or benchmarks.
+  scope:
+    method:
+    - large-scale-data-processing
+  classification:
+    reviewer: Independent professional content reviewer
+    rule_version: 1
+    binding_sha256: 71f8d0a68dfa2af07947f39f06e363cda59436eb6a17c05028e80a8ff2e32c24
+sources:
+  pipeline-practice:
+    publisher: JAI
+    authority: Canonical professional guidance
+    title: Data Engineer pipeline practice
+    applicability: Resource-constrained pipeline design and qualification
+    reviewed: '2026-12-28'
+    owner: JAI data engineering maintainers
+    use_restrictions: Apply within inherited professional scope and authorized evidence.
+    review_trigger: Recheck when pipeline contracts or cost assumptions change.
+    locator: .ai/skills/it-roles-data-analytics-and-ai/references/data-engineer.md

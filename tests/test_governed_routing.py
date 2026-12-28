@@ -565,6 +565,55 @@ def test_application_security_method_product_scope(captured):
             assert (f'{method}-profile.md' in text) == (target == product)
 
 
+def test_pipeline_specialist_scope(captured):
+    """Check inherited controls and isolate the two methods in native execution."""
+    from pathlib import Path
+
+    from tools.compose_role_library import compose
+
+    host, source, snapshot, reference = captured
+    composition = compose(Path(__file__).resolve().parents[1])
+    slug = 'large-scale-data-processing-specialist'
+    parent = 'data-engineer'
+    roles = {row['slug']: row for row in composition.registry['roles']}
+    lineage = composition.manifest['roles']
+    assert lineage[slug]['professional_parent'] == parent
+    assert lineage[slug]['controls'] == lineage[parent]['controls']
+    assert not lineage[slug]['workflow_references']
+    assert roles[slug]['tool_tier'] == 'execute'
+    assert roles[slug]['inherited_outputs']['owner'] == parent
+    assert roles[slug]['primary_deliverables'] == roles[parent]['primary_deliverables']
+    assert composition.instructions[parent] in composition.instructions[slug]
+    sections = lineage[slug]['context_sections']
+    base = Path('.ai') / Path(roles[slug]['path']).parent
+    references = {s['reference']: composition.files[(base / s['reference']).as_posix()]
+                  for s in sections if s['reference']}
+    assert len(references) == 4
+    descriptor = snapshot['descriptor']
+    material = routing.capture_policy(
+        descriptor['policy_id'], lc.canonical(composition.registry),
+        host.store._blob(descriptor['models_blob_id']), composition.instructions,
+        descriptor['bootstrap'], descriptor['capabilities'], host.store.put_blob,
+        references={slug: references}, context_sections={slug: sections})
+    policy = routing.load_policy({**source, 'material': material}, host.store._blob)
+    assignment = _assignment(host, reference)
+    scope_ref = {**reference, 'logical_id': routing.question_knowledge_scope_id(assignment['owner'])}
+    for method, count in (('sast', 0), ('large-scale-data-processing', 3),
+                          ('large-scale-data-algorithms', 1)):
+        standalone = {'owner': assignment['owner'], 'knowledge_targets': [{'method': [method]}]}
+        scope = routing.standalone_knowledge_scope(assignment['owner'], standalone, scope_ref, policy)
+        execution = routing.select_execution(assignment, policy, _choice(reference, [slug]), knowledge_scope=scope)
+        execution.update(phase='work', snapshot=policy)
+        handles = routing.deferred_reference_handles(execution)
+        assert len(handles) == count
+        for name, raw in references.items():
+            handle = f'role-reference:{slug}:{name}'
+            if f'/{method}.md' in name or f'/{method}-' in name:
+                assert host.store._blob(handles[handle]) == raw
+            else:
+                assert handle not in handles
+
+
 def test_large_data_specialist_native_scope(captured):
     """Keep the inherited execution ceiling and expose the method only to matching work."""
     from pathlib import Path
