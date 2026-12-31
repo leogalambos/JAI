@@ -238,7 +238,7 @@ def render_sabsa_draft_packages(root: Path) -> str:
     try:
         from distribution_naming import platform_archive_name
 
-        rows = ['| Installation format | Development ZIP | Release ZIP if admitted |',
+        rows = ['| Installation format | Development ZIP | Release ZIP |',
                 '| --- | --- | --- |']
         for platform, label in (('chatgpt', 'ChatGPT Work private plugin'), ('claude', 'Claude custom skill')):
             development = platform_archive_name('jai-sabsa-draft', version, platform, status='development')

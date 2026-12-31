@@ -562,7 +562,7 @@ Use a fresh destination and an existing parent directory.
 The export writes `jai-sabsa-draft-<version>-development-chatgpt.zip` or
 `jai-sabsa-draft-<version>-development-claude.zip`, plus its manifest,
 provenance envelope and SHA-256 checksum. Published platform ZIPs for version
-26.12.6 and later, wherever independently qualified, omit `-development`.
+26.12.6 and later omit `-development`. From 26.12.7 the release build includes both formats.
 The installer needs no provider sign-in to build the files. Actual private
 ChatGPT Work workflow use has been observed. The Claude layout is verified
 offline and actual Claude interoperability remains unobserved. All draft

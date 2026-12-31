@@ -53,10 +53,6 @@ jobs:
           python-version: '3.12'
       - name: Install fast source and documentation dependencies
         run: python3 -m pip install --disable-pip-version-check -r requirements.txt
-      - name: Verify reviewed distribution qualification
-        env:
-          RELEASE_VERSION: ${{ steps.version.outputs.version }}
-        run: python3 -B scripts/prepare_release.py qualification --root . --release "$RELEASE_VERSION"
       - name: Validate current source and public documentation contracts
         run: |
           set -eu
@@ -325,13 +321,12 @@ jobs:
           [Choose your JAI setup](https://github.com/leogalambos/JAI/blob/${RELEASE_TAG}/docs/getting-started/deployment-options.md)
 
           GitHub checks source contracts, public documentation and archive integrity.
-          Release qualification uses applicable retained evidence, verified
-          component equivalence and targeted checks for material changes.
-          These checks do not grant business acceptance or qualify every live
-          provider environment.
+          The tagged build verifies package contents, manifests and checksums.
+          Live provider interoperability and deployment approval are separate.
+          The Claude SABSA Draft layout has offline package verification only.
           GitHub build attestations are available where supported by the repository.
           EOF
-          # Link only the individually admitted SABSA Draft formats in this exact asset set.
+          # Link the verified SABSA Draft formats in this exact asset set.
           for asset in "${release_assets[@]}"; do
             case "$asset" in
               jai-sabsa-draft-*-chatgpt.zip) method='ChatGPT private plugin installation' ;;

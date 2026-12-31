@@ -38,10 +38,10 @@ building the site. Generated HTML is not edited afterward.
 
 ## Contract identities and history
 
-The source transition retains prior source-bound distribution qualification
-and its exact artifact identities. Admission of a new release requires qualification
-bound to the new reviewed source and exact release artifacts. Applicable retained
-functional evidence may support that later qualification.
+The release build derives its source and archive identities from the tagged
+checkout. Historical distribution assessments remain evidence for their original
+scope. Publication requires no separate qualification record. Report issues
+found after publication through the normal maintenance process.
 
 A product version is separate from a schema, protocol, journal or artifact-contract
 version. Change those identities only when their own contracts change. Updating
@@ -66,7 +66,7 @@ The [test profiles](../operations/testing.md) describe selection, the complete
 suite and treatment of failed or interrupted runs. Install the test dependencies
 from `requirements-ci.txt` and the native tools required by the selected tests.
 Retain source and artifact identity alongside the verification results. The
-owner reviews the exact qualified source before signing the release commit.
+owner reviews the exact source before signing the release commit.
 
 Validate documentation and construct a local candidate when needed:
 
@@ -99,12 +99,12 @@ git push origin "refs/tags/release@$version"
 The owner's deliberate tag push authorizes publication to the repository's
 GitHub Releases under the verified release inventory. An ordinary or annotated
 tag works. GitHub Actions checks the source commit, tag, repository and version,
-and builds from the clean tagged source. Each distribution must have applicable
-qualification and pass its packaging and integrity checks. The workflow assembles
-the universal archive, Lite Complete, three Modular platform formats, read-only access,
-Persistent Workflow Management and Governed Workflow Execution for a public
-release. Independently qualified SABSA Draft platform distributions enter the
-same release asset inventory. Existing releases are protected against replacement.
+and builds from the clean tagged source. The workflow checks the
+source contracts, builds the installation packages and verifies their manifests,
+checksums and contents. It publishes the universal archive, Lite Complete,
+three Modular platform formats, read-only access, Persistent Workflow Management,
+Governed Workflow Execution and both SABSA Draft layouts. The release manifest
+records the source digest and the exact assets and verification records.
 
 The software distribution uses source provenance, reproducible builds, SHA-256
 checksums, manifests and software inventories. GitHub build attestations are
@@ -244,23 +244,11 @@ development exports use `-development-chatgpt.zip` and
 internal `jai-sabsa-draft` skill identity, workflow and checkpoint contract.
 The release workflow uses the installer export with `--sabsa-draft-release-names`
 to omit the development component from the filename. This option selects the
-filename convention; publication remains subject to reviewed source qualification.
+filename convention. The observed ChatGPT Work development package passed its
+bounded draft workflow assessment. Claude packaging has offline verification.
+Provider import and use depend on the target environment.
 
-The observed ChatGPT Work development package has passed its bounded draft
-workflow qualification. Verified equivalent package content may reuse that
-evidence. The source-bound release qualification record evaluates
-`sabsa-draft-chatgpt` and `sabsa-draft-claude` independently, using offline layout,
-canonical coverage, archive integrity, host feasibility, distribution and
-capability-declaration results alongside exact archive and component hashes.
-The `sabsa-draft-components` action of `scripts/prepare_release.py` derives
-the archive and component identities from reviewed platform exports.
-The Claude layout has independent offline package
-verification. Its public admission requires applicable independent acceptance.
-A blocked optional format is omitted from the release inventory, allowing a
-separately accepted format to be included. Neither package is an installation
-asset of the published 26.12.5 release.
-
-The tag-driven build includes admitted platform ZIPs individually in the public
+The tag-driven build includes both platform ZIPs individually in the public
 asset inventory, lists them in the shared release checksum file and retains
 package manifests, envelopes and integrity information in the consolidated
 verification archive. The owner's reviewed source commit and release tag retain

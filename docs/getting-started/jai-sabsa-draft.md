@@ -25,13 +25,11 @@ platform where you work.
 {{ JAI_SABSA_DRAFT_PACKAGES }}
 
 JAI 26.12.5 included the original preview source and generator. Its public
-installation assets contained neither SABSA Draft ZIP. Starting with version
-26.12.6, check the matching release's **Assets** for separately qualified
-platform distributions. Verify downloads against `jai-release-<version>.sha256`
-and obtain manifests and provenance from the shared verification archive.
-Version 26.12.6 includes the separately qualified ChatGPT Work distribution.
-The Claude layout remains available for offline source export pending its
-independent distribution qualification.
+installation assets contained neither SABSA Draft ZIP. Version 26.12.6
+included the ChatGPT Work distribution. Starting with 26.12.7 the release
+build includes both formats. The Claude layout has offline verification.
+Verify downloads against `jai-release-<version>.sha256` and obtain manifests
+and provenance from the shared verification archive.
 [JAI Releases](https://github.com/leogalambos/JAI/releases) ·
 [Verify a download](../reference/versioning.md#verify-a-download).
 

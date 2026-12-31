@@ -47,6 +47,7 @@ def test_publication_requires_release_tag_and_successful_validation_job():
     assert 'requirements-ci.txt' not in commands
     assert 'apt-get' not in commands
     assert 'setup-qualification' not in source
+    assert 'prepare_release.py qualification' not in commands
     assert 'actions/setup-python@v5' in source
     python_setup = next(step for step in validation['steps']
                         if step.get('uses') == 'actions/setup-python@v5')
@@ -167,8 +168,8 @@ def test_release_builds_and_verifies_modular_formats_before_assembly():
     assert docs['env']['JAI_LITE_MODULAR_RELEASE_DIR'] == '${{ github.workspace }}/dist'
 
 
-def test_release_builds_both_draft_formats_before_selecting_admitted_assets():
-    """The tagged workflow builds both candidates before common scoped admission."""
+def test_release_builds_both_draft_formats_before_assembly():
+    """The tagged workflow builds both layouts for canonical verification."""
     workflow = yaml.load((ROOT / '.github/workflows/release.yml').read_text(), Loader=yaml.BaseLoader)
     steps = workflow['jobs']['validate']['steps']
     build = next(step for step in steps if step.get('name') == 'Build SABSA Draft layouts from the tagged source')
@@ -239,85 +240,82 @@ def test_release_publication_includes_all_assets_in_the_public_create_call(tmp_p
     (root / '.ai/setup').mkdir(parents=True)
     web = root / '.ai/setup/web'
     web.mkdir()
-    admitted_draft = not local_candidate and version == '26.12.4'
     for path in (ROOT / '.ai/setup/web').iterdir():
-        if path.name not in {'inventory.py', '__pycache__', 'sabsa_draft_package.py'}:
+        if path.name not in {'inventory.py', '__pycache__', 'sabsa_draft_package.py', 'lite_package.py',
+                             'mcp_package.py', 'packaging_archive.py', 'lite_modular.py'}:
             (web / path.name).symlink_to(path, target_is_directory=path.is_dir())
     synthetic_inventory = {'package': {'source_sha256': 'a' * 64}}
     (web / 'inventory.py').write_text('def compile_inventory(root):\n    return ' + repr(synthetic_inventory) + '\n')
     ir_digest = sha256(release._canonical_json(synthetic_inventory)).hexdigest()
-    plan = root / release.QUALIFICATION
-    plan.parent.mkdir(parents=True)
-    distributions = {family: {'status': 'PASS', 'gates': dict.fromkeys(gates, 'PASS'),
-                              'lineage': 'Synthetic fixture', 'artifact_sha256': {}}
-                     for family, gates in release.FAMILIES.items()}
-    draft_payloads = {}
-    for family, (platform, _, _) in release.SABSA_DRAFT_FORMATS.items():
-        distributions[family] = {'status': 'BLOCKED', 'platform': platform}
-        if admitted_draft and platform == 'chatgpt':
-            name = release._draft_name(version, family)
-            raw = draft_zip_fixture(platform, 'a' * 64, ir_digest)
-            draft_payloads[name] = raw
-            distributions[family] = {'status': 'PASS', 'platform': platform,
-                'gates': dict.fromkeys(release.SABSA_DRAFT_GATES, 'PASS'), 'lineage': 'Synthetic qualification fixture',
-                'artifact_sha256': {name: sha256(raw).hexdigest()},
-                'component_sha256': {name: release.sabsa_draft_component_digest(raw, 'a' * 64, ir_digest, platform=platform)}}
+    # Exercise both a checkout without a record and one retaining a historical decision.
+    plan = root / '.ai/runtime/release/distribution-qualification.json'
+    if version == '27.01.4':
+        plan.parent.mkdir(parents=True)
+        plan.write_bytes(_json_bytes({'release': '26.12.6', 'distributions': {
+            'governed-workflow-execution': {'status': 'BLOCKED'}}}))
+    draft_payloads = {release._draft_name(version, family): draft_zip_fixture(platform, 'a' * 64, ir_digest)
+                      for family, (platform, _, _) in release.SABSA_DRAFT_FORMATS.items()}
+    layouts = {release._draft_name(version, family): (host, surface)
+               for family, (_, host, surface) in release.SABSA_DRAFT_FORMATS.items()}
     # A disposable source-bound generator fixture exercises the actual release
     # assembler and restored-set verification without building unrelated products.
     (web / 'sabsa_draft_package.py').write_text(
         'import json, hashlib, subprocess\nfrom types import SimpleNamespace\n'
         f'archives={draft_payloads!r}\nversion={version!r}\nir_digest={ir_digest!r}\n'
+        f'layouts={layouts!r}\n'
         'def encode(value): return (json.dumps(value, indent=2, sort_keys=True)+"\\n").encode()\n'
         'def build_draft(root, *, development, targets):\n'
-        '    assert not development and list(targets)==["chatgpt"]\n'
+        '    assert not development and set(targets)=={"chatgpt","claude"}\n'
         '    revision=subprocess.check_output(["git", "-C", root, "rev-parse", "HEAD"], text=True).strip()\n'
+        '    state="dirty" if subprocess.check_output(["git", "-C", root, "status", "--porcelain"]) else "clean"\n'
         '    result={}\n'
         '    for name, raw in archives.items():\n'
-        '        manifest=encode({"release":version,"source_revision":revision,"source_state":"clean",'
-        '"source_digest":"a"*64,"ir_sha256":ir_digest,"profile":"C","host":"chatgpt","surface":"work"})\n'
+        '        manifest=encode({"release":version,"source_revision":revision,"source_state":state,'
+        '"source_digest":"a"*64,"ir_sha256":ir_digest,"profile":"C","host":layouts[name][0],"surface":layouts[name][1]})\n'
         '        envelope=encode({"schema_version":"jai-web-package-envelope/1","artifact_digest":hashlib.sha256(raw).hexdigest(),'
         '"manifest_sha256":hashlib.sha256(manifest).hexdigest()})\n'
         '        result[name]=SimpleNamespace(archive=raw, manifest=manifest, envelope=envelope)\n'
         '    return result\n')
-    # A source-matched decision can retain a historical external filename as
-    # long as its exact bytes/component remain applicable to the new filename.
-    legacy_pins = version == '26.12.4'
-    for family, name in release._mcp_names(version).items():
-        pin_name = release._mcp_names(version, legacy=legacy_pins)[family]
-        distributions[family]['artifact_sha256'] = {pin_name: sha256(name.encode()).hexdigest()}
     lite_filename = distribution_filename('lite-complete', version)
     lite = lite_filename.removesuffix('.zip')
-    lite_names = {'lite-complete': [lite],
-                  'lite-modular': [f'jai-lite-modular-{module}-{version}{suffix}'
-                                   for module in modules for suffix in ('-chatgpt', '-claude', '-copilot')]}
-    for family, names in lite_names.items():
-        expected_payloads = {name + '.zip': lite_zip_fixture(name, 'a' * 64, ir_digest) for name in names}
-        if family == 'lite-complete' and legacy_pins:
-            expected_payloads = {distribution_filename(family, version, legacy=True): expected_payloads[lite_filename]}
-        if family == 'lite-modular':
-            agent, raw = agent_fixture(version, modules, expected_payloads)
-            expected_payloads[agent['archive']] = raw
-        distributions[family]['artifact_sha256'] = {name: sha256(raw).hexdigest() for name, raw in expected_payloads.items()}
-        distributions[family]['component_sha256'] = {name: release.lite_component_digest(
-                                                         raw, 'a' * 64, ir_digest,
-                                                         embedded_skills=release.modular._is_agent(name))
-                                                     for name, raw in expected_payloads.items()}
-    distributions['lite-modular']['configuration_sha256'] = {
-        name: sha256(raw).hexdigest() for name, raw in configuration_fixture(version, modules).items()
-    }
-    original_plan = {'schema_version': 'jai-distribution-qualification/1', 'release': version,
-                     'reviewed_source_sha256': release.reviewed_source_digest(root), 'distributions': distributions}
-    plan.write_bytes(_json_bytes(original_plan))
-    subprocess.run(['git', '-C', str(root), 'add', '.gitignore', 'CHANGELOG.md', 'scripts', '.ai/setup/web', release.QUALIFICATION], check=True)
+    # Supply the fixture's canonical package inputs to both in-process and CLI verification.
+    lite_bytes = lite_zip_fixture(lite, 'a' * 64, ir_digest)
+    (web / 'lite_package.py').write_text(
+        'from types import SimpleNamespace\n'
+        f'def build_lite(root): return SimpleNamespace(archive={lite_bytes!r})\n')
+    mcp_names = release._mcp_names(version)
+    mcp_bytes = {profile: mcp_names[family].encode() for family, profile in (
+        ('read-only', 'B-read'), ('persistent-workflow-management', 'B0'), ('governed-workflow-execution', 'B1'))}
+    (web / 'mcp_package.py').write_text(
+        f'archives={mcp_bytes!r}\n'
+        'def package_plan(root, *, profile, governed_candidate):\n'
+        '    assert governed_candidate == (profile == "B1")\n'
+        '    return archives[profile], None, {}\n')
+    (web / 'packaging_archive.py').write_text(
+        'from types import SimpleNamespace\n'
+        'def build(plan, adapter, **options): return SimpleNamespace(archive=plan)\n')
+    modular_inputs = {}
+    for target in ('chatgpt', 'claude', 'copilot'):
+        archives = {f'jai-lite-modular-{name}-{version}-{target}.zip':
+                    lite_zip_fixture(f'jai-lite-modular-{name}-{version}-{target}', 'a' * 64, ir_digest)
+                    for name in modules}
+        if target == 'copilot':
+            agent, raw = agent_fixture(version, modules, archives)
+            archives[agent['archive']] = raw
+            archives.update(configuration_fixture(version, modules))
+        modular_inputs[target] = archives
+    (web / 'lite_modular.py').write_text(
+        f'archives={modular_inputs!r}\n'
+        'def build_export(root, *, target, agent_mode=None):\n'
+        '    assert agent_mode == ("recommended" if target=="copilot" else None)\n'
+        f'    return {version!r}, archives[target]\n')
+    subprocess.run(['git', '-C', str(root), 'add', '.'], check=True)
     subprocess.run(['git', '-C', str(root), '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid',
                     'commit', '--allow-empty', '-qm', 'Fixture source'], check=True)
     revision = subprocess.check_output(['git', '-C', str(root), 'rev-parse', 'HEAD'], text=True).strip()
     source_state = 'dirty' if local_candidate else 'clean'
     if local_candidate:
         (root / 'new-source.txt').write_text('Reviewed working-tree change')
-        original_plan['reviewed_source_sha256'] = release.reviewed_source_digest(root)
-        original_plan['distributions']['governed-workflow-execution']['status'] = 'BLOCKED'
-        plan.write_bytes(_json_bytes(original_plan))
     candidate = tmp_path / 'jai-release-publication'
     candidate.mkdir()
     dist = tmp_path / 'dist'
@@ -326,22 +324,19 @@ def test_release_publication_includes_all_assets_in_the_public_create_call(tmp_p
     (records / 'universal').mkdir(parents=True)
     (records / 'universal/SBOM.spdx.json').write_text('{}')
     draft_exports = tmp_path / 'draft-exports'
-    if admitted_draft:
-        work_export = draft_exports / 'chatgpt'
+    for family, (platform, host, surface) in release.SABSA_DRAFT_FORMATS.items():
+        work_export = draft_exports / platform
         work_export.mkdir(parents=True)
-        for name, raw in draft_payloads.items():
-            stem = name.removesuffix('.zip')
-            manifest = _json_bytes({'release': version, 'source_revision': revision, 'source_state': source_state,
-                'source_digest': 'a' * 64, 'ir_sha256': ir_digest, 'profile': 'C', 'host': 'chatgpt', 'surface': 'work'})
-            (work_export / name).write_bytes(raw)
-            (work_export / (stem + '.manifest.json')).write_bytes(manifest)
-            (work_export / (stem + '.envelope.json')).write_bytes(_json_bytes({'schema_version': 'jai-web-package-envelope/1',
-                'artifact_digest': sha256(raw).hexdigest(), 'manifest_sha256': sha256(manifest).hexdigest()}))
-            (work_export / (stem + '.sha256')).write_bytes(release._checksums({name: raw}))
-        # A generated, unqualified Claude archive must not enter the asset set.
-        (draft_exports / 'claude').mkdir()
-        (draft_exports / 'claude' / f'jai-sabsa-draft-{version}-claude.zip').write_bytes(
-            draft_zip_fixture('claude', 'a' * 64, ir_digest))
+        name = release._draft_name(version, family)
+        raw = draft_payloads[name]
+        stem = name.removesuffix('.zip')
+        manifest = _json_bytes({'release': version, 'source_revision': revision, 'source_state': source_state,
+            'source_digest': 'a' * 64, 'ir_sha256': ir_digest, 'profile': 'C', 'host': host, 'surface': surface})
+        (work_export / name).write_bytes(raw)
+        (work_export / (stem + '.manifest.json')).write_bytes(manifest)
+        (work_export / (stem + '.envelope.json')).write_bytes(_json_bytes({'schema_version': 'jai-web-package-envelope/1',
+            'artifact_digest': sha256(raw).hexdigest(), 'manifest_sha256': sha256(manifest).hexdigest()}))
+        (work_export / (stem + '.sha256')).write_bytes(release._checksums({name: raw}))
     universal = f'ai-it-house-universal-{version}'
     (dist / (universal + '.zip')).write_bytes(_verification_archive({
         universal + '/.ai/setup/source-identity.json': _json_bytes({'package': {
@@ -349,7 +344,7 @@ def test_release_publication_includes_all_assets_in_the_public_create_call(tmp_p
     }))
     (records / 'universal' / (universal + '.sha256')).write_bytes(
         release._checksums({universal + '.zip': (dist / (universal + '.zip')).read_bytes()}))
-    (dist / (lite + '.zip')).write_bytes(lite_zip_fixture(lite, 'a' * 64, ir_digest))
+    (dist / (lite + '.zip')).write_bytes(lite_bytes)
     (records / 'lite').mkdir()
     lite_records = records / 'lite'
     for suffix in ('manifest.json', 'envelope.json', 'sha256', 'release-notes.md', 'spdx.json'):
@@ -387,63 +382,32 @@ def test_release_publication_includes_all_assets_in_the_public_create_call(tmp_p
         '--release', version, '--source-revision', revision,
         *(['--local-candidate'] if local_candidate else []),
     ], capture_output=True, text=True, check=True)
-    actual_component_pins = [release.lite_component_pins(path) for path in (work, skills, copilot)]
-    for key in ('artifact_sha256', 'component_sha256'):
-        assert actual_component_pins[0][key] | actual_component_pins[1][key] | actual_component_pins[2][key] == distributions['lite-modular'][key]
-    assert actual_component_pins[2]['configuration_sha256'] == distributions['lite-modular']['configuration_sha256']
+    agent_name = next(path.name for path in copilot.glob('*.zip') if release.modular._is_agent(path.name))
     extra = records / 'unreviewed-record.txt'
     extra.write_text('unexpected record')
     with pytest.raises(ValueError, match='verification record inventory'):
         release.assemble(root, dist, version, revision, local_candidate=local_candidate,
                          sabsa_draft_directory=draft_exports)
     extra.unlink()
-    # A source-matched record must also pin each generated setup document.
-    wrong_pins = deepcopy(original_plan)
-    configuration = next(iter(wrong_pins['distributions']['lite-modular']['configuration_sha256']))
-    wrong_pins['distributions']['lite-modular']['configuration_sha256'][configuration] = 'f' * 64
-    # Isolate pin enforcement from the independent clean-checkout gate, which
-    # would reject changing the tracked qualification record itself.
-    _, decisions = release.qualification(root, version)
-    # A legacy singleton name is accepted only for its exact family/version.
-    # Mixed spellings, the read-only wrapper, and another release are not pin aliases.
-    mixed_lite = deepcopy(original_plan)
-    lite_row = mixed_lite['distributions']['lite-complete']
-    for key in ('artifact_sha256', 'component_sha256'):
-        existing, digest = next(iter(lite_row[key].items()))
-        alias = distribution_filename('lite-complete', version, legacy=existing == lite_filename)
-        lite_row[key][alias] = digest
-    plan.write_bytes(_json_bytes(mixed_lite))
-    assert release.qualification(root, version)[1]['lite-complete'] == 'BLOCKED'
-    wrong_nested_pin = deepcopy(original_plan)
-    digest = next(iter(wrong_nested_pin['distributions']['read-only']['artifact_sha256'].values()))
-    wrong_nested_pin['distributions']['read-only']['artifact_sha256'] = {
-        distribution_filename('read-only', version, legacy=legacy_pins): digest}
-    plan.write_bytes(_json_bytes(wrong_nested_pin))
-    assert release.qualification(root, version)[1]['read-only'] == 'BLOCKED'
-    wrong_version = deepcopy(original_plan)
-    digest = next(iter(wrong_version['distributions']['persistent-workflow-management']['artifact_sha256'].values()))
-    wrong_version['distributions']['persistent-workflow-management']['artifact_sha256'] = {
-        distribution_filename('persistent-workflow-management', '26.01.1', legacy=legacy_pins): digest}
-    plan.write_bytes(_json_bytes(wrong_version))
-    assert release.qualification(root, version)[1]['persistent-workflow-management'] == 'BLOCKED'
-    plan.write_bytes(_json_bytes(original_plan))
-    # The compatible external name must not hide an archive/component digest mismatch.
-    bad_archive = deepcopy(original_plan)
-    pin_name = next(iter(bad_archive['distributions']['read-only']['artifact_sha256']))
-    bad_archive['distributions']['read-only']['artifact_sha256'][pin_name] = 'f' * 64
-    with monkeypatch.context() as patch:
-        patch.setattr(release, '_admission', lambda *args, **kwargs: (bad_archive, decisions))
-        with pytest.raises(ValueError, match='read-only: archive differs from the qualified candidate'):
+    # Reject mismatched installation bytes even when no historical record exists.
+    for family, name in release._mcp_names(version).items():
+        if family == 'read-only':
+            continue
+        path = dist / name
+        raw = path.read_bytes()
+        path.write_bytes(raw + b'changed')
+        with pytest.raises(ValueError, match=f'{family}: package identity or envelope mismatch'):
             release.assemble(root, dist, version, revision, local_candidate=local_candidate,
                              sabsa_draft_directory=draft_exports)
-    bad_component = deepcopy(original_plan)
-    pin_name = next(iter(bad_component['distributions']['lite-complete']['component_sha256']))
-    bad_component['distributions']['lite-complete']['component_sha256'][pin_name] = 'f' * 64
-    with monkeypatch.context() as patch:
-        patch.setattr(release, '_admission', lambda *args, **kwargs: (bad_component, decisions))
-        with pytest.raises(ValueError, match='lite-complete: archive differs from the qualified components'):
+        path.write_bytes(raw)
+    # Corrupt the built inventory, independently of any historical record.
+    for path in (dist / lite_filename, dist / agent_name, dist / next(iter(configuration_fixture(version, modules)))):
+        raw = path.read_bytes()
+        path.write_bytes(raw + b'changed')
+        with pytest.raises(ValueError):
             release.assemble(root, dist, version, revision, local_candidate=local_candidate,
                              sabsa_draft_directory=draft_exports)
+        path.write_bytes(raw)
     # Even a checksum-consistent legacy wrapper is not a canonical new download.
     readonly_path = dist / distribution_filename('read-only', version)
     readonly_raw = readonly_path.read_bytes()
@@ -457,48 +421,14 @@ def test_release_publication_includes_all_assets_in_the_public_create_call(tmp_p
         release.assemble(root, dist, version, revision, local_candidate=local_candidate,
                          sabsa_draft_directory=draft_exports)
     readonly_path.write_bytes(readonly_raw)
-    with monkeypatch.context() as patch:
-        patch.setattr(release, '_admission', lambda *args, **kwargs: (wrong_pins, decisions))
-        with pytest.raises(ValueError, match='Copilot setup documents differ from the qualified components'):
-            release.assemble(root, dist, version, revision, local_candidate=local_candidate,
-                             sabsa_draft_directory=draft_exports)
-    agent_pins = deepcopy(original_plan)
-    agent_name = next(name for name in agent_pins['distributions']['lite-modular']['component_sha256']
-                      if release.modular._is_agent(name))
-    agent_pins['distributions']['lite-modular']['component_sha256'][agent_name] = 'f' * 64
-    with monkeypatch.context() as patch:
-        patch.setattr(release, '_admission', lambda *args, **kwargs: (agent_pins, decisions))
-        with pytest.raises(ValueError, match='archive differs from the qualified components'):
-            release.assemble(root, dist, version, revision, local_candidate=local_candidate,
-                             sabsa_draft_directory=draft_exports)
-    # A prior skill-only qualification must not admit complete agent publication.
-    missing_agent = deepcopy(original_plan)
-    for key in ('artifact_sha256', 'component_sha256'):
-        missing_agent['distributions']['lite-modular'][key].pop(agent_name)
-    plan.write_bytes(_json_bytes(missing_agent))
-    _, missing_decisions = release.qualification(root, version)
-    assert missing_decisions['lite-modular'] == 'BLOCKED'
-    # A prospective source qualification cannot silently omit a platform decision.
-    missing_draft = deepcopy(original_plan)
-    missing_draft['distributions'].pop('sabsa-draft-claude')
-    plan.write_bytes(_json_bytes(missing_draft))
-    with pytest.raises(ValueError, match='complete reviewed release source'):
-        release.qualification(root, version)
-    # Reconstitute the precise reviewed fixture contents for the next source-state gate.
-    plan.write_bytes(_json_bytes(original_plan))
-    if admitted_draft:
-        name = next(iter(draft_payloads))
-        qualified = deepcopy(original_plan)
-        qualified['distributions']['sabsa-draft-chatgpt']['component_sha256'][name] = 'f' * 64
-        with monkeypatch.context() as patch:
-            patch.setattr(release, '_admission', lambda *args, **kwargs: (qualified, decisions))
-            with pytest.raises(ValueError, match='sabsa-draft-chatgpt: archive differs from the qualified components'):
-                release.assemble(root, dist, version, revision, sabsa_draft_directory=draft_exports)
-        envelope = draft_exports / 'chatgpt' / name.replace('.zip', '.envelope.json')
+    for family, (platform, _, _) in release.SABSA_DRAFT_FORMATS.items():
+        name = release._draft_name(version, family)
+        envelope = draft_exports / platform / name.replace('.zip', '.envelope.json')
         original_envelope = envelope.read_bytes()
         envelope.write_bytes(b'{}')
-        with pytest.raises(ValueError, match='sabsa-draft-chatgpt: archive or verification records differ'):
-            release.assemble(root, dist, version, revision, sabsa_draft_directory=draft_exports)
+        with pytest.raises(ValueError, match=f'{family}: archive or verification records differ'):
+            release.assemble(root, dist, version, revision, local_candidate=local_candidate,
+                             sabsa_draft_directory=draft_exports)
         envelope.write_bytes(original_envelope)
         assert not (dist / name).exists()
     assets = release.assemble(root, dist, version, revision, local_candidate=local_candidate,
@@ -523,16 +453,46 @@ def test_release_publication_includes_all_assets_in_the_public_create_call(tmp_p
     with pytest.raises(ValueError, match='candidate inventory does not match the complete public release'):
         release.verify(root, candidate, version, revision, local_candidate=local_candidate)
     extra_alias.unlink()
-    with pytest.raises(ValueError, match="qualification does not identify"):
+    with pytest.raises((ValueError, FileNotFoundError)):
         release.verify(root, candidate, "00.01.0", revision, local_candidate=local_candidate)
+    verification = release._read_zip((candidate / f'jai-release-{version}.verification.zip').read_bytes())
+    manifest = json.loads(verification['RELEASE-MANIFEST.json'])
+    assert 'distribution-qualification.json' not in verification
+    assert not {'qualification', 'qualification_decisions'} & manifest.keys()
+    assert manifest['source_sha256'] == release.reviewed_source_digest(root)
+    assert manifest['source_state'] == source_state
+    assert manifest['assets'] == {name: sha256((candidate / name).read_bytes()).hexdigest()
+                                 for name in assets if name not in {checksum, f'jai-release-{version}.verification.zip'}}
+    assert manifest['records'] == {name: sha256(data).hexdigest()
+                                  for name, data in verification.items() if name != 'RELEASE-MANIFEST.json'}
+    assert manifest['schema_version'] == ('jai-local-release-candidate/3' if local_candidate else 'jai-public-release-manifest/3')
+    # Refresh all affected digests after replacing a plugin. Only the canonical
+    # source comparison can detect this internally consistent substitution.
+    if not local_candidate:
+        family = 'governed-workflow-execution'
+        name = mcp_names[family]
+        payloads = {key: (candidate / key).read_bytes() for key in manifest['assets']}
+        payloads[name] = b'replaced plugin'
+        prefix = family + '/'
+        envelope = json.loads(verification[prefix + 'envelope.json'])
+        envelope['artifact_digest'] = sha256(payloads[name]).hexdigest()
+        verification[prefix + 'envelope.json'] = _json_bytes(envelope)
+        sidecars = {key.removeprefix(prefix): value for key, value in verification.items()
+                    if key.startswith(prefix) and key != prefix + 'SHA256SUMS'}
+        verification[prefix + 'SHA256SUMS'] = release._checksums({**sidecars, name: payloads[name]})
+        verification.pop('RELEASE-MANIFEST.json')
+        verification['RELEASE-MANIFEST.json'] = release._manifest(
+            payloads, verification, version, revision, manifest['source_sha256'], source_state=source_state)
+        verification_name = f'jai-release-{version}.verification.zip'
+        payloads[verification_name] = _verification_archive(verification)
+        (candidate / name).write_bytes(payloads[name])
+        (candidate / verification_name).write_bytes(payloads[verification_name])
+        (candidate / checksum).write_bytes(release._checksums(payloads))
+        with pytest.raises(ValueError, match='installation packages or configurations differ'):
+            release.verify(root, candidate, version, revision)
+        for key in (name, verification_name, checksum):
+            shutil.copyfile(dist / key, candidate / key)
     if local_candidate:
-        # A dirty candidate can be inventoried even with an explicit unqualified distribution,
-        # but the same bundle cannot become a public release or claim a clean source revision.
-        verification = release._read_zip((candidate / f'jai-release-{version}.verification.zip').read_bytes())
-        manifest = json.loads(verification['RELEASE-MANIFEST.json'])
-        assert manifest['schema_version'] == 'jai-local-release-candidate/1'
-        assert manifest['source_state'] == 'dirty'
-        assert manifest['qualification_decisions']['governed-workflow-execution'] == 'BLOCKED'
         assert 'release_tag' not in manifest
         with pytest.raises(ValueError, match="selected clean source revision"):
             release.verify(root, candidate, version, revision)
@@ -585,8 +545,8 @@ printf '%s\\n' "$@" > "$GH_CAPTURE"
     notes = Path(arguments[arguments.index('--notes-file') + 1]).read_text()
     assert f'jai-lite-modular-{version}.modules.md' in notes
     assert f'jai-release-{version}.verification.zip' in notes
-    assert (f'jai-sabsa-draft-{version}-chatgpt.zip' in notes) == admitted_draft
-    assert f'jai-sabsa-draft-{version}-claude.zip' not in notes
+    assert f'jai-sabsa-draft-{version}-chatgpt.zip' in notes
+    assert f'jai-sabsa-draft-{version}-claude.zip' in notes
     for family in ('lite-complete', 'read-only', 'persistent-workflow-management', 'governed-workflow-execution'):
         assert distribution_filename(family, version) in notes
         assert distribution_filename(family, version, legacy=True) not in notes
@@ -620,13 +580,8 @@ printf '%s\\n' "$@" > "$GH_CAPTURE"
     assert publish().returncode != 0
     assert not capture.exists()
     shutil.copyfile(dist / verification_file, candidate / verification_file)
-    original_plan['distributions']['governed-workflow-execution']['gates']['E'] = 'FAIL'
-    plan.write_bytes(_json_bytes(original_plan))
-    _, decisions = release.qualification(root, version)
-    assert decisions['governed-workflow-execution'] == 'BLOCKED'
-    assert all(decisions[key] == 'PASS' for key in release.FAMILIES if key != 'governed-workflow-execution')
-    assert decisions['sabsa-draft-chatgpt'] == ('PASS' if admitted_draft else 'BLOCKED')
-    assert decisions['sabsa-draft-claude'] == 'BLOCKED'
+    # A changed source still fails the clean-checkout gate.
+    (root / 'CHANGELOG.md').write_text('Uncommitted change')
     assert publish().returncode != 0
     assert not capture.exists()
 

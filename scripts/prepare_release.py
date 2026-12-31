@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: BSD-4-Clause
 # Copyright (c) 2026 Leo Galambos and the Egothor team
-"""Bind the complete public download set to reviewed source and qualification."""
+"""Build and verify the complete public download set against its source and package records."""
 
 import argparse
 from hashlib import sha256
@@ -22,50 +22,27 @@ else:
     from prepare_lite_release import _REVISION, _SHA256, _asset, _json_bytes, _verify, _write_release_metadata
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / '.ai/setup/web'))
-from distribution_naming import distribution_filename, distribution_version, platform_archive_name
+from distribution_naming import distribution_filename, platform_archive_name
 
 
 QUALIFICATION = '.ai/runtime/release/distribution-qualification.json'
-FAMILIES = {
-    'universal': ('source-contracts', 'local-offline-tests', 'public-documentation', 'archive-integrity'),
-    'lite-complete': ('A', 'B', 'C', 'G', 'H'),
-    'lite-modular': ('offline-layout', 'canonical-coverage', 'archive-integrity'),
-    'read-only': ('A', 'B', 'C', 'D', 'F', 'G', 'H'),
-    'persistent-workflow-management': tuple('ABCDEFGH'),
-    'governed-workflow-execution': tuple('ABCDEFGH'),
-}
 SABSA_DRAFT_FORMATS = {
     'sabsa-draft-chatgpt': ('chatgpt', 'chatgpt', 'work'),
     'sabsa-draft-claude': ('claude', 'agent-skills', 'standalone'),
 }
-SABSA_DRAFT_GATES = ('offline-layout', 'canonical-coverage', 'archive-integrity',
-                     'host-feasibility', 'distribution', 'capability-declaration')
 
 
 def _draft_name(release, family):
     return platform_archive_name('jai-sabsa-draft', release, SABSA_DRAFT_FORMATS[family][0])
 
 
-def _draft_qualified(row, release, family):
-    """Require independent host qualification and exact artifact/component pins for a format."""
-    name = _draft_name(release, family)
-    host = SABSA_DRAFT_FORMATS[family][0]
-    gates = row.get('gates', {})
-    return (row.get('status') == 'PASS' and gates == dict.fromkeys(SABSA_DRAFT_GATES, 'PASS')
-            and row.get('platform') == host
-            and isinstance(row.get('lineage'), str) and bool(row['lineage'].strip())
-            and all(isinstance(row.get(key), dict) and set(row[key]) == {name}
-                    and _SHA256.fullmatch(str(row[key][name]))
-                    for key in ('artifact_sha256', 'component_sha256')))
-
-
-def _admitted_drafts(record, release):
-    return {family: _draft_name(release, family) for family in SABSA_DRAFT_FORMATS
-            if _draft_qualified(record['distributions'].get(family, {}), release, family)}
+def _draft_names(release):
+    """Include both independently built draft formats in the installation inventory."""
+    return {family: _draft_name(release, family) for family in SABSA_DRAFT_FORMATS}
 
 
 def reviewed_source_digest(root):
-    """Hash the exact reviewed public commit paths and bytes, excluding the record itself.
+    """Hash the exact public commit paths and bytes, excluding the historical qualification record.
 
     Before tagging include new, unignored files intended for the final commit.
     After checkout the same digest covers the committed tree, independently of
@@ -262,71 +239,6 @@ def sabsa_draft_component_pins(directory, *, release):
     return results
 
 
-def qualification(root, release):
-    """Validate the signed-source admission projection and independent gate results.
-
-    Args:
-        root: Checkout with the retained public qualification record.
-        release: Exact target version expected in that record.
-    Returns:
-        The record and a decision for each independently assessed distribution.
-    Raises:
-        ValueError: The record does not identify the reviewed source or inventory.
-    """
-    record = json.loads((root / QUALIFICATION).read_bytes())
-    families = set(record.get('distributions', {}))
-    if (record.get('schema_version') != 'jai-distribution-qualification/1'
-            or record.get('release') != release
-            or record.get('reviewed_source_sha256') != reviewed_source_digest(root)
-            or families != FAMILIES.keys() | SABSA_DRAFT_FORMATS.keys()):
-        raise ValueError('qualification does not identify the complete reviewed release source')
-    decisions = {}
-    for family, gates in FAMILIES.items():
-        row = record['distributions'][family]
-        results = row.get('gates', {})
-        expected = set(gates)
-        qualified = (row.get('status') == 'PASS' and set(results) == expected
-                     and all(value == 'PASS' or (gate == 'C' and value == 'COMPOSITIONAL')
-                             for gate, value in results.items())
-                     and isinstance(row.get('lineage'), str) and bool(row['lineage'].strip()))
-        pins = row.get('artifact_sha256', {})
-        if not isinstance(pins, dict) or any(not _SHA256.fullmatch(str(value)) for value in pins.values()):
-            qualified = False
-        # All three server profiles ship stable provider ZIPs with exact pre-tag pins.
-        if family in _mcp_names(release) and _qualification_archive_name(release, family, pins) is None:
-            qualified = False
-        if family in {'lite-complete', 'lite-modular'}:
-            components = row.get('component_sha256', {})
-            if (not pins or set(pins) != set(components)
-                    or not isinstance(components, dict)
-                    or any(not _SHA256.fullmatch(str(value)) for value in components.values())
-                    or (family == 'lite-complete' and _qualification_archive_name(release, family, pins) is None)):
-                qualified = False
-        if family == 'lite-modular':
-            configurations = row.get('configuration_sha256', {})
-            if (not isinstance(configurations, dict) or not configurations
-                    or any(not modular._is_configuration(name) or not _SHA256.fullmatch(str(digest))
-                           for name, digest in configurations.items())
-                    or not any(modular._is_agent(name) for name in pins)):
-                qualified = False
-        decisions[family] = 'PASS' if qualified else 'BLOCKED'
-    for family in SABSA_DRAFT_FORMATS:
-        decisions[family] = ('PASS' if _draft_qualified(record['distributions'][family], release, family)
-                             else 'BLOCKED')
-    return record, decisions
-
-
-def _qualification_archive_name(release, family, pins):
-    # Historical records for read-only bind the nested plugin, not its download wrapper.
-    if not isinstance(pins, dict) or len(pins) != 1:
-        return None
-    name = next(iter(pins))
-    naming_family = 'read-only-mcp' if family == 'read-only' else family
-    # Only the exact historical or canonical spelling of this family and
-    # version can identify its pinned bytes; the record itself stays unchanged.
-    return name if distribution_version(naming_family, name, allow_legacy=True) == release else None
-
-
 def _mcp_names(release, *, legacy=False):
     return {
         'read-only': distribution_filename('read-only-mcp', release, legacy=legacy),
@@ -377,10 +289,58 @@ def _read_zip(raw):
         return {name: archive.read(name) for name in names}
 
 
-def _draft_generated(root, admitted):
+def _canonical_packages(root):
+    """Derive installer hashes from this checkout for the restored publication set.
+
+    Use the selected source's own builders in one process. This binds the restored
+    packages to their generators even when a ZIP and its sidecars were changed
+    together. The read-only download wraps its plugin, which is checked separately.
+    """
+    env = {**os.environ, 'PYTHONPATH': os.pathsep.join(str(root.resolve() / path) for path in
+                                                    ('.ai/setup/web', '.ai/runtime/tools'))}
+    code = """
+import hashlib
+import json
+from pathlib import Path
+import sys
+import lite_modular
+import lite_package
+import mcp_package
+import packaging_archive
+
+root = Path(sys.argv[1])
+digest = lambda data: hashlib.sha256(data).hexdigest()
+result = {'lite-complete': digest(lite_package.build_lite(root).archive)}
+for family, profile in [('read-only', 'B-read'), ('persistent-workflow-management', 'B0'),
+                        ('governed-workflow-execution', 'B1')]:
+    plan, adapter, options = mcp_package.package_plan(root, profile=profile, governed_candidate=profile == 'B1')
+    result[family] = digest(packaging_archive.build(plan, adapter, **options).archive)
+for target in ('chatgpt', 'claude', 'copilot'):
+    _, files = lite_modular.build_export(root, target=target, agent_mode='recommended' if target == 'copilot' else None)
+    for name, data in files.items():
+        if name.endswith(('.zip', '-copilot.conf', '-copilot.agents.md')):
+            result[name] = digest(data)
+print(json.dumps(result))
+"""
+    return json.loads(subprocess.check_output([sys.executable, '-B', '-c', code, str(root.resolve())], env=env))
+
+
+def _verify_installers(root, payloads, release):
+    """Compare every restored installer and Copilot configuration to its canonical build."""
+    actual = {'lite-complete': _digest(payloads[distribution_filename('lite-complete', release)])}
+    readonly = _read_zip(payloads[distribution_filename('read-only', release)])
+    for family, name in _mcp_names(release).items():
+        actual[family] = _digest(readonly[name] if family == 'read-only' else payloads[name])
+    actual.update({name: _digest(data) for name, data in payloads.items()
+                   if modular._is_modular_asset(name) and modular._is_public(name)})
+    if actual != _canonical_packages(root):
+        raise ValueError('installation packages or configurations differ from the selected source')
+
+
+def _draft_generated(root, drafts):
     # Rebuild from the selected checkout, not the calling interpreter's import
-    # context. Only admitted formats need repeat verification on the restored set.
-    platforms = tuple(SABSA_DRAFT_FORMATS[family][0] for family in admitted)
+    # context. Rebuild both formats from the source used for publication.
+    platforms = tuple(SABSA_DRAFT_FORMATS[family][0] for family in drafts)
     env = {**os.environ, 'PYTHONPATH': os.pathsep.join(str(root.resolve() / path) for path in
                                                     ('.ai/setup/web', '.ai/runtime/tools'))}
     code = ('import hashlib, json, sys; from sabsa_draft_package import build_draft; '
@@ -396,15 +356,13 @@ def _draft_record_names(family, archive_name):
     return tuple(f'{family}/{stem}.{suffix}' for suffix in ('manifest.json', 'envelope.json', 'sha256'))
 
 
-def _draft_payloads(root, payloads, records, release, revision, admission, source_state, source_digest, ir_digest):
-    admitted = _admitted_drafts(admission, release)
-    if not admitted:
-        return set()
-    expected = _draft_generated(root, admitted)
-    if set(expected) != set(admitted.values()):
+def _draft_payloads(root, payloads, records, release, revision, source_state, source_digest, ir_digest):
+    drafts = _draft_names(release)
+    expected = _draft_generated(root, drafts)
+    if set(expected) != set(drafts.values()):
         raise ValueError('canonical SABSA Draft generation has a mismatched inventory')
     record_names = set()
-    for family, name in admitted.items():
+    for family, name in drafts.items():
         manifest_name, envelope_name, checksum_name = _draft_record_names(family, name)
         record_names.update((manifest_name, envelope_name, checksum_name))
         raw = payloads[name]
@@ -420,17 +378,12 @@ def _draft_payloads(root, payloads, records, release, revision, admission, sourc
                                 'manifest_sha256': _digest(manifest_raw)}
                 or records[checksum_name] != _checksums({name: raw})):
             raise ValueError(f'{family}: package identity or checksums mismatch')
-        qualified = admission['distributions'][family]
-        if ((source_state == 'dirty' and _digest(raw) != qualified['artifact_sha256'][name])
-                or sabsa_draft_component_digest(raw, source_digest, ir_digest, platform=platform)
-                != qualified['component_sha256'][name]):
-            raise ValueError(f'{family}: archive differs from the qualified components')
     return record_names
 
 
-def _read_admitted_drafts(exports, release, admission, records):
+def _read_drafts(exports, release, records):
     payloads = {}
-    for family, name in _admitted_drafts(admission, release).items():
+    for family, name in _draft_names(release).items():
         if exports is None:
             raise ValueError(f'{family}: no canonical export directory supplied')
         export = exports / SABSA_DRAFT_FORMATS[family][0]
@@ -444,16 +397,16 @@ def _read_admitted_drafts(exports, release, admission, records):
     return payloads
 
 
-def _validate_payloads(root, directory, release, revision, admission, records, *, source_state="clean",
+def _validate_payloads(root, directory, release, revision, records, *, source_state="clean",
                        draft_exports=None):
-    """Check every public payload against exact source, sidecar and qualification pins."""
+    """Check every public payload against the exact source and its verification records."""
     if not _REVISION.fullmatch(revision):
         raise ValueError('expected full source revision')
     modular_records = {name.removeprefix('modular/'): data for name, data in records.items()
                        if name.startswith('modular/')}
     modular_assets = modular.verify(directory, release, source_revision=revision, verification_records=modular_records,
                                     source_state=source_state)
-    expected = _core_names(release) | set(modular_assets) | set(_admitted_drafts(admission, release).values())
+    expected = _core_names(release) | set(modular_assets) | set(_draft_names(release).values())
     provided = draft_exports or {}
     payloads = {name: provided[name] if name in provided else (directory / name).read_bytes() for name in expected}
     # The universal source archive contains its canonical source identity.
@@ -488,41 +441,12 @@ def _validate_payloads(root, directory, release, revision, admission, records, *
         archive = readonly[name] if family == 'read-only' else payloads[name]
         if family == 'read-only' and any(records.get(f'read-only/{key}') != value for key, value in readonly.items() if key != name):
             raise ValueError('read-only archive sidecar differs from verification records')
-        _, digest = _package_records(records, release, revision, source_state, source_digest, ir_digest, family, archive)
-        pins = admission['distributions'][family].get('artifact_sha256', {})
-        pin_name = _qualification_archive_name(release, family, pins)
-        if (source_state == 'clean' or pins) and (pin_name is None or pins[pin_name] != digest):
-            raise ValueError(f'{family}: archive differs from the qualified candidate')
-    lite_names = {'lite-complete': {lite + '.zip'},
-                  'lite-modular': {name for name in modular_assets if name.endswith('.zip')}}
-    for family, names in lite_names.items():
-        qualified = admission['distributions'][family]
-        pins = qualified.get('artifact_sha256', {})
-        components = qualified.get('component_sha256', {})
-        if family == 'lite-complete':
-            pin_name = _qualification_archive_name(release, family, pins)
-            pinned_names = {lite + '.zip': pin_name}
-        else:
-            pinned_names = {name: name for name in names}
-        if None in pinned_names.values() or set(pins) != set(pinned_names.values()) or set(components) != set(pins):
-            raise ValueError(f'{family}: qualification does not cover the complete installation ZIP inventory')
-        for name, pin_name in pinned_names.items():
-            raw = payloads[name]
-            if (source_state == 'dirty' and _digest(raw) != pins[pin_name]
-                    or lite_component_digest(raw, source_digest, ir_digest,
-                                             embedded_skills=modular._is_agent(name)) != components[pin_name]):
-                raise ValueError(f'{family}: archive differs from the qualified components')
-    configurations = {name: _digest(payloads[name]) for name in modular_assets if modular._is_configuration(name)}
-    if admission['distributions']['lite-modular'].get('configuration_sha256') != configurations:
-        raise ValueError('lite-modular: Copilot setup documents differ from the qualified components')
-    for name, digest in admission['distributions']['universal'].get('artifact_sha256', {}).items():
-        if name != universal + '.zip' or _digest(payloads[name]) != digest:
-            raise ValueError('universal archive differs from the qualified candidate')
-    draft_records = _draft_payloads(root, payloads, records, release, revision, admission, source_state, source_digest, ir_digest)
+        _package_records(records, release, revision, source_state, source_digest, ir_digest, family, archive)
+    draft_records = _draft_payloads(root, payloads, records, release, revision, source_state, source_digest, ir_digest)
     expected_records = ({f'modular/{name}' for name in modular_records} | draft_records
                         | {f'lite/{lite}.{suffix}' for suffix in ('sha256', 'manifest.json', 'envelope.json',
                                                                   'release-manifest.json', 'release-notes.md', 'spdx.json')}
-                        | {'universal/SBOM.spdx.json', f'universal/{universal}.sha256', 'distribution-qualification.json'}
+                        | {'universal/SBOM.spdx.json', f'universal/{universal}.sha256'}
                         | {f'{family}/{name}' for family in _mcp_names(release)
                            for name in ('SHA256SUMS', 'manifest.json', 'envelope.json', 'sbom.cdx.json')})
     if set(records) != expected_records:
@@ -532,25 +456,16 @@ def _validate_payloads(root, directory, release, revision, admission, records, *
     return payloads
 
 
-def _manifest(payloads, records, release, revision, admission, decisions, *, source_state):
+def _manifest(payloads, records, release, revision, source_digest, *, source_state):
     return _json_bytes({
-        'schema_version': ('jai-public-release-manifest/1' if source_state == 'clean'
-                           else 'jai-local-release-candidate/1'),
+        'schema_version': ('jai-public-release-manifest/3' if source_state == 'clean'
+                           else 'jai-local-release-candidate/3'),
         'release': release, 'source_revision': revision, 'source_state': source_state,
         ('release_tag' if source_state == 'clean' else 'intended_release_tag'): 'release@' + release,
-        'qualification_decisions': decisions,
-        'reviewed_source_sha256': admission['reviewed_source_sha256'],
-        'qualification': admission['distributions'],
+        'source_sha256': source_digest,
         'assets': {name: _digest(data) for name, data in sorted(payloads.items())},
         'records': {name: _digest(data) for name, data in sorted(records.items())},
     })
-
-
-def _admission(root, release, *, local_candidate):
-    record, decisions = qualification(root, release)
-    if not local_candidate and any(decisions[family] != 'PASS' for family in FAMILIES):
-        raise ValueError(f'intended profile qualification incomplete: {decisions}')
-    return record, decisions
 
 
 def _source_state(root, revision, *, local_candidate):
@@ -568,7 +483,7 @@ def assemble(root, directory, release, revision, *, local_candidate=False, sabsa
     """Seal the verified installation ZIPs, catalogue and one shared verification archive.
 
     Args:
-        root: Reviewed source checkout with the distribution qualification record.
+        root: Source checkout selected for the build.
         directory: Fresh canonical build outputs and internal verification records.
         release: Exact target release version.
         revision: Full source commit revision for all generated records.
@@ -577,10 +492,10 @@ def assemble(root, directory, release, revision, *, local_candidate=False, sabsa
     Returns:
         Sorted names of the exact public asset inventory.
     Raises:
-        ValueError: Qualification, archive, source or manifest identity mismatch.
+        ValueError: Archive, source or manifest identity mismatch.
     """
     source_state = _source_state(root, revision, local_candidate=local_candidate)
-    admission, decisions = _admission(root, release, local_candidate=local_candidate)
+    source_digest = reviewed_source_digest(root)
     modular_file = directory / f'jai-lite-modular-{release}.verification.zip'
     records = {f'modular/{name}': raw for name, raw in modular._read_verification(modular_file.read_bytes()).items()}
     record_dir = directory / 'verification'
@@ -589,11 +504,10 @@ def assemble(root, directory, release, revision, *, local_candidate=False, sabsa
         raise ValueError('verification record input must not contain symbolic links')
     records.update({path.relative_to(record_dir).as_posix(): path.read_bytes()
                     for path in record_paths if path.is_file()})
-    records['distribution-qualification.json'] = _json_bytes(admission)
-    draft_exports = _read_admitted_drafts(sabsa_draft_directory, release, admission, records)
-    payloads = _validate_payloads(root, directory, release, revision, admission, records, source_state=source_state,
+    draft_exports = _read_drafts(sabsa_draft_directory, release, records)
+    payloads = _validate_payloads(root, directory, release, revision, records, source_state=source_state,
                                   draft_exports=draft_exports)
-    records['RELEASE-MANIFEST.json'] = _manifest(payloads, records, release, revision, admission, decisions, source_state=source_state)
+    records['RELEASE-MANIFEST.json'] = _manifest(payloads, records, release, revision, source_digest, source_state=source_state)
     name = f'jai-release-{release}.verification.zip'
     verification = modular._verification_archive(records)
     _write_release_metadata(directory, {
@@ -609,7 +523,7 @@ def verify(root, directory, release, revision, *, local_candidate=False):
     """Validate the exact restored candidate set before any GitHub release creation.
 
     Args:
-        root: Exact reviewed checkout with the distribution qualification record.
+        root: Exact source checkout selected for the build.
         directory: Restored candidate containing only intended public release assets.
         release: Exact target release version.
         revision: Full source commit revision for all generated records.
@@ -617,20 +531,18 @@ def verify(root, directory, release, revision, *, local_candidate=False):
     Returns:
         Sorted names of the verified public asset inventory.
     Raises:
-        ValueError: Qualification, archive, source, manifest or inventory mismatch.
+        ValueError: Archive, source, manifest or inventory mismatch.
     """
     source_state = _source_state(root, revision, local_candidate=local_candidate)
-    admission, decisions = _admission(root, release, local_candidate=local_candidate)
+    source_digest = reviewed_source_digest(root)
     name = f'jai-release-{release}.verification.zip'
     raw = (directory / name).read_bytes()
     records = _read_zip(raw)
     if raw != modular._verification_archive(records):
         raise ValueError('verification archive differs from canonical format')
     manifest = records.pop('RELEASE-MANIFEST.json')
-    if records.get('distribution-qualification.json') != _json_bytes(admission):
-        raise ValueError('candidate qualification differs from reviewed source')
-    payloads = _validate_payloads(root, directory, release, revision, admission, records, source_state=source_state)
-    if manifest != _manifest(payloads, records, release, revision, admission, decisions, source_state=source_state):
+    payloads = _validate_payloads(root, directory, release, revision, records, source_state=source_state)
+    if manifest != _manifest(payloads, records, release, revision, source_digest, source_state=source_state):
         raise ValueError('candidate manifest does not bind the exact inventory and verification records')
     checksum = f'jai-release-{release}.sha256'
     names = payloads.keys() | {name, checksum}
@@ -638,6 +550,7 @@ def verify(root, directory, release, revision, *, local_candidate=False):
         raise ValueError('candidate inventory does not match the complete public release')
     if (directory / checksum).read_bytes() != _checksums(payloads | {name: raw}):
         raise ValueError('candidate checksum list does not cover the exact public payloads')
+    _verify_installers(root, payloads, release)
     return sorted(names)
 
 
@@ -709,10 +622,10 @@ def main(argv=None):
     Args:
         argv: Optional command line arguments.
     Returns:
-        Zero for a successful check and one for rejected inputs or qualification.
+        Zero for a successful check and one for rejected inputs.
     """
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('action', choices=('source-digest', 'qualification', 'assemble', 'verify', 'authorize', 'lite-components',
+    parser.add_argument('action', choices=('source-digest', 'assemble', 'verify', 'authorize', 'lite-components',
                                            'sabsa-draft-components'))
     parser.add_argument('--root', type=Path, default=Path('.'))
     parser.add_argument('--directory', type=Path)
@@ -733,10 +646,6 @@ def main(argv=None):
             authorize(args.root, args.release, args.source_revision, os.environ['GH_REPO'],
                       Path(os.environ['GITHUB_EVENT_PATH']), os.environ['GITHUB_EVENT_NAME'],
                       os.environ['GITHUB_ACTOR'])
-        elif args.action == 'qualification':
-            _, decisions = qualification(args.root, args.release)
-            print(json.dumps(decisions, sort_keys=True))
-            return int(any(decisions[family] != 'PASS' for family in FAMILIES))
         else:
             operation = assemble if args.action == 'assemble' else verify
             print(*operation(args.root, args.directory, args.release, args.source_revision,

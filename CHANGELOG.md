@@ -15,6 +15,13 @@
 
 ## 26.12.7
 
+### Release packaging
+
+- The tagged build verifies source contracts and generated packages directly.
+  The release manifest records source and asset hashes without a separate
+  distribution qualification record. Both SABSA Draft layouts ship with the
+  release. The Claude layout has offline verification.
+
 ### Evidence-bounded SABSA architecture delivery
 
 - New dedicated native SABSA engagements enroll the versioned JAI SABSA

@@ -17,8 +17,7 @@ Claude remote MCP access and the Claude Code, OpenAI application programming
 interface (API) and Anthropic API governed execution carriers. The universal
 source also includes the SABSA Draft exporter, which produces ChatGPT and
 Claude formats with platform-specific filenames.
-Provider-specific interoperability and distribution qualification of SABSA
-Draft are assessed separately.
+Provider-specific interoperability is assessed separately from package verification.
 Each actual connected deployment requires separate approval.
 [JAI Releases](https://github.com/leogalambos/JAI/releases) ·
 [Check your account and provider permissions](provider-access.md).
@@ -111,8 +110,7 @@ ChatGPT Work development plugin completing a dependent two-cell draft with
 conflict resolution, checkpoint continuation and evidence export. The Claude
 package has offline verification. Neither ZIP was a published installation
 asset of release 26.12.5. Version 26.12.6 includes the separately qualified
-ChatGPT ZIP, and Claude remains available for offline source export pending
-its independent distribution qualification.
+ChatGPT ZIP. From 26.12.7 the release build includes both formats.
 [Use JAI SABSA Draft](jai-sabsa-draft.md).
 
 ## JAI for Codex and Claude Code
