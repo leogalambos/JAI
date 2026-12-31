@@ -118,3 +118,92 @@ def test_successful_stop_clears_persisted_state(project):
     assert code_gate.on_command(event, state, False) == 0
     assert code_gate.on_stop({}, state, "clean") == 0
     assert not Path(code_gate.state_path("clean")).exists()
+
+
+@pytest.mark.parametrize(("source", "expected"), [
+    ("class Example { void run() { var result = 1; } }", "java-explicit-type"),
+    ("class Example { void run() { var cafe\u0301 = 1; } }", "java-explicit-type"),
+    ("class Example { void run() { items.forEach((var item) -> use(item)); } }", "java-explicit-type"),
+    ("class Example { void run() { for (var item : items) {} } }", "java-explicit-type"),
+    ("class Example { void run() { final var /* type */\n result = 1; } }", "java-explicit-type"),
+    ("class Example { void run() { try (var stream = open()) {} } }", "java-explicit-type"),
+    ("/** Example. */\npublic class Example {}", "java-multiline-javadoc"),
+    ("/**\n * Example.\n * @since 1.0\n */\npublic class Example {}", "java-javadoc-separator"),
+])
+def test_java_style_violation_reaches_hook(project, source, expected):
+    """Each violation must reach the write and stop checks without another defect."""
+    path = project / "Example.java"
+    path.write_text(source)
+    state = code_gate.load_state("java")
+    event = {"tool_name": "Write", "tool_input": {"file_path": str(path)}}
+    assert code_gate.on_write(event, state) == 2
+    assert [item["rule"] for item in code_gate.doc_check.check_file(str(path))] == [expected]
+    assert code_gate.on_stop({}, state, "java") == 2
+
+
+def test_java_style_ignores_literals_comments_and_inline_tags(project):
+    """Recognize Java syntax without treating examples and text blocks as code."""
+    path = project / "Example.java"
+    path.write_text(r'''/**
+ * Describes {@code var} and {@link String}.
+ *
+ * @since 1.0
+ * @author Example
+ */
+public class Example {
+    private String text = """
+        var result = 1;
+        /** Example. */
+        """;
+    private String quoted = "var x = 1; /** Example. */";
+    // var result = 1;
+    /* var result = 1; */
+    private int var = 1;
+    private void run() {
+        int result = var;
+        var = result;
+    }
+}
+''')
+    findings = code_gate.doc_check.check_file(str(path))
+    assert [(item["severity"], item["rule"]) for item in findings] == [("warning", "commented-code")]
+
+
+def test_java_changed_lines_resolve_gate_findings(project):
+    """Report only changed lines and clear a corrected violation on the next write."""
+    path = project / "Example.java"
+    path.write_text("""/** Example. */
+public class Example {
+    private void run() {
+        var count = 1;
+    }
+}
+""")
+    state = code_gate.load_state("java-edit")
+    event = {"tool_name": "Edit", "tool_input": {"file_path": str(path), "new_string": "var count = 1;"}}
+    assert code_gate.on_write(event, state) == 2
+    assert state["doc"][str(path)] == ["java-var:count"]
+    path.write_text("\n" + path.read_text())
+    event["tool_input"]["new_string"] = "public class Example {"
+    code_gate.on_write(event, state)
+    assert state["doc"][str(path)] == ["java-var:count"]
+    path.write_text(path.read_text().replace("var count", "int count"))
+    event["tool_input"]["new_string"] = "int count = 1;"
+    assert code_gate.on_write(event, state) == 0
+    run = {"cwd": str(project), "tool_input": {"command": "mvn test"}, "tool_response": {"exit_code": 0}}
+    assert code_gate.on_command(run, state, False) == 0
+    assert code_gate.on_stop({}, state, "java-edit") == 0
+
+
+def test_java_edit_intersects_javadoc_description(project):
+    """Check the whole block when an edit joins the description to its first tag."""
+    path = project / "Example.java"
+    path.write_text("""/**
+ * Updated description.
+ * @since 1.0
+ */
+public class Example {}
+""")
+    findings = code_gate.doc_check.check_file(str(path), [(2, 2)])
+    assert [(item["line"], item["rule"]) for item in findings] == [(3, "java-javadoc-separator")]
+    assert not code_gate.doc_check.check_file(str(path), [(5, 5)])

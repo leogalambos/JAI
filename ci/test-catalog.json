@@ -2572,6 +2572,19 @@
     },
     {
       "paths": [
+        ".ai/runtime/standards/code-documentation.md",
+        ".ai/runtime/tools/doc_check.py"
+      ],
+      "tests": [
+        "tests/test_code_gate.py",
+        "tests/test_quality_diagnostics.py",
+        "tests/test_quality_tools.py",
+        "tests/test_installer.py"
+      ],
+      "reason": "The installed documentation standard, Java diagnostics and write and stop hooks share the source checks."
+    },
+    {
+      "paths": [
         ".ai/runtime/tools/test_check.py",
         ".ai/runtime/tools/doc_check.py"
       ],

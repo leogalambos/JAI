@@ -3,11 +3,35 @@
 # https://www.egothor.org
 """Global professional availability does not dictate any layer's local staff."""
 import copy
+from pathlib import Path
 
 import pytest
 
 from governed_fixtures import GovernedHarness, QUESTIONS, lc, routing
 import model_router
+
+
+@pytest.mark.parametrize('activity,expected', [
+    ('java-implementation', True),
+    ('java-api-documentation', True),
+    ('java-logging', False),
+])
+def test_java_authoring_rules_follow_both_code_and_api_assignments(activity, expected):
+    """Keep local types and Javadoc layout together without expanding unrelated activities."""
+    from tools.compose_role_library import compose
+
+    composition = compose(Path(__file__).resolve().parents[1])
+    slug = 'java-software-engineering-specialist'
+    snapshot = {
+        'descriptor': {'context_sections': {slug: composition.manifest['roles'][slug]['context_sections']}},
+        'instructions': {slug: {'text': composition.instructions[slug].decode()}},
+    }
+    instructions, _, _ = routing._project_instructions(
+        snapshot, [slug], {'responsibility': 'software-engineer:1'}, None,
+        {'knowledge_scope': {'product': ['java-se'], 'activity': [activity]}})
+    text = instructions[0]['text']
+    for requirement in ('Do not use var', 'multiline Javadoc', 'blank line before the first block tag'):
+        assert (requirement in text) == expected
 
 
 def test_discovered_knowledge_handles_use_captured_references():

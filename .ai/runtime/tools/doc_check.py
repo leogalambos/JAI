@@ -10,6 +10,9 @@ Errors — the standard's requirements:
     missing-return    a non-void method or function whose doc comment does not describe its result
     missing-throws    a declared exception the doc comment does not describe
     missing-module    a Python module without a module docstring
+    java-explicit-type        a local variable declared using var
+    java-multiline-javadoc    a single-line Javadoc block
+    java-javadoc-separator    a missing blank line before the first block tag
 Warnings — judgement calls, shown so they can be fixed:
     narration         a comment that narrates what the code does ("here is the block for…", "step 3", "now we…")
     commented-code    code left in a comment
@@ -25,6 +28,7 @@ checks belong in CI (see the standard). Tests, generated code and vendored code 
 """
 import argparse
 import ast
+import hashlib
 import io
 import json
 import os
@@ -275,9 +279,82 @@ def param_names(sig, lang):
     return [n for n in names if re.match(r"^[A-Za-z_]\w*$", n)]
 
 
+# Match complete Java lexical regions before inspecting declarations. In particular,
+# a text block can span lines and contain comment delimiters and Java examples.
+_JAVA_REGIONS = re.compile(
+    r'//[^\n]*|/\*[\s\S]*?\*/|"""(?:\\[\s\S]|[^"\\]|"(?!"")|""(?!"))*"""'
+    r'|"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])*\''
+)
+_JAVA_LOCAL = re.compile(
+    r'(?<![\w$])var\s+(?P<name>(?:[^\W\d]|\$)(?:[\w$]|[^\x00-\x7f\s])*)'
+    r'\s*(?:=(?!=)|:(?!:)|,|\)\s*->)'
+)
+
+
+def java_style_finding(path, line, rule, message, key, start, end):
+    """Track a violation across line shifts and check edits to any part of its declaration."""
+    result = finding(path, line, "error", rule, message, key=key)
+    result.edit_span = (start, end)
+    return result
+
+
+def java_source(path, src):
+    """Separate Java code, documentation and comments, preserving source line numbers."""
+    docs, comments, findings = {}, [], []
+    line, position = 1, 0
+
+    def mask(match):
+        """Keep line boundaries and inspect each Javadoc block once."""
+        nonlocal line, position
+        line += src.count("\n", position, match.start())
+        region = match.group()
+        start = line
+        line += region.count("\n")
+        position = match.end()
+        if region.startswith("//"):
+            comments.append((start, region[2:]))
+        elif region.startswith("/**") and region != "/**/":
+            text = region[3:-2]
+            docs[line] = text
+            if line == start:
+                digest = hashlib.sha256(text.encode()).hexdigest()
+                findings.append(java_style_finding(
+                    path, start, "java-multiline-javadoc", "Use a multiline Javadoc block.",
+                    f"javadoc:{digest}", start, line))
+            else:
+                body = [part.strip().removeprefix("*").strip() for part in text.split("\n")]
+                for index, part in enumerate(body):
+                    if not re.match(r"@[A-Za-z]", part):
+                        continue
+                    if index and body[index - 1]:
+                        digest = hashlib.sha256(text.encode()).hexdigest()
+                        findings.append(java_style_finding(
+                            path, start + index, "java-javadoc-separator",
+                            "Leave a blank line before the first Javadoc block tag.",
+                            f"javadoc-tags:{digest}", start, line))
+                    break
+        if region.startswith("/"):
+            return " " + "\n" * (line - start)
+        return '""' + "\n" * (line - start)
+
+    code = _JAVA_REGIONS.sub(mask, src)
+    line, position = 1, 0
+    for match in _JAVA_LOCAL.finditer(code):
+        line += code.count("\n", position, match.start())
+        position = match.start()
+        end = line + match.group().count("\n")
+        findings.append(java_style_finding(
+            path, line, "java-explicit-type", "Declare an explicit type instead of var.",
+            "java-var:" + match.group("name"), line, end))
+    return code.split("\n"), docs, comments, findings
+
+
 def check_cfamily(path, src, lang, decls=None):
-    code, docs, comments = split_comments(src, lang)
-    out = []
+    if lang == "java":
+        code, docs, comments, out = java_source(path, src)
+    else:
+        code, docs, comments = split_comments(src, lang)
+        out = []
     depth = 0
     types = []                                     # (kind, public, depth at which its body opened)
 
@@ -459,7 +536,12 @@ def check_file(path, ranges=None):
     if "experiments" in re.split(r"[\\/]", path):        # prototypes: header-level documentation only
         res = [f if f["rule"] == "missing-module" else Finding(f, severity="warning") for f in res]
     if ranges is not None:
-        res = [f for f in res if any(a <= f["line"] <= b for a, b in ranges) or f["rule"] == "missing-module"
+        def touches_edit(item):
+            """Include a complete Java declaration or Javadoc when any part was edited."""
+            start, end = getattr(item, "edit_span", (item["line"], item["line"]))
+            return any(a <= end and start <= b for a, b in ranges)
+
+        res = [f for f in res if touches_edit(f) or f["rule"] == "missing-module"
                and any(a <= 1 for a, _ in ranges)]
     return sorted(res, key=lambda f: (f["line"], f["rule"]))
 
@@ -549,10 +631,14 @@ public class Bad {
 
 import java.util.List;
 
-/** Computes totals of invoice amounts. */
+/**
+ * Computes totals of invoice amounts.
+ */
 public final class Good {
 
-    /** The largest number of lines accepted. */
+    /**
+     * The largest number of lines accepted.
+     */
     public static final int LIMIT = 10;
 
     /**

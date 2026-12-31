@@ -46,6 +46,15 @@ Shell scripts carry a header comment: purpose, usage, inputs, outputs
 and exit codes. SQL migrations state what they change and whether they
 can be reversed.
 
+## Java source and documentation
+
+Declare explicit local types, including loop variables and resources. Use the
+diamond operator when the declaration makes the type clear. Use multiline
+Javadoc even for a short description. Leave a blank line between the description
+and the first block tag, such as `@param`, `@return` or `@throws`. Keep related
+tags together. Inline tags such as `{@link ...}` remain in the description.
+Use ordinary comments for implementation decisions.
+
 ## Java example
 
 ```java
@@ -63,7 +72,9 @@ import java.util.List;
  */
 public final class InvoiceCalculator {
 
-    /** Subtotal from which the volume discount applies, inclusive, in euros. */
+    /**
+     * Subtotal from which the volume discount applies, inclusive, in euros.
+     */
     public static final BigDecimal DISCOUNT_THRESHOLD = new BigDecimal("1000.00");
 
     private static final BigDecimal DISCOUNT_FACTOR = new BigDecimal("0.95");
@@ -110,7 +121,7 @@ purpose and status is enough; they never ship.
 
 | Layer | What it does |
 | --- | --- |
-| `doc_check.py` | deterministic check: missing doc comments on public elements, missing `@param` / `@return` / `@throws`, missing module docstrings; narration, commented-out code and untracked `TODO`s as warnings |
+| `doc_check.py` | deterministic check: missing doc comments on public elements, missing `@param` / `@return` / `@throws`, missing module docstrings, Java local type inference with `var`, single-line Javadoc and missing separators before block tags; narration, commented-out code and untracked `TODO`s as warnings |
 | hook after every file write | runs `doc_check.py` on what Claude just wrote or changed and shows the result to Claude at once |
 | hook when Claude finishes | Claude cannot end its turn while public API it wrote is undocumented; on a second attempt it may, and the remaining items are shown to you |
 | review criterion C8 | `/review` applies this standard; findings go to the ledger and `/rework` fixes them |
